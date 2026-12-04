@@ -22,7 +22,7 @@ RUN curl -sfL "https://github.com/mekomsolutions/openmrs-dbsync/archive/refs/tag
       | tar xz --strip-components=1
 
 COPY patches/ /patches/
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends patch \
+RUN apt-get -o Acquire::Retries=5 update -qq --error-on=any && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends patch \
     && rm -rf /var/lib/apt/lists/* \
     && for p in /patches/*.patch; do patch -p1 < "$p"; done
 
@@ -38,7 +38,7 @@ RUN mvn -B -q -f /recon/pom.xml package
 # env file into the container), and an unprivileged user owning the durable state dir.
 FROM eclipse-temurin:17-jre AS runtime-base
 
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends gettext-base \
+RUN apt-get -o Acquire::Retries=5 update -qq --error-on=any && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends gettext-base \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 999 eip \
     && useradd --system --uid 999 --gid 999 --home-dir /opt/eip --shell /usr/sbin/nologin eip \
@@ -81,7 +81,7 @@ LABEL org.opencontainers.image.title="LiberiaEMR Sync Receiver" \
 
 # The MariaDB client applies conflict decisions recorded in the EMR (conflict-decisions.sh).
 USER root
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends mariadb-client-core \
+RUN apt-get -o Acquire::Retries=5 update -qq --error-on=any && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends mariadb-client-core \
     && rm -rf /var/lib/apt/lists/*
 USER eip
 
