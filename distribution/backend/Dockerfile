@@ -206,8 +206,8 @@ RUN set -eu; \
 # in _etl, copied to the same place relative to the module as in the repository. Site
 # packages, content-central and content-demo are deliberately not copied: ETL output must not
 # vary by site. mamba-core-api is bundled inside this OMOD and never pinned in distro.properties.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends jq rsync \
+RUN apt-get -o Acquire::Retries=5 update --error-on=any \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends jq rsync \
     && rm -rf /var/lib/apt/lists/*
 COPY content-packages/content-common/configuration/variables.properties /build/content-packages/content-common/configuration/
 COPY content-packages/content-liberia-national/configuration/variables.properties /build/content-packages/content-liberia-national/configuration/
