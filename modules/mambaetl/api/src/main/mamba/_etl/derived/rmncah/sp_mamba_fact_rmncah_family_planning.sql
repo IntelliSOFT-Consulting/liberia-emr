@@ -2,7 +2,7 @@
 -- `3. Family Planning` (RMNCAH-017, contraceptive prevalence).
 --
 -- Forms:
---   * v2.2 (MCH) by its form variable. It was keyed on the FORM because the family-planning
+--   * v2.3 (MCH, current) and v2.2 (frozen) by their form variables. It was keyed on the FORM because the family-planning
 --     encounter-type variable had two values (gaps note, gap 10). The MCH type now has its own
 --     key, var.encountertype.mch-family-planning.uuid, but the FORM is still the right key:
 --     every column below reads this form's questions, and v1.0 has no FP encounter type.
@@ -11,8 +11,8 @@
 --     once one exists.
 --
 -- Columns:
---   client_type            'new' / 'continuing' (v2.2 only)
---   chosen_method_uuid     answer to Chosen Family Planning Method (v2.2 only)
+--   client_type            'new' / 'continuing' (v2.2 onwards)
+--   chosen_method_uuid     answer to Chosen Family Planning Method (v2.2 onwards)
 --   dispensed_method_uuid  answer to Family Planning Method Dispensed
 --   method                 the method class of the dispensed answer, else of the chosen one:
 --                          injectable, pill, implant, iud, condom, lam, cycle_beads
@@ -195,7 +195,7 @@ FROM (SELECT c.*,
                                          '${var.concept.national.date-when-the-family-planning-method-was-removed.uuid}')
                         GROUP BY o.encounter_id) ob ON ob.encounter_id = e.encounter_id
                   WHERE e.voided = 0
-                    AND (f.uuid = '${var.form.family-planning.uuid}'
+                    AND (f.uuid IN ('${var.form.family-planning.uuid}', '${var.form.3-family-planning.v2-2.uuid}')
                       -- INTERIM name/version match: v1.0 has no runtime form variable.
                       OR (f.name = '3. Family Planning' AND f.version = '1.0'))) b) c) m;
 

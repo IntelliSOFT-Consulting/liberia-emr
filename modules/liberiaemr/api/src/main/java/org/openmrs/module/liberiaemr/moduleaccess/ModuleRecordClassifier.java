@@ -81,6 +81,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.PNC, "newborn-pnc", "mch-pnc");
 		form(ModuleAccess.PNC, "pnc-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning");
+		// Form 2.2 stays owned after the 2.3 bump.
+		form(ModuleAccess.FAMILY_PLANNING, "3-family-planning.v2-2", "mch-family-planning");
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");

@@ -1,7 +1,7 @@
 {
   "name": "3. Family Planning",
   "uuid": "${var.form.family-planning.uuid}",
-  "version": "2.2",
+  "version": "2.3",
   "published": true,
   "retired": false,
   "encounter": "Family Planning Visit",
@@ -300,7 +300,7 @@
                 "rendering": "markdown"
               },
               "hide": {
-                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && (chosenFamilyPlanningMethod === '${var.concept.mch.fp-microgynon.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.injectable-contraceptives.uuid}' || chosenFamilyPlanningMethod === '${var.concept.mch.fp-sayana-press.uuid}'))"
+                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && (familyPlanningMethodDispensed === '${var.concept.mch.fp-microgynon.uuid}' || familyPlanningMethodDispensed === '${var.concept.ciel.drug.medroxyprogesterone-acetate.uuid}' || familyPlanningMethodDispensed === '${var.concept.mch.fp-sayana-press.uuid}'))"
               },
               "value": [
                 "**Provide the method now.** Pregnancy is not ruled out.",
@@ -315,7 +315,7 @@
                 "rendering": "markdown"
               },
               "hide": {
-                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && chosenFamilyPlanningMethod === '${var.concept.mch.fp-implants.uuid}')"
+                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && familyPlanningMethodDispensed === '${var.concept.mch.fp-implants.uuid}')"
               },
               "value": [
                 "**Provide the implant now.** Pregnancy is not ruled out.",
@@ -331,7 +331,7 @@
                 "rendering": "markdown"
               },
               "hide": {
-                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && chosenFamilyPlanningMethod === '${var.concept.ciel.iud.uuid}')"
+                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && familyPlanningMethodDispensed === '${var.concept.national.iuds.uuid}')"
               },
               "value": [
                 "⚠️ **Do not insert the IUD at this visit.** Pregnancy is not ruled out.",
@@ -347,7 +347,7 @@
                 "rendering": "markdown"
               },
               "hide": {
-                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && ((chosenFamilyPlanningMethod === '${var.concept.mch.fp-microgynon.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.injectable-contraceptives.uuid}' || chosenFamilyPlanningMethod === '${var.concept.mch.fp-sayana-press.uuid}') || chosenFamilyPlanningMethod === '${var.concept.mch.fp-implants.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.iud.uuid}') && !isEmpty(daysSinceUnprotectedSex) && daysSinceUnprotectedSex <= 5)"
+                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && ((familyPlanningMethodDispensed === '${var.concept.mch.fp-microgynon.uuid}' || familyPlanningMethodDispensed === '${var.concept.ciel.drug.medroxyprogesterone-acetate.uuid}' || familyPlanningMethodDispensed === '${var.concept.mch.fp-sayana-press.uuid}') || familyPlanningMethodDispensed === '${var.concept.mch.fp-implants.uuid}' || familyPlanningMethodDispensed === '${var.concept.national.iuds.uuid}') && !isEmpty(daysSinceUnprotectedSex) && daysSinceUnprotectedSex <= 5)"
               },
               "value": [
                 "**Offer emergency contraception.** Unprotected sex was 5 or fewer days ago and pregnancy has not been ruled out.",
@@ -362,18 +362,18 @@
                 "rendering": "date",
                 "concept": "${var.concept.ciel.return-visit-date.uuid}",
                 "calculate": {
-                  "calculateExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' ? null : ((amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && ((chosenFamilyPlanningMethod === '${var.concept.mch.fp-microgynon.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.injectable-contraceptives.uuid}' || chosenFamilyPlanningMethod === '${var.concept.mch.fp-sayana-press.uuid}') || chosenFamilyPlanningMethod === '${var.concept.mch.fp-implants.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.iud.uuid}')) ? addDaysToDate(sessionDate, 21) : null)"
+                  "calculateExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' ? null : ((amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && ((familyPlanningMethodDispensed === '${var.concept.mch.fp-microgynon.uuid}' || familyPlanningMethodDispensed === '${var.concept.ciel.drug.medroxyprogesterone-acetate.uuid}' || familyPlanningMethodDispensed === '${var.concept.mch.fp-sayana-press.uuid}') || familyPlanningMethodDispensed === '${var.concept.mch.fp-implants.uuid}' || familyPlanningMethodDispensed === '${var.concept.national.iuds.uuid}')) ? addDaysToDate(sessionDate, 21) : null)"
                 }
               },
               "datePickerFormat": "calendar",
               "readonly": true,
               "hide": {
-                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && ((chosenFamilyPlanningMethod === '${var.concept.mch.fp-microgynon.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.injectable-contraceptives.uuid}' || chosenFamilyPlanningMethod === '${var.concept.mch.fp-sayana-press.uuid}') || chosenFamilyPlanningMethod === '${var.concept.mch.fp-implants.uuid}' || chosenFamilyPlanningMethod === '${var.concept.ciel.iud.uuid}'))"
+                "hideWhenExpression": "!(amenorrhea === '${var.concept.ciel.yes.uuid}' && pregnancyTestResult === '${var.concept.ciel.664.uuid}' && ((familyPlanningMethodDispensed === '${var.concept.mch.fp-microgynon.uuid}' || familyPlanningMethodDispensed === '${var.concept.ciel.drug.medroxyprogesterone-acetate.uuid}' || familyPlanningMethodDispensed === '${var.concept.mch.fp-sayana-press.uuid}') || familyPlanningMethodDispensed === '${var.concept.mch.fp-implants.uuid}' || familyPlanningMethodDispensed === '${var.concept.national.iuds.uuid}'))"
               }
             }
           ],
           "hide": {
-            "hideWhenExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' || (isEmpty(chosenFamilyPlanningMethod) || (chosenFamilyPlanningMethod !== '${var.concept.mch.fp-implants.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.ciel.injectable-contraceptives.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.mch.fp-sayana-press.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.mch.fp-microgynon.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.mch.fp-microlut.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.ciel.iud.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.mch.fp-lam.uuid}'))"
+            "hideWhenExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' || (familyPlanningMethodDispensed !== '${var.concept.mch.fp-implants.uuid}' && familyPlanningMethodDispensed !== '${var.concept.ciel.drug.medroxyprogesterone-acetate.uuid}' && familyPlanningMethodDispensed !== '${var.concept.mch.fp-sayana-press.uuid}' && familyPlanningMethodDispensed !== '${var.concept.mch.fp-microgynon.uuid}' && familyPlanningMethodDispensed !== '${var.concept.mch.fp-microlut.uuid}' && familyPlanningMethodDispensed !== '${var.concept.national.iuds.uuid}' && chosenFamilyPlanningMethod !== '${var.concept.mch.fp-lam.uuid}')"
           }
         },
         {
@@ -584,7 +584,7 @@
             }
           ],
           "hide": {
-            "hideWhenExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' || (chosenFamilyPlanningMethod !== '${var.concept.mch.fp-implants.uuid}' && familyPlanningMethodDispensed !== '${var.concept.mch.fp-implants.uuid}')"
+            "hideWhenExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' || (familyPlanningMethodDispensed !== '${var.concept.mch.fp-implants.uuid}')"
           }
         },
         {
@@ -636,7 +636,7 @@
             }
           ],
           "hide": {
-            "hideWhenExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' || (chosenFamilyPlanningMethod !== '${var.concept.mch.fp-implants.uuid}' && familyPlanningMethodDispensed !== '${var.concept.mch.fp-implants.uuid}')"
+            "hideWhenExpression": "counsellingDone !== '${var.concept.ciel.yes.uuid}' || (familyPlanningMethodDispensed !== '${var.concept.mch.fp-implants.uuid}')"
           }
         },
         {

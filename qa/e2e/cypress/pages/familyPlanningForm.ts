@@ -276,14 +276,29 @@ class FamilyPlanningFormPage {
         }
     }
 
+    private verifyMethodSections({ pregnancy, lam, implant }: { pregnancy: boolean; lam: boolean; implant: boolean }) {
+        this.verifySectionVisibility('Pregnancy Assessment', pregnancy);
+        this.verifySectionVisibility('LAM Assessment', lam);
+        this.verifySectionVisibility('Implant Eligibility Assessment', implant);
+        this.verifySectionVisibility('Implant Procedure', implant);
+    }
+
+    // Choosing a method opens nothing, except LAM, which is never dispensed.
     verifyChosenMethodSectionGates() {
-        this.chosenMethods.forEach(({ label, pregnancy, lam, implant }) => {
+        this.chosenMethods.forEach((label) => {
             cy.log(`Chosen method: ${label}`);
             this.selectDropdownOption('chosenFamilyPlanningMethod', label);
-            this.verifySectionVisibility('Pregnancy Assessment', pregnancy);
-            this.verifySectionVisibility('LAM Assessment', lam);
-            this.verifySectionVisibility('Implant Eligibility Assessment', implant);
-            this.verifySectionVisibility('Implant Procedure', implant);
+            const lam = label === this.lamMethod;
+            this.verifyMethodSections({ pregnancy: lam, lam, implant: false });
+        });
+    }
+
+    verifyDispensedMethodSectionGates() {
+        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Male condom');
+        this.dispensedMethods.forEach(({ label, pregnancy, implant }) => {
+            cy.log(`Dispensed method: ${label}`);
+            this.selectDropdownOption('familyPlanningMethodDispensed', label);
+            this.verifyMethodSections({ pregnancy, lam: false, implant });
         });
     }
 
@@ -294,7 +309,7 @@ class FamilyPlanningFormPage {
         this.selectDropdownOption('familyPlanningMethodDispensed', 'Contraceptive Implants');
         this.verifySectionVisibility('Implant Eligibility Assessment', true);
         this.verifySectionVisibility('Implant Procedure', true);
-        this.verifySectionVisibility('Pregnancy Assessment', false);
+        this.verifySectionVisibility('Pregnancy Assessment', true);
         this.verifySectionVisibility('LAM Assessment', false);
     }
 
@@ -303,7 +318,7 @@ class FamilyPlanningFormPage {
         this.selectDropdownOption('familyPlanningMethodDispensed', 'Contraceptive Implants');
         this.verifySectionVisibility('Implant Eligibility Assessment', true);
         this.verifySectionVisibility('Implant Procedure', true);
-        this.verifySectionVisibility('Pregnancy Assessment', false);
+        this.verifySectionVisibility('Pregnancy Assessment', true);
         this.verifySectionVisibility('LAM Assessment', false);
 
         this.selectDropdownOption('chosenFamilyPlanningMethod', 'Contraceptive Implants');
@@ -543,7 +558,7 @@ class FamilyPlanningFormPage {
     }
 
     verifyImplantInsertionDateRules() {
-        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Contraceptive Implants');
+        this.selectDropdownOption('familyPlanningMethodDispensed', 'Contraceptive Implants');
         this.answer('implantInserted', 'Yes');
 
         this.verifySaveBlocked();
@@ -566,7 +581,7 @@ class FamilyPlanningFormPage {
     }
 
     verifyImplantScreeningCombinations() {
-        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Contraceptive Implants');
+        this.selectDropdownOption('familyPlanningMethodDispensed', 'Contraceptive Implants');
         this.verifyMessages(this.implantMessages, []);
 
         this.answer('unexplainedVaginalBleeding', 'No');
@@ -588,7 +603,7 @@ class FamilyPlanningFormPage {
     }
 
     private answerNegativePregnancyScreen(method: string) {
-        this.selectDropdownOption('chosenFamilyPlanningMethod', method);
+        this.selectDropdownOption('familyPlanningMethodDispensed', method);
         this.answer('amenorrhea', 'Yes');
         this.answer('pregnancyTestResult', 'Negative');
     }
@@ -596,12 +611,12 @@ class FamilyPlanningFormPage {
     verifyNegativePregnancyTestGuidance() {
         this.answerNegativePregnancyScreen('Oral Contraceptive Pills (Microgynon)');
         this.guidanceByMethod.forEach(({ method, guidance }) => {
-            cy.log(`Chosen method: ${method}`);
-            this.selectDropdownOption('chosenFamilyPlanningMethod', method);
+            cy.log(`Dispensed method: ${method}`);
+            this.selectDropdownOption('familyPlanningMethodDispensed', method);
             this.verifyMessages(FamilyPlanningFormPage.guidanceText, guidance ? [guidance] : []);
         });
 
-        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Oral Contraceptive Pills (Microgynon)');
+        this.selectDropdownOption('familyPlanningMethodDispensed', 'Oral Contraceptive Pills (Microgynon)');
         this.answer('pregnancyTestResult', 'Positive');
         this.verifyMessages(FamilyPlanningFormPage.guidanceText, []);
         this.answer('pregnancyTestResult', 'Negative');
@@ -626,9 +641,9 @@ class FamilyPlanningFormPage {
         });
 
         this.setNumber('daysSinceUnprotectedSex', '3');
-        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Oral Contraceptive Pills (Microlut)');
+        this.selectDropdownOption('familyPlanningMethodDispensed', 'Oral Contraceptive Pills (Microlut)');
         this.verifyMessages(emergency, []);
-        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Oral Contraceptive Pills (Microgynon)');
+        this.selectDropdownOption('familyPlanningMethodDispensed', 'Oral Contraceptive Pills (Microgynon)');
 
         ['-1', '2.5'].forEach((days) => {
             cy.log(`Invalid days since unprotected sex: ${days}`);
@@ -643,7 +658,7 @@ class FamilyPlanningFormPage {
         this.answerNegativePregnancyScreen('Oral Contraceptive Pills (Microgynon)');
         this.verifyRepeatPregnancyTestDateShown(expected);
 
-        this.selectDropdownOption('chosenFamilyPlanningMethod', 'Intrauterine device');
+        this.selectDropdownOption('familyPlanningMethodDispensed', 'IUDs');
         this.verifyRepeatPregnancyTestDateShown(expected);
 
         this.answer('pregnancyTestResult', 'Positive');
@@ -691,12 +706,11 @@ class FamilyPlanningFormPage {
 
     private readonly guidanceByMethod: Array<{ method: string; guidance: Guidance | null }> = [
         { method: 'Oral Contraceptive Pills (Microgynon)', guidance: 'provideMethod' },
-        { method: 'Injectable contraceptives', guidance: 'provideMethod' },
+        { method: 'Depo-provera', guidance: 'provideMethod' },
         { method: 'Sayana Press', guidance: 'provideMethod' },
         { method: 'Contraceptive Implants', guidance: 'provideImplant' },
-        { method: 'Intrauterine device', guidance: 'deferIud' },
+        { method: 'IUDs', guidance: 'deferIud' },
         { method: 'Oral Contraceptive Pills (Microlut)', guidance: null },
-        { method: 'Lactational Amenorrhea Method (LAM)', guidance: null },
     ];
 
     private readonly noAnswer = '1066AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -720,17 +734,31 @@ class FamilyPlanningFormPage {
         'familyPlanningMethodDispensed',
     ];
 
+    private readonly lamMethod = 'Lactational Amenorrhea Method (LAM)';
+
     private readonly chosenMethods = [
-        { label: 'Contraceptive Implants', pregnancy: true, lam: false, implant: true },
-        { label: 'Cycle Beads', pregnancy: false, lam: false, implant: false },
-        { label: 'Female condom', pregnancy: false, lam: false, implant: false },
-        { label: 'Injectable contraceptives', pregnancy: true, lam: false, implant: false },
-        { label: 'Intrauterine device', pregnancy: true, lam: false, implant: false },
-        { label: 'Lactational Amenorrhea Method (LAM)', pregnancy: true, lam: true, implant: false },
-        { label: 'Male condom', pregnancy: false, lam: false, implant: false },
-        { label: 'Oral Contraceptive Pills (Microgynon)', pregnancy: true, lam: false, implant: false },
-        { label: 'Oral Contraceptive Pills (Microlut)', pregnancy: true, lam: false, implant: false },
-        { label: 'Sayana Press', pregnancy: true, lam: false, implant: false },
+        'Contraceptive Implants',
+        'Cycle Beads',
+        'Female condom',
+        'Injectable contraceptives',
+        'Intrauterine device',
+        this.lamMethod,
+        'Male condom',
+        'Oral Contraceptive Pills (Microgynon)',
+        'Oral Contraceptive Pills (Microlut)',
+        'Sayana Press',
+    ];
+
+    private readonly dispensedMethods = [
+        { label: 'Contraceptive Implants', pregnancy: true, implant: true },
+        { label: 'Cycle Beads', pregnancy: false, implant: false },
+        { label: 'Depo-provera', pregnancy: true, implant: false },
+        { label: 'Female condom', pregnancy: false, implant: false },
+        { label: 'IUDs', pregnancy: true, implant: false },
+        { label: 'Male condom', pregnancy: false, implant: false },
+        { label: 'Oral Contraceptive Pills (Microgynon)', pregnancy: true, implant: false },
+        { label: 'Oral Contraceptive Pills (Microlut)', pregnancy: true, implant: false },
+        { label: 'Sayana Press', pregnancy: true, implant: false },
     ];
 
     private readonly methodSpecificSections = [
