@@ -13,7 +13,6 @@ ${var.concept.ciel.history-presenting-complaint.uuid},,Question,Text,History of 
 ${var.concept.ciel.past-medical-history.uuid},,Question,Text,Past Medical History,Patient's past medical conditions and illnesses.,
 ${var.concept.ciel.general-exam-findings.uuid},,Question,Text,General Exam Findings,General physical examination findings.,
 ${var.concept.ciel.primary-diagnosis.uuid},,Diagnosis,Coded,Primary Diagnosis,The primary diagnosis for the encounter.,
-${var.concept.ciel.disposition.uuid},,Question,Coded,Inpatient patient disposition,The planned outcome or next step for the patient.,${var.concept.ciel.disposition-discharge.uuid};${var.concept.ciel.disposition-admit.uuid};${var.concept.ciel.disposition-refer.uuid}
 ${var.concept.ciel.followup-date.uuid},,Question,Date,Follow-up Date,Date of next follow-up appointment,,
 ${var.concept.pain-score.uuid},,Question,Numeric,Pain Score,Pain score from 0 to 10,,
 ${var.concept.wz-score.uuid},,Question,Numeric,W/Z score,Weight-for-Age Z-score,,
