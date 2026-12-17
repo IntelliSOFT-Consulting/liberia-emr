@@ -279,7 +279,7 @@ The parent is `Newborn Postnatal Contact` (`var.concept.mch.newborn-pnc-contact.
 
 None (CIEL 1107), Cyanosis (CIEL 143050), Convulsions in the newborn (CIEL 143388), Abdominal distension (CIEL 150915), Fever (CIEL 140238), Hypothermia of newborn (CIEL 137998), and Other (CIEL 5622) reuse verified CIEL concepts. The 10 remaining answers are local MCH `Misc / N/A` concepts created because no exact/clinically equivalent CIEL term exists. `Other newborn complication details` (`var.concept.mch.other-newborn-complication-details.uuid`) is a companion Question/Text concept for free text when Other is selected.
 
-The numeric temperature `<36.5 °C` hypothermia threshold is implemented as a Form Engine non-blocking warning rule, distinct from the stored DAK coded danger sign `Low body temperature (< 35.5 °C)`. `Any jaundice in the first 24 hrs of life` triggers an urgent visual markdown alert for pathological jaundice. Existing national concepts are retained for Received Kangaroo care (conditionally displayed when birth weight < 2.5 kg), Chlorhexidine administration (Before/After 24hrs), Nevirapine start date, and Complications Identified and Managed. Standard non-obs markdown components provide static PNC1 (BCG before discharge) and PNC4 (6-week vaccines) immunization reminders.
+The numeric temperature `<36.5 °C` hypothermia and `≥37.5 °C` fever thresholds are implemented as Form Engine non-blocking warning rules, distinct from the stored DAK coded danger sign `Low body temperature (< 35.5 °C)`. `Any jaundice in the first 24 hrs of life` triggers an urgent visual markdown alert for pathological jaundice. Existing national concepts are retained for Received Kangaroo care (conditionally displayed when birth weight < 2.5 kg), Chlorhexidine administration (Before/After 24hrs), Nevirapine start date, and Complications Identified and Managed. Standard non-obs markdown components provide static PNC1 (BCG before discharge) and PNC4 (6-week vaccines) immunization reminders.
 
 For the pre-deployment runtime inventory requirement, see [Legacy national PNC form superseded](#legacy-national-pnc-form-superseded).
 
@@ -295,7 +295,7 @@ The source-controlled Newborn PNC form (`newborn-pnc.json`) lives in `content-pa
 | `birthWeight` | Birth Weight (kg) | Numeric | `var.concept.ciel.birth-weight.uuid` | Optional. Used for weight loss & Kangaroo care. |
 | `currentWeight` | Current Weight (kg) | Numeric | `var.concept.ciel.weight-kg.uuid` | Required. |
 | `weightLossPercent` | Weight Loss (%) | Numeric (disabled) | N/A (transient) | Calculated transient UI value (`isTransient: true`, non-persisted): `((birthWeight - currentWeight)/birthWeight)*100`. Warning if > 10%. |
-| `temperature` | Temperature (°C) | Numeric | `var.concept.ciel.temperature.uuid` | Required. Warning if < 36.5°C. |
+| `temperature` | Temperature (°C) | Numeric | `var.concept.ciel.temperature.uuid` | Required. Accepts 25–43 °C. Non-blocking warning below 36.5 °C and from 37.5 °C. |
 | `newbornPostnatalComplications` | Newborn Postnatal Complications | Checkbox-searchable | `var.concept.mch.newborn-pnc-complications.uuid` | Required. 17 answers in DAK order. |
 | `jaundice_urgent_alert` | Pathological Jaundice Alert | Markdown | N/A (non-obs) | Shown when `jaundice-first-24hrs` selected. |
 | `otherNewbornComplicationDetails` | Other newborn complication details | Textarea | `var.concept.mch.other-newborn-complication-details.uuid` | Shown only when CIEL 5622 (`Other`) selected. |

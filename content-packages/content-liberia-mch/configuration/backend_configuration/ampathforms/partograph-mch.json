@@ -111,7 +111,7 @@
               }
             },
             {
-              "label": "Cervical dilatation",
+              "label": "Cervical dilatation (cm)",
               "type": "obs",
               "id": "cervical_dilatation",
               "questionOptions": {
@@ -130,7 +130,7 @@
               ]
             },
             {
-              "label": "Fetal head descent",
+              "label": "Fetal head descent (fifths)",
               "type": "obs",
               "id": "fetal_head_descent",
               "questionOptions": {
@@ -373,7 +373,7 @@
               }
             },
             {
-              "label": "Urine Volume",
+              "label": "Urine Volume (mL)",
               "type": "obs",
               "id": "urine_volume",
               "questionOptions": {

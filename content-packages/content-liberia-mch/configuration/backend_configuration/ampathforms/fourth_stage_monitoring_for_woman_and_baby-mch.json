@@ -152,7 +152,7 @@
           "isExpanded": true,
           "questions": [
             {
-              "label": "Systolic",
+              "label": "Systolic (mmHg)",
               "type": "obs",
               "id": "bp_sys",
               "questionOptions": {
@@ -172,7 +172,7 @@
               ]
             },
             {
-              "label": "Diastolic",
+              "label": "Diastolic (mmHg)",
               "type": "obs",
               "id": "bp_dia",
               "questionOptions": {
@@ -198,7 +198,7 @@
           "isExpanded": true,
           "questions": [
             {
-              "label": "Pulse",
+              "label": "Pulse (beats/min)",
               "type": "obs",
               "id": "pulse",
               "questionOptions": {

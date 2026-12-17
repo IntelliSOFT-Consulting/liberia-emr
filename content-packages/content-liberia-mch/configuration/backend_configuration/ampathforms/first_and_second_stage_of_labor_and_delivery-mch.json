@@ -28,7 +28,7 @@
               ]
             },
             {
-              "label": "Oxygen saturation (SpO2)",
+              "label": "Oxygen saturation (SpO2) (%)",
               "type": "obs",
               "id": "spo2",
               "questionOptions": {
@@ -53,7 +53,7 @@
           "isExpanded": true,
           "questions": [
             {
-              "label": "Systolic",
+              "label": "Systolic (mmHg)",
               "type": "obs",
               "id": "bp_sys",
               "questionOptions": {
@@ -72,7 +72,7 @@
               ]
             },
             {
-              "label": "Diastolic",
+              "label": "Diastolic (mmHg)",
               "type": "obs",
               "id": "bp_dia",
               "questionOptions": {
@@ -97,7 +97,7 @@
           "isExpanded": true,
           "questions": [
             {
-              "label": "Fetal heart rate",
+              "label": "Fetal heart rate (beats/min)",
               "type": "obs",
               "id": "fhr",
               "questionOptions": {

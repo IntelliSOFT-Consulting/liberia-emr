@@ -322,7 +322,7 @@
                 "concept": "${var.concept.national.fundal-height-cm.uuid}"
               },
               "id": "fundalHeight",
-              "label": "Fundal height"
+              "label": "Fundal height (cm)"
             },
             {
               "type": "obs",
@@ -331,7 +331,7 @@
                 "concept": "${var.concept.ciel.haemoglobin.uuid}"
               },
               "id": "hb",
-              "label": "Hb"
+              "label": "Hb (g/dL)"
             },
             {
               "type": "obs",

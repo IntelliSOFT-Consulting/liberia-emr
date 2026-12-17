@@ -285,7 +285,7 @@
                 "concept": "${var.concept.national.blood-pressure-systolic.uuid}"
               },
               "id": "systolicBloodPressure",
-              "label": "Blood pressure (Systolic)",
+              "label": "Blood pressure (Systolic) (mmHg)",
               "required": true
             },
             {
@@ -308,7 +308,7 @@
                 "concept": "${var.concept.national.blood-pressure-diastolic.uuid}"
               },
               "id": "diastolicBloodPressure",
-              "label": "Blood pressure (Diastolic)",
+              "label": "Blood pressure (Diastolic) (mmHg)",
               "required": true
             },
             {
@@ -334,7 +334,7 @@
                 "step": 0.1
               },
               "id": "weight",
-              "label": "Weight",
+              "label": "Weight (kg)",
               "required": true
             },
             {
@@ -346,7 +346,7 @@
                 "max": "45"
               },
               "id": "gestationalAge",
-              "label": "Gestational age",
+              "label": "Gestational age (weeks)",
               "required": true
             },
             {
@@ -388,7 +388,7 @@
                 "max": "50"
               },
               "id": "fundalHeight",
-              "label": "Fundal height",
+              "label": "Fundal height (cm)",
               "required": false
             },
             {
@@ -444,7 +444,7 @@
                 "max": "220"
               },
               "id": "fetalHeartTone",
-              "label": "Fetal heart tone (FHT)"
+              "label": "Fetal heart tone (FHT) (beats/min)"
             },
             {
               "type": "markdown",

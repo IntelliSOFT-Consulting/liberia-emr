@@ -130,13 +130,26 @@
               "required": true,
               "questionOptions": {
                 "rendering": "number",
-                "concept": "${var.concept.ciel.temperature.uuid}"
+                "concept": "${var.concept.ciel.temperature.uuid}",
+                "min": 25,
+                "max": 43,
+                "step": 0.1
               },
               "validators": [
                 {
                   "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(temperature) && temperature < 36.5",
-                  "warningMessage": "Warning: Temperature is below 36.5°C (Hypothermia alert). Provide thermal care / Kangaroo Mother Care immediately."
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 25 || myValue > 43)",
+                  "message": "Temperature must be between 25 and 43 °C."
+                },
+                {
+                  "type": "js_expression",
+                  "warnsWhenExpression": "!isEmpty(myValue) && myValue >= 25 && myValue < 36.5",
+                  "message": "Temperature is below the normal range (36.5–37.4 °C): hypothermia alert. Verify the reading. Provide thermal care / Kangaroo Mother Care immediately."
+                },
+                {
+                  "type": "js_expression",
+                  "warnsWhenExpression": "!isEmpty(myValue) && myValue >= 37.5 && myValue <= 43",
+                  "message": "Temperature is above the normal range (36.5–37.4 °C): fever is a newborn danger sign. Verify the reading."
                 }
               ]
             }

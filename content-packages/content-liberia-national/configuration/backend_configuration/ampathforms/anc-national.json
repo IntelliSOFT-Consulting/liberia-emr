@@ -270,7 +270,7 @@
               }
             },
             {
-              "label": "Blood Pressure Systolic",
+              "label": "Blood Pressure Systolic (mmHg)",
               "type": "obs",
               "id": "bp_systolic",
               "questionOptions": {
@@ -289,7 +289,7 @@
               ]
             },
             {
-              "label": "Blood Pressure Diastolic",
+              "label": "Blood Pressure Diastolic (mmHg)",
               "type": "obs",
               "id": "bp_diastolic",
               "questionOptions": {
@@ -369,7 +369,7 @@
               }
             },
             {
-              "label": "Fetal heart tone (FHT)",
+              "label": "Fetal heart tone (FHT) (beats/min)",
               "type": "obs",
               "id": "fht",
               "questionOptions": {
