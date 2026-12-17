@@ -369,4 +369,16 @@ public class ModuleEntitlementsTest {
 		assertTrue(grants("Midwife", rows, new HashSet<String>()).containsAll(Arrays.asList("Get Orders", "Get Diagnoses")));
 		assertTrue(grants("Finance", rows, new HashSet<String>()).contains("Get Concepts"));
 	}
+
+	/** Clinical roles see whether a patient has paid. They must not bill, and get no billing module access. */
+	@Test public void clinicalRolesSeeTheBillStatusOnly() throws Exception {
+		Map<String, String[]> rows = roles();
+		for (String role : new String[] { "Nurse", "Midwife", "Clinician", "Physician Assistant" }) {
+			Set<String> privileges = grants(role, rows, new HashSet<String>());
+			assertTrue(role, privileges.contains("View Cashier Bills"));
+			assertFalse(role, privileges.contains("Manage Cashier Bills"));
+			assertFalse(role, privileges.contains("View Cashier Metadata"));
+			assertEquals(role, Access.NONE, ModuleAccess.BILLING.access(privileges));
+		}
+	}
 }
