@@ -680,6 +680,46 @@ public class ModuleAccessGuardTest extends BaseModuleContextSensitiveTest {
 		assertNotNull(Context.getOrderService().getRevisionOrder(revised));
 	}
 
+	/** The O3 order basket posts new orders nested in an encounter of the unprotected Order type. */
+	@Test public void ordersNestedInAnOrderEncounterFollowTheirOwnModule() throws Exception {
+		Encounter midwifeTest = orderEncounter(true, false);
+		Encounter midwifeDrug = orderEncounter(false, true);
+		Encounter assistantTest = orderEncounter(true, false);
+		Encounter empty = orderEncounter(false, false);
+		Encounter nurseMixed = orderEncounter(true, true);
+		Encounter nurseDrug = orderEncounter(false, true);
+		Encounter labDrug = orderEncounter(false, true);
+
+		as("Midwife", "Manage Laboratory", "Manage Pharmacy", PrivilegeConstants.ADD_ENCOUNTERS, PrivilegeConstants.GET_CONCEPTS);
+		assertOrdersSaved("Midwife lab order", midwifeTest);
+		assertOrdersSaved("Midwife medicine order", midwifeDrug);
+		admin();
+		voidOrders(midwifeTest, midwifeDrug);
+
+		as("Physician Assistant", "Manage Laboratory", "Manage Pharmacy", PrivilegeConstants.GET_CONCEPTS);
+		assertOrdersSaved("Physician Assistant lab order", assistantTest);
+		assertFalse("Add Encounters must not outlive the call", Context.hasPrivilege(PrivilegeConstants.ADD_ENCOUNTERS));
+		try {
+			Context.getEncounterService().saveEncounter(empty);
+			fail("an unprotected encounter without orders still needs Add Encounters");
+		}
+		catch (org.openmrs.api.APIAuthenticationException expected) {
+			assertTrue("nothing is saved", empty.getEncounterId() == null);
+		}
+		admin();
+		voidOrders(assistantTest);
+
+		as("Nurse", "Manage Pharmacy", PrivilegeConstants.ADD_ENCOUNTERS, PrivilegeConstants.GET_CONCEPTS);
+		assertDenied("Nurse lab order beside a medicine", () -> Context.getEncounterService().saveEncounter(nurseMixed));
+		assertTrue("nothing is saved", nurseMixed.getEncounterId() == null);
+		assertOrdersSaved("Nurse medicine order", nurseDrug);
+
+		admin();
+		as("Lab Technician", "Manage Laboratory", PrivilegeConstants.ADD_ENCOUNTERS, PrivilegeConstants.GET_CONCEPTS);
+		assertDenied("Lab Technician medicine order", () -> Context.getEncounterService().saveEncounter(labDrug));
+		admin();
+	}
+
 	@Test public void orderGroupsDecideEveryOrderBeforeAnythingIsSaved() throws Exception {
 		Encounter saved = savedEarlyLabor();
 		String[] generic = { PrivilegeConstants.GET_ORDERS, PrivilegeConstants.EDIT_ORDERS, PrivilegeConstants.GET_CONCEPTS };
@@ -884,6 +924,26 @@ public class ModuleAccessGuardTest extends BaseModuleContextSensitiveTest {
 		encounter.setEncounterType(type);
 		encounter.setForm(null);
 		return Context.getEncounterService().saveEncounter(encounter);
+	}
+
+	private Encounter orderEncounter(boolean test, boolean drug) {
+		Encounter encounter = labor();
+		encounter.setEncounterType(Context.getEncounterService().getEncounterType(1));
+		encounter.setForm(null);
+		if (test) { encounter.addOrder(preparedTest(encounter)); }
+		if (drug) { encounter.addOrder(preparedDrug(encounter)); }
+		return encounter;
+	}
+
+	private static void voidOrders(Encounter... encounters) {
+		for (Encounter encounter : encounters) { Context.getEncounterService().voidEncounter(encounter, "test"); }
+	}
+
+	private static void assertOrdersSaved(String label, Encounter encounter) {
+		Encounter saved = Context.getEncounterService().saveEncounter(encounter);
+		for (org.openmrs.Order order : saved.getOrders()) { assertNotNull(label, order.getOrderId()); }
+		assertFalse(label + " keeps Add Orders", Context.hasPrivilege(PrivilegeConstants.ADD_ORDERS));
+		assertFalse(label + " keeps Edit Orders", Context.hasPrivilege(PrivilegeConstants.EDIT_ORDERS));
 	}
 
 	private TestOrder preparedTest(Encounter encounter) {
