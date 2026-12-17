@@ -51,8 +51,11 @@ digest_of() {
 }
 
 pairs=("liberia-emr-backend liberia-emr-backend-$SITE" "liberia-emr-frontend liberia-emr-frontend-$SITE")
+# Central runs the same version as the facilities that sync to it. main already publishes its
+# backend and frontend under their own names.
+central="$("$ROOT/scripts/build/image-refs.sh" --site central --role site)"
 shared="$("$ROOT/scripts/build/image-refs.sh" --role shared)"
-for name in $shared; do pairs+=("$name $name"); done
+for name in $central $shared; do pairs+=("$name $name"); done
 
 # Look at every image first, so a missing or taken one stops the run with nothing pushed.
 todo=()

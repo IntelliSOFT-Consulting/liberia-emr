@@ -45,8 +45,9 @@ passed CI, given a number on Docker Hub:
 3. Run it again with dry run off.
 
 It copies the images without rebuilding them, so the version is exactly the build that was
-tested. A published version is never changed: for a fix, publish the next number. Only
-Careysburg can be published this way, because builds of `main` carry Careysburg's content.
+tested. A published version is never changed: for a fix, publish the next number. It
+publishes Careysburg's images and central's, which must run the same version. No other site can
+be published this way, because builds of `main` carry Careysburg's content.
 
 **This is not a full release.** The upgrade test in the preconditions above has not run for such
 a version. Use it for a first install. Before moving a facility that holds patient data to a
