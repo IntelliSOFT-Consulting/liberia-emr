@@ -86,7 +86,7 @@ describe('Family Planning form', () => {
     });
 
     // Temporarily quarantined: dropdown detaches during click in CI run 39038512933 (LE-568).
-    it.skip('reveals implant sections when implants are dispensed only, and Pregnancy only once chosen', () => {
+    it.skip('reveals the implant and Pregnancy sections when implants are dispensed with no chosen method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyImplantGatesWithoutChosenMethod();
@@ -115,6 +115,14 @@ describe('Family Planning form clinical decision support (one shared patient)', 
         familyPlanningForm.openClinicalForms();
         familyPlanningForm.selectForm();
         familyPlanningForm.startCounselledVisit();
+    });
+
+    it('opens no method section for a chosen method, except LAM', () => {
+        familyPlanningForm.verifyChosenMethodSectionGates();
+    });
+
+    it('opens the method sections from the dispensed method', () => {
+        familyPlanningForm.verifyDispensedMethodSectionGates();
     });
 
     it('requires a past or present insertion date when an implant is inserted', () => {

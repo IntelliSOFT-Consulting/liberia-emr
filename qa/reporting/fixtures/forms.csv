@@ -5,7 +5,8 @@ anc-initial-v1.1,form:ANC Initial Visit@1.1,${var.encountertype.anc-initial.uuid
 anc-followup-v1.2,${var.form.anc-followup.uuid},${var.encountertype.anc-followup.uuid},fail,current MCH ANC Follow-up Visit (exact IPT doses 1st-8th)
 anc-followup-v1.1,form:ANC Follow-up Visit@1.1,${var.encountertype.anc-followup.uuid},create-retired,previous MCH ANC Follow-up Visit; retired when the IPT answers grew from 1st-4th to 1st-8th. Same 1st-4th answer UUIDs
 anc-national-v1.1,${var.form.anc-national.uuid},${var.encountertype.consultation.uuid},fail,national ANC form family; saves under the shared Consultation encounter type
-fp-v2.2,${var.form.family-planning.uuid},${var.encountertype.mch-family-planning.uuid},fail,current 3. Family Planning (MCH)
+fp-v2.3,${var.form.family-planning.uuid},${var.encountertype.mch-family-planning.uuid},fail,current 3. Family Planning (MCH); method sections open on the dispensed method
+fp-v2.2,form:3. Family Planning@2.2,${var.encountertype.mch-family-planning.uuid},create-retired,previous 3. Family Planning (MCH); method sections opened on the chosen method. Same questions and answers
 fp-national-v1.0,form:3. Family Planning@1.0,${var.encountertype.consultation.uuid},fail,older version of 3. Family Planning (national); saves under the shared Consultation encounter type
 ld-first-second-v1.2,${var.form.first-and-second-stage-of-labor-and-delivery.uuid},${var.encountertype.labor-delivery.uuid},fail,1. First and Second Stage of Labor and Delivery
 pnc-mother-v1.0,${var.form.pnc-visit.uuid},${var.encountertype.mch-pnc.uuid},fail,Mother PNC

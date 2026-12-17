@@ -82,6 +82,13 @@ public class ModuleRecordClassifierTest {
 		assertFalse(frozen.isUnrelated());
 	}
 
+	@Test public void frozenFamilyPlanningStaysFamilyPlanning() {
+		Ownership frozen = classifier.assessStoredEncounter(
+		    encounter("3-family-planning.v2-2", "encountertype.mch-family-planning"));
+		assertEquals(ModuleAccess.FAMILY_PLANNING, frozen.module);
+		assertFalse(frozen.ambiguous);
+	}
+
 	@Test public void frozenThirdStageVersionsStayLaborAndDelivery() {
 		for (String form : new String[] { "3-third-stage-of-labor-and-delivery.v1-0",
 		        "3-third-stage-of-labor-and-delivery.v1-1" }) {
