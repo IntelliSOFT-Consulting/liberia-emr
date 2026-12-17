@@ -76,12 +76,17 @@
 
 		patientflags: aware of, never required. Central evaluates the ANC danger-sign flags for the
 		last ANC contact it shares (LE-386); without the module the contact is sent without them.
+
+		billing: aware of, never required. ModuleAccessInstaller lets a role with View Cashier Metadata
+		read cash points. It finds billing's CashPointService by name, and a module cannot see the
+		classes of one it does not declare, so without this the step was skipped without a warning.
 	-->
 	<aware_of_modules>
 		<aware_of_module>org.openmrs.module.legacyui</aware_of_module>
 		<aware_of_module>org.openmrs.module.auditlog</aware_of_module>
 		<aware_of_module>org.openmrs.module.labonfhir</aware_of_module>
 		<aware_of_module>org.openmrs.module.patientflags</aware_of_module>
+		<aware_of_module>org.openmrs.module.billing</aware_of_module>
 	</aware_of_modules>
 
 	<!-- Required Global Properties -->
