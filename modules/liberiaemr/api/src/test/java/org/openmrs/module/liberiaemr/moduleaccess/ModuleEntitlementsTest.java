@@ -353,4 +353,20 @@ public class ModuleEntitlementsTest {
 			assertFalse(role + " must not gain Get Encounter Roles", privileges.contains("Get Encounter Roles"));
 		}
 	}
+
+	/**
+	 * Found in UAT on 17 December. The module filters orders to the modules a role may read, but an
+	 * order list came back empty without Get Orders, even for a role that can place the order. Enrolling in ANC
+	 * needs the patient program privileges, and the billing screens read coded patient attributes.
+	 */
+	@Test public void rolesCanReadWhatTheirMatrixRowLetsThemUse() throws Exception {
+		Map<String, String[]> rows = roles();
+		Set<String> nurse = grants("Nurse", rows, new HashSet<String>());
+		assertTrue(nurse.containsAll(Arrays.asList("Get Orders", "Get Diagnoses", "Get Programs", "Get Patient Programs",
+		        "Add Patient Programs", "Edit Patient Programs")));
+		assertFalse(nurse.contains("Add Orders"));
+		assertEquals(Access.NONE, ModuleAccess.LABORATORY.access(nurse));
+		assertTrue(grants("Midwife", rows, new HashSet<String>()).containsAll(Arrays.asList("Get Orders", "Get Diagnoses")));
+		assertTrue(grants("Finance", rows, new HashSet<String>()).contains("Get Concepts"));
+	}
 }
