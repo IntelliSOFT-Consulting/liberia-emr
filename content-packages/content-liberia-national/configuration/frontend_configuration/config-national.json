@@ -313,6 +313,22 @@
       ]
     }
   },
+  "_comment_address_labels": [
+    "Show more in the patient banner names address fields from the app's shared labels (State, City), not",
+    "from the address template. These match the template in gp-address.xml, which registration uses."
+  ],
+  "core": {
+    "Translation overrides": {
+      "en": {
+        "state": "County",
+        "stateProvince": "County",
+        "city": "Health District",
+        "cityVillage": "Health District",
+        "address2": "Town/Community",
+        "address1": "Address"
+      }
+    }
+  },
   "_comment_patient_banner": [
     "Contact Details in the patient banner lists these attributes. Text formats only: the banner",
     "renders the raw value, and a coded attribute's value is an object. Telephone is the app default."
