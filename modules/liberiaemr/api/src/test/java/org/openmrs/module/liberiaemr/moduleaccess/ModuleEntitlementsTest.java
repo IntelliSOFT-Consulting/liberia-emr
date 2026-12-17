@@ -337,7 +337,10 @@ public class ModuleEntitlementsTest {
 			assertEquals(role + " inheritance", "", rows.get(role)[5]);
 			Set<String> privileges = grants(role, rows, new HashSet<String>());
 			assertTrue(role, privileges.contains("Get Encounter Roles"));
-			assertFalse(role + " Get Providers", privileges.contains("Get Providers"));
+			// Nurse and Midwife are matrix roles, so the module proxies their provider lookup.
+			// Clinician is outside MATRIX_ROLES: without Get Providers every encounter and order
+			// save fails with "Privileges required: Get Providers" (LE-645).
+			assertEquals(role + " Get Providers", "Clinician".equals(role), privileges.contains("Get Providers"));
 			assertFalse(role + " Manage Forms", privileges.contains("Manage Forms"));
 			assertFalse(role + " Manage FormEntry XSN", privileges.contains("Manage FormEntry XSN"));
 		}

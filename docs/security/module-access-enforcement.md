@@ -92,7 +92,10 @@ Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
 
 * Get/Add/Edit Encounters, Observations, and Orders, so a matrix allow is not
-  then rejected by the generic check the role was not given.
+  then rejected by the generic check the role was not given. The order basket
+  nests new orders in an encounter of the unprotected Order type. Each order is
+  decided on its own module, and that decision carries the save. Such an encounter
+  without orders, or with observations, still needs Add Encounters.
 * Get Order Types, because `OrderService.saveOrder` calls `getOrderTypeByUuid`.
 * Edit or Delete Medication Dispense, on the FHIR dispense call.
 * Get Care Settings, while an order or medication request is bound, and Get

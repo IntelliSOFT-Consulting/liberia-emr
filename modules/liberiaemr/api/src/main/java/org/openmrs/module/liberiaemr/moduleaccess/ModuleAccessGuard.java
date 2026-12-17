@@ -260,21 +260,31 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		Ownership before = PersistedOwnership.encounter(classifier, encounter.getEncounterId());
 		if (encounter.getEncounterId() == null || before == null) { require(ModuleAccessPolicy.create(after, privileges)); }
 		else { require(ModuleAccessPolicy.update(before, after, privileges)); }
+		boolean hasObs = encounter.getAllObs(true) != null && !encounter.getAllObs(true).isEmpty();
+		boolean hasOrders = encounter.getOrders() != null && !encounter.getOrders().isEmpty();
+		boolean moduleOrders = hasOrders;
 		if (encounter.getAllObs(true) != null) {
 			for (Obs obs : encounter.getAllObs(true)) { authorizeNestedObservation(obs, privileges); }
 		}
 		if (encounter.getOrders() != null) {
-			for (Order order : encounter.getOrders()) { authorizeNestedOrder(order, privileges); }
+			for (Order order : encounter.getOrders()) { moduleOrders &= authorizeNestedOrder(order, privileges); }
 		}
 		if (after.module != null) {
 			proxyWrite(proxied, encounter.getEncounterId() == null ? PrivilegeConstants.ADD_ENCOUNTERS : PrivilegeConstants.EDIT_ENCOUNTERS);
-			if (encounter.getAllObs(true) != null && !encounter.getAllObs(true).isEmpty()) {
+			if (hasObs) {
 				proxyWrite(proxied, encounter.getEncounterId() == null ? PrivilegeConstants.ADD_OBS : PrivilegeConstants.EDIT_OBS);
 			}
-		if (encounter.getOrders() != null && !encounter.getOrders().isEmpty()) {
+		}
+		// The order basket posts orders nested in an encounter of the unprotected Order type. Each
+		// order was decided above on its own module, so that decision must also carry the save.
+		else if (moduleOrders && !hasObs && encounter.getEncounterId() == null) {
+			proxyWrite(proxied, PrivilegeConstants.ADD_ENCOUNTERS);
+		}
+		if (moduleOrders || (hasOrders && after.module != null)) {
 			proxyWrite(proxied, PrivilegeConstants.ADD_ORDERS);
 			proxyWrite(proxied, PrivilegeConstants.EDIT_ORDERS);
-		}
+			proxyWrite(proxied, PrivilegeConstants.GET_ORDER_TYPES);
+			proxyWrite(proxied, PrivilegeConstants.GET_CARE_SETTINGS);
 		}
 		// Bed management reads the assignment on update. The visit-assignment handler lists this
 		// patient's visits while creating an encounter. Neither privilege is kept after the save.

@@ -414,18 +414,19 @@
     }
   },
   "@openmrs/esm-patient-orders-app": {
+    "enableDrugOrderFavorites": false,
     "Display conditions": {
-      "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Manage Laboratory' || p.display == 'Manage Pharmacy') || !session.user.privileges.some(p => p.display == 'Get People'))"
+      "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Add Orders') || session.user.privileges.some(p => p.display == 'Manage Laboratory' || p.display == 'Manage Pharmacy') || !session.user.privileges.some(p => p.display == 'Get People'))"
     }
   },
   "@openmrs/esm-patient-medications-app": {
     "Display conditions": {
-      "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Manage Pharmacy') || !session.user.privileges.some(p => p.display == 'Get People'))"
+      "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Add Orders') || session.user.privileges.some(p => p.display == 'Manage Pharmacy') || !session.user.privileges.some(p => p.display == 'Get People'))"
     }
   },
   "@openmrs/esm-patient-tests-app": {
     "Display conditions": {
-      "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Manage Laboratory') || !session.user.privileges.some(p => p.display == 'Get People'))"
+      "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Add Orders') || session.user.privileges.some(p => p.display == 'Manage Laboratory') || !session.user.privileges.some(p => p.display == 'Get People'))"
     }
   },
   "@openmrs/esm-patient-immunizations-app": {
