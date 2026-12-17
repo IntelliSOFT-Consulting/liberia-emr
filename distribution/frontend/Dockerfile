@@ -78,6 +78,13 @@ RUN node /app/patch-patient-registration.cjs
 COPY patch-patient-orders.cjs /app/patch-patient-orders.cjs
 RUN node /app/patch-patient-orders.cjs
 
+# Orders and medications apps 12.3.4 stamp "now" orders with the browser's clock, so a device
+# that runs fast gets "The encounter datetime should be before the current date." This patch
+# leaves the time to the server. Runs after the orders patch above, whose -liberia1 directory
+# it renames to -liberia2.
+COPY patch-order-server-time.cjs /app/patch-order-server-time.cjs
+RUN node /app/patch-order-server-time.cjs
+
 # Dispensing 1.11.1 lists prescriptions through a generic encounter query and gates the
 # Dispense button on a task privilege outside the module access matrix. The patch reads
 # MedicationRequest and shows Dispense for Manage Pharmacy.
