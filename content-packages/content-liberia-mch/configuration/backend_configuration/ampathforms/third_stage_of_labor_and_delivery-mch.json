@@ -166,7 +166,7 @@
               ]
             },
             {
-              "label": "Weight",
+              "label": "Weight (kg)",
               "type": "obs",
               "id": "weight",
               "questionOptions": {
@@ -186,7 +186,7 @@
               "required": true
             },
             {
-              "label": "Length",
+              "label": "Length (cm)",
               "type": "obs",
               "id": "length",
               "questionOptions": {

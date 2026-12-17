@@ -297,7 +297,7 @@
             },
             {
               "id": "bmi",
-              "label": "BMI",
+              "label": "BMI (kg/m²)",
               "type": "obs",
               "hide": {
                 "hideWhenExpression": "age < 16"
@@ -364,7 +364,7 @@
             },
             {
               "id": "rbsMgdl",
-              "label": "Initial blood sugar / RBS",
+              "label": "Initial blood sugar / RBS (mg/dL)",
               "type": "obs",
               "hide": {
                 "hideWhenExpression": "rbsUnit === '${var.concept.ciel.1458.uuid}' || (rbsUnit !== '${var.concept.ciel.887.uuid}' && isEmpty(myValue))"
@@ -395,7 +395,7 @@
             },
             {
               "id": "rbsMmol",
-              "label": "Initial blood sugar / RBS",
+              "label": "Initial blood sugar / RBS (mmol/L)",
               "type": "obs",
               "hide": {
                 "hideWhenExpression": "rbsUnit === '${var.concept.ciel.887.uuid}' || (rbsUnit !== '${var.concept.ciel.1458.uuid}' && isEmpty(myValue))"
