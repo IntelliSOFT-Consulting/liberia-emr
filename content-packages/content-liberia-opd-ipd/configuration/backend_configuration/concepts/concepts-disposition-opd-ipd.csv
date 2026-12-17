@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Data class,Data type,Fully specified name:en,Description:en,Answers,Same as mappings
+${var.concept.ciel.disposition.uuid},,Question,Coded,Inpatient patient disposition,The planned outcome or next step for the patient.,${var.concept.ciel.disposition-discharge.uuid};${var.concept.ciel.disposition-admit.uuid};${var.concept.ciel.disposition-refer.uuid},CIEL:169402;org.openmrs.module.emrapi:Disposition

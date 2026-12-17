@@ -559,6 +559,39 @@ sys.exit(1 if problems else 0)
 PY
 ok "every concept CSV names its concepts, once"
 
+section "concept mappings"
+# Initializer's MappingsConceptLineProcessor CLEARS every mapping a concept already has and
+# re-adds only the ones its row lists. A row for an OCL concept without 'Same as mappings'
+# therefore removes the mappings the dictionary loaded. emrapi finds the disposition question
+# by one of them; without it the inpatient endpoints answer with an exception and the whole
+# Wards page fails with "Cannot read properties of undefined (reading 'patient')".
+python3 - "$PKG_DIR" <<'PY' || err "concept mappings a module depends on are missing (see above)"
+import csv, glob, os, sys
+
+# concept variable -> mappings every row that declares it must carry
+REQUIRED = {
+    "${var.concept.ciel.disposition.uuid}": {"CIEL:169402", "org.openmrs.module.emrapi:Disposition"},
+}
+pkg_dir = sys.argv[1]
+problems, seen = [], set()
+for f in sorted(glob.glob(f"{pkg_dir}/*/configuration/backend_configuration/concepts/*.csv")):
+    with open(f, newline="", encoding="utf-8") as fh:
+        for n, row in enumerate(csv.DictReader(fh), start=2):
+            uuid = (row.get("Uuid") or "").strip()
+            if uuid not in REQUIRED:
+                continue
+            seen.add(uuid)
+            have = {m.strip() for m in (row.get("Same as mappings") or "").split(";")}
+            for m in sorted(REQUIRED[uuid] - have):
+                problems.append(f"{os.path.relpath(f, pkg_dir)}:{n} {uuid} lacks the mapping {m}")
+problems += [f"no concept CSV declares {u}" for u in sorted(REQUIRED.keys() - seen)]
+
+for p in problems:
+    print(f"       {p}", file=sys.stderr)
+sys.exit(1 if problems else 0)
+PY
+ok "concepts a module looks up by mapping carry it"
+
 section "CSV blank lines"
 # Initializer parses CSVs row-by-row with no tolerance for blank lines: an empty line is
 # read as a single-element row and throws ArrayIndexOutOfBoundsException when a line

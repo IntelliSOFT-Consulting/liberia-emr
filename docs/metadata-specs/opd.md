@@ -38,7 +38,7 @@ Reuse CIEL where possible. Local concepts are added only when CIEL has no usable
 | Current Medications | `concept.ciel.current-medications.uuid` | Text | |
 | General Examination Findings | `concept.ciel.general-exam.uuid` | Text | CIEL 1119 |
 | Primary Diagnosis | `concept.ciel.primary-diagnosis.uuid` | Coded | |
-| Disposition | `concept.ciel.disposition.uuid` | Coded | CIEL 159488 |
+| Disposition | `concept.ciel.disposition.uuid` | Coded | CIEL 169402 |
 | Follow-up Date | `concept.ciel.follow-up-date.uuid` | Date | CIEL 5096 |
 | Referral Reason | `concept.ciel.referral-reason.uuid` | Text | CIEL 164359 |
 
