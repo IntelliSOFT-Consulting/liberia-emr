@@ -1737,7 +1737,7 @@ jobs:
       #
       # REGISTRY is passed explicitly, as rollback-central-dev's retags already assume: the
       # images come from where this workflow published them, not from whatever central.env
-      # says (central.env.example still names ghcr.io). Shell variables win over --env-file.
+      # says. Shell variables win over --env-file.
       # The env file defaults to where the playbook and deploy.md put it, relative to the
       # compose directory.
       - name: Pull and restart backend, frontend and gateway on the central dev server

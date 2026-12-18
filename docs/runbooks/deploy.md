@@ -32,6 +32,30 @@ locations, queues and cash points, and issues MOH Health Record Numbers with Car
 prefix (`HRN-CBG`), which collide with Careysburg's own once both sync to central.
 `facility.env` cannot correct this; `FACILITY_CODE` only names the facility to sync.
 
+### Publish a version
+
+A facility runs an exact version, never `:latest`. Until `release.yml` can publish (its
+full-stack and upgrade tests are still to be written), a version is a build of `main` that
+passed CI, given a number on Docker Hub:
+
+1. Choose the build: the full commit of a merge to `main` whose CI run is green, and that has
+   been tried on the dev server.
+2. In GitHub, open **Actions > Publish a version > Run workflow**. Enter the version and the
+   commit, and leave **dry run** on. It lists what it would publish.
+3. Run it again with dry run off.
+
+It copies the images without rebuilding them, so the version is exactly the build that was
+tested. A published version is never changed: for a fix, publish the next number. It
+publishes Careysburg's images and central's, which must run the same version. No other site can
+be published this way, because builds of `main` carry Careysburg's content.
+
+**This is not a full release.** The upgrade test in the preconditions above has not run for such
+a version. Use it for a first install. Before moving a facility that holds patient data to a
+newer version, rehearse the upgrade on a copy of its database.
+
+To move a facility to a newer version, change `LIBERIAEMR_VERSION` in its `facility.env`, take
+a backup, and run `deploy-facility.sh` again.
+
 ### A site with no published release yet
 
 Until a release publishes `liberia-emr-backend-<site>`, build the site's images on the server

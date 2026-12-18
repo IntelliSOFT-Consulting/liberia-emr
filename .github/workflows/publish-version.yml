@@ -1,0 +1,59 @@
+# Gives a build that main already published a version number, e.g. 1.0.1, so a facility can pin
+# it instead of :latest or a commit. Copies images on Docker Hub; builds and deploys nothing.
+#
+# This is NOT release.yml. That pipeline builds and publishes releases to GHCR, and refuses to
+# until its full-stack and upgrade tests exist (RELEASE_TESTS_READY). A version published here
+# has passed CI's gate on main and nothing more: docs/runbooks/deploy.md, "Publish a version".
+name: Publish a version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish (x.y.z). It can never be changed afterwards
+        required: true
+      build:
+        description: Full commit on main whose images get this version
+        required: true
+      dry_run:
+        description: Only show what would be published
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-version
+  cancel-in-progress: false
+
+env:
+  REGISTRY: intellisoftdev
+
+jobs:
+  publish:
+    name: Publish a version
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      VERSION: ${{ inputs.version }}
+      BUILD: ${{ inputs.build }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the build is on main
+        run: |
+          [[ "$BUILD" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::build must be the full 40-character commit"; exit 1; }
+          git merge-base --is-ancestor "$BUILD" origin/main || { echo "::error::$BUILD is not on main"; exit 1; }
+          git log -1 --format='%h %ad %s' --date=iso "$BUILD"
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Copy the build's images to the version
+        run: |
+          args=(--version "$VERSION" --build "$BUILD" --site careysburg)
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          ./scripts/release/publish-version.sh "${args[@]}"
