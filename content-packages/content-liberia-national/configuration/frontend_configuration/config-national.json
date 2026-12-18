@@ -90,7 +90,7 @@
             "Display conditions": { "privileges": ["Get Orders", "Get Patients"] }
           },
           "billing-dashboard-link": {
-            "Display conditions": { "privileges": ["View Cashier Bills"] }
+            "Display conditions": { "privileges": ["Manage Cashier Bills"] }
           },
           "ward-dashboard-link": {
             "Display conditions": { "privileges": ["Get Admission Locations"] }
@@ -405,7 +405,7 @@
   },
   "@openmrs/esm-billing-app": {
     "defaultCurrency": "LRD",
-    "_comment_display": "Billing=W holds View Cashier Bills. Other matrix roles do not see the billing shell. Clinician has no Get People and keeps the previous shell. The server still enforces cashier privileges.",
+    "_comment_display": "Billing=W holds View and Manage Cashier Bills. Nurse, Midwife, Clinician and Physician Assistant hold only View Cashier Bills, for the Paid/Unpaid badge; the home page Billing link needs Manage Cashier Bills, so they do not get it. Clinician has no Get People and keeps the previous shell. The server still enforces cashier privileges.",
     "Display conditions": {
       "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'View Cashier Bills') || !session.user.privileges.some(p => p.display == 'Get People'))"
     },
