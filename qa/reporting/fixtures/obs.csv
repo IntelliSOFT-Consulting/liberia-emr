@@ -183,3 +183,8 @@ B-LD3-1,${var.concept.national.delivery-method.uuid},${var.concept.national.spon
 B-PNC1-1,${var.concept.national.place-of-delivery.uuid},${var.concept.national.place-of-delivery-home.uuid},,,,
 B-PNC2-1,${var.concept.national.place-of-delivery.uuid},${var.concept.national.place-of-delivery-home.uuid},,,,
 B-VITA1-1,${var.concept.national.supplementary-immunization-activities.uuid},${var.concept.national.vit-a-blue-100-000iu.uuid},,,,
+C-BP1-1,CIEL:1643,${var.concept.ciel.703.uuid},,,,point-of-care RDT on Triage with no order (counts for MAL-004)
+C-BP3-1,CIEL:1643,CIEL:664,,,,point-of-care RDT; negative
+C-BP7-1,CIEL:1643,${var.concept.ciel.703.uuid},,,1,point-of-care RDT entered in error
+C-MAL3-2,CIEL:1643,${var.concept.ciel.703.uuid},,,,point-of-care RDT with no order in a smear order's encounter; same episode as C-MAL3-1
+B-BP2-1,CIEL:1643,${var.concept.ciel.703.uuid},,,,point-of-care RDT on the OPD form with no order (counts for MAL-004); entered 2 days late
