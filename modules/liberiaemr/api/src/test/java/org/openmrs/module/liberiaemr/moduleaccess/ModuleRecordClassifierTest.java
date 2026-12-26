@@ -61,6 +61,7 @@ public class ModuleRecordClassifierTest {
 		    { "PNC", "newborn-pnc", "mch-pnc" }, { "PNC", "pnc-national", "consultation" },
 		    { "FAMILY_PLANNING", "family-planning", "mch-family-planning" },
 		    { "FAMILY_PLANNING", "family-planning-national", "consultation" },
+		    { "FAMILY_PLANNING", "cancer-screening", "cancer-screening" },
 		    { "IMMUNIZATION", "immunization", "consultation" }, { "IMMUNIZATION", "aefi", "consultation" },
 		    { "LABOR_AND_DELIVERY", "first-and-second-stage-of-labor-and-delivery", "labor-delivery" },
 		    { "LABOR_AND_DELIVERY", "partograph", "labor-delivery" },
@@ -103,6 +104,7 @@ public class ModuleRecordClassifierTest {
 		String[][] cases = { { "TB_SCREENING", "tb-screening" }, { "ANC", "anc" }, { "ANC", "anc-initial" },
 		    { "ANC", "anc-followup" }, { "PNC", "pnc" }, { "PNC", "mch-pnc" },
 		    { "FAMILY_PLANNING", "family-planning" }, { "FAMILY_PLANNING", "mch-family-planning" },
+		    { "FAMILY_PLANNING", "cancer-screening" },
 		    { "LABOR_AND_DELIVERY", "labor-delivery" }, { "LABOR_AND_DELIVERY", "labour-admission" },
 		    { "LABOR_AND_DELIVERY", "delivery" }, { "LABOR_AND_DELIVERY", "partograph" } };
 		for (String[] c : cases) {
