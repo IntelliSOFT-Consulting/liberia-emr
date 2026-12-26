@@ -1,7 +1,7 @@
 {
     "name": "OPD Consultation Form",
     "uuid": "${var.form.opd-consultation.uuid}",
-    "version": "2.2",
+    "version": "2.3",
     "published": true,
     "retired": false,
     "encounter": "Consultation",
@@ -115,6 +115,25 @@
                                 "concept": "${var.concept.ciel.presenting-complaint.uuid}",
                                 "rows": 3,
                                 "max": 500
+                            }
+                        },
+                        {
+                            "id": "fever",
+                            "label": "Fever or chills reported by the patient?",
+                            "type": "obs",
+                            "questionOptions": {
+                                "rendering": "radio",
+                                "concept": "${var.concept.ros-fever.uuid}",
+                                "answers": [
+                                    {
+                                        "concept": "${var.concept.ciel.yes.uuid}",
+                                        "label": "Yes"
+                                    },
+                                    {
+                                        "concept": "${var.concept.ciel.no.uuid}",
+                                        "label": "No"
+                                    }
+                                ]
                             }
                         },
                         {
@@ -1093,7 +1112,82 @@
                                     }
                                 }
                             ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "label": "Tests and Diagnosis",
+            "sections": [
+                {
+                    "label": "Tests and Diagnosis",
+                    "isExpanded": "true",
+                    "questions": [
+                        {
+                            "id": "malariaRdt",
+                            "label": "Malaria rapid test (RDT) result, if done here",
+                            "type": "obs",
+                            "questionInfo": "Only for a test done at the point of care. Leave blank if no test was done, or if the test was ordered from the laboratory: the laboratory enters that result.",
+                            "questionOptions": {
+                                "rendering": "radio",
+                                "concept": "${var.concept.ciel.1643.uuid}",
+                                "answers": [
+                                    {
+                                        "concept": "${var.concept.ciel.703.uuid}",
+                                        "label": "Positive"
+                                    },
+                                    {
+                                        "concept": "${var.concept.ciel.664.uuid}",
+                                        "label": "Negative"
+                                    },
+                                    {
+                                        "concept": "${var.concept.ciel.1138.uuid}",
+                                        "label": "Indeterminate"
+                                    }
+                                ]
+                            }
                         },
+                        {
+                            "id": "primaryDiagnosis",
+                            "label": "Primary diagnosis",
+                            "type": "diagnosis",
+                            "questionOptions": {
+                                "rendering": "ui-select-extended",
+                                "diagnosis": {
+                                    "rank": 1,
+                                    "isConfirmed": false,
+                                    "conceptClasses": ["${var.conceptclass.diagnosis.uuid}"]
+                                }
+                            }
+                        },
+                        {
+                            "id": "otherDiagnosis",
+                            "label": "Other diagnosis",
+                            "type": "diagnosis",
+                            "questionOptions": {
+                                "rendering": "repeating",
+                                "diagnosis": {
+                                    "rank": 2,
+                                    "isConfirmed": false,
+                                    "conceptClasses": ["${var.conceptclass.diagnosis.uuid}"]
+                                },
+                                "repeatOptions": {
+                                    "addText": "Add another diagnosis"
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "label": "Plan and Disposition",
+            "sections": [
+                {
+                    "label": "Plan and Disposition",
+                    "isExpanded": "true",
+                    "questions": [
                         {
                             "id": "nonPharmAdvice",
                             "label": "Non-Pharmacological Advice Given",

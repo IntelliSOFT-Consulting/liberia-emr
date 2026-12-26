@@ -3,7 +3,7 @@
 -- proxy), NCD (NCD-005, NCD-015, the death proxy cause) and RMNCAH (RMNCAH-018 to 021), so it
 -- lives in the malaria section, which runs before ncd.
 --
--- Only the O3 Visit Note writes encounter_diagnosis today (LE-349).
+-- Written by the O3 Visit Note and, from v2.3, the OPD Consultation Form (LE-349).
 --
 --   icd10_*                 the diagnosis concept's ICD-10-WHO map, SAME-AS preferred over
 --                           NARROWER-THAN, then the lowest code (mamba_fact_malaria_concept_icd10)

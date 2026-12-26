@@ -124,8 +124,8 @@ A form with no `var.form.*` variable holding its runtime uuid is matched on `for
 
 `1. ANC Form` v1.1 (`sp_mamba_fact_rmncah_anc_visit`) and `OPD Consultation Form`
 (`sp_mamba_fact_nutrition_anthropometry`) are matched on `${var.form.anc-national.uuid}` and
-the current plus frozen OPD form UUIDs (`${var.form.opd-consultation.uuid}` and
-`${var.form.opd-consultation-form.v2-1.uuid}`) (rmncah-nutrition gaps note, gap 11, fixed by LE-344).
+the current plus frozen OPD form UUIDs (`${var.form.opd-consultation.uuid}`,
+`${var.form.opd-consultation-form.v2-1.uuid}` and `${var.form.opd-consultation-form.v2-2.uuid}`) (rmncah-nutrition gaps note, gap 11, fixed by LE-344).
 A `var.form.*` value is the uuid Initializer derives from the form's name and version, and
 `validate-content.sh` checks that, so the token and the old name/version match select the
 same rows.

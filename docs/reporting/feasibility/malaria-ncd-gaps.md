@@ -52,12 +52,17 @@ Each gap is written so it can become a content ticket.
   form-engine `diagnosis` type that writes `encounter_diagnosis`. The concept
   `var.concept.ciel.primary-diagnosis` is declared in `concepts.csv` but no form uses it.
   Today a diagnosis exists only if the clinician also opens the Visit Note.
+  **Added in OPD Consultation Form v2.3 (LE-349):** a primary and any number of other
+  diagnoses, all saved as provisional.
 - **opd-ipd: capture suspected malaria.** Add a coded *suspected malaria* or *fever* item, or
   a coded chief complaint, on Triage and OPD. *Presenting Complaint* (CIEL 160531) is free
-  text. This is the MAL-015 denominator.
+  text. This is the MAL-015 denominator. **Added in Triage and OPD v2.3 (LE-349):** *Fever or
+  chills reported by the patient?* (Yes/No). No indicator reads it yet.
 - **opd-ipd / lab: add a point-of-care malaria RDT result on Triage and OPD**, or make the
   lab-order route mandatory by workflow. At present an RDT that is not entered as a lab order
-  is invisible (MAL-001, 004, 015, 016).
+  is invisible (MAL-001, 004, 015, 016). **Capture added in Triage and OPD v2.3 (LE-349)** as
+  CIEL 1643 with no order. `mamba_fact_malaria_lab_result` holds one row per test *order*, so
+  these results are **still not counted** until the ETL reads them.
 - **national: add LLIN distribution to the Immunization form.** Only the ANC forms ask *LLIN
   received at ANC*, and it is Yes/No, not a quantity. This affects MAL-011.
 - **new package or national: add cervical and breast cancer screening.** No VIA, Pap smear,
@@ -126,7 +131,7 @@ dispense-time window can legitimately differ
   - diarrhoea A00–A09
 - **Written by:** the O3 Visit Note (encounter type Visit Note
   `d7151f82-c1f3-4152-a605-2f9ea7414a79`, the esm-patient-notes-app default; its diagnosis
-  search is concept class *Diagnosis*). No LiberiaEMR form writes `encounter_diagnosis`.
+  search is concept class *Diagnosis*), and the OPD Consultation Form from v2.3 (LE-349).
 - **Secondary source:** `conditions` (synced), for chronic NCD status.
 - **Derived columns:** first-ever diagnosis per patient per group (incidence), and age at
   diagnosis.

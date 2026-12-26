@@ -13,8 +13,10 @@ const MMOL = '1458AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const FASTING = '160912AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const TRIAGE_V21 = '895df6cc-b485-33e0-8512-dffbede0efac';
 const TRIAGE_V22 = '6de467ca-4020-3078-8a3c-6c098c8c22b5';
+const TRIAGE_V23 = 'fb975d0b-970d-36a3-b522-2c7bf26bf6b5';
 const OPD_V21 = '3500013a-097e-3cee-ae7d-943b9bc48dee';
 const OPD_V22 = 'afab184a-bd44-3352-9a83-6f53e44acff5';
+const OPD_V23 = 'f60cd5e7-a67c-3494-a30b-6865efcd529b';
 
 interface FormQuestion {
   id?: string;
@@ -240,17 +242,21 @@ describe('random blood sugar capture contract', () => {
     }
   });
 
-  it('bumps both forms to 2.2 and freezes 2.1', () => {
+  it('bumps both forms to 2.3 and freezes 2.1 and 2.2', () => {
     const namespace = '794c4598-ab82-47ca-8d18-483a8abe6f4f';
-    assert.equal(forms[0].version, '2.2');
-    assert.equal(forms[1].version, '2.2');
+    assert.equal(forms[0].version, '2.3');
+    assert.equal(forms[1].version, '2.3');
+    assert.equal(javaUuid(`${namespace}_Triage Form_2.3`), TRIAGE_V23);
+    assert.equal(javaUuid(`${namespace}_OPD Consultation Form_2.3`), OPD_V23);
     assert.equal(javaUuid(`${namespace}_Triage Form_2.2`), TRIAGE_V22);
     assert.equal(javaUuid(`${namespace}_OPD Consultation Form_2.2`), OPD_V22);
     assert.equal(javaUuid(`${namespace}_Triage Form_2.1`), TRIAGE_V21);
     assert.equal(javaUuid(`${namespace}_OPD Consultation Form_2.1`), OPD_V21);
-    assert.equal(vars.get('var.form.triage.uuid'), TRIAGE_V22);
+    assert.equal(vars.get('var.form.triage.uuid'), TRIAGE_V23);
+    assert.equal(vars.get('var.form.triage-form.v2-2.uuid'), TRIAGE_V22);
     assert.equal(vars.get('var.form.triage-form.v2-1.uuid'), TRIAGE_V21);
-    assert.equal(vars.get('var.form.opd-consultation.uuid'), OPD_V22);
+    assert.equal(vars.get('var.form.opd-consultation.uuid'), OPD_V23);
+    assert.equal(vars.get('var.form.opd-consultation-form.v2-2.uuid'), OPD_V22);
     assert.equal(vars.get('var.form.opd-consultation-form.v2-1.uuid'), OPD_V21);
   });
 });
@@ -277,9 +283,10 @@ describe('random blood sugar history', () => {
   });
 
   it('keeps Triage and both OPD form versions, and drops other consultation forms', () => {
-    const forms = [TRIAGE_V22, TRIAGE_V21, OPD_V22, OPD_V21];
+    const forms = [TRIAGE_V23, TRIAGE_V22, TRIAGE_V21, OPD_V23, OPD_V22, OPD_V21];
     const triageType = 'd66e9fe0-7d51-4ff9-b1e0-1b4b41ba2c72';
     assert.equal(keepHistoryEncounter({ form: { uuid: TRIAGE_V22 }, encounterType: { uuid: triageType } }, forms, [triageType]), true);
+    assert.equal(keepHistoryEncounter({ form: { uuid: OPD_V23 }, encounterType: { uuid: 'consultation' } }, forms, [triageType]), true);
     assert.equal(keepHistoryEncounter({ form: { uuid: OPD_V22 }, encounterType: { uuid: 'consultation' } }, forms, [triageType]), true);
     assert.equal(keepHistoryEncounter({ form: { uuid: OPD_V21 }, encounterType: { uuid: 'consultation' } }, forms, [triageType]), true);
     assert.equal(keepHistoryEncounter({ encounterType: { uuid: triageType } }, forms, [triageType]), true);
@@ -321,5 +328,6 @@ describe('glucose reporting stays distinct from random blood sugar', () => {
   it('still counts OPD anthropometry from the frozen form and the current form', () => {
     assert.match(nutrition, /\$\{var\.form\.opd-consultation\.uuid\}/);
     assert.match(nutrition, /\$\{var\.form\.opd-consultation-form\.v2-1\.uuid\}/);
+    assert.match(nutrition, /\$\{var\.form\.opd-consultation-form\.v2-2\.uuid\}/);
   });
 });

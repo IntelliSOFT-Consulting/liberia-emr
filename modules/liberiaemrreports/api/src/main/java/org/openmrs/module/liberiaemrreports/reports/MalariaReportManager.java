@@ -50,7 +50,7 @@ public class MalariaReportManager extends LiberiaReportManager {
 		return Arrays.asList(
 		    "MAL-002: the numerator (women given a 3rd or later IPTp dose) is not a subset of the denominator (women at a first ANC contact), as the matrix defines them; both are reported",
 		    "MAL-003: denominator, women with an ANC contact in the 3rd trimester (trimester 3rd, or gestational age of 28 weeks or more); numerator, those of them whose IPTp dose at such a contact is the 2nd or later (at least two doses by the 3rd trimester); this is neither the sheet's numerator text (three or more doses) nor two doses both given within the 3rd trimester, pending the MOH's decision (LE-356); sex not meaningful (all are women)",
-		    "MAL-004: numerator only (the population at risk is not in the EMR); one case per person per 28 days; point-of-care RDTs without a lab order not captured");
+		    "MAL-004: numerator only (the population at risk is not in the EMR); one case per person per 28 days; point-of-care RDTs entered on the Triage or OPD form without a lab order not counted");
 	}
 
 	@Override
