@@ -13,8 +13,8 @@ is recorded against the existing concepts, using the variables — never a bare 
 | ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.3; v1.2 frozen as `var.form.anc-initial-visit.v1-2.uuid`) |
 | ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.2; v1.1 frozen as `var.form.anc-follow-up-visit.v1-1.uuid`) |
 | Delivery Summary | `${var.form.delivery-summary.uuid}` | Delivery | not written |
-| Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.0) |
-| Newborn PNC | `${var.form.newborn-pnc.uuid}` | Postnatal Visit | released (`newborn-pnc.json`, v1.0) |
+| Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.1; v1.0 frozen as `var.form.mother-pnc.v1-0.uuid`) |
+| Newborn PNC | `${var.form.newborn-pnc.uuid}` | Postnatal Visit | released (`newborn-pnc.json`, v1.1; v1.0 frozen as `var.form.newborn-pnc.v1-0.uuid`). Recorded on the newborn's own chart |
 | 3. Family Planning | `${var.form.family-planning.uuid}` | Family Planning Visit | released (`family_planning.json`, v2.3; v2.2 frozen as `var.form.3-family-planning.v2-2.uuid`) |
 
 The `Variable` column is the repository alias for each form's **runtime Form UUID**.
@@ -29,9 +29,9 @@ runtime identity.
 
 Labour and Delivery in Liberia EMR follows the 4 clinical stages:
 
-1. **Stage 1 (Labour Admission / Latent phase):** `1. First and Second Stage of Labor and Delivery` (active schema **v1.3** in `first_and_second_stage_of_labor_and_delivery-mch.json`; v1.1 remains the historical form). Records admission examination, baseline history, and initial vaginal examination. When cervical dilatation reaches $\ge 4\text{ cm}$, active labour begins.
+1. **Stage 1 (Labour Admission / Latent phase):** `1. First and Second Stage of Labor and Delivery` (active schema **v1.4** in `first_and_second_stage_of_labor_and_delivery-mch.json`; v1.2 and v1.3 frozen as `var.form.1-first-and-second-stage-of-labor-and-delivery.v1-2.uuid` / `.v1-3.uuid`). Records admission examination, baseline history, and initial vaginal examination. When cervical dilatation reaches $\ge 4\text{ cm}$, active labour begins.
 2. **Active Labour Monitoring (Partograph):** Serial observations are recorded on the Partograph form (`partograph-national.json` / `2. Partograph`) and visualised by `packages/esm-liberia-epartograph-app` plotted against WHO Alert and Action lines.
-3. **Stage 3 (Delivery):** `3. Third Stage of Labor and Delivery` (active schema **v1.2** in `third_stage_of_labor_and_delivery-mch.json`; v1.0 and v1.1 frozen as `var.form.3-third-stage-of-labor-and-delivery.v1-0.uuid` / `.v1-1.uuid`) or `Delivery Summary`. Captures delivery of infant and placenta, APGAR, AMTSL, and blood loss. **Clinically concludes the Partograph.** When a Stage 3 or Delivery encounter is recorded, the Partograph CDS engine automatically suppresses intrapartum alerts ("Update Due", "Action Line").
+3. **Stage 3 (Delivery):** `3. Third Stage of Labor and Delivery` (active schema **v1.3** in `third_stage_of_labor_and_delivery-mch.json`; v1.0 to v1.2 frozen as `var.form.3-third-stage-of-labor-and-delivery.v1-0.uuid` / `.v1-1.uuid` / `.v1-2.uuid`) or `Delivery Summary`. Captures placenta, AMTSL and blood loss for the mother, and one repeating group per baby: birth outcome, time, sex, birth weight, length, presentation, breastfeeding within 1 hour and APGAR. **Clinically concludes the Partograph.** When a Stage 3 or Delivery encounter is recorded, the Partograph CDS engine automatically suppresses intrapartum alerts ("Update Due", "Action Line").
 4. **Stage 4 (Immediate Postpartum):** `4. Fourth Stage Monitoring for Woman and Baby` (active schema **v1.4** in `fourth_stage_monitoring_for_woman_and_baby-mch.json`; v1.3 remains the historical form). Monitors maternal recovery, uterine tone, lochia, and newborn feeding for the first 1–2 hours post-delivery. These are kept distinct from the intrapartum partograph table.
 
 ## Layout

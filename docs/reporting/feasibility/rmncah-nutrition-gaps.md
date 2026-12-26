@@ -43,6 +43,8 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
    * **Ask:** add a per-baby Birth outcome question (live birth / fresh stillbirth / macerated
      stillbirth) to a new version of `3. Third Stage of Labor and Delivery` (v1.1), or write the
      Delivery Summary. A new version creates a new form UUID, so reports must union v1.0 and v1.1.
+   * **Capture added (LE-341)** in Third Stage v1.3, per baby, as CIEL 159917. No indicator reads it
+     yet: RMNCAH-027 needs a per-baby table, and earlier versions have no outcome.
 2. **Newborn data sits on the mother's chart.**
    * `3. Third Stage` records the baby's weight as `Weight (kg)` CIEL 5089, the same concept as
      the mother's weight, on the mother's encounter.
@@ -53,6 +55,8 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
    * **Ask:** switch the baby weight to Birth weight CIEL 5916 in a new Third Stage version.
      Either remove Newborn PNC from the female-only list, or record it explicitly as
      mother-chart data.
+   * **Fixed (LE-341).** Third Stage v1.3 saves CIEL 5916 per baby; v1.0 to v1.2 keep 5089. Newborn
+     PNC is off the female-only list, because it is recorded on the newborn's own chart.
 3. **No nutrition (CMAM/OTP) programme.** This blocks NUT-007, NUT-010 and NUT-011.
    * **Ask:** a Nutrition programme with an admission form (MUAC, WHZ, oedema, admission
      criterion) and a workflow of exit states: cured, defaulted, died, non-response, transferred.
@@ -73,8 +77,11 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
    * **Ask:** add an infant-feeding question (exclusive / partial / none) to Newborn PNC and to
      the child immunization contact. Choose the CIEL term with the terminology owner; do not guess
      a CIEL id.
+   * **Partly added (LE-341):** *Infant feeding* on Newborn PNC v1.1, as a local concept. **The
+     Immunization form still has no such question**, so children seen only there are not covered.
 7. **No early-initiation-of-breastfeeding question** (NUT-019). Add "breastfed within 1 hour"
-   per baby to Third or Fourth Stage, in the same new version as gap 1.
+   per baby to Third or Fourth Stage, in the same new version as gap 1. **Capture added (LE-341)** in
+   Third Stage v1.3. No indicator reads it yet.
 8. **Neurological-disorder concept set** (RMNCAH-030).
    * Add a reporting ConvSet that lists the qualifying diagnoses.
    * Add hydrocephalus to the `LIB/mch` (or a new) OCL collection. It is in no loaded dictionary.
@@ -127,9 +134,10 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
       both families.
 14. **Delivery method answers.** `Delivery method` (`1b4f3a40-…`) offers only SVD and Caesarean,
     so assisted vaginal and breech deliveries cannot be separated (RMNCAH-026). The DAK
-    duplicates this element (LBR.LD.DE.12 and .95).
+    duplicates this element (LBR.LD.DE.12 and .95). **Added (LE-341)** in First and Second Stage v1.4:
+    *Assisted vaginal delivery (vacuum or forceps)* and *Vaginal breech delivery*.
 15. **Place of delivery answers** (RMNCAH-028). The only answers are Home and Health facility;
-    add "en route/other".
+    add "en route/other". **Added (LE-341)** in Mother PNC v1.1.
 16. **Paediatric antibiotic formulary** (RMNCAH-021). Amoxicillin is available only as 250 mg and
     500 mg capsules, with no dispersible tablet or suspension. Paediatric zinc is also absent,
     which matters for ORS+zinc if MOH adds it.
@@ -194,6 +202,6 @@ One flat table per group below should serve every listed indicator.
 | Marital status | No attribute. Needed for RMNCAH-014. |
 | Facility type | No location attribute. The MFL carries type as a DHIS2 group set, not yet integrated. |
 | Cadre of professionals | No provider attribute. Only the encounter provider is known. |
-| Birth weight | Captured only on Newborn PNC (5916), and that form is female-only (gap 2). |
+| Birth weight | Captured as CIEL 5916 on Newborn PNC and, from v1.3, per baby on Third Stage (gap 2). |
 | Breastfeeding status, disability, emergency-affected status | Not captured. |
 | Age, sex, facility, month/season, provider | Supported: birthdate, gender, encounter location, encounter datetime, encounter provider. |

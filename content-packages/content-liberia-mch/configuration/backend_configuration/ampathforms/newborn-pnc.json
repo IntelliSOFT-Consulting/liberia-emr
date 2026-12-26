@@ -5,9 +5,9 @@
   "encounter": "Postnatal Visit",
   "published": true,
   "retired": false,
-  "version": "1.0",
+  "version": "1.1",
   "referencedForms": [],
-  "description": "Postnatal assessment and care of the newborn, including routine clinical assessment, identification of complications and danger signs, and recording of essential postnatal interventions.",
+  "description": "Recorded on the newborn's own chart, not the mother's. Postnatal assessment and care of the newborn, including routine clinical assessment, identification of complications and danger signs, and recording of essential postnatal interventions.",
   "pages": [
     {
       "label": "Newborn PNC Assessment",
@@ -200,6 +200,29 @@
           "label": "Newborn Care & Interventions",
           "isExpanded": "true",
           "questions": [
+            {
+              "type": "obs",
+              "id": "infantFeeding",
+              "label": "Infant feeding",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.mch.infant-feeding.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-exclusive.uuid}",
+                    "label": "Exclusive breastfeeding"
+                  },
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-partial.uuid}",
+                    "label": "Partial breastfeeding"
+                  },
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-none.uuid}",
+                    "label": "Not breastfed"
+                  }
+                ]
+              }
+            },
             {
               "type": "obs",
               "id": "receivedKangarooCare",

@@ -285,7 +285,14 @@ For the pre-deployment runtime inventory requirement, see [Legacy national PNC f
 
 ### Form Builder contract (Newborn PNC form)
 
-The source-controlled Newborn PNC form (`newborn-pnc.json`) lives in `content-packages/content-liberia-mch/` bound to `var.form.newborn-pnc.uuid` (`e318b944-6faa-3828-acd6-6b0c98037070`) and encounter `Postnatal Visit`.
+The source-controlled Newborn PNC form (`newborn-pnc.json`) lives in `content-packages/content-liberia-mch/` bound to `var.form.newborn-pnc.uuid` (`c76afffd-8d4b-37a3-bda0-07510ae3a766`, v1.1) and encounter `Postnatal Visit`.
+
+**Newborn PNC is recorded on the newborn's own chart**, male or female. Its current weight is CIEL
+5089, the weight every chart plots, its BCG and 6-week reminders send the user to the Immunizations
+workspace of the open chart, and the Third Stage form ends by registering the baby. It is therefore
+not in `liberiaemr.forms.femaleOnlyUuids`. Encounters saved before that change may sit on the mother's
+chart, so a report on v1.0 must not assume the patient is the baby.
+
 
 | Field ID | Form Label | Rendering | Concept / Variable | Logic / Rules |
 | --- | --- | --- | --- | --- |
@@ -299,6 +306,7 @@ The source-controlled Newborn PNC form (`newborn-pnc.json`) lives in `content-pa
 | `newbornPostnatalComplications` | Newborn Postnatal Complications | Checkbox-searchable | `var.concept.mch.newborn-pnc-complications.uuid` | Required. 17 answers in DAK order. |
 | `jaundice_urgent_alert` | Pathological Jaundice Alert | Markdown | N/A (non-obs) | Shown when `jaundice-first-24hrs` selected. |
 | `otherNewbornComplicationDetails` | Other newborn complication details | Textarea | `var.concept.mch.other-newborn-complication-details.uuid` | Shown only when CIEL 5622 (`Other`) selected. |
+| `infantFeeding` | Infant feeding | Coded (radio) | `var.concept.mch.infant-feeding.uuid` | Optional, from v1.1. Exclusive breastfeeding / Partial breastfeeding / Not breastfed. |
 | `receivedKangarooCare` | Received Kangaroo care | Coded (radio) | `var.concept.national.received-kangaroo-care.uuid` | Shown only when birth weight < 2.5 kg. Answers: Yes/No. |
 | `chlorhexidineAdministration` | Chlorhexidine administration | Coded (radio) | `var.concept.national.chlorhexidine-administration.uuid` | Answers: Before 24hrs / After 24hrs. |
 | `nevirapineStartDate` | Nevirapine start date | Date | `var.concept.national.nevirapine-start-date.uuid` | Date picker. |
@@ -592,6 +600,44 @@ registered at startup by `@liberiaemr/esm-liberia-patient-chart-extension`, whic
 the facility import map and loads for every patient-chart session. It is **not** hosted
 by the e-partograph ESM.
 
+### Birth outcome and per-baby details (Third Stage v1.3)
+
+Up to v1.2 the form held one baby per encounter. From v1.3 every baby question sits in a repeating
+group, *Baby Delivered Details* (`var.concept.mch.baby-delivered.uuid`), so each twin keeps its own
+outcome, weight and APGAR. The group is saved on the mother's encounter.
+
+| Question | Concept | Rule |
+| --- | --- | --- |
+| Birth outcome | CIEL 159917 | Required. Live birth 151849, Fresh stillbirth 159916, Macerated stillbirth 135436 |
+| Birth weight (kg) | CIEL 5916 | Required, 0–10. Up to v1.2 it was CIEL 5089, the mother's weight concept |
+| Breastfed within 1 hour of birth | local `var.concept.mch.breastfed-within-1-hour.uuid` | Optional: the hour may not be over yet. Yes is rejected for a stillbirth |
+| APGAR heart rate, breathing | unchanged | A score above 0 is rejected for a stillbirth |
+| Time delivered, sex, length, presentation, other APGAR items | unchanged | Unchanged |
+
+- The APGAR and breastfeeding questions stay visible for a stillbirth. The form engine saves a hidden
+  answer that sits inside a group, so hiding them would keep answers given before the outcome was
+  changed.
+- Inside the group use only `failsWhenExpression` validators. The engine does not rename a
+  `referenceQuestionId` for the second baby, and adding a baby crashes on a `warnsWhenExpression`.
+- Count births per group, not per encounter. `mamba_fact_rmncah_delivery` has one row per encounter and
+  leaves `birth_outcome_uuid` NULL.
+
+*Delivery method* (First and Second Stage v1.4) gains *Assisted vaginal delivery (vacuum or forceps)* and
+*Vaginal breech delivery*. *Place of Delivery* (Mother PNC v1.1) gains *En route or other place*. These
+answers, the group, the breastfeeding question and the infant-feeding value set are local.
+
+⚠ For the clinical team:
+
+1. Is APGAR (all 0) wanted for a stillbirth, macerated ones included?
+2. Which gestational age or weight separates a stillbirth from a miscarriage? The form does not check one.
+3. Sex is required, but a macerated stillborn baby's sex may not be determinable. Is *Undetermined* needed?
+4. Is one combined *assisted* answer enough? The DAK lists vacuum, forceps and destructive separately.
+5. Delivery method is asked once per mother. Do twins born by different methods need it per baby?
+6. Infant feeding has no recall period. Should it say "in the last 24 hours", and should it be required?
+
+⚠ For the terminology owner: confirm CIEL terms for the local concepts above. The DAK proposes 167453
+(vacuum) and 159901 (forceps); neither is confirmed in a loaded export.
+
 ### Legacy national Family Planning form superseded
 
 The national `3. Family Planning` v1.0 schema
@@ -628,7 +674,7 @@ point of the note:
 The national `2. PNC` v1.0 schema
 (`content-liberia-national/.../ampathforms/pnc-national.json`) remains declared in
 metadata as `published=false` and `retired=false`: unpublished but not retired.
-It is superseded by the published MCH forms `Mother PNC` and `Newborn PNC`, both v1.0.
+It is superseded by the published MCH forms `Mother PNC` and `Newborn PNC`, both now v1.1.
 
 - `published=false` withdraws the legacy form from new encounter entry while preserving
   its schema and historical encounter associations.
@@ -638,9 +684,11 @@ It is superseded by the published MCH forms `Mother PNC` and `Newborn PNC`, both
   same-name version replacement retirement behavior does not apply. Verify actual runtime
   state before deployment.
 - Mother PNC is released from `pnc-visit.json`, with canonical runtime Form UUID
-  `7e8cc637-0961-3441-9e51-aef987d0313d` (`var.form.pnc-visit.uuid`).
+  `83b250d5-f347-3ac1-a004-517ea37426b9` (`var.form.pnc-visit.uuid`, v1.1). v1.0 is frozen as
+  `var.form.mother-pnc.v1-0.uuid`.
 - Newborn PNC is released from `newborn-pnc.json`, with canonical runtime Form UUID
-  `e318b944-6faa-3828-acd6-6b0c98037070` (`var.form.newborn-pnc.uuid`).
+  `c76afffd-8d4b-37a3-bda0-07510ae3a766` (`var.form.newborn-pnc.uuid`, v1.1). v1.0 is frozen as
+  `var.form.newborn-pnc.v1-0.uuid`.
 
 Before deployment, inventory the target OpenMRS runtime for forms named `Mother PNC` and `Newborn PNC`, including UUID, version, retired status, schemas, encounter counts, and how each form was originally loaded. This runtime inventory is a release prerequisite; the PNC restoration and UUID alignment do not include migration, retirement, or deployment.
 

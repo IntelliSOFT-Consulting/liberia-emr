@@ -90,9 +90,19 @@ public class ModuleRecordClassifierTest {
 		assertFalse(frozen.ambiguous);
 	}
 
-	@Test public void frozenThirdStageVersionsStayLaborAndDelivery() {
-		for (String form : new String[] { "3-third-stage-of-labor-and-delivery.v1-0",
-		        "3-third-stage-of-labor-and-delivery.v1-1" }) {
+	@Test public void frozenPncVersionsStayPnc() {
+		for (String form : new String[] { "mother-pnc.v1-0", "newborn-pnc.v1-0" }) {
+			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.mch-pnc"));
+			assertEquals(form, ModuleAccess.PNC, frozen.module);
+			assertFalse(form, frozen.ambiguous);
+		}
+	}
+
+	@Test public void frozenLabourFormVersionsStayLaborAndDelivery() {
+		for (String form : new String[] { "1-first-and-second-stage-of-labor-and-delivery.v1-2",
+		        "1-first-and-second-stage-of-labor-and-delivery.v1-3",
+		        "3-third-stage-of-labor-and-delivery.v1-0", "3-third-stage-of-labor-and-delivery.v1-1",
+		        "3-third-stage-of-labor-and-delivery.v1-2" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.labor-delivery"));
 			assertEquals(form, ModuleAccess.LABOR_AND_DELIVERY, frozen.module);
 			assertFalse(form, frozen.ambiguous);

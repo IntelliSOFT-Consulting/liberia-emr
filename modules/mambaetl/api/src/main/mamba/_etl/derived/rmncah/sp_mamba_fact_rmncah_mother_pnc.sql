@@ -1,7 +1,8 @@
 -- mamba_fact_rmncah_mother_pnc: one row per live `Mother PNC` encounter, grouped into delivery
 -- episodes (RMNCAH-028, deliveries at home).
 --
--- Rows: encounters of type Postnatal Visit on the Mother PNC form, by their variables.
+-- Rows: encounters of type Postnatal Visit on the Mother PNC form, by their variables. Version 1.0
+-- stays in the match through its frozen variable (LE-341).
 --
 -- Episodes: rows of one patient record within 42 days of the previous row report one delivery
 -- (matrix note; qa/reporting README, ambiguity 6). An episode belongs to the period of its
@@ -9,10 +10,11 @@
 --
 -- Columns:
 --   place_of_delivery_uuid   answer to Place of Delivery on this encounter
---   place_of_delivery        'home' / 'health_facility'
+--   place_of_delivery        'home' / 'health_facility' / 'en_route_other' (from Mother PNC 1.1)
 --   is_episode_start, episode_start_encounter_id, episode_start_datetime
 --   episode_place_of_delivery  'home' if any row of the episode records Home, else
---                              'health_facility' if any records it, else NULL
+--                              'en_route_other', else 'health_facility', if any records it,
+--                              else NULL
 --
 -- RMNCAH-028: rows with is_episode_start = 1, episode_start_datetime in the period and
 -- episode_place_of_delivery = 'home'. It undercounts: only home deliveries that reach PNC appear.
@@ -72,6 +74,8 @@ SELECT s.encounter_id,
        CASE
            WHEN MAX(s.place_of_delivery = 'home') OVER (PARTITION BY s.client_id, s.episode_seq) = 1
                THEN 'home'
+           WHEN MAX(s.place_of_delivery = 'en_route_other') OVER (PARTITION BY s.client_id, s.episode_seq) = 1
+               THEN 'en_route_other'
            WHEN MAX(s.place_of_delivery = 'health_facility') OVER (PARTITION BY s.client_id, s.episode_seq) = 1
                THEN 'health_facility'
            END
@@ -98,6 +102,7 @@ FROM (SELECT r.*,
                          CASE ob.place_of_delivery_uuid
                              WHEN '${var.concept.national.place-of-delivery-home.uuid}' THEN 'home'
                              WHEN '${var.concept.ciel.health-facility.uuid}' THEN 'health_facility'
+                             WHEN '${var.concept.national.place-of-delivery-en-route-other.uuid}' THEN 'en_route_other'
                              END      AS place_of_delivery
                   FROM mamba_source_db.encounter e
                            INNER JOIN mamba_source_db.encounter_type et ON et.encounter_type_id = e.encounter_type
@@ -119,6 +124,7 @@ FROM (SELECT r.*,
                         GROUP BY o.encounter_id) ob ON ob.encounter_id = e.encounter_id
                   WHERE e.voided = 0
                     AND et.uuid = '${var.encountertype.mch-pnc.uuid}'
-                    AND f.uuid = '${var.form.pnc-visit.uuid}') d) r) s;
+                    AND f.uuid IN ('${var.form.pnc-visit.uuid}',
+                                   '${var.form.mother-pnc.v1-0.uuid}')) d) r) s;
 
 -- $END
