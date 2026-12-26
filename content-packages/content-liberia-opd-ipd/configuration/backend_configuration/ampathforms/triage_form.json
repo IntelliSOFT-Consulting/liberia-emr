@@ -1,7 +1,7 @@
 {
   "name": "Triage Form",
   "uuid": "${var.form.triage.uuid}",
-  "version": "2.2",
+  "version": "2.3",
   "published": true,
   "retired": false,
   "encounter": "Triage",
@@ -47,6 +47,49 @@
               },
               "required": true,
               "id": "ebola_screen"
+            },
+            {
+              "id": "fever",
+              "label": "Fever or chills reported by the patient?",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ros-fever.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "malariaRdt",
+              "label": "Malaria rapid test (RDT) result, if done here",
+              "type": "obs",
+              "questionInfo": "Only for a test done at the point of care. Leave blank if no test was done, or if the test was ordered from the laboratory: the laboratory enters that result.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ciel.1643.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Indeterminate"
+                  }
+                ]
+              }
             },
             {
               "label": "Temperature (°C)",

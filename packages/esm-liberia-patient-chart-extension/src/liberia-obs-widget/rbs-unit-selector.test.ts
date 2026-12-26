@@ -71,8 +71,8 @@ describe('pinned form engine initial blood sugar unit', () => {
   it('uses the form engine bundled with esm-form-engine-app 12.3.4', () => {
     assert.equal(probe.version, '4.2.2-pre.2449');
     assert.deepEqual(probe.forms.map((form) => [form.name, form.version]), [
-      ['Triage Form', '2.2'],
-      ['OPD Consultation Form', '2.2'],
+      ['Triage Form', '2.3'],
+      ['OPD Consultation Form', '2.3'],
     ]);
   });
 

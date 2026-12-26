@@ -108,7 +108,9 @@ class OpdConsultationFormPage {
             'Clinical History',
             'Vitals',
             'General examination',
-            'Systemic Examination'
+            'Systemic Examination',
+            'Tests and Diagnosis',
+            'Plan and Disposition'
         ].forEach((pageTitle) => {
             cy.contains('p', pageTitle, { timeout: this.timeout })
                 .scrollIntoView()
@@ -118,7 +120,9 @@ class OpdConsultationFormPage {
         [
             'patientCategory',
             'encounterDate',
-            'presentingComplaint'
+            'presentingComplaint',
+            'primaryDiagnosis',
+            'otherDiagnosis'
         ].forEach((fieldId) => {
             cy.get(`#${fieldId}`, { timeout: this.timeout })
                 .scrollIntoView()

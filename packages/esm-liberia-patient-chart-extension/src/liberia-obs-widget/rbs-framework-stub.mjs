@@ -46,8 +46,8 @@ export function createErrorHandler() {
 export function translateFrom(_module, _key, fallback) {
   return fallback ?? '';
 }
-export function openmrsFetch() {
-  return Promise.resolve({});
+export function openmrsFetch(url) {
+  return globalThis.__openmrsFetch ? globalThis.__openmrsFetch(url) : Promise.resolve({});
 }
 export function useConfig() {
   return {};

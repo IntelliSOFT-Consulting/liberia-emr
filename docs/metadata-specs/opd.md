@@ -37,7 +37,10 @@ Reuse CIEL where possible. Local concepts are added only when CIEL has no usable
 | Known Allergies | `concept.ciel.known-allergies.uuid` | Text | |
 | Current Medications | `concept.ciel.current-medications.uuid` | Text | |
 | General Examination Findings | `concept.ciel.general-exam.uuid` | Text | CIEL 1119 |
-| Primary Diagnosis | `concept.ciel.primary-diagnosis.uuid` | Coded | |
+| Fever or chills | `concept.ros-fever.uuid` | Coded | Local. Yes / No, patient reported. Triage and OPD |
+| Malaria RDT | `concept.ciel.1643.uuid` | Coded | CIEL 1643. Point-of-care result. Triage and OPD |
+| Primary diagnosis | none | Diagnosis | Not an obs. See §5.1 |
+| Other diagnoses | none | Diagnosis | Not an obs, repeating. See §5.1 |
 | Disposition | `concept.ciel.disposition.uuid` | Coded | CIEL 169402 |
 | Follow-up Date | `concept.ciel.follow-up-date.uuid` | Date | CIEL 5096 |
 | Referral Reason | `concept.ciel.referral-reason.uuid` | Text | CIEL 164359 |
@@ -93,6 +96,33 @@ There is no long-term programme enrolment for a standard OPD visit unless the pa
 Two main schemas will be needed:
 1. **Triage Form**: Extend the existing OpenMRS triage form to cover vital signs, Ebola screening, triage signs (Yellow/Red), and the Triage Category.
 2. **OPD Consultation Form**: Covers chief complaint, history, physical exam, diagnosis, investigations, and disposition.
+
+### 5.1 Fever, malaria test and diagnosis (v2.3)
+
+Triage and OPD v2.3 replace v2.2, which stays frozen for encounters already saved on it. All the
+new questions are optional.
+
+| Question | Form | Saved as | Answers |
+| --- | --- | --- | --- |
+| Fever or chills reported by the patient? | Triage, OPD | obs `concept.ros-fever` | Yes, No |
+| Malaria rapid test (RDT) result, if done here | Triage, OPD | obs CIEL 1643 | Positive 703, Negative 664, Indeterminate 1138 |
+| Primary diagnosis | OPD | `encounter_diagnosis`, rank 1, provisional | Search, concept class *Diagnosis* |
+| Other diagnosis (repeats) | OPD | `encounter_diagnosis`, rank 2, provisional | Search, concept class *Diagnosis* |
+
+- The RDT question is for a test done at the point of care. A test ordered from the laboratory
+  keeps its result on the order. A blank answer means no point-of-care test was recorded.
+- The form engine fixes the certainty in the form, not per patient. *Provisional* is what the O3
+  Visit Note also saves.
+- The form engine cannot save a free-text diagnosis. If a diagnosis is missing from the search, add
+  the concept.
+- Do not put an underscore in the id of a repeating diagnosis question: the form engine reads the
+  row number from what follows the first underscore.
+- In OPD, advice, follow-up and disposition moved from *Systemic Examination* to a new last page,
+  *Plan and Disposition*, so that they follow the diagnosis. Their ids and concepts are unchanged.
+
+⚠ For the clinical team: is a primary diagnosis mandatory to close an OPD visit; is a separate
+*confirmed* diagnosis needed; are *P. falciparum* and *P. vivax* results needed for the RDT kit in
+use; and is fever alone the definition of suspected malaria (MAL-015)?
 
 ---
 
