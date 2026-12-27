@@ -414,6 +414,13 @@
           "Immunization",
           "Adverse Event Following Immunization (AEFI)"
         ]
+      },
+      {
+        "name": "Nutrition",
+        "forms": [
+          "Nutrition Admission",
+          "Nutrition Follow-up and Discharge"
+        ]
       }
     ]
   },

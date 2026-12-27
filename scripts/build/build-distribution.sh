@@ -196,6 +196,11 @@ sys.exit(1 if bad else 0)
 PY
 
 
+# One catalogue member missing from the exports makes Initializer reject the whole set, and the
+# order basket then offers no laboratory test at all (LE-30).
+echo "== checking the laboratory test catalogue against the shipped exports =="
+"$ROOT/scripts/validate/lab-catalogue.sh"
+
 # Builds the content ZIPs and, with them, target/configuration — the tree with ${var.*}
 # resolved. The backend image builds these again inside its own content stage; the local
 # build is what the frontend config collection below reads.

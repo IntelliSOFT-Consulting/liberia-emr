@@ -7,7 +7,7 @@
     </globalProperty>
     <globalProperty>
       <property>liberiaemr.forms.programEpisodeRules</property>
-      <value>[{"program":"${var.program.anc.uuid}","initialForms":["${var.form.anc-initial.uuid}"],"followUpForms":["${var.form.anc-followup.uuid}"]}]</value>
+      <value>[{"program":"${var.program.anc.uuid}","initialForms":["${var.form.anc-initial.uuid}"],"followUpForms":["${var.form.anc-followup.uuid}"]},{"program":"${var.program.nutrition.uuid}","initialForms":["${var.form.nutrition-admission.uuid}"],"followUpForms":["${var.form.nutrition-followup.uuid}"]}]</value>
       <description>Programme forms gated by enrolment episode: initial until recorded, then follow-up</description>
     </globalProperty>
   </globalProperties>

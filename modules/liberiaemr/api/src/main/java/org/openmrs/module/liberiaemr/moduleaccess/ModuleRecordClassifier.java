@@ -71,12 +71,18 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.LABOR_AND_DELIVERY, "labor-delivery", "labour-admission", "delivery", "partograph");
 		dedicatedTypes.put(uuid("encountertypes.lab-results"), ModuleAccess.LABORATORY);
 		dedicatedTypes.put(uuid("encountertypes.immunizations"), ModuleAccess.IMMUNIZATION);
+		// The approved matrix has no nutrition row. General Consultation is the closest (LE-350);
+		// a row of its own needs MOH approval.
+		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");
+		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-admission");
+		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation", "consultation");
-		// Forms 2.1 and 2.2 stay owned after the bump to 2.3. An unknown form on Consultation is unrelated,
+		// Forms 2.1 to 2.3 stay owned after the bump to 2.4. An unknown form on Consultation is unrelated,
 		// and unrelated records are readable without the General Consultation privilege.
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-1", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-2", "consultation");
+		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-3", "consultation");
 		// The inpatient forms (LE-29), all saved on Inpatient Note.
 		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary" }) {
 			forms.put(uuid("form." + form), new FormRule(ModuleAccess.GENERAL_CONSULTATION, uuid("encountertypes.inpatient-note")));

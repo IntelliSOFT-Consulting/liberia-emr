@@ -27,6 +27,8 @@ Its JSON array contains a `program` UUID, an `initialForms` UUID array and a
 `followUpForms` UUID array for each configured programme. The ANC entry uses the
 existing `${var.program.anc.uuid}`, `${var.form.anc-initial.uuid}` and
 `${var.form.anc-followup.uuid}` variables, resolved when content is built.
+The Nutrition Treatment programme has a second entry. A user without *Get Patient Programs* is not
+offered the forms of either programme.
 Gender restrictions remain separately configured by `liberiaemr.forms.femaleOnlyUuids`;
 episode eligibility does not grant module access or remove gender restrictions.
 

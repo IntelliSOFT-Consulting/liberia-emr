@@ -126,8 +126,9 @@ is not a style preference — it is the failure this ordering exists to prevent.
 
 Where the metadata comes from a DAK data element, follow
 [docs/runbooks/dak-to-iniz.md](docs/runbooks/dak-to-iniz.md) and record the row in that
-programme's traceability table, `docs/dak/traceability-<programme>.csv` — today only
-[traceability-mch.csv](docs/dak/traceability-mch.csv) exists; a new programme starts a new file
+programme's traceability table, `docs/dak/traceability-<programme>.csv` —
+[traceability-mch.csv](docs/dak/traceability-mch.csv) and
+[traceability-lab.csv](docs/dak/traceability-lab.csv) exist; a new programme starts a new file
 with the same columns, documented in [docs/dak/](docs/dak/). A concept with no traceable source
 cannot be defended in review.
 
