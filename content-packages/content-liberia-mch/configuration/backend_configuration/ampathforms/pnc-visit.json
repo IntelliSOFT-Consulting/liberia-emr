@@ -57,6 +57,10 @@
                   {
                     "concept": "${var.concept.national.place-of-delivery-home.uuid}",
                     "label": "Home"
+                  },
+                  {
+                    "concept": "${var.concept.national.place-of-delivery-en-route-other.uuid}",
+                    "label": "En route or other place"
                   }
                 ]
               },
@@ -460,7 +464,7 @@
   "referencedForms": [],
   "uuid": "${var.form.pnc-visit.uuid}",
   "description": "Captures postnatal care information for the mother during scheduled PNC visits, including maternal assessment, clinical findings, counselling, treatment, referral, and follow-up care.",
-  "version": "1.0",
+  "version": "1.1",
   "published": true,
   "retired": false
 }

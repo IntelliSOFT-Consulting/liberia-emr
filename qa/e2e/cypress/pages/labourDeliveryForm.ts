@@ -1,6 +1,10 @@
 type Observation = { formFieldPath?: string; value?: unknown };
 
-export type DeliveryMethod = 'Spontaneous vaginal delivery (SVD)' | 'Cesarean section';
+export type DeliveryMethod =
+    | 'Spontaneous vaginal delivery (SVD)'
+    | 'Assisted vaginal delivery (vacuum or forceps)'
+    | 'Vaginal breech delivery'
+    | 'Cesarean section';
 export type Perineum = 'Episiotomy' | 'Intact' | 'Laceration';
 export type Anaesthesia = 'Local' | 'General' | 'None';
 

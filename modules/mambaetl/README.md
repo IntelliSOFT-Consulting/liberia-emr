@@ -77,8 +77,8 @@ reads them.
 | --- | --- | --- |
 | `mamba_fact_rmncah_anc_visit` | one ANC contact, from both form families | MAL-002, MAL-003, MAL-011; later RMNCAH-016 |
 | `mamba_fact_rmncah_family_planning` | one encounter on any version of `3. Family Planning` | RMNCAH-017 |
-| `mamba_fact_rmncah_delivery` | one L&D encounter (First and Second Stage, Third Stage), with 42-day delivery episodes | RMNCAH-026; later RMNCAH-014, 016, 027 |
-| `mamba_fact_rmncah_mother_pnc` | one Mother PNC encounter, with 42-day delivery episodes | RMNCAH-028 |
+| `mamba_fact_rmncah_delivery` | one L&D encounter (any version of First and Second Stage from 1.2, or of Third Stage), with 42-day delivery episodes. Not one row per baby | RMNCAH-026; later RMNCAH-014 |
+| `mamba_fact_rmncah_mother_pnc` | one Mother PNC encounter (v1.0 or v1.1), with 42-day delivery episodes | RMNCAH-028 |
 | `mamba_fact_nutrition_anthropometry` | one Triage, Vitals or OPD encounter with weight, height or MUAC; WHZ computed here | NUT-008, NUT-009; the NCD-008 BMI proxy |
 | `mamba_fact_nutrition_vitamin_a` | one Vitamin A dose, from the Immunization form or a drug order | NUT-005 |
 | `mamba_dim_nutrition_who_wflh` | WHO 2006 weight-for-length/height LMS reference, 2404 rows, seeded by the ETL | WHZ |

@@ -89,7 +89,8 @@ A `deferred` or `not-implemented` row is as important as an implemented one: wit
 - **No EDD.** Estimated date of delivery does not appear in the DAK. We declare it. Confirm
   it is meant to be derived from LMP rather than recorded.
 - **No birth outcome as a data element.** Live births and fresh/macerated stillbirths exist
-  only as aggregate rows on the Reporting tab.
+  only as aggregate rows on the Reporting tab. Third Stage v1.3 captures the outcome per baby anyway,
+  because the stillbirth rate cannot be computed without it.
 - **Data element IDs are not unique.** `LBR.EMR.DE.1`–`.19` are claimed by *both* the ANC and
   Registration tabs (`LBR.EMR.DE.1` is Gravida on one and Unique identification on the other),
   and the OPD tab reuses 7 of its own IDs (`EMR.OPD.DE1` is both *S/N* and *Client's details*).
