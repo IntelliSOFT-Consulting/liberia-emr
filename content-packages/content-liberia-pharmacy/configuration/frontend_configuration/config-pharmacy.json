@@ -1,0 +1,31 @@
+{
+  "_comment": [
+    "Dispensing runtime configuration (LE-31). Must also be listed in SPA_CONFIG_URLS, after config-lab.json (IMPLEMENTATION.md §7). See docs/metadata-specs/pharmacy.md.",
+    "allowModifyingPrescription lets the pharmacist substitute another formulation. restrictTotalQuantityDispensed must then stay false: the app cannot count what is left once units may change, and stops with an error if both are true.",
+    "completeOrderWithThisDispense shows the tick box that ends a prescription. Without it, and without the quantity count, a dispensed prescription would stay active until it expires. For a partial dispense the pharmacist clears the box.",
+    "enableStockDispense stays false until stock is set up (LE-33): when it is true, a medicine with no batch in stock management cannot be dispensed at all.",
+    "reasonForPause and reasonForClose share one CIEL set. It holds 'Medications unavailable', the answer for out of stock."
+  ],
+  "@openmrs/esm-dispensing-app": {
+    "dispenseBehavior": {
+      "allowModifyingPrescription": true,
+      "restrictTotalQuantityDispensed": false
+    },
+    "completeOrderWithThisDispense": true,
+    "enableStockDispense": false,
+    "valueSets": {
+      "reasonForPause": {
+        "uuid": "${var.concept.ciel.168099.uuid}"
+      },
+      "reasonForClose": {
+        "uuid": "${var.concept.ciel.168099.uuid}"
+      },
+      "substitutionReason": {
+        "uuid": "${var.concept.ciel.167862.uuid}"
+      },
+      "substitutionType": {
+        "uuid": "${var.concept.ciel.167859.uuid}"
+      }
+    }
+  }
+}

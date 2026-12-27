@@ -165,6 +165,12 @@ jobs:
         run: |
           ./scripts/validate/lab-catalogue.sh
           ./scripts/validate/tests/lab-catalogue.test.sh
+      # LE-31: references only here, as above.
+      - name: Dispensing has the content it needs
+        run: |
+          ./scripts/validate/pharmacy-dispensing.sh
+          ./scripts/validate/tests/pharmacy-dispensing.test.sh
+          node --test distribution/frontend/patch-dispensing-pharmacy.test.cjs
       # LE-360: the release guard runs the same check, but only when a tag is cut. Reading the
       # site list from release.yml keeps one list and catches a colliding site on the PR.
       - name: Every image a release publishes has a distinct reference
