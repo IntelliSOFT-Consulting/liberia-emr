@@ -24,6 +24,7 @@ import org.openmrs.MedicationDispense;
 import org.openmrs.Obs;
 import org.openmrs.Order;
 import org.openmrs.TestOrder;
+import org.openmrs.api.DiagnosisService;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.OrderService;
@@ -36,10 +37,11 @@ import org.openmrs.api.context.ContextAuthenticationException;
 import org.springframework.aop.framework.Advised;
 import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
 
-/** Attaches the module guard to encounter, observation, and order services, and to the FHIR DAOs that skip those services. */
+/** Attaches the module guard to encounter, observation, order, and diagnosis services, and to the FHIR DAOs that skip those services. */
 public final class ModuleAccessInstaller {
 	private static final Log log = LogFactory.getLog(ModuleAccessInstaller.class);
-	static final Class<?>[] SERVICES = { EncounterService.class, ObsService.class, OrderService.class };
+	static final Class<?>[] SERVICES = { EncounterService.class, ObsService.class, OrderService.class,
+	        DiagnosisService.class };
 	private static boolean installed;
 
 	private ModuleAccessInstaller() { }

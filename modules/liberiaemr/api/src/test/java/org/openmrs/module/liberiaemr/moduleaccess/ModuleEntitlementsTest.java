@@ -116,7 +116,7 @@ public class ModuleEntitlementsTest {
 		assertTrue(ModuleAccess.BILLING.allows(grants("Facility in-charge", rows, new HashSet<String>()), Access.WRITE));
 		assertFalse(ModuleAccess.BILLING.allows(grants("Nurse", rows, new HashSet<String>()), Access.READ));
 		assertFalse(ModuleAccess.BILLING.allows(grants("Nurse", rows, new HashSet<String>()), Access.WRITE));
-		assertEquals(3, ModuleAccessInstaller.SERVICES.length);
+		assertEquals(4, ModuleAccessInstaller.SERVICES.length);
 		for (Class<?> service : ModuleAccessInstaller.SERVICES) {
 			assertFalse(service.getName(), service.getName().toLowerCase().contains("bill"));
 			assertFalse(service.getName(), service.getName().toLowerCase().contains("patient"));
