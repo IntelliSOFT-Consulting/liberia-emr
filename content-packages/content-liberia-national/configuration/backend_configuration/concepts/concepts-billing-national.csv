@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,_order:1800
+${var.concept.national.registration-services.uuid},,Registration Services,Registration,Billable service type for registration charges,Misc,N/A,

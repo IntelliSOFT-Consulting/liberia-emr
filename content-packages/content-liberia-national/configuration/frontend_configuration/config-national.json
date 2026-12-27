@@ -423,7 +423,14 @@
       "src": "${openmrsSpaBase}/branding/moh-liberia-seal.svg",
       "alt": "Ministry of Health, Republic of Liberia"
     },
-    "country": "Republic of Liberia"
+    "country": "Republic of Liberia",
+    "_comment_categories": [
+      "LE-34. The app's own list offers 'child under 5' and 'student' as non-paying groups. Who is",
+      "exempt is not decided (DAK Q14), and the app stores the choice in a visit attribute type this",
+      "distribution does not have, so choosing one stopped the visit from starting. Fill this in,",
+      "with patientCategory.patientCategory, once the groups are approved."
+    ],
+    "nonPayingPatientCategories": {}
   },
   "@openmrs/esm-laboratory-app": {
     "Display conditions": {
