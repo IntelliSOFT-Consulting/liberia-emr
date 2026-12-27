@@ -123,6 +123,14 @@ RUN node /app/patch-patient-search-remote.cjs
 COPY patch-form-engine-checkbox.cjs /app/patch-form-engine-checkbox.cjs
 RUN node /app/patch-form-engine-checkbox.cjs
 
+# Form engine app 12.3.4 passes the engine a new schema object on every render. The engine
+# then reloads the form and hides sections from its initial values, so sections that an
+# answer had opened disappear while the answer stays selected. The patch keeps the object
+# while its content is the same. Runs after the checkbox patch above, whose -liberia1
+# directory it renames to -liberia2.
+COPY patch-form-engine-schema-identity.cjs /app/patch-form-engine-schema-identity.cjs
+RUN node /app/patch-form-engine-schema-identity.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------

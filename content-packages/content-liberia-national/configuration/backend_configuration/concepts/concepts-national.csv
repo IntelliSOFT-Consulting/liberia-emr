@@ -87,7 +87,6 @@ ${var.concept.national.counselled-mother-on-danger-signs.uuid},,Counselled mothe
 ${var.concept.national.counselled-mother-on-breastfeeding.uuid},,Counselled mother on breastfeeding,Counselled mother on breastfeeding,Counselled mother on breastfeeding,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid},,,
 ${var.concept.national.assessment-findings-of-the-mother-s-breasts.uuid},,Assessment findings of the mother's breasts,Assessment findings of the mother's breasts,Assessment findings of the mother's breasts,Question,Text,,,,
 ${var.concept.national.fundal-height-assessment.uuid},,Fundal Height Assessment,Fundal Height Assessment,Fundal Height Assessment,Question,Text,,,,
-${var.concept.ciel.haemoglobin.uuid},,Haemoglobin,Haemoglobin,Haemoglobin,Question,Numeric,,,,
 ${var.concept.national.assessment-of-the-condition-of-the-perineum.uuid},,Assessment of the condition of the perineum,Assessment of the condition of the perineum,Assessment of the condition of the perineum,Question,Text,,,,
 ${var.concept.national.lochia-assessment.uuid},,Lochia Assessment,Lochia Assessment,Lochia Assessment,Question,Text,,,,
 ${var.concept.national.mebendazole-administered.uuid},,Mebendazole administered?,Mebendazole administered?,Mebendazole administered?,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid},,,
