@@ -402,6 +402,123 @@ sys.exit(1 if found else 0)
 PY
 ok "every UUID has one name per domain in every composition"
 
+section "encounter types named in frontend config"
+# A view filtered by an encounter type that nothing writes is silently empty (LE-345). Two rules
+# for every ${var.encountertype*} token in the frontend JSON (content-demo is vendored; skipped):
+#
+#   1. Something writes the type: a form (its "encounter" name or "encounterType"), or a frontend
+#      app listed in APP_WRITTEN. RESERVED holds the exceptions, by module and key, with the
+#      reason. An entry whose type gains a writer, or whose key is gone, fails until it is removed.
+#   2. A key in ONE_FORM_KEYS stands for one kind of encounter: the module treats EVERY encounter
+#      of that type as a partograph entry, a delivery or a first ANC visit. It must not name a type
+#      that several forms share. With `Labor & Delivery` there, a labour admission would count as
+#      the delivery, which ends the labour episode and silences the partograph alerts.
+python3 - "$PKG_DIR" "$FILTER_CHAIN" <<'PY' || err "frontend config names the wrong encounter type (see above)"
+import collections, csv, glob, json, os, re, sys
+
+pkg_dir, chain = sys.argv[1], sys.argv[2].split()
+APP_WRITTEN = {
+    "var.encountertype.registration.uuid": "patient registration app",
+    "var.encountertype.vitals.uuid": "vitals app and the blood sugar workspace",
+}
+EPARTOGRAPH = "@liberiaemr/esm-liberia-epartograph-app"
+CHART_EXT = "@liberiaemr/esm-liberia-patient-chart-extension"
+RESERVED = {  # (module, key) -> why no form writes the type
+    (EPARTOGRAPH, "encounterTypeUuid"): "Partograph Observation: entries are found by form and concept",
+    (EPARTOGRAPH, "deliveryEncounterTypeUuid"): "Delivery: kept for the unwritten Delivery Summary form",
+    (CHART_EXT, "deliveryEncounterTypeUuid"): "Delivery: kept for the unwritten Delivery Summary form",
+}
+ONE_FORM_KEYS = set(RESERVED) | {(CHART_EXT, "ancInitialEncounterTypeUuid")}
+
+packages = [p for p in sorted(os.listdir(pkg_dir))
+            if os.path.isdir(f"{pkg_dir}/{p}/configuration") and p != "content-demo"]
+
+def variables(pkg):
+    out = {}
+    for layer in chain + [pkg]:
+        path = f"{pkg_dir}/{layer}/configuration/variables.properties"
+        if os.path.exists(path):
+            for line in open(path, encoding="utf-8"):
+                s = line.strip()
+                if s and not s.startswith("#") and "=" in s:
+                    k, _, v = s.partition("=")
+                    out[k.strip()] = v.strip()
+    return out
+
+def resolver(pkg):
+    values = variables(pkg)
+    return lambda s: re.sub(r"\$\{([^}]+)\}", lambda m: values.get(m.group(1), m.group(0)), s)
+
+type_by_name = {}
+for pkg in packages:
+    resolve = resolver(pkg)
+    for path in glob.glob(f"{pkg_dir}/{pkg}/configuration/backend_configuration/encountertypes/*.csv"):
+        for row in csv.DictReader(open(path, newline="", encoding="utf-8")):
+            row = {(k or "").strip().lower(): v for k, v in row.items()}
+            if row.get("uuid") and row.get("name"):
+                type_by_name[row["name"].strip()] = resolve(row["uuid"].strip()).lower()
+
+writers = collections.defaultdict(set)            # encounter type uuid -> form names
+for pkg in packages:
+    resolve = resolver(pkg)
+    for path in glob.glob(f"{pkg_dir}/{pkg}/configuration/backend_configuration/ampathforms/*.json"):
+        try:
+            form = json.load(open(path, encoding="utf-8"))
+        except ValueError:
+            continue                              # the JSON syntax check reports it
+        if not isinstance(form, dict):
+            continue
+        uuid = (resolve(form.get("encounterType") or "").lower()
+                or type_by_name.get((form.get("encounter") or "").strip()))
+        if uuid:
+            writers[uuid].add(form.get("name"))
+
+def strings(node, path=()):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from strings(value, path + (key,))
+    elif isinstance(node, list):
+        for value in node:
+            yield from strings(value, path)
+    elif isinstance(node, str):
+        yield path, node
+
+problems, seen_reserved = [], set()
+for pkg in packages:
+    resolve, values = resolver(pkg), variables(pkg)
+    app_types = {values.get(k, "").lower() for k in APP_WRITTEN}
+    for path in sorted(glob.glob(f"{pkg_dir}/{pkg}/configuration/frontend_configuration/*.json")):
+        try:
+            config = json.load(open(path, encoding="utf-8"))
+        except ValueError:
+            continue
+        where = os.path.relpath(path, os.path.dirname(pkg_dir))
+        for keys, text in strings(config):
+            if any(k.startswith("_comment") for k in keys):
+                continue
+            for token in re.findall(r"\$\{var\.encountertypes?\.[^}]+\}", text):
+                uuid = resolve(token).lower()
+                setting = (keys[0], keys[-1])
+                label = f"{where}: {' > '.join(keys)} = {token}"
+                forms = writers.get(uuid, set())
+                written = bool(forms) or uuid in app_types
+                if setting in RESERVED:
+                    seen_reserved.add(setting)
+                    if len(forms) == 1:
+                        problems.append(f"{label}: now written by {sorted(forms)}; remove it from RESERVED")
+                elif not written:
+                    problems.append(f"{label}: no form or app writes this encounter type")
+                if setting in ONE_FORM_KEYS and len(forms) > 1:
+                    problems.append(f"{label}: shared by {sorted(forms)}, so it cannot identify one of them")
+for setting in sorted(set(RESERVED) - seen_reserved):
+    problems.append(f"RESERVED entry {setting} matches nothing in the frontend config; remove it")
+
+for p in problems:
+    print(f"       {p}", file=sys.stderr)
+sys.exit(1 if problems else 0)
+PY
+ok "every encounter type in frontend config has a writer or a recorded reason"
+
 section "unresolved variables"
 # Every ${var.x} referenced anywhere must be declared in some variables.properties.
 # Keys are written WITH the var. prefix, because the file is consumed as a Maven resource

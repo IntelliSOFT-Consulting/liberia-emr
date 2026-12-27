@@ -152,8 +152,8 @@ describe('random blood sugar capture contract', () => {
 
       it('adds an optional initial blood sugar field to the vitals section', () => {
         assert.equal(unit.label, 'Initial blood sugar unit');
-        assert.equal(mg.label, 'Initial blood sugar / RBS');
-        assert.equal(mmol.label, 'Initial blood sugar / RBS');
+        assert.equal(mg.label, 'Initial blood sugar / RBS (mg/dL)');
+        assert.equal(mmol.label, 'Initial blood sugar / RBS (mmol/L)');
         assert.notEqual(unit.required, true);
         assert.notEqual(mg.required, true);
         assert.notEqual(mmol.required, true);
