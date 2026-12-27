@@ -53,6 +53,7 @@ Modals: `change-password-modal`, `totp-enrollment-modal`. The two-factor page an
 user is signed in, and after the configured human-idle period it calls `performLogout()`
 (`DELETE /ws/rest/v1/session`) and returns to the login page. Fetch and XHR do not reset
 it. Activity in any tab updates one `localStorage` timestamp, `liberiaemr.lastHumanActivityAt`.
+A successful sign-in updates it too, so a timestamp left by an earlier session does not end the new one.
 
 ## Configuration
 

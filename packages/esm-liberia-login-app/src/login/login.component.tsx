@@ -16,6 +16,7 @@ import {
 import { type ConfigSchema } from '../config-schema';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
+import { recordHumanActivity } from '../session-idle/idle-timeout';
 import styles from './login.scss';
 
 export interface LoginReferrer {
@@ -124,6 +125,9 @@ const Login: React.FC = () => {
         const authenticated = sessionStore?.session?.authenticated;
 
         if (authenticated) {
+          // Signing in is human activity. A timestamp left by an earlier session in this browser
+          // (tab closed without logging out) would otherwise end the new session at once.
+          recordHumanActivity(Date.now());
           if (session.sessionLocation) {
             let to = loginLinks?.loginSuccess || '/home';
             if (location?.state?.referrer) {
