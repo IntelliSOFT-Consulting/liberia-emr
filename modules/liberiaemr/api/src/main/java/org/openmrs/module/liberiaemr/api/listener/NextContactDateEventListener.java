@@ -2,6 +2,7 @@ package org.openmrs.module.liberiaemr.api.listener;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.openmrs.Location;
 import org.openmrs.Obs;
 import org.openmrs.Patient;
 import org.openmrs.module.appointments.model.AppointmentKind;
@@ -17,6 +18,7 @@ import org.openmrs.module.appointments.service.AppointmentServiceDefinitionServi
 import org.openmrs.module.appointments.service.AppointmentsService;
 import org.openmrs.event.EventListener;
 import org.openmrs.module.liberiaemr.LiberiaEMRActivator;
+import org.openmrs.util.OpenmrsUtil;
 import org.springframework.stereotype.Component;
 
 import javax.jms.MapMessage;
@@ -27,6 +29,9 @@ import java.util.Date;
 
 @Component
 public class NextContactDateEventListener implements EventListener {
+
+	/** The tag of the locations that the appointments form offers. */
+	private static final String APPOINTMENT_LOCATION_TAG = "Appointment Location";
 
 	private static final Log log = LogFactory.getLog(NextContactDateEventListener.class);
 
@@ -114,7 +119,10 @@ public class NextContactDateEventListener implements EventListener {
 		Appointment appointment = null;
 
 		Obs previous = obs.getPreviousVersion();
-		if (previous != null && previous.getValueDatetime() != null) {
+		// Merging two records also saves each observation again, for the other person. The appointment
+		// stays on the merged-away record, which the module no longer shows, so it is booked anew.
+		if (previous != null && previous.getValueDatetime() != null
+		        && OpenmrsUtil.nullSafeEquals(previous.getPerson(), obs.getPerson())) {
 			Date previousStart = appointmentStart(previous.getValueDatetime());
 			if (previousStart.getTime() == startDate.getTime()) {
 				// Something other than the date was edited; the date is already booked.
@@ -125,15 +133,21 @@ public class NextContactDateEventListener implements EventListener {
 
 		boolean moved = appointment != null;
 		if (!moved) {
+			if (startDate.before(OpenmrsUtil.firstSecondOfDay(new Date()))) {
+				// An old form entered late, or old forms on a merged record: there is no visit to plan.
+				return;
+			}
 			appointment = new Appointment();
 			appointment.setPatient(patient);
 			appointment.setStatus(AppointmentStatus.Scheduled);
 			appointment.setAppointmentKind(AppointmentKind.Scheduled);
 			appointment.setService(serviceDefinition);
 
-			// Inherit location from encounter if available
-			if (obs.getEncounter() != null && obs.getEncounter().getLocation() != null) {
-				appointment.setLocation(obs.getEncounter().getLocation());
+			// The encounter's location, unless clients are not booked there, such as an inpatient ward.
+			// Then it stays blank for staff to fill in: a facility can have several clinics.
+			Location location = obs.getEncounter() == null ? null : obs.getEncounter().getLocation();
+			if (location != null && location.hasTag(APPOINTMENT_LOCATION_TAG)) {
+				appointment.setLocation(location);
 			}
 		}
 
