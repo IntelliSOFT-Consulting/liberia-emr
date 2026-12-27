@@ -53,7 +53,12 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		    "(8, 82, 114, " + F1 + ", " + F1 + ", '2026-08-01 09:00:00'" + rdt + "1)", // same order, same time
 		    "(9, 91, 115, " + F2 + ", " + F2 + ", '2026-07-12 09:00:00'" + rdt + "1)",
 		    "(10, 101, 116, " + F1 + ", " + F1 + ", '2026-07-18 09:00:00'" + rdt + "1)", // day 6 of 115's
-		    "(11, 0, 117, " + F1 + ", " + F1 + ", '2026-07-18 09:00:00'" + rdt + "0)"); // no result yet
+		    "(11, 0, 117, " + F1 + ", " + F1 + ", '2026-07-18 09:00:00'" + rdt + "0)", // no result yet
+		    // point-of-care RDTs: order_id 0
+		    "(0, 121, 118, " + F1_OPD + ", " + F1 + ", '2026-08-10 09:00:00'" + rdt + "1)",
+		    "(0, 122, 118, " + F1_OPD + ", " + F1 + ", '2026-08-10 09:00:00'" + rdt + "1)", // triage and OPD, same time
+		    "(12, 123, 118, " + F1 + ", " + F1 + ", '2026-08-10 11:00:00'" + rdt + "1)", // repeated in the laboratory
+		    "(0, 124, 119, " + F1_OPD + ", " + F1 + ", '2026-08-10 09:00:00'" + rdt + "0)"); // negative
 		person(110, "1990-01-01", "M");
 		person(111, "1990-01-01", "M");
 		person(112, "1990-01-01", "M");
@@ -62,6 +67,8 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		person(115, "1990-01-01", "F", "cpi:mal");
 		person(116, "1990-01-01", "F", "cpi:mal");
 		person(117, "1990-01-01", "F");
+		person(118, "1990-01-01", "F");
+		person(119, "1990-01-01", "F");
 	}
 
 	@Test
@@ -69,7 +76,7 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		Map<String, Object> row = q3(ReportSheet.MALARIA, null);
 		assertRatio(row, "MAL_002", 2, 3, 66.7); // num 100, 102; den 100, 101, cpi:anc
 		assertRatio(row, "MAL_003", 1, 2, 50.0); // den 100, 101; num 100
-		assertCount(row, "MAL_004_NUM", 5); // 110, 113 twice, 114 once, 116
+		assertCount(row, "MAL_004_NUM", 6); // 110, 113 twice, 114 once, 116, 118 once
 		assertFalse(row.containsKey("MAL_004_DEN"));
 	}
 
@@ -85,7 +92,7 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		assertRatio(county, "MAL_002", 3, 4, 75.0);
 		assertRatio(county, "MAL_003", 2, 3, 66.7);
 		// 116's result is day 6 of the same person's episode at facility two
-		assertCount(county, "MAL_004_NUM", 5);
+		assertCount(county, "MAL_004_NUM", 6);
 	}
 
 	@Test

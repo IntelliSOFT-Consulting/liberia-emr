@@ -17,7 +17,7 @@ and the `*-gaps.md` files beside it. The deployment model and location attributi
 | `fixtures/patients.csv` | CSV, one row per patient record | 113 synthetic patient records: 81 at Careysburg and 32 at Barnersville |
 | `fixtures/forms.csv` | CSV | The 11 forms that encounters reference, by `${var.*}` or `form:<name>@<version>`. ANC Initial Visit v1.1 and Immunization v1.1 are created retired if they are missing |
 | `fixtures/encounters.csv` | CSV | 147 encounters: time, type, form, location, back-dated entry time, voided flags |
-| `fixtures/obs.csv` | CSV | 182 observations: numeric, coded (`${var.*}` or `CIEL:<id>`) or `date:YYYY-MM-DD`, with a result time and an order for lab results |
+| `fixtures/obs.csv` | CSV | 189 observations: numeric, coded (`${var.*}` or `CIEL:<id>`) or `date:YYYY-MM-DD`, with a result time and an order for lab results |
 | `fixtures/diagnoses.csv` | CSV | 30 `encounter_diagnosis` rows, as written by the O3 Visit Note |
 | `fixtures/orders.csv` | CSV | 33 orders: 12 drug orders and 21 test orders |
 | `expected-values.csv` | CSV, 14 columns | 336 rows: 21 indicators × 2 periods × 8 instance and scope pairs |
@@ -69,6 +69,7 @@ located at the facility root.
 | Duplicate-patient pairs (EMR-OPS-007) | `C-DUP1A`/`B` share name, birthdate and sex, with no National ID. `B-DUP2A`/`B` also share a National ID, so central's CPI service links them |
 | Identifier consistency (EMR-OPS-015) | `C-ANC1` has a voided, re-issued HRN; `B-PNE1` holds two live HRNs |
 | Repeats and episodes | two L&D forms for one delivery (`C-LD2`); two PNC visits for one delivery (`C-PNC1`); diarrhoea on days 0, 9 and 31 (`C-DIA4`); a positive RDT and then a positive smear 10 days later (`C-MAL3`); a repeat cancer diagnosis (`C-CAN1`) |
+| Point-of-care malaria RDT, no order | positive on Triage (`C-BP1-1`) and on the OPD form (`B-BP2-1`); negative (`C-BP3-1`); voided (`C-BP7-1`); same episode as a lab result (`C-MAL3-2`) |
 | Trap values | a triage W/Z score of −2.6, which is weight-for-*age*, on a child whose WHZ is normal (`C-WHZ3`); weight and height recorded on different encounters (`C-WHZ5`); Vitamin A 200 000 IU (`C-VITA5`); ORS ordered in a later visit (`C-DIA7`) |
 
 ## UUIDs: none in the committed files
