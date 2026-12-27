@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.kmc.uuid},,Kangaroo Mother Care,Enrolment; daily record or end of kangaroo mother care for a small or early baby

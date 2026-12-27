@@ -401,6 +401,14 @@
         ]
       },
       {
+        "name": "Kangaroo Mother Care",
+        "forms": [
+          "Kangaroo Mother Care Enrolment",
+          "Kangaroo Mother Care Daily Record",
+          "Kangaroo Mother Care End of Care"
+        ]
+      },
+      {
         "name": "Immunization",
         "forms": [
           "Immunization",
