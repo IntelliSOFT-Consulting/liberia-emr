@@ -30,8 +30,9 @@ Workbook changes observed since the 2026-07-30 read (neither mapping is verified
 
 One table per programme, named `traceability-<programme>.csv` and sharing the columns below.
 [`traceability-mch.csv`](traceability-mch.csv) covers MCH,
-[`traceability-lab.csv`](traceability-lab.csv) the tests on the laboratory request form, and
-[`traceability-nutrition.csv`](traceability-nutrition.csv) the Nutrition tab; another programme
+[`traceability-lab.csv`](traceability-lab.csv) the tests on the laboratory request form,
+[`traceability-nutrition.csv`](traceability-nutrition.csv) the Nutrition tab, and
+[`traceability-ncd.csv`](traceability-ncd.csv) process EMR.NCD of the DAK document; another programme
 starts its own file rather than extending one of these. The counts below are for MCH.
 
 [`traceability-mch.csv`](traceability-mch.csv) — one row per DAK data element, whether or

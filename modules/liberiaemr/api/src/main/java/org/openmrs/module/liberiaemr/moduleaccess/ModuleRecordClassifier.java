@@ -76,6 +76,9 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-admission");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
+		// The approved matrix has no NCD row either (LE-646). Hypertension and diabetes are seen in consultation.
+		type(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit");
+		form(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit", "ncd-visit");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation", "consultation");
 		// Forms 2.1 to 2.3 stay owned after the bump to 2.4. An unknown form on Consultation is unrelated,

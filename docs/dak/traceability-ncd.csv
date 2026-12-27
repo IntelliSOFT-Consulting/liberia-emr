@@ -1,0 +1,15 @@
+dak_tab,dak_section,dak_data_element_id,dak_data_element_name,dak_answer_of,dak_data_type,dak_ciel,dak_read_date,decision,layer,domain,liberiaemr_variable,concept_uuid_source,form_field,status,notes
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE1,Tobacco and alcohol use,,Coded,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.tobacco-use.uuid,local,tobacco_use,review,CIEL 163201 covers smoking only. Answers CIEL 1090; 159450; 159452.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE1,Tobacco and alcohol use,,Coded,,2026-12-27,reuse-ciel,opd-ipd,concepts,var.concept.ciel.alcohol-use.uuid,CIEL 159449,alcohol_use,verified,In the SOAP export with these answers.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE2,Diet and physical activity,,Coded,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.diet.uuid,local,diet,review,The DAK gives no answers.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE2,Diet and physical activity,,Coded,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.physical-activity.uuid,local,physical_activity,review,The DAK gives no answers.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE3,Hypertension stage,,Set by the clinician,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.hypertension-stage.uuid,local,hypertension_stage,review,Staging system not agreed.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE4,Diabetes type,,Coded,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.diabetes-type.uuid,local,diabetes_type,review,Local question. Answers CIEL 142474; 142473; 1449; 5622.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE5,HbA1c,,%,,2026-12-27,reuse-ciel,opd-ipd,concepts,var.concept.ciel.hba1c.uuid,CIEL 159644,hba1c,verified,In the BasicLabTests export; numeric; %. Not in the laboratory catalogue.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE6,Foot and eye examination,,Date and finding,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.foot-exam-finding.uuid,local,foot_exam_finding,review,With foot-exam-date and foot-exam-detail.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE6,Foot and eye examination,,Date and finding,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.eye-exam-finding.uuid,local,eye_exam_finding,review,With eye-exam-date and eye-exam-detail.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE7,Asthma or COPD severity and control,,Coded,,2026-12-27,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE8,NYHA class,,I to IV,,2026-12-27,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE9,eGFR and kidney disease stage,,Calculated then confirmed,,2026-12-27,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE10,Control at this visit,,Coded,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.hypertension-control.uuid,local,hypertension_control,review,One question for each condition. Adds Not assessed today (CIEL 1118).
+EMR DAK draft 2.3,NCD (EMR.NCD),EMR.NCD.NDE10,Control at this visit,,Coded,,2026-12-27,implement-local,opd-ipd,concepts,var.concept.ncd.diabetes-control.uuid,local,diabetes_control,review,As above.

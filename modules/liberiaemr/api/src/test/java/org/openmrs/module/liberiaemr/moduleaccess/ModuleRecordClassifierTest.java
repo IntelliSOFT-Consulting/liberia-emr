@@ -87,6 +87,15 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void ncdVisitIsGeneralConsultationWithAndWithoutItsForm() {
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.ncd-visit")).module);
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.ncd-visit")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.vitals")).ambiguous);
+	}
+
 	@Test public void frozenFamilyPlanningStaysFamilyPlanning() {
 		Ownership frozen = classifier.assessStoredEncounter(
 		    encounter("3-family-planning.v2-2", "encountertype.mch-family-planning"));
