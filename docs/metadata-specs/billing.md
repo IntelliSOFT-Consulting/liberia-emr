@@ -35,6 +35,8 @@ package.
 
 ### Decisions
 
+- **A new site names its own variable**, as Barnersville does (`var.billing.cashPoint.<site>.uuid`).
+  Careysburg keeps the shared name because release 1.0.0 shipped it.
 - **One cash point per facility.** A bill made from an order goes to the first cash point the module
   finds, so a second one would receive bills at random.
 - **Mobile Money has no attributes.** The app neither shows nor sends them.

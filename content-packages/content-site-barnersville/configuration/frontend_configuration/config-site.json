@@ -24,7 +24,7 @@
   },
   "@openmrs/esm-billing-app": {
     "postBilledItems": {
-      "cashPoint": "${var.billing.cashPoint.uuid}"
+      "cashPoint": "${var.billing.cashPoint.barnersville.uuid}"
     }
   }
 }

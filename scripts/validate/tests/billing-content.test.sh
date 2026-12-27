@@ -66,7 +66,7 @@ check fail undeclared-variable   "sedi '/^var.paymentmode.cash.uuid=/d' $NAT/var
 check fail no-mobile-money       "sedi '/Mobile Money/d' $MODES" "named 'Mobile Money'"
 check fail site-no-cash-point    "rm $POINTS" 'has 0 cash points'
 check fail cash-point-elsewhere  "sedi 's/,Barnersville OPD\$/,Careysburg OPD/' $POINTS" 'is not a location of'
-check fail cash-point-not-in-app "sedi 's/var.billing.cashPoint.uuid/var.location.opd.uuid/' $SITE/frontend_configuration/config-site.json" 'does not name'
+check fail cash-point-not-in-app "sedi 's/var.billing.cashPoint.barnersville.uuid/var.location.opd.uuid/' $SITE/frontend_configuration/config-site.json" 'does not name'
 check fail one-cashier-for-all   "sedi 's/\"cashPoint\":/\"cashier\": \"x\", \"cashPoint\":/' $SITE/frontend_configuration/config-site.json" 'postBilledItems.cashier'
 check fail currencies-differ     "sedi 's/\"defaultCurrency\": \"LRD\"/\"defaultCurrency\": \"USD\"/' $NAT/frontend_configuration/config-national.json" 'the receipt'
 check fail amount-in-template    "echo 'x,,x,1,x,x' >> $TEMPLATES/cashieritemprices-SITE.csv" 'header row alone'

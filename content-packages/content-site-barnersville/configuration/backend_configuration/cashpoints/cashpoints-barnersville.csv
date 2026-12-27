@@ -1,2 +1,2 @@
 uuid,Void/Retire,name,description,location
-${var.billing.cashPoint.uuid},,Barnersville OPD Cash Point,Cash point for billing at Barnersville OPD,Barnersville OPD
+${var.billing.cashPoint.barnersville.uuid},,Barnersville OPD Cash Point,Cash point for billing at Barnersville OPD,Barnersville OPD
