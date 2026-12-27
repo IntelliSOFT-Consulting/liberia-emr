@@ -26,8 +26,8 @@ the fix has to reach a facility over an intermittent link.
 
 | Key | Default | |
 | --- | --- | --- |
-| `encounterTypeUuid` | a UUID | Encounter type of each serial partograph observation |
-| `deliveryEncounterTypeUuid` | a UUID | Delivery outcome / summary encounter type |
+| `encounterTypeUuid` | a UUID | Extra match for partograph entries. The partograph form saves as `Labor & Delivery`, so entries are found by form and concept. Never set it to a type several forms share |
+| `deliveryEncounterTypeUuid` | a UUID | Extra match for a delivery, next to the Third Stage form. Never set it to `Labor & Delivery`: every labour encounter would count as the delivery |
 | `formUuid` | a UUID | Partograph AMPATH form opened by **Add** |
 | `thirdStageFormUuid` | a UUID | Stage 3 / delivery of infant and placenta form |
 | `firstAndSecondStageFormUuid` | a UUID | Stage 1 and 2 admission form |
@@ -56,9 +56,9 @@ Labour and Delivery in the Liberian National EMR spans four distinct clinical st
 
 | Stage / Form | Encounter Type | Role in Labour Workflow | Handled by Partograph Module? |
 | :--- | :--- | :--- | :--- |
-| **`1. First and Second Stage`** | `Labor & Delivery` / `Labour Admission` | Admission examination, history, baseline vitals, membrane status. | **Initial anchor ($T_0$):** If cervical dilation is $\ge 4\text{ cm}$ on admission, it anchors $T_0$. Otherwise excluded from serial intrapartum table. |
-| **`2. Partograph`** (`partograph-national.json`) | `Labor & Delivery` / `Partograph Observation` | Serial intrapartum monitoring (every 30m–4h): cervical dilatation, fetal head descent, contractions, fetal heart rate, moulding, amniotic fluid. | **Yes (Core):** Plotted against the WHO Alert and Action Lines. |
-| **`3. Third Stage`** / Delivery Summary | `Labor & Delivery` / `Delivery` | Delivery time, APGAR scores, AMTSL (oxytocin), placenta delivery, estimated blood loss. | **Yes (Delivery Concluded):** Triggers automatic completion of active labour and suppresses intrapartum alerts. |
+| **`1. First and Second Stage`** | `Labor & Delivery` | Admission examination, history, baseline vitals, membrane status. | **Initial anchor ($T_0$):** If cervical dilation is $\ge 4\text{ cm}$ on admission, it anchors $T_0$. Otherwise excluded from serial intrapartum table. |
+| **`2. Partograph`** (`partograph-mch.json`) | `Labor & Delivery` | Serial intrapartum monitoring (every 30m–4h): cervical dilatation, fetal head descent, contractions, fetal heart rate, moulding, amniotic fluid. | **Yes (Core):** Plotted against the WHO Alert and Action Lines. |
+| **`3. Third Stage`** / Delivery Summary | `Labor & Delivery` (`Delivery` reserved for Delivery Summary) | Delivery time, APGAR scores, AMTSL (oxytocin), placenta delivery, estimated blood loss. | **Yes (Delivery Concluded):** Triggers automatic completion of active labour and suppresses intrapartum alerts. |
 | **`4. Fourth Stage Monitoring`** | `Labor & Delivery` | Immediate postpartum monitoring (1–2h): uterine tone, lochia, maternal postpartum vitals. | **No:** Postpartum recovery monitoring; excluded from intrapartum table. |
 
 ### Why Third & Fourth Stage Forms Are Not Displayed in the Partograph Table

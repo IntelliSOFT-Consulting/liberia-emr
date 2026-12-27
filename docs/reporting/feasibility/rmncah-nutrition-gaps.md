@@ -126,6 +126,10 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
     * `config-mch.json` points the e-partograph and chart extension at `Partograph Observation`
       (`9e2c4f70-…`) and `Delivery` (`7c0a2d58-…`), which no form writes.
     * Reports must use `659775fb` together with the form UUID.
+    * **Resolved (LE-345):** no data is hidden. Both modules also match on the form and on partograph
+      concepts, so they show what the labour forms save. The two types are extra matches and stay
+      reserved. Pointing them at `Labor & Delivery` would make every labour encounter a delivery, so
+      `validate-content.sh` rejects it. See [mch.md](../../metadata-specs/mch.md) section 3.
 13. **ANC is captured by two form families that use different concepts.**
     * The families are `ANC Initial`/`ANC Follow-up` (MCH) and `1. ANC Form` (national, published,
       on the shared `Consultation` encounter type).

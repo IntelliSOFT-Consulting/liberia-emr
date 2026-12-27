@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   isAncInitialEncounter,
@@ -120,6 +121,44 @@ describe('delivery episode boundary', () => {
         config,
       ),
       false,
+    );
+  });
+
+  it('recognises only the Third Stage among forms that share the Labor & Delivery type', () => {
+    const root = new URL('../../../../content-packages/', import.meta.url);
+    const load = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+    const mch = 'content-liberia-mch/configuration/';
+    const shipped: LabourEpisodeConfig = load(`${mch}frontend_configuration/config-mch.json`)[
+      '@liberiaemr/esm-liberia-patient-chart-extension'
+    ];
+    const delivery = (file: string) => {
+      const form = load(`${mch}backend_configuration/ampathforms/${file}.json`);
+      // No form UUID: a frozen version has one the config does not list.
+      return isDeliveryEncounter(
+        enc({
+          datetime: asOf.toISOString(),
+          formName: form.name,
+          type: form.encounter === 'Labor & Delivery' ? '${var.encountertype.labor-delivery.uuid}' : 'other',
+        }),
+        shipped,
+      );
+    };
+    assert.equal(delivery('third_stage_of_labor_and_delivery-mch'), true);
+    assert.equal(delivery('first_and_second_stage_of_labor_and_delivery-mch'), false);
+    assert.equal(delivery('partograph-mch'), false);
+    assert.equal(delivery('fourth_stage_monitoring_for_woman_and_baby-mch'), false);
+    // Named "3. Family Planning".
+    assert.equal(delivery('family_planning'), false);
+  });
+
+  it('matches delivery form names the same way as the e-partograph', () => {
+    const pattern = (path: string) =>
+      readFileSync(new URL(path, import.meta.url), 'utf8').match(/\/[^/\n]*third stage[^/\n]*\/i(?=\.test\(formName\))/)?.[0];
+    const here = pattern('./labour-episode.ts');
+    assert.ok(here);
+    assert.equal(
+      pattern('../../../esm-liberia-epartograph-app/src/partograph/use-partograph-encounters.ts'),
+      here,
     );
   });
 

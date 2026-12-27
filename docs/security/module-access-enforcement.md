@@ -50,8 +50,8 @@ requires write on both the stored module and the resulting module.
 REST updates the in-memory object before save, so a service getter at save time
 would see the edit rather than the stored module.
 
-`ModuleAccessGuard` advises EncounterService, ObsService, and OrderService,
-ahead of core authorization:
+`ModuleAccessGuard` advises EncounterService, ObsService, OrderService, and
+DiagnosisService, ahead of core authorization:
 
 * Reads are filtered. A matrix role that may read a module but was not given
   the generic privilege receives that privilege for the call, and the result is
@@ -63,7 +63,10 @@ ahead of core authorization:
 * `saveOrderGroup` is denied as a whole unless every order in the group and its
   nested groups is allowed. A group is returned whole only when every order in
   it could be read directly. The stored group is not trimmed.
-* A protected encounter save also decides each nested observation and order.
+* A diagnosis belongs to the encounter it was recorded in and is read or written
+  with it. One with no encounter is denied. Users outside the matrix need Get
+  Diagnoses for every diagnosis read.
+* A protected encounter save also decides each nested observation, order, and diagnosis.
   One denial fails the save.
 
 FHIR2 4.2.0 writes Encounter, Observation, MedicationRequest, and
@@ -87,6 +90,10 @@ check fails. The read proxy is therefore held until rendering finishes, and the
 group members in the response are decided here. The service advice still decides
 the results themselves. The direct order resource is not filtered again.
 Appointments are not filtered; the appointments module authorizes them.
+A FHIR Condition that is an encounter diagnosis is decided the same way. A
+problem-list Condition is not a module record and is not decided here. On the
+diagnosis resources, the emrapi patient visit list, and any other REST resource
+whose representation can reach an encounter, only the nested diagnoses are decided.
 
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
@@ -96,6 +103,8 @@ and removed before it returns:
   nests new orders in an encounter of the unprotected Order type. Each order is
   decided on its own module, and that decision carries the save. Such an encounter
   without orders, or with observations, still needs Add Encounters.
+* Get Diagnoses for a permitted diagnosis read, and Edit Diagnoses while a permitted
+  encounter save stores its diagnoses. A direct diagnosis write is not given it.
 * Get Order Types, because `OrderService.saveOrder` calls `getOrderTypeByUuid`.
 * Edit or Delete Medication Dispense, on the FHIR dispense call.
 * Get Care Settings, while an order or medication request is bound, and Get
@@ -123,7 +132,7 @@ performs no clinical write.
 |---|---|
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
 | Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. |
-| TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. |
+| TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
 | Appointments | Existing View Appointments and View Appointment Services for read. Manage Appointments for create, status change, and reschedule. Recurring saves are advised because that service has no privilege check. |

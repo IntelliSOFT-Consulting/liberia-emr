@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
 import org.openmrs.MedicationDispense;
@@ -34,8 +35,8 @@ import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier.Ownersh
 import org.openmrs.util.PrivilegeConstants;
 
 /**
- * Encounter, observation, and order checks for matrix-role users. Other users keep OpenMRS
- * behavior. A proxied privilege lasts for this call only, and only after the module decision
+ * Encounter, observation, order, and diagnosis checks for matrix-role users. Other users keep OpenMRS
+ * behavior, except that every diagnosis read requires Get Diagnoses. A proxied privilege lasts for this call only, and only after the module decision
  * allows the operation.
  *
  * <p>Proxied privileges, each required because the matrix allow would otherwise die on a generic
@@ -51,6 +52,11 @@ import org.openmrs.util.PrivilegeConstants;
  * <li>{@code Add Orders} or {@code Edit Orders} — the same collision for a Laboratory or Pharmacy order
  * (Lab Technician creates a test order with Edit Orders but not Add Orders; Nurse writes Pharmacy).
  * An order group proxies Add Orders, which order numbering requires, once every order in it is allowed.</li>
+ * <li>{@code Get Diagnoses} — the same collision for diagnosis reads (Physician Assistant reading General
+ * Consultation). The result is limited to diagnoses of encounters that role may read.</li>
+ * <li>{@code Edit Diagnoses} — {@code EncounterService.saveEncounter} saves each diagnosis through
+ * {@code DiagnosisService.save}, which OpenMRS authorizes separately. Proxied only for an encounter save
+ * that is already allowed, never for a direct diagnosis write.</li>
  * <li>{@code Get Order Types} — {@code OrderService.saveOrder} calls {@code getOrderTypeByUuid}, which
  * OpenMRS authorizes separately. Proxied only after the order write is already allowed, so a matrix
  * role can save the order it was granted. It is not a persistent grant and does not authorize a
@@ -77,7 +83,14 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
-		if (inside.get() != null || !ModulePrivileges.matrixRole()) { return invocation.proceed(); }
+		if (inside.get() != null) { return invocation.proceed(); }
+		if (!ModulePrivileges.matrixRole()) {
+			// Same privilege as the other diagnosis reads.
+			if (isSummaryDiagnosisRead(invocation.getMethod().getName())) {
+				Context.requirePrivilege(PrivilegeConstants.GET_DIAGNOSES);
+			}
+			return invocation.proceed();
+		}
 		inside.set(Boolean.TRUE);
 		List<String> proxied = new ArrayList<>();
 		try {
@@ -87,9 +100,11 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			if (isEncounterRead(name)) { return readEncounters(invocation, proxied); }
 			if (isObservationRead(name)) { return readObservations(invocation, proxied); }
 			if (isOrderRead(name)) { return readOrders(invocation, proxied); }
+			if (isDiagnosisRead(name)) { return readDiagnoses(invocation, proxied); }
 			if (isEncounterWrite(name)) { authorizeEncounterWrite(name, invocation.getArguments(), proxied); }
 			else if (isObservationWrite(name)) { authorizeObservationWrite(name, invocation.getArguments(), proxied); }
 			else if (isOrderWrite(name)) { authorizeOrderWrite(name, invocation.getArguments(), proxied); }
+			else if (isDiagnosisWrite(name, invocation.getArguments())) { authorizeDiagnosisWrite(name, invocation.getArguments()); }
 			else if ("saveOrderGroup".equals(name)) { authorizeOrderGroupWrite(invocation.getArguments(), proxied); }
 			return invocation.proceed();
 		}
@@ -175,6 +190,11 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			return invocation.proceed();
 		}
 		if (!had && ModulePrivileges.anyClinicalRead(privileges)) { proxyRead(proxied, PrivilegeConstants.GET_ENCOUNTERS); }
+		// REST checks Get Diagnoses again for the diagnoses nested in a rendered encounter. The encounter
+		// itself is still decided below and by the response filter.
+		if (heldReads.get() != null && ModulePrivileges.anyClinicalRead(privileges)) {
+			proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES);
+		}
 		return filter(invocation.proceed(), privileges, had);
 	}
 
@@ -194,7 +214,15 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		return filter(invocation.proceed(), privileges, had);
 	}
 
+	private Object readDiagnoses(MethodInvocation invocation, List<String> proxied) throws Throwable {
+		Set<String> privileges = ModulePrivileges.current();
+		boolean had = ModulePrivileges.own(PrivilegeConstants.GET_DIAGNOSES);
+		if (!had && ModulePrivileges.anyClinicalRead(privileges)) { proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES); }
+		return filter(invocation.proceed(), privileges, had);
+	}
+
 	private Object filter(Object result, Set<String> privileges, boolean hadGenericRead) {
+		if (result instanceof Diagnosis) { return keepDiagnosis((Diagnosis) result, privileges, hadGenericRead) ? result : omit(); }
 		if (result instanceof Encounter) { return keepEncounter((Encounter) result, privileges, hadGenericRead) ? result : omit(); }
 		if (result instanceof Obs) { return keepObservation((Obs) result, privileges, hadGenericRead) ? result : omit(); }
 		if (result instanceof Order) { return keepOrder((Order) result, privileges, hadGenericRead) ? result : omit(); }
@@ -207,8 +235,9 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 				else if (item instanceof Obs && keepObservation((Obs) item, privileges, hadGenericRead)) { kept.add(item); }
 				else if (item instanceof Order && keepOrder((Order) item, privileges, hadGenericRead)) { kept.add(item); }
 				else if (item instanceof OrderGroup && keepOrderGroup((OrderGroup) item, privileges, hadGenericRead)) { kept.add(item); }
+				else if (item instanceof Diagnosis && keepDiagnosis((Diagnosis) item, privileges, hadGenericRead)) { kept.add(item); }
 				else if (!(item instanceof Encounter) && !(item instanceof Obs) && !(item instanceof Order)
-				        && !(item instanceof OrderGroup)) { kept.add(item); }
+				        && !(item instanceof OrderGroup) && !(item instanceof Diagnosis)) { kept.add(item); }
 			}
 			if (source instanceof Set) { return new HashSet<>(kept); }
 			return kept;
@@ -226,6 +255,22 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	public boolean keepObservation(Obs obs, Set<String> privileges, boolean hadGenericRead) {
 		Ownership ownership = classifier.assessObservation(obs);
 		if (!hadGenericRead && (ownership.isUnrelated() || ownership.excluded)) { return false; }
+		return ModuleAccessPolicy.read(ownership, privileges) == Verdict.ALLOW;
+	}
+
+	/** A diagnosis is read with the encounter it was recorded in. One with no encounter cannot be decided. */
+	public boolean keepDiagnosis(Diagnosis diagnosis, Set<String> privileges, boolean hadGenericRead) {
+		return diagnosis.getEncounter() != null && keepEncounter(diagnosis.getEncounter(), privileges, hadGenericRead);
+	}
+
+	/**
+	 * The same decision from the stored row, for the response filter. Null when no encounter diagnosis
+	 * has this uuid: FHIR Condition also carries problem-list entries, which are not module records.
+	 */
+	public Boolean keepStoredDiagnosis(String uuid, Set<String> privileges, boolean hadGenericRead) {
+		Ownership ownership = PersistedOwnership.byUuid(classifier, Diagnosis.class, uuid);
+		if (ownership == null) { return null; }
+		if (!hadGenericRead && (ownership.isUnrelated() || ownership.excluded)) { return Boolean.FALSE; }
 		return ModuleAccessPolicy.read(ownership, privileges) == Verdict.ALLOW;
 	}
 
@@ -269,10 +314,18 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		if (encounter.getOrders() != null) {
 			for (Order order : encounter.getOrders()) { moduleOrders &= authorizeNestedOrder(order, privileges); }
 		}
+		boolean hasDiagnoses = encounter.getDiagnoses() != null && !encounter.getDiagnoses().isEmpty();
+		if (hasDiagnoses) {
+			for (Diagnosis diagnosis : encounter.getDiagnoses()) { authorizeNestedDiagnosis(diagnosis, after, privileges); }
+		}
 		if (after.module != null) {
 			proxyWrite(proxied, encounter.getEncounterId() == null ? PrivilegeConstants.ADD_ENCOUNTERS : PrivilegeConstants.EDIT_ENCOUNTERS);
 			if (hasObs) {
 				proxyWrite(proxied, encounter.getEncounterId() == null ? PrivilegeConstants.ADD_OBS : PrivilegeConstants.EDIT_OBS);
+			}
+			if (hasDiagnoses) {
+				proxyWrite(proxied, PrivilegeConstants.EDIT_DIAGNOSES);
+				if (!ModulePrivileges.own(PrivilegeConstants.GET_DIAGNOSES)) { proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES); }
 			}
 		}
 		// The order basket posts orders nested in an encounter of the unprotected Order type. Each
@@ -333,6 +386,29 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			proxyWrite(proxied, PrivilegeConstants.GET_ORDER_TYPES);
 			proxyWrite(proxied, PrivilegeConstants.GET_CARE_SETTINGS);
 		}
+	}
+
+	/**
+	 * A direct diagnosis write needs write on the stored encounter and on the resulting one. It proxies
+	 * nothing: the caller must also hold the diagnosis privilege OpenMRS requires.
+	 */
+	private void authorizeDiagnosisWrite(String name, Object[] args) {
+		Diagnosis diagnosis = argument(args, Diagnosis.class);
+		if (diagnosis == null) { return; }
+		Ownership after = classifier.assessStoredEncounter(diagnosis.getEncounter());
+		if (name.startsWith("purge")) {
+			denyPurge(diagnosis.getDiagnosisId() == null ? after : PersistedOwnership.diagnosis(classifier, diagnosis.getDiagnosisId()));
+			return;
+		}
+		authorizeNestedDiagnosis(diagnosis, after, ModulePrivileges.current());
+	}
+
+	/** Core moves every diagnosis in the set onto the saved encounter, so one taken from another module is decided on both. */
+	private void authorizeNestedDiagnosis(Diagnosis diagnosis, Ownership after, Set<String> privileges) {
+		Ownership before = diagnosis.getDiagnosisId() == null ? null
+		        : PersistedOwnership.diagnosis(classifier, diagnosis.getDiagnosisId());
+		if (before == null) { require(ModuleAccessPolicy.create(after, privileges)); }
+		else { require(ModuleAccessPolicy.update(before, after, privileges)); }
 	}
 
 	/**
@@ -536,6 +612,22 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		        || name.startsWith("getOrderHistory") || "getDiscontinuationOrder".equals(name) || "getRevisionOrder".equals(name)
 		        || "getOrderGroup".equals(name) || "getOrderGroupByUuid".equals(name) || "getOrderGroupsByPatient".equals(name)
 		        || "getOrderGroupsByEncounter".equals(name);
+	}
+
+	private static boolean isDiagnosisRead(String name) {
+		return "getDiagnosis".equals(name) || "getDiagnosisByUuid".equals(name) || name.startsWith("getDiagnoses")
+		        || isSummaryDiagnosisRead(name);
+	}
+
+	/** {@code DiagnosisService} reads whose privilege is applied here. */
+	private static boolean isSummaryDiagnosisRead(String name) {
+		return "getPrimaryDiagnoses".equals(name) || "getUniqueDiagnoses".equals(name);
+	}
+
+	/** {@code save} is too general a name to match alone. */
+	private static boolean isDiagnosisWrite(String name, Object[] args) {
+		return ("save".equals(name) || "voidDiagnosis".equals(name) || "unvoidDiagnosis".equals(name)
+		        || "purgeDiagnosis".equals(name)) && argument(args, Diagnosis.class) != null;
 	}
 
 	/** transferEncounter voids and saves through {@code this}, so those calls never reach this advice. */

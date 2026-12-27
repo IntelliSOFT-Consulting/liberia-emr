@@ -21,6 +21,9 @@ import java.util.HashSet;
 import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.CodedOrFreeText;
+import org.openmrs.ConditionVerificationStatus;
+import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterType;
@@ -937,6 +940,112 @@ public class ModuleAccessGuardTest extends BaseModuleContextSensitiveTest {
 
 	private static void voidOrders(Encounter... encounters) {
 		for (Encounter encounter : encounters) { Context.getEncounterService().voidEncounter(encounter, "test"); }
+	}
+
+	@Test public void consultationWriterSavesADiagnosisWithoutStandingDiagnosisPrivileges() throws Exception {
+		Encounter consultation = diagnosed(consultation());
+		as("Physician Assistant", "Manage General Consultation");
+		Encounter saved = Context.getEncounterService().saveEncounter(consultation);
+		assertNotNull(saved.getDiagnoses().iterator().next().getDiagnosisId());
+		saved.setEncounterDatetime(new Date());
+		assertNotNull("a later edit saves the stored diagnosis again", Context.getEncounterService().saveEncounter(saved));
+		assertFalse("Edit Diagnoses must not outlive the save", Context.hasPrivilege(PrivilegeConstants.EDIT_DIAGNOSES));
+		assertFalse("Get Diagnoses must not outlive the save", Context.hasPrivilege(PrivilegeConstants.GET_DIAGNOSES));
+		assertEquals(1, Context.getDiagnosisService().getDiagnosesByEncounter(saved, false, false).size());
+	}
+
+	@Test public void diagnosisIsReadOnlyWithTheEncounterItWasRecordedIn() throws Exception {
+		Encounter consultation = Context.getEncounterService().saveEncounter(diagnosed(consultation()));
+		Encounter labor = Context.getEncounterService().saveEncounter(diagnosed(labor()));
+		Patient patient = consultation.getPatient();
+		String hidden = consultation.getDiagnoses().iterator().next().getUuid();
+		String shown = labor.getDiagnoses().iterator().next().getUuid();
+		as("Midwife", "Write Labor and Delivery", PrivilegeConstants.GET_DIAGNOSES, PrivilegeConstants.GET_ENCOUNTERS);
+		assertEquals(shown, Context.getDiagnosisService().getDiagnosisByUuid(shown).getUuid());
+		assertDeniedDiagnosis(hidden);
+		assertFalse(uuids(Context.getDiagnosisService().getDiagnoses(patient, null)).contains(hidden));
+		assertFalse(uuids(Context.getDiagnosisService().getUniqueDiagnoses(patient, null)).contains(hidden));
+		assertTrue(Context.getDiagnosisService().getPrimaryDiagnoses(consultation).isEmpty());
+		admin();
+		as("Nurse", "Manage General Consultation", PrivilegeConstants.GET_DIAGNOSES);
+		assertEquals(hidden, Context.getDiagnosisService().getDiagnosisByUuid(hidden).getUuid());
+		admin();
+		as("Registrar", PrivilegeConstants.GET_PATIENTS);
+		assertTrue(Context.getDiagnosisService().getUniqueDiagnoses(patient, null).isEmpty());
+	}
+
+	@Test public void everyDiagnosisReadNeedsGetDiagnoses() throws Exception {
+		Patient patient = Context.getPatientService().getPatient(2);
+		legacy("Records Officer", PrivilegeConstants.GET_PATIENTS);
+		try {
+			Context.getDiagnosisService().getUniqueDiagnoses(patient, null);
+			fail("no Get Diagnoses");
+		}
+		catch (ContextAuthenticationException expected) { }
+		admin();
+		legacy("Clinician", PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_DIAGNOSES);
+		assertNotNull(Context.getDiagnosisService().getUniqueDiagnoses(patient, null));
+	}
+
+	@Test public void diagnosisCannotBeChangedOrTakenFromAModuleTheRoleCannotWrite() throws Exception {
+		Encounter consultation = Context.getEncounterService().saveEncounter(diagnosed(consultation()));
+		Diagnosis taken = consultation.getDiagnoses().iterator().next();
+		as("Midwife", "Write Labor and Delivery", PrivilegeConstants.GET_DIAGNOSES, PrivilegeConstants.EDIT_DIAGNOSES);
+		try {
+			Context.getDiagnosisService().voidDiagnosis(taken, "denied");
+			fail("General Consultation is not writable");
+		}
+		catch (RuntimeException e) {
+			assertTrue(e.toString(), moduleDenied(e));
+		}
+		Encounter labor = labor();
+		labor.getDiagnoses().add(taken);
+		assertDeniedSave(labor);
+	}
+
+	private Encounter consultation() {
+		EncounterType type = ensureType("Consultation", ContentUuids.get("var.encountertype.consultation.uuid"));
+		String uuid = ContentUuids.get("var.form.opd-consultation.uuid");
+		Form form = Context.getFormService().getFormByUuid(uuid);
+		if (form == null) {
+			form = new Form();
+			form.setName("OPD Consultation");
+			form.setVersion("1");
+			form.setEncounterType(type);
+			form.setUuid(uuid);
+			form = Context.getFormService().saveForm(form);
+		}
+		Encounter encounter = labor();
+		encounter.setEncounterType(type);
+		encounter.setForm(form);
+		return encounter;
+	}
+
+	private static Encounter diagnosed(Encounter encounter) {
+		Diagnosis diagnosis = new Diagnosis();
+		diagnosis.setEncounter(encounter);
+		diagnosis.setPatient(encounter.getPatient());
+		diagnosis.setDiagnosis(new CodedOrFreeText(null, null, "Diagnosis " + System.nanoTime()));
+		diagnosis.setCertainty(ConditionVerificationStatus.CONFIRMED);
+		diagnosis.setRank(1);
+		encounter.getDiagnoses().add(diagnosis);
+		return encounter;
+	}
+
+	private static List<String> uuids(List<Diagnosis> diagnoses) {
+		List<String> found = new ArrayList<>();
+		for (Diagnosis diagnosis : diagnoses) { found.add(diagnosis.getUuid()); }
+		return found;
+	}
+
+	private static void assertDeniedDiagnosis(String uuid) {
+		try {
+			Context.getDiagnosisService().getDiagnosisByUuid(uuid);
+			fail("read should have been denied");
+		}
+		catch (RuntimeException e) {
+			assertTrue(e.toString(), moduleDenied(e));
+		}
 	}
 
 	private static void assertOrdersSaved(String label, Encounter encounter) {
