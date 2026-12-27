@@ -1,0 +1,19 @@
+Uuid,Void/Retire,Data class,Data type,Fully specified name:en,Description:en,Answers,Absolute low,Absolute high,Units
+${var.concept.ipd.admission-reason.uuid},,Question,Text,Reason for Admission,Why the patient is being admitted to the ward.,,,,
+${var.concept.ipd.assessment.uuid},,Question,Text,Inpatient Assessment,Clinical assessment of an inpatient on a ward round.,,,,
+${var.concept.ipd.fluid-intake.uuid},,Question,Numeric,Total Fluid Intake,Total oral and parenteral fluid taken in over the recorded period.,,0,,mL
+${var.concept.ipd.fluid-output.uuid},,Question,Numeric,Total Fluid Output,Total fluid lost over the recorded period.,,0,,mL
+${var.concept.ipd.fluid-period.uuid},,Question,Numeric,Fluid Balance Period,Hours covered by the fluid intake and output totals.,,0,24,hours
+${var.concept.ipd.nursing-note.uuid},,Question,Text,Inpatient Nursing Note,Nursing care given and observations made during the shift.,,,,
+${var.concept.ipd.discharge-home.uuid},,Misc,N/A,Discharged Home,The patient left the ward for home with the agreement of the clinician.,,,,
+${var.concept.ipd.discharge-ama.uuid},,Misc,N/A,Discharged Against Medical Advice,The patient chose to leave although advised to stay.,,,,
+${var.concept.ipd.discharge-transferred.uuid},,Misc,N/A,Transferred to Another Facility,The patient left the ward for care at another facility.,,,,
+${var.concept.ipd.discharge-absconded.uuid},,Misc,N/A,Absconded From Ward,The patient left the ward without telling the staff.,,,,
+${var.concept.ipd.discharge-type.uuid},,Question,Coded,Inpatient Discharge Type,How the inpatient stay ended.,${var.concept.ipd.discharge-home.uuid};${var.concept.ipd.discharge-ama.uuid};${var.concept.ipd.discharge-transferred.uuid};${var.concept.ipd.discharge-absconded.uuid};${var.concept.ciel.disposition-died.uuid},,,
+${var.concept.ipd.procedures-performed.uuid},,Question,Text,Procedures Performed During Admission,Procedures performed during the inpatient stay.,,,,
+${var.concept.ipd.condition-recovered.uuid},,Misc,N/A,Condition at Discharge: Recovered,The condition treated has resolved.,,,,
+${var.concept.ipd.condition-improved.uuid},,Misc,N/A,Condition at Discharge: Improved,The patient is better than on admission.,,,,
+${var.concept.ipd.condition-unchanged.uuid},,Misc,N/A,Condition at Discharge: Unchanged,The patient is the same as on admission.,,,,
+${var.concept.ipd.condition-worse.uuid},,Misc,N/A,Condition at Discharge: Worse,The patient is worse than on admission.,,,,
+${var.concept.ipd.condition-at-discharge.uuid},,Question,Coded,Condition at Discharge,The state of the patient on leaving the ward compared with admission.,${var.concept.ipd.condition-recovered.uuid};${var.concept.ipd.condition-improved.uuid};${var.concept.ipd.condition-unchanged.uuid};${var.concept.ipd.condition-worse.uuid},,,
+${var.concept.ipd.home-care-instructions.uuid},,Question,Text,Home Care Instructions,What the patient and family should do at home and when to return.,,,,

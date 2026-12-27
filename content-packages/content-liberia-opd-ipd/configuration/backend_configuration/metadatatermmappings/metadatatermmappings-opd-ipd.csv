@@ -1,0 +1,9 @@
+Uuid,Void/Retire,Mapping code,Mapping source,Metadata class name,Metadata Uuid
+${var.metadatatermmapping.admission.uuid},,emr.admissionEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.admission.uuid}
+${var.metadatatermmapping.exit-from-inpatient.uuid},,emr.exitFromInpatientEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.discharge.uuid}
+${var.metadatatermmapping.transfer-within-hospital.uuid},,emr.transferWithinHospitalEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.transfer.uuid}
+${var.metadatatermmapping.inpatient-note.uuid},,emr.inpatientNoteEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.inpatient-note.uuid}
+${var.metadatatermmapping.transfer-request.uuid},,emr.transferRequestEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.transfer-request.uuid}
+${var.metadatatermmapping.bed-assignment.uuid},,emr.bedAssignmentEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.bed-assignment.uuid}
+${var.metadatatermmapping.cancel-adt.uuid},,emr.cancelADTRequestEncounterType,org.openmrs.module.emrapi,org.openmrs.EncounterType,${var.encountertypes.cancel-adt.uuid}
+${var.metadatatermmapping.clinician-encounter-role.uuid},,emr.clinicianEncounterRole,org.openmrs.module.emrapi,org.openmrs.EncounterRole,${var.encounterroles.clinician.uuid}
