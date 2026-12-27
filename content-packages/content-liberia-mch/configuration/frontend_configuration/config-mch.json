@@ -22,7 +22,13 @@
       "The e-partograph is a Custom Build ESM pinned in distribution/distro.properties.",
       "Its clinical concepts are supplied here rather than compiled into the module, so",
       "a concept correction ships as a config change, not a frontend release.",
-      "The formUuid below is the compiled UUID from partograph-national.json."
+      "The formUuid below is the runtime UUID of partograph-mch.json."
+    ],
+    "_comment_encounter_types": [
+      "Every labour form saves as Labor & Delivery. Entries and deliveries are recognised by",
+      "form and concept. The two types below are extra matches that no form writes today.",
+      "Do not point them at Labor & Delivery: the module would take a labour admission for the",
+      "delivery and silence the alerts. See docs/metadata-specs/mch.md section 3."
     ],
     "encounterTypeUuid": "${var.encountertype.partograph.uuid}",
     "deliveryEncounterTypeUuid": "${var.encountertype.delivery.uuid}",
@@ -63,7 +69,9 @@
     "_comment_current_pregnancy_anc": [
       "Generic current-pregnancy ANC lookup used by form-engine calculateExpression helpers.",
       "Registered at module startup as getCurrentPregnancyAncNumeric. Loaded for every",
-      "patient-chart session because this ESM is in the facility import map."
+      "patient-chart session because this ESM is in the facility import map.",
+      "A delivery is recognised by its form. deliveryEncounterTypeUuid is an extra match and must",
+      "not be Labor & Delivery, which all labour forms share."
     ],
     "deliveryEncounterTypeUuid": "${var.encountertype.delivery.uuid}",
     "thirdStageFormUuid": "${var.form.third-stage-of-labor-and-delivery.uuid}",

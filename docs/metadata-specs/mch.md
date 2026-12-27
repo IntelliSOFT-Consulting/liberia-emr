@@ -546,15 +546,32 @@ client presents with. Automatic conversion of the next-contact observation into 
 | --- | --- | --- |
 | ANC Initial Visit | Antenatal Care | Midwife |
 | ANC Follow-up Visit | Antenatal Care | Midwife / Nurse |
-| Labour Admission | Maternity | Midwife |
-| Partograph Observation | Maternity | Midwife — **serial**, many per visit |
-| Delivery | Maternity | Midwife |
+| Labor & Delivery (national) | Maternity | Midwife. All four labour forms and the partograph, many per visit |
+| Labour Admission | Maternity | Reserved, no form writes it |
+| Partograph Observation | Maternity | Reserved, no form writes it |
+| Delivery | Maternity | Reserved for the Delivery Summary form (not written) |
 | Postnatal Visit | Maternity or Outpatient | Midwife / Nurse |
 | Family Planning Visit | Outpatient | Nurse / Midwife |
 
-`Partograph Observation` is the one encounter type with no form: it is written by the
-e-partograph ESM, because a serial time-plotted chart is not something the form engine
-renders.
+All labour data is saved under the national `Labor & Delivery` type, so the **form** tells the
+stages apart, not the encounter type:
+
+| Consumer | How it recognises labour records |
+| --- | --- |
+| e-partograph, entries | Partograph form name or UUID, or an observation of a partograph concept |
+| e-partograph and chart extension, delivery | Third Stage form UUID, or a form name containing `third stage` / `delivery summary`, which covers the frozen versions |
+| Delivery fact (ETL) | `Labor & Delivery` together with the form UUIDs |
+| Module access | `Labor & Delivery` together with the form UUID; the three reserved types are also owned by Labor and Delivery |
+| ANC auto-close | Third Stage form, every version, or the `Delivery` type |
+
+`Partograph Observation` and `Delivery` stay in `config-mch.json` as extra matches (LE-345). They
+add nothing today. **Do not replace them with `Labor & Delivery`:** both modules treat every
+encounter of the configured type as that kind of record. A labour admission or partograph entry
+would count as the delivery, so the alerts stop during labour and the ANC history prefill starts
+from the wrong date. `validate-content.sh` fails on this.
+
+The three reserved types are kept, not retired: access rules and the ANC auto-close rule name
+them, and a site may hold encounters on them (IMPLEMENTATION.md §9).
 
 ---
 
