@@ -88,9 +88,9 @@ public class BillingMetadataWriteInterceptorTest extends BaseModuleContextSensit
 	}
 
 	private void allWritesRefused(String who) {
-		refused(who + ": create", new Runnable() { public void run() { create(price); } });
-		refused(who + ": change", new Runnable() { public void run() { change(price, "1.50"); } });
-		refused(who + ": delete", new Runnable() { public void run() { delete(price); } });
+		refused(who + ": create", new Runnable() { @Override public void run() { create(price); } });
+		refused(who + ": change", new Runnable() { @Override public void run() { change(price, "1.50"); } });
+		refused(who + ": delete", new Runnable() { @Override public void run() { delete(price); } });
 	}
 
 	private void create(Object record) { interceptor.onSave(record, 1, STORED, NAMES, TYPES); }
