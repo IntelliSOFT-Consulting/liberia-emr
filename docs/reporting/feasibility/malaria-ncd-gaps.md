@@ -44,10 +44,15 @@ Each gap is written so it can become a content ticket.
   Point the property at a question whose answers are the ICD-10-grouped diagnoses, or add those
   diagnoses as answers. This blocks MAL-018, NCD-001, NCD-003 and NCD-004, and the site split
   of NCD-002. It also affects RMNCAH mortality.
+  **Added (LE-348):** the property now points to a national question with 24 answers (list in
+  `docs/metadata-specs/opd.md` §5.2). `mamba_fact_ncd_death.cause_group` groups old and new
+  answers. No new indicator reads the new groups yet.
 - **opd-ipd: add a "Died" outcome.** The OPD Consultation Form's *Outcome/Disposition* offers
   only Discharged, Admitted and Referred. No emrapi `dispositionConfig.json` is loaded outside
   `content-demo`. A facility death is therefore recorded only through *Mark patient deceased*,
   which has no encounter and no location.
+  **Added in OPD Consultation Form v2.4 (LE-348):** *Died*. The form does not set `person.dead`;
+  it tells the provider to use *Mark patient deceased* as well, and reports still count only that.
 - **opd-ipd: add a diagnosis question to the OPD Consultation Form.** This could use the
   form-engine `diagnosis` type that writes `encounter_diagnosis`. The concept
   `var.concept.ciel.primary-diagnosis` is declared in `concepts.csv` but no form uses it.
@@ -187,11 +192,11 @@ dispense-time window can legitimately differ
   - age at death
   - an `under5` flag
   - a `30_69` flag
-  - a coded cause group (only 6 coarse answers today)
+  - a coded cause group (`cause_group`, LE-348)
   - a *proxy cause* = the ICD-10 group of the last `encounter_diagnosis` before `death_date`
     (label it as a proxy)
 - **Coverage:** facility deaths recorded through *Mark patient deceased* only. There is no
-  death form and no "Died" disposition.
+  death form. *Died* on the OPD form (v2.4) is not read by this fact.
 
 ## 3. Data shared with RMNCAH
 

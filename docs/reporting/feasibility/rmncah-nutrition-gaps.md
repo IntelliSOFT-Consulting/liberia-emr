@@ -91,6 +91,7 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
      `9272a14b-7260-4353-9e5b-5787b5dead9d`, whose OCL answers are only: Infectious disease,
      Other, Traumatic injury, Unnatural death, Neoplasm/cancer, Unknown.
    * No maternal, neonatal or SAM cause, and no malaria, CVD or diabetes cause, can be coded.
+   * **Added (LE-348):** a national question with all of these answers.
 10. **FP encounter-type variable is declared twice with different values.**
     * `var.encountertype.family-planning.uuid` is `87cba9c7-e1c9-4919-8b55-1251670d43d5` in
       content-liberia-national and `d260ac4b-8e21-4045-8bed-8cf60ad4b6c3` in
