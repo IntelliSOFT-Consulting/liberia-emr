@@ -3,12 +3,14 @@ package org.openmrs.module.liberiaemr.api.listener;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.Obs;
+import org.openmrs.Patient;
 import org.openmrs.module.appointments.model.AppointmentKind;
 import org.openmrs.api.AdministrationService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.Daemon;
 import org.openmrs.module.appointments.model.Appointment;
+import org.openmrs.module.appointments.model.AppointmentSearchRequest;
 import org.openmrs.module.appointments.model.AppointmentServiceDefinition;
 import org.openmrs.module.appointments.model.AppointmentStatus;
 import org.openmrs.module.appointments.service.AppointmentServiceDefinitionService;
@@ -19,6 +21,9 @@ import org.springframework.stereotype.Component;
 
 import javax.jms.MapMessage;
 import javax.jms.Message;
+
+import java.util.Calendar;
+import java.util.Date;
 
 @Component
 public class NextContactDateEventListener implements EventListener {
@@ -85,41 +90,85 @@ public class NextContactDateEventListener implements EventListener {
 				return;
 			}
 
-			Appointment appointment = new Appointment();
-			appointment.setPatient(obs.getPerson().isPatient()
+			Patient patient = obs.getPerson().isPatient()
 			        ? Context.getPatientService().getPatient(obs.getPerson().getPersonId())
-			        : null);
-			if (appointment.getPatient() == null) {
+			        : null;
+			if (patient == null) {
 				log.error("Cannot create appointment: Observation person is not a patient.");
 				return;
 			}
 
-			java.util.Date startDate = obs.getValueDatetime();
-			// If time is exactly midnight (common for date-only pickers), move to 8:00 AM
-			java.util.Calendar cal = java.util.Calendar.getInstance();
-			cal.setTime(startDate);
-			if (cal.get(java.util.Calendar.HOUR_OF_DAY) == 0 && cal.get(java.util.Calendar.MINUTE) == 0) {
-				cal.set(java.util.Calendar.HOUR_OF_DAY, 8);
-				startDate = cal.getTime();
+			bookOrMove(obs, patient, serviceDefinition, appointmentsService);
+		}
+	}
+
+	/**
+	 * Books the next visit. Editing a saved date reaches this listener as a new observation, because
+	 * core voids the old one and saves a replacement that points back to it. The appointment booked
+	 * for the old date is then moved, so that the client does not keep both. It is moved only while
+	 * it is still Scheduled: one that was attended, missed or cancelled is history and stays.
+	 */
+	static void bookOrMove(Obs obs, Patient patient, AppointmentServiceDefinition serviceDefinition,
+	        AppointmentsService appointmentsService) {
+		Date startDate = appointmentStart(obs.getValueDatetime());
+		Appointment appointment = null;
+
+		Obs previous = obs.getPreviousVersion();
+		if (previous != null && previous.getValueDatetime() != null) {
+			Date previousStart = appointmentStart(previous.getValueDatetime());
+			if (previousStart.getTime() == startDate.getTime()) {
+				// Something other than the date was edited; the date is already booked.
+				return;
 			}
-			
-			appointment.setStartDateTime(startDate);
-			// 30 minute duration
-			appointment.setEndDateTime(new java.util.Date(startDate.getTime() + 30 * 60 * 1000));
-			
+			appointment = findScheduled(patient, serviceDefinition, previousStart, appointmentsService);
+		}
+
+		boolean moved = appointment != null;
+		if (!moved) {
+			appointment = new Appointment();
+			appointment.setPatient(patient);
 			appointment.setStatus(AppointmentStatus.Scheduled);
 			appointment.setAppointmentKind(AppointmentKind.Scheduled);
-			
 			appointment.setService(serviceDefinition);
 
 			// Inherit location from encounter if available
 			if (obs.getEncounter() != null && obs.getEncounter().getLocation() != null) {
 				appointment.setLocation(obs.getEncounter().getLocation());
 			}
-
-			appointmentsService.validateAndSave(appointment);
-			log.info("Successfully created appointment for patient: " + appointment.getPatient().getUuid() + " on "
-			        + appointment.getStartDateTime());
 		}
+
+		appointment.setStartDateTime(startDate);
+		// 30 minute duration
+		appointment.setEndDateTime(new Date(startDate.getTime() + 30 * 60 * 1000));
+
+		appointmentsService.validateAndSave(appointment);
+		log.info("Successfully " + (moved ? "moved" : "created") + " appointment for patient: " + patient.getUuid()
+		        + " on " + startDate);
+	}
+
+	/** If the time is exactly midnight (common for date-only pickers), the appointment is at 8:00 AM. */
+	private static Date appointmentStart(Date nextContactDate) {
+		Calendar cal = Calendar.getInstance();
+		cal.setTime(nextContactDate);
+		if (cal.get(Calendar.HOUR_OF_DAY) == 0 && cal.get(Calendar.MINUTE) == 0) {
+			cal.set(Calendar.HOUR_OF_DAY, 8);
+		}
+		return cal.getTime();
+	}
+
+	private static Appointment findScheduled(Patient patient, AppointmentServiceDefinition serviceDefinition, Date start,
+	        AppointmentsService appointmentsService) {
+		AppointmentSearchRequest request = new AppointmentSearchRequest();
+		request.setPatientUuid(patient.getUuid());
+		request.setStartDate(start);
+		request.setEndDate(start);
+		request.setStatus(AppointmentStatus.Scheduled);
+		for (Appointment candidate : appointmentsService.search(request)) {
+			if (candidate.getService() != null
+			        && serviceDefinition.getUuid().equals(candidate.getService().getUuid())) {
+				return candidate;
+			}
+		}
+		return null;
 	}
 }
