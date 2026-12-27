@@ -75,9 +75,12 @@ the engine fault. If that test fails after an upgrade, consider a repeating entr
 
 ⚠ **Terminology owner.** Every new CIEL code was read from the *DiagnosesStarterKit* export that
 `content-common` ships. The others are already used in this repository. Those exports have no fitting term
-for the concepts in `concepts-emergency-opd-ipd.csv`, so they are local and unmapped. The full CIEL was not
+for the concepts in `emergency-opd-ipd.csv`, so they are local and unmapped. The full CIEL was not
 searched. In particular: snake bite, airway obstruction, severe dehydration, mechanism and place of injury,
 and emergency outcome.
+
+Keep that file name after `concepts.csv` in the alphabet. Concept files load in that order, and the
+emergency signs reuse three signs from `concepts.csv`.
 
 *Referred* is local. CIEL 167731, which OPD uses for it, is *Internal facility transfer/referral*.
 
