@@ -1,0 +1,328 @@
+{
+  "name": "Nutrition Admission",
+  "uuid": "${var.form.nutrition-admission.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Nutrition Admission",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "pages": [
+    {
+      "label": "Nutrition Admission",
+      "sections": [
+        {
+          "label": "Measurements",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "encounterDate",
+              "label": "Encounter Date",
+              "type": "encounterDatetime",
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "hide": {
+                "hideWhenExpression": "true"
+              }
+            },
+            {
+              "label": "Weight (kg)",
+              "id": "weight",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.weight.uuid}",
+                "min": "0",
+                "max": "250",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue <= 0 || myValue > 250)",
+                  "message": "Weight must be more than 0 and at most 250 kg."
+                }
+              ]
+            },
+            {
+              "label": "Height/Length (cm)",
+              "id": "height",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.height.uuid}",
+                "min": "10",
+                "max": "272",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 10 || myValue > 272)",
+                  "message": "Height/Length must be between 10 and 272 cm."
+                }
+              ]
+            },
+            {
+              "label": "Weight-for-height z-score (calculated, not saved)",
+              "id": "whz",
+              "type": "obs",
+              "disabled": {
+                "disableWhenExpression": "true"
+              },
+              "questionOptions": {
+                "rendering": "number",
+                "isTransient": true,
+                "step": 0.01,
+                "calculate": {
+                  "calculateExpression": "calcLiberiaWhz(weight, height, encounterDate, patient.birthDate, sex)"
+                }
+              }
+            },
+            {
+              "label": "MUAC (cm)",
+              "id": "muac",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.muac.uuid}",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isMuacRequired(patient.birthDate, encounterDate) && isEmpty(myValue)",
+                  "message": "MUAC is required for children aged 6 to 59 completed months."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 5 || myValue > 35)",
+                  "message": "MUAC must be between 5 and 35 cm. Enter centimetres: 115 mm is 11.5 cm."
+                }
+              ]
+            },
+            {
+              "label": "Bilateral pitting oedema",
+              "id": "oedema_grade",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.nutrition.oedema-grade.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1498.uuid}",
+                    "label": "+ (mild)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1499.uuid}",
+                    "label": "++ (moderate)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1500.uuid}",
+                    "label": "+++ (severe)"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Assessment",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Admission criterion (select all that apply)",
+              "id": "admission_criterion",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.nutrition.admission-criterion.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.nutrition.criterion-muac.uuid}",
+                    "label": "MUAC"
+                  },
+                  {
+                    "concept": "${var.concept.nutrition.criterion-whz.uuid}",
+                    "label": "Weight-for-height z-score"
+                  },
+                  {
+                    "concept": "${var.concept.nutrition.criterion-oedema.uuid}",
+                    "label": "Bilateral pitting oedema"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Appetite test",
+              "id": "appetite_test",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.nutrition.appetite-test.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.nutrition.appetite-good.uuid}",
+                    "label": "Good"
+                  },
+                  {
+                    "concept": "${var.concept.nutrition.appetite-moderate.uuid}",
+                    "label": "Moderate"
+                  },
+                  {
+                    "concept": "${var.concept.nutrition.appetite-poor.uuid}",
+                    "label": "Poor"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1118.uuid}",
+                    "label": "Not done"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Medical complications",
+              "id": "medical_complications",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.nutrition.medical-complications.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Complications found",
+              "id": "medical_complications_detail",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Describe the medical complications found",
+                "referenceQuestionId": "medical_complications",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.yes.uuid}"
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "medical_complications !== '${var.concept.ciel.yes.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.nutrition.medical-complications-detail.uuid}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Treatment",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Treatment arm",
+              "id": "treatment_status",
+              "type": "programState",
+              "required": true,
+              "hide": {
+                "hideWhenExpression": "mode !== 'enter'"
+              },
+              "questionOptions": {
+                "rendering": "select",
+                "programUuid": "${var.program.nutrition.uuid}",
+                "workflowUuid": "${var.workflow.nutrition-treatment.uuid}",
+                "answers": [
+                  {
+                    "value": "${var.workflowstate.nutrition.outpatient.uuid}",
+                    "label": "Outpatient therapeutic care (OTP)"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.supplementary.uuid}",
+                    "label": "Supplementary feeding (SFP)"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.inpatient.uuid}",
+                    "label": "Inpatient stabilisation"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "treatment_status_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "hide": {
+                "hideWhenExpression": "mode === 'enter'"
+              },
+              "value": [
+                "The treatment arm and exit outcome are kept in the Nutrition Treatment programme, not in this form. See the Programs page."
+              ]
+            },
+            {
+              "label": "RUTF sachets given to the caretaker (0 if none)",
+              "id": "rutf_sachets_given",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.nutrition.rutf-sachets-given.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && myValue < 0",
+                  "message": "The number of sachets cannot be negative."
+                }
+              ]
+            },
+            {
+              "label": "Next visit",
+              "id": "next_visit",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ciel.return-visit-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "true"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, encounterDate)",
+                  "message": "The next visit must be after this visit."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

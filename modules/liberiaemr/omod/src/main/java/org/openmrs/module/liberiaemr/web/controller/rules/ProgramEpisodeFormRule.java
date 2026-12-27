@@ -28,6 +28,7 @@ import org.openmrs.PatientProgram;
 import org.openmrs.Program;
 import org.openmrs.api.context.Context;
 import org.openmrs.parameter.EncounterSearchCriteriaBuilder;
+import org.openmrs.util.PrivilegeConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -74,8 +75,14 @@ public class ProgramEpisodeFormRule implements FormVisibilityRule {
         return parseRules(Context.getAdministrationService().getGlobalProperty(GP_PROGRAM_EPISODE_RULES));
     }
 
-    /** The latest non-voided, uncompleted enrolment in the programme, or null. */
+    /**
+     * The latest non-voided, uncompleted enrolment in the programme, or null. Also null for a user
+     * who may not read enrolments: core would throw, and the whole form list would fail with it.
+     */
     protected PatientProgram findActiveEnrolment(Patient patient, String programUuid) {
+        if (!Context.hasPrivilege(PrivilegeConstants.GET_PATIENT_PROGRAMS)) {
+            return null;
+        }
         Program program = Context.getProgramWorkflowService().getProgramByUuid(programUuid);
         if (program == null) {
             return null;

@@ -61,6 +61,9 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
    * **Ask:** a Nutrition programme with an admission form (MUAC, WHZ, oedema, admission
      criterion) and a workflow of exit states: cured, defaulted, died, non-response, transferred.
    * The SAM diagnoses (CIEL 163302 and relatives) and RUTF (`85be45f9-…`) already exist.
+   * **Capture added (LE-350).** Programme *Nutrition Treatment* with an admission and a
+     follow-up/discharge form. The outcome is a programme state. No indicator reads it yet: see
+     [`nutrition.md`](../../metadata-specs/nutrition.md), section 5.
 4. **No SGBV case form.** This blocks RMNCAH-022 and RMNCAH-029.
    * **Ask:** a clinical-management-of-rape/GBV form with type of violence, hours since
      incident, HTS offered and result, PEP given, and EC given.
