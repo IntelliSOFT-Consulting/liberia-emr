@@ -31,7 +31,8 @@ All three are version 1.0 and appear under *Inpatient* in Clinical forms.
 | Died | A reminder to use *Mark patient deceased*, where the date and cause of death are entered |
 
 - A follow-up date is CIEL 5096, so saving it books an Outpatient Department appointment
-  (`liberiaemr.nextContactDateConceptUuid`).
+  (`liberiaemr.nextContactDateConceptUuid`). If the discharge type is later corrected to *Died*, the
+  appointment stays: cancel it by hand.
 
 ## 2. Concepts
 
@@ -77,6 +78,12 @@ admit or discharge the patient, at the user's login location and without the war
 | Discharge | Wards → the patient → *Discharge* → *Confirm discharge* |
 | End the visit | Also takes the patient off the ward list, without a Discharge encounter |
 | *Mark patient deceased* | Does not discharge. Discharge on the Wards page as well |
+
+⚠ **The form and the ward list can differ, and nothing warns.** A saved Discharge Summary, *Died*
+included, leaves the patient on the ward until someone confirms the discharge on the Wards page. The
+forms can also be saved for a client who was never admitted, and an open visit never ends by itself.
+Until there is a report for this, each ward should compare its list with its patients every day, and
+acceptance testing should include one full admission, transfer, discharge and death.
 
 ⚠ **Admission and transfer requests are not set up.** They need an emrapi `dispositionConfig.json`.
 Loading one makes emrapi treat *Admitted* and *Referred* on the OPD form as ward requests. That form
