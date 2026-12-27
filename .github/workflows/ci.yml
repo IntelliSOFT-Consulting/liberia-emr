@@ -171,6 +171,11 @@ jobs:
           ./scripts/validate/pharmacy-dispensing.sh
           ./scripts/validate/tests/pharmacy-dispensing.test.sh
           node --test distribution/frontend/patch-dispensing-pharmacy.test.cjs
+      # LE-34: cash points, payment modes and any fee schedule. It cannot tell an approved price.
+      - name: The billing content is consistent
+        run: |
+          ./scripts/validate/billing-content.sh
+          ./scripts/validate/tests/billing-content.test.sh
       # LE-360: the release guard runs the same check, but only when a tag is cut. Reading the
       # site list from release.yml keeps one list and catches a colliding site on the PR.
       - name: Every image a release publishes has a distinct reference

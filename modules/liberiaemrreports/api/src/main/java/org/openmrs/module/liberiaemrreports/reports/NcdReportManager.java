@@ -55,7 +55,7 @@ public class NcdReportManager extends LiberiaReportManager {
 	@Override
 	protected List<String> getNotes() {
 		return Arrays.asList(
-		    "NCD-002: numerator only (years of exposure at ages 30-70 are not in the EMR); cancer site (breast, cervical, prostate) not captured, the cause of death is coded only as neoplasm/cancer; socio-economic status, education and urban/rural community type not captured",
+		    "NCD-002: numerator only (years of exposure at ages 30-70 are not in the EMR); cancer site (breast, cervical, prostate) not split here; socio-economic status, education and urban/rural community type not captured",
 		    "NCD-005: numerator only (the at-risk population is not in the EMR); first-ever diagnosis within the report's scope, per person and ICD-10 category; socio-economic status, education and urban/rural community type not captured",
 		    "NCD-007: crude, not age-standardised (the WHO standard weights are not yet fixed); socio-economic status, education and urban/rural community type not captured",
 		    "NCD-011: crude, not age-standardised (the WHO standard weights are not yet fixed); socio-economic status, education and urban/rural community type not captured",

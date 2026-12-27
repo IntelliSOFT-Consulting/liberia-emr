@@ -30,6 +30,14 @@ RUN set -eu; \
     cd /app/cli && npm ci --no-audit --no-fund; \
     ln -s /app/cli/node_modules/.bin/openmrs /usr/local/bin/openmrs
 
+# Framework 10.0.0 stores an extension slot without its attachedIds list when a mounted slot
+# changes to a name that was never registered. The next session update then throws "undefined is
+# not iterable". The home page does this when a user is logged out there (LE-635). This patches
+# the installed package BEFORE `openmrs build` compiles it into the app shell, so the shell file
+# gets a new content hash and browsers do not keep the cached one.
+COPY patch-extension-slot-state.cjs /app/patch-extension-slot-state.cjs
+RUN node /app/patch-extension-slot-state.cjs
+
 # spa-assemble-config.json is GENERATED from distribution/distro.properties by
 # scripts/build/generate-import-map.sh — do not hand-edit it.
 COPY spa-assemble-config.json /app/spa-assemble-config.json

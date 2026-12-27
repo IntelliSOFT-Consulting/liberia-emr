@@ -72,7 +72,7 @@ describe('pinned form engine initial blood sugar unit', () => {
     assert.equal(probe.version, '4.2.2-pre.2449');
     assert.deepEqual(probe.forms.map((form) => [form.name, form.version]), [
       ['Triage Form', '2.3'],
-      ['OPD Consultation Form', '2.3'],
+      ['OPD Consultation Form', '2.4'],
     ]);
   });
 

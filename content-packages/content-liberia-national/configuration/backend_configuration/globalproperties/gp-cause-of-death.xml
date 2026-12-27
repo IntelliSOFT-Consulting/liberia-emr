@@ -1,0 +1,9 @@
+<config>
+    <globalProperties>
+        <!-- The question whose answers "Mark patient deceased" lists (concepts-cause-of-death-national.csv). -->
+        <globalProperty>
+            <property>concept.causeOfDeath</property>
+            <value>${var.concept.national.cause-of-death.uuid}</value>
+        </globalProperty>
+    </globalProperties>
+</config>

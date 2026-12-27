@@ -1,0 +1,218 @@
+{
+  "name": "Nutrition Follow-up and Discharge",
+  "uuid": "${var.form.nutrition-followup.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Nutrition Follow-up",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "pages": [
+    {
+      "label": "Nutrition Follow-up and Discharge",
+      "sections": [
+        {
+          "label": "Treatment status",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "encounterDate",
+              "label": "Encounter Date",
+              "type": "encounterDatetime",
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "hide": {
+                "hideWhenExpression": "true"
+              }
+            },
+            {
+              "label": "Treatment arm, or outcome if the child is leaving the programme",
+              "id": "treatment_status",
+              "type": "programState",
+              "required": true,
+              "hide": {
+                "hideWhenExpression": "mode !== 'enter'"
+              },
+              "questionOptions": {
+                "rendering": "select",
+                "programUuid": "${var.program.nutrition.uuid}",
+                "workflowUuid": "${var.workflow.nutrition-treatment.uuid}",
+                "answers": [
+                  {
+                    "value": "${var.workflowstate.nutrition.outpatient.uuid}",
+                    "label": "Outpatient therapeutic care (OTP)"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.supplementary.uuid}",
+                    "label": "Supplementary feeding (SFP)"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.inpatient.uuid}",
+                    "label": "Inpatient stabilisation"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.cured.uuid}",
+                    "label": "Exit: cured"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.defaulted.uuid}",
+                    "label": "Exit: defaulted"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.died.uuid}",
+                    "label": "Exit: died"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.non-response.uuid}",
+                    "label": "Exit: non-response"
+                  },
+                  {
+                    "value": "${var.workflowstate.nutrition.transferred.uuid}",
+                    "label": "Exit: transferred to another facility"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "treatment_status_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "hide": {
+                "hideWhenExpression": "mode === 'enter'"
+              },
+              "value": [
+                "The treatment arm and exit outcome are kept in the Nutrition Treatment programme, not in this form. See the Programs page."
+              ]
+            },
+            {
+              "id": "died_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "hide": {
+                "hideWhenExpression": "treatment_status !== '${var.workflowstate.nutrition.died.uuid}'"
+              },
+              "value": [
+                "Also mark the patient as deceased from the patient Actions menu. This form does not do that."
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Measurements and RUTF",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Weight (kg)",
+              "id": "weight",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.weight.uuid}",
+                "min": "0",
+                "max": "250",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && mode === 'enter' && !(treatment_status === '${var.workflowstate.nutrition.defaulted.uuid}' || treatment_status === '${var.workflowstate.nutrition.died.uuid}')",
+                  "message": "Weight is required unless the child defaulted or died."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue <= 0 || myValue > 250)",
+                  "message": "Weight must be more than 0 and at most 250 kg."
+                }
+              ]
+            },
+            {
+              "label": "MUAC (cm)",
+              "id": "muac",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.muac.uuid}",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isMuacRequired(patient.birthDate, encounterDate) && isEmpty(myValue) && mode === 'enter' && !(treatment_status === '${var.workflowstate.nutrition.defaulted.uuid}' || treatment_status === '${var.workflowstate.nutrition.died.uuid}')",
+                  "message": "MUAC is required for children aged 6 to 59 completed months unless the child defaulted or died."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 5 || myValue > 35)",
+                  "message": "MUAC must be between 5 and 35 cm. Enter centimetres: 115 mm is 11.5 cm."
+                }
+              ]
+            },
+            {
+              "label": "Bilateral pitting oedema",
+              "id": "oedema_grade",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.nutrition.oedema-grade.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1498.uuid}",
+                    "label": "+ (mild)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1499.uuid}",
+                    "label": "++ (moderate)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1500.uuid}",
+                    "label": "+++ (severe)"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && mode === 'enter' && !(treatment_status === '${var.workflowstate.nutrition.defaulted.uuid}' || treatment_status === '${var.workflowstate.nutrition.died.uuid}')",
+                  "message": "Oedema grade is required unless the child defaulted or died."
+                }
+              ]
+            },
+            {
+              "label": "RUTF sachets given to the caretaker (0 if none)",
+              "id": "rutf_sachets_given",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.nutrition.rutf-sachets-given.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && myValue < 0",
+                  "message": "The number of sachets cannot be negative."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && mode === 'enter' && !(treatment_status === '${var.workflowstate.nutrition.defaulted.uuid}' || treatment_status === '${var.workflowstate.nutrition.died.uuid}')",
+                  "message": "Enter 0 if no RUTF was given."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

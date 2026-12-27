@@ -75,10 +75,5 @@
     "search": {
       "showRecentlySearchedPatients": false
     }
-  },
-  "@openmrs/esm-billing-app": {
-    "postBilledItems": {
-      "cashier": "${var.provider.admin.uuid}"
-    }
   }
 }

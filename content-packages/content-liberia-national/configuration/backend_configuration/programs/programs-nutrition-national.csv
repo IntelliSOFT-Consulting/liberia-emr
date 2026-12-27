@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description,Program concept,Outcomes concept
+${var.program.nutrition.uuid},,Nutrition Treatment,Treatment of acute malnutrition (CMAM): outpatient therapeutic care; supplementary feeding and inpatient stabilisation,${var.concept.nutrition.program.uuid},

@@ -1,0 +1,3 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.nutrition-admission.uuid},,Nutrition Admission,Admission to the nutrition treatment programme (CMAM)
+${var.encountertype.nutrition-followup.uuid},,Nutrition Follow-up,Follow-up or discharge visit in the nutrition treatment programme (CMAM)
