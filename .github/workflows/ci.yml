@@ -127,7 +127,7 @@ jobs:
             echo "-> nothing here can change what Initializer loads; skipping the clean-database gate."
           fi
 
-          if grep -qE '^(distribution/(sync|broker|monitoring|compose|env|gateway)/|distribution/distro\.properties$|scripts/(security|sync)/|qa/sync/|\.github/workflows/ci\.yml$)' <<<"$files"; then
+          if grep -qE '^(distribution/(sync|broker|monitoring|compose|env|gateway)/|distribution/distro\.properties$|scripts/(security|sync)/|qa/(sync|gateway)/|\.github/workflows/ci\.yml$)' <<<"$files"; then
             echo "sync=true" >> "$GITHUB_OUTPUT"
             echo "-> the sync security surface changed; the broker refusal suite will run."
           else
@@ -754,6 +754,10 @@ jobs:
         run: |
           qa/sync/verify-broker-path.sh --gateway-image lemr-gateway:ci --broker-image lemr-broker:ci \
             --sender-image lemr-sync:ci --stub-image lemr-sync-capture:ci --tunnel-image lemr-sync-tunnel:ci
+      # LE-381: the backend builds http:// redirects, which central does not serve. Here because
+      # this job has the gateway image; against a stub, with the admin UI allowed and blocked.
+      - name: Redirects through the gateway stay on https
+        run: qa/gateway/verify-redirects.sh --gateway-image lemr-gateway:ci
       - name: Sender refuses a weaker configuration
         run: |
           set -euo pipefail
@@ -1056,6 +1060,11 @@ jobs:
             fi
             sleep 5
           done
+
+      # LE-381. This stack leaves LEGACY_ADMIN_UI unset, as production does, so the gateway must
+      # answer 404 for the admin UI and never redirect to plain http.
+      - name: A logged-out request is never redirected to plain http
+        run: qa/gateway/check-login-redirect.sh --base-url https://localhost --admin-ui off
 
       # Before Cypress, on a stack no spec has touched, so the first-sync expectations hold.
       # The script creates test users and locations and restores the facility root it borrows.
@@ -1538,6 +1547,14 @@ jobs:
           done
           echo "::error::$url never returned 200 after restart" >&2
           exit 1
+      # LE-381. deploy-dev starts this server with LEGACY_ADMIN_UI=true, so the admin page must
+      # redirect to the login page, on https. The SPA answers before the backend has started:
+      # allow it the 15 minutes smoke-test-central-dev does.
+      - uses: actions/checkout@v4
+      - name: A logged-out admin request is redirected on https
+        run: |
+          qa/gateway/check-login-redirect.sh --base-url "https://${{ secrets.DEV_HOST }}" \
+            --admin-ui on --wait 900
 
   # ---------------------------------------------------------------------
   # Rollback — fires only when deploy-dev itself succeeded (containers
@@ -1830,6 +1847,13 @@ jobs:
           done
           echo "::error::$base/ never returned 200 after restart" >&2
           exit 1
+      # LE-381. Central publishes only 443, so a redirect to http:// leads nowhere.
+      # deploy-central-dev starts this server with LEGACY_ADMIN_UI=true.
+      - uses: actions/checkout@v4
+      - name: A logged-out admin request is redirected on https
+        run: |
+          qa/gateway/check-login-redirect.sh --base-url "https://${{ secrets.CENTRAL_DEV_HOST }}" \
+            --admin-ui on --wait 60
 
   rollback-central-dev:
     name: Roll back central dev environment

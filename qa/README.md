@@ -8,6 +8,7 @@
 | [`uat/`](uat/) | UAT scripts and sign-off | MOH / UNFPA / facility staff execute |
 | [`upgrade/`](upgrade/) | Clean-install and upgrade harness | **Runs on every release** |
 | [`sync/`](sync/) | Facility→central sync checks and drills | CI runs three; the rest run against staging stacks |
+| [`gateway/`](gateway/) | Redirects through the gateway stay on https (LE-381) | CI, against a stub, the end-to-end stack and both dev servers |
 | [`reporting/`](reporting/) | Indicator-report fixtures and hand-computed expected values (LE-336) | Loaded onto staging or throwaway stacks; the report tests follow |
 
 Test **strategy and review** sit with the QA Engineer. Support and junior roles execute

@@ -38,6 +38,18 @@ server {
     # Forms, concept ZIPs and attachments can be large.
     client_max_body_size 512m;
 
+    # The backend and frontend see plain HTTP from this gateway, so the absolute redirects they
+    # build start with http://. Central publishes no port 80, so a browser cannot follow one
+    # (LE-381). Rewrite those that name this host, or a service behind it, to https on this
+    # host. A redirect to any other host matches nothing here and passes through unchanged.
+    #
+    # Every location below inherits these. A proxy_redirect inside a location would drop all of
+    # them for that location, as add_header does.
+    proxy_redirect http://$host/      https://$host/;
+    proxy_redirect http://$host:80/   https://$host/;
+    proxy_redirect http://$host:8080/ https://$host/;
+    proxy_redirect ~^http://(?:backend|frontend)(?::[0-9]+)?/(.*)$ https://$host/$1;
+
     location /openmrs/spa/ {
         proxy_pass http://frontend:80/openmrs/spa/;
         proxy_set_header Host $host;

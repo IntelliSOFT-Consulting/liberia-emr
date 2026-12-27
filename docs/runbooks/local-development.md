@@ -329,6 +329,15 @@ curl -sk -o /dev/null -w '%{http_code}\n' -u admin:Admin123 \
   https://localhost/openmrs/admin/index.htm      # 200
 ```
 
+Logged out, the same address redirects to `https://localhost/openmrs/login.htm`. The backend
+builds that redirect as `http://` and the gateway rewrites it to `https://`, because central
+publishes no port 80 (LE-381). To check a running stack, with `off` in place of `on` where the
+admin UI is blocked:
+
+```bash
+qa/gateway/check-login-redirect.sh --base-url https://localhost --admin-ui on
+```
+
 Only `true` and `false` are valid. Any other value names a gateway snippet that does not
 exist and nginx refuses to start — deliberately, so a typo cannot read as "allowed". If
 the gateway will not come up after you touch this, that is the first thing to check:
