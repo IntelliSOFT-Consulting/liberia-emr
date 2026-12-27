@@ -87,6 +87,13 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void frozenImmunizationStaysImmunization() {
+		Ownership frozen = classifier.assessStoredEncounter(
+		    encounter("immunization.v1-15", "encountertype.consultation"));
+		assertEquals(ModuleAccess.IMMUNIZATION, frozen.module);
+		assertFalse(frozen.isUnrelated());
+	}
+
 	@Test public void frozenFamilyPlanningStaysFamilyPlanning() {
 		Ownership frozen = classifier.assessStoredEncounter(
 		    encounter("3-family-planning.v2-2", "encountertype.mch-family-planning"));

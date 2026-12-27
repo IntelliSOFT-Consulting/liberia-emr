@@ -98,6 +98,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
+		// Form 1.15 stays owned after the 1.16 bump (LE-350).
+		form(ModuleAccess.IMMUNIZATION, "immunization.v1-15", "consultation");
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");
 		for (String form : new String[] { "first-and-second-stage-of-labor-and-delivery", "partograph",
 		        "third-stage-of-labor-and-delivery", "fourth-stage-monitoring-for-woman-and-baby" }) {

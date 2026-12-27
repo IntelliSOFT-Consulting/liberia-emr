@@ -1,0 +1,3 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers,Absolute low,Units,Allow decimals,_version:1,_order:1910
+${var.concept.national.mnp-given.uuid},,Micronutrient powder (MNP) given,MNP given,Whether micronutrient powder was given to the child or caretaker at this visit,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid},,,,,
+${var.concept.national.llin-quantity-given.uuid},,Number of long-lasting insecticidal nets given,LLINs given,Number of long-lasting insecticidal nets (LLIN) handed over at this visit,Question,Numeric,,1,nets,No,,

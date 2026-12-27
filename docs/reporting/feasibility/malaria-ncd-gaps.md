@@ -70,6 +70,8 @@ Each gap is written so it can become a content ticket.
   **MAL-004 counts them**. MAL-001, 015 and 016 are not built yet.
 - **national: add LLIN distribution to the Immunization form.** Only the ANC forms ask *LLIN
   received at ANC*, and it is Yes/No, not a quantity. This affects MAL-011.
+  **Captured since Immunization form v1.16 (LE-350)**: the same Yes/No concept, plus the number of
+  nets. No indicator reads it yet. The ANC forms still have no quantity.
 - **new package or national: add cervical and breast cancer screening.** No VIA, Pap smear,
   HPV test or clinical breast examination concept or form exists (NCD-006). Add the CIEL tests
   to the lab collection and add a screening form.

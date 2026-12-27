@@ -100,8 +100,9 @@ LE-567 does not redefine that clinical interval.
 No lot, batch, provider, remarks, or dose number is collected. The dictionary does not
 require them for these elements. DE55 batch number belongs to AEFI, not to Vitamin A.
 
-The Immunization form is version 1.15. Initializer derives
-`e88dcee3-6f26-3d89-95ff-7019e336aa68`, which is `var.form.immunization.uuid`.
+The Immunization form is version 1.16. Initializer derives
+`cdf3c0ca-d662-304f-8762-ca2268a0ab36`, which is `var.form.immunization.uuid`.
+v1.15 (`e88dcee3-6f26-3d89-95ff-7019e336aa68`) is frozen as `var.form.immunization.v1-15.uuid`.
 v1.14 (`bcdd02a7-7a3a-303b-835d-79352d597eb9`) is frozen as
 `var.form.immunization.v1-14.uuid`. v1.13 (`0d652152-7780-3b5e-a3fe-f6921a5f795b`) is frozen as
 `var.form.immunization.v1-13.uuid`. v1.12 (`52b3da7c-1749-3c54-9e65-2a508dad2748`) is frozen as
@@ -132,16 +133,17 @@ historical form, including its Vitamin A behavior, and is not reused as the curr
 | 1.13 | `0d652152-7780-3b5e-a3fe-f6921a5f795b` |
 | 1.14 | `bcdd02a7-7a3a-303b-835d-79352d597eb9` |
 | 1.15 | `e88dcee3-6f26-3d89-95ff-7019e336aa68` |
+| 1.16 | `cdf3c0ca-d662-304f-8762-ca2268a0ab36` |
 
 `mamba_fact_nutrition_vitamin_a` counts a Blue observation on any of those versions. It
 matches the form name and version, and also the current form variable, because the
 Immunization form shares the Consultation encounter type. Reporting does not key the
 historical versions through `var.form.immunization.uuid`. Frozen
-`var.form.immunization.v1-*` aliases exist so schedule history can still match v1.0–v1.14.
-The current form is v1.15, supplied through `var.form.immunization.uuid`. v1.11 repeats a
+`var.form.immunization.v1-*` aliases exist so schedule history can still match v1.0–v1.15.
+The current form is v1.16, supplied through `var.form.immunization.uuid`. v1.11 repeats a
 vaccine-administration group. Vitamin A stays outside that group, on its own questions.
 v1.8 adds Immunization administration context beside DE50. It does not change the Blue or Red
-answers. Reporting still counts a Blue observation on v1.1 through v1.15, once per obs.
+answers. Reporting still counts a Blue observation on v1.1 through v1.16, once per obs.
 
 ## Route
 
@@ -214,7 +216,7 @@ EMR.IMMZ.DE50–DE52 are the current Vitamin A SIA-related elements. DE51 and DE
 define the Blue 6–11 month and Red 12–59 month age bands. Those elements stay the
 strength question and its answers. They are not the SIA marker.
 
-v1.11 through v1.15 keep the Vitamin A questions outside the repeating vaccine-administration group.
+v1.11 through v1.16 keep the Vitamin A questions outside the repeating vaccine-administration group.
 v1.8 stores a second observation, **Immunization administration context**, when a
 strength is selected. Its SIA answer is Supplementary immunization activity. The
 routine answer exists on the concept so a record can say routine instead, but this
