@@ -47,9 +47,9 @@ const registeredControls = new Set([...controls.matchAll(/name: '([^']+)'/g)].ma
 const timeFields = ['medication_time', 'placenta_delivery_time', 'time_at_which_baby_delivered'];
 
 describe('Third Stage time fields against the pinned form-engine-lib registry', () => {
-  it('versions the form for the time control change', () => {
+  it('is the version that records one group per baby', () => {
     assert.equal(form.name, '3. Third Stage of Labor and Delivery');
-    assert.equal(form.version, '1.2');
+    assert.equal(form.version, '1.3');
   });
 
   // An unregistered rendering never mounts, so its required error blocks submit
@@ -72,7 +72,7 @@ describe('Third Stage time fields against the pinned form-engine-lib registry', 
   });
 
   // A bump is a new form UUID; encounters on older versions must stay in the delivery fact.
-  it('freezes the 1.0 and 1.1 identities and keeps them in the delivery ETL', () => {
+  it('freezes the 1.0 to 1.2 identities and keeps them in the delivery ETL', () => {
     const vars = readFileSync(resolve(repoRoot, 'content-packages/content-liberia-mch/configuration/variables.properties'), 'utf8');
     const sql = readFileSync(
       resolve(repoRoot, 'modules/mambaetl/api/src/main/mamba/_etl/derived/rmncah/sp_mamba_fact_rmncah_delivery.sql'),
@@ -87,7 +87,7 @@ describe('Third Stage time fields against the pinned form-engine-lib registry', 
     };
     const declared = (key: string) => vars.match(new RegExp(`^${key.replace(/\./g, '\\.')}=(.+)$`, 'm'))?.[1];
     assert.equal(declared('var.form.third-stage-of-labor-and-delivery.uuid'), derived(form.version));
-    for (const v of ['1-0', '1-1']) {
+    for (const v of ['1-0', '1-1', '1-2']) {
       const key = `var.form.3-third-stage-of-labor-and-delivery.v${v}.uuid`;
       assert.equal(declared(key), derived(v.replace('-', '.')), key);
       assert.ok(sql.includes(`'\${${key}}'`), `delivery ETL lists ${key}`);

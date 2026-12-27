@@ -61,8 +61,8 @@ Each gap is written so it can become a content ticket.
 - **opd-ipd / lab: add a point-of-care malaria RDT result on Triage and OPD**, or make the
   lab-order route mandatory by workflow. At present an RDT that is not entered as a lab order
   is invisible (MAL-001, 004, 015, 016). **Capture added in Triage and OPD v2.3 (LE-349)** as
-  CIEL 1643 with no order. `mamba_fact_malaria_lab_result` holds one row per test *order*, so
-  these results are **still not counted** until the ETL reads them.
+  CIEL 1643 with no order. `mamba_fact_malaria_lab_result` holds them with `order_id = 0`, so
+  **MAL-004 counts them**. MAL-001, 015 and 016 are not built yet.
 - **national: add LLIN distribution to the Immunization form.** Only the ANC forms ask *LLIN
   received at ANC*, and it is Yes/No, not a quantity. This affects MAL-011.
 - **new package or national: add cervical and breast cancer screening.** No VIA, Pap smear,
@@ -141,6 +141,8 @@ dispense-time window can legitimately differ
 
 ### Lab-result fact with timestamps (`fact_lab_result`)
 
+- **Also:** malaria RDT obs (1643) with no order, from Triage and OPD v2.3 (LE-349), as rows with
+  `order_id = 0`. `resulted_at` is the obs datetime.
 - **Source:** `orders` + `test_order`
   - `order_id`, `concept_id`, `patient_id`, `encounter_id`, `date_activated`,
     `fulfiller_status`, `voided`

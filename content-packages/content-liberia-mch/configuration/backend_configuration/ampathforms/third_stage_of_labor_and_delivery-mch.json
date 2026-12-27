@@ -1,7 +1,7 @@
 {
   "name": "3. Third Stage of Labor and Delivery",
   "uuid": "${var.form.third-stage-of-labor-and-delivery.uuid}",
-  "version": "1.2",
+  "version": "1.3",
   "published": true,
   "retired": false,
   "processor": "EncounterFormProcessor",
@@ -150,7 +150,7 @@
       "label": "Baby",
       "sections": [
         {
-          "label": "Baby Details",
+          "label": "Baby Details and APGAR Score",
           "isExpanded": true,
           "questions": [
             {
@@ -160,258 +160,327 @@
                 "rendering": "markdown"
               },
               "value": [
+                "**One entry per baby**",
+                "",
+                "For twins or more, choose *Add another baby* and complete a separate entry for each baby, live or stillborn.",
+                "",
+                "For a stillbirth, record 0 for each APGAR item and leave the breastfeeding question blank.",
+                "",
                 "**Registration is the Next Step**",
                 "",
-                "Once the baby's details have been saved, the next step is patient registration. You will be redirected automatically."
+                "Once the details have been saved, register each live-born baby as a patient."
               ]
             },
             {
-              "label": "Weight (kg)",
-              "type": "obs",
-              "id": "weight",
+              "label": "Baby",
+              "type": "obsGroup",
+              "id": "baby",
               "questionOptions": {
-                "concept": "${var.concept.ciel.weight-kg.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 10,
-                "step": 0.1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 10)",
-                  "message": "Value must be between 0 and 10"
+                "concept": "${var.concept.mch.baby-delivered.uuid}",
+                "rendering": "repeating",
+                "repeatOptions": {
+                  "addText": "Add another baby"
                 }
-              ],
-              "required": true
-            },
-            {
-              "label": "Length (cm)",
-              "type": "obs",
-              "id": "length",
-              "questionOptions": {
-                "concept": "${var.concept.national.length.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 100,
-                "step": 0.1
               },
-              "validators": [
+              "questions": [
                 {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 100)",
-                  "message": "Value must be between 0 and 100"
+                  "label": "Birth outcome",
+                  "type": "obs",
+                  "id": "birth_outcome",
+                  "questionOptions": {
+                    "concept": "${var.concept.ciel.birth-outcome.uuid}",
+                    "rendering": "radio",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.ciel.liveborn.uuid}",
+                        "label": "Live birth"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.fresh-stillbirth.uuid}",
+                        "label": "Fresh stillbirth"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.macerated-stillbirth.uuid}",
+                        "label": "Macerated stillbirth"
+                      }
+                    ]
+                  },
+                  "required": true
+                },
+                {
+                  "label": "Time at which the baby was delivered.",
+                  "type": "obs",
+                  "id": "time_at_which_baby_delivered",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.time-at-which-the-baby-was-delivered.uuid}",
+                    "rendering": "date"
+                  },
+                  "datePickerFormat": "timer",
+                  "required": true
+                },
+                {
+                  "label": "Sex",
+                  "type": "obs",
+                  "id": "sex",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.sex.uuid}",
+                    "rendering": "radio",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.ciel.1534.uuid}",
+                        "label": "Male"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.1535.uuid}",
+                        "label": "Female"
+                      }
+                    ]
+                  },
+                  "required": true
+                },
+                {
+                  "label": "Birth weight (kg)",
+                  "type": "obs",
+                  "id": "birth_weight",
+                  "questionOptions": {
+                    "concept": "${var.concept.ciel.birth-weight.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 10,
+                    "step": 0.1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 10)",
+                      "message": "Value must be between 0 and 10"
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Length (cm)",
+                  "type": "obs",
+                  "id": "length",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.length.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 100,
+                    "step": 0.1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 100)",
+                      "message": "Value must be between 0 and 100"
+                    }
+                  ]
+                },
+                {
+                  "label": "Baby presentation",
+                  "type": "obs",
+                  "id": "baby_presentation",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.presentation.uuid}",
+                    "rendering": "select",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.national.vertex.uuid}",
+                        "label": "Vertex"
+                      },
+                      {
+                        "concept": "${var.concept.mch.breech.uuid}",
+                        "label": "Breech"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.5622.uuid}",
+                        "label": "Other"
+                      }
+                    ]
+                  },
+                  "required": true
+                },
+                {
+                  "label": "Breastfed within 1 hour of birth",
+                  "type": "obs",
+                  "id": "breastfed_within_1_hour",
+                  "questionOptions": {
+                    "concept": "${var.concept.mch.breastfed-within-1-hour.uuid}",
+                    "rendering": "radio",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.ciel.yes.uuid}",
+                        "label": "Yes"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.no.uuid}",
+                        "label": "No"
+                      }
+                    ]
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "myValue === '${var.concept.ciel.yes.uuid}' && (birth_outcome === '${var.concept.ciel.fresh-stillbirth.uuid}' || birth_outcome === '${var.concept.ciel.macerated-stillbirth.uuid}')",
+                      "message": "Yes applies only to a live birth. Check the birth outcome or this answer."
+                    }
+                  ]
+                },
+                {
+                  "label": "Assessment time",
+                  "type": "obs",
+                  "id": "assessment_time",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.assessment-time.uuid}",
+                    "rendering": "select",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.national.1-minute.uuid}",
+                        "label": "1 Minute"
+                      },
+                      {
+                        "concept": "${var.concept.national.5-minutes.uuid}",
+                        "label": "5 Minutes"
+                      },
+                      {
+                        "concept": "${var.concept.national.10-minutes.uuid}",
+                        "label": "10 Minutes"
+                      }
+                    ]
+                  },
+                  "required": true
+                },
+                {
+                  "label": "Colour (Appearance)",
+                  "type": "obs",
+                  "id": "colour_appearance",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.colour-appearance.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 2,
+                    "step": 1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
+                      "message": "Value must be between 0 and 2"
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Heart rate (Pulse)",
+                  "type": "obs",
+                  "id": "heart_rate_pulse",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.heart-rate-pulse.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 2,
+                    "step": 1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
+                      "message": "Value must be between 0 and 2"
+                    },
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && myValue > 0 && (birth_outcome === '${var.concept.ciel.fresh-stillbirth.uuid}' || birth_outcome === '${var.concept.ciel.macerated-stillbirth.uuid}')",
+                      "message": "A score above 0 is a sign of life. Check the birth outcome or this score."
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Muscle tone (Activity)",
+                  "type": "obs",
+                  "id": "muscle_tone_activity",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.muscle-tone-activity.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 2,
+                    "step": 1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
+                      "message": "Value must be between 0 and 2"
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Reflex irritability (Grimace)",
+                  "type": "obs",
+                  "id": "reflex_irritability_grimace",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.reflex-irritability-grimace.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 2,
+                    "step": 1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
+                      "message": "Value must be between 0 and 2"
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Respiration (Breathing)",
+                  "type": "obs",
+                  "id": "respiration_breathing",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.respiration-breathing.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 2,
+                    "step": 1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
+                      "message": "Value must be between 0 and 2"
+                    },
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && myValue > 0 && (birth_outcome === '${var.concept.ciel.fresh-stillbirth.uuid}' || birth_outcome === '${var.concept.ciel.macerated-stillbirth.uuid}')",
+                      "message": "A score above 0 is a sign of life. Check the birth outcome or this score."
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Total APGAR score",
+                  "type": "obs",
+                  "id": "total_apgar_score",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.total-apgar-score.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 10,
+                    "step": 1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 10)",
+                      "message": "Value must be between 0 and 10"
+                    }
+                  ]
                 }
               ]
-            },
-            {
-              "label": "Sex",
-              "type": "obs",
-              "id": "sex",
-              "questionOptions": {
-                "concept": "${var.concept.national.sex.uuid}",
-                "rendering": "radio",
-                "answers": [
-                  {
-                    "concept": "${var.concept.ciel.1534.uuid}",
-                    "label": "Male"
-                  },
-                  {
-                    "concept": "${var.concept.ciel.1535.uuid}",
-                    "label": "Female"
-                  }
-                ]
-              },
-              "required": true
-            },
-            {
-              "label": "Baby presentation",
-              "type": "obs",
-              "id": "baby_presentation",
-              "questionOptions": {
-                "concept": "${var.concept.national.presentation.uuid}",
-                "rendering": "select",
-                "answers": [
-                  {
-                    "concept": "${var.concept.national.vertex.uuid}",
-                    "label": "Vertex"
-                  },
-                  {
-                    "concept": "${var.concept.mch.breech.uuid}",
-                    "label": "Breech"
-                  },
-                  {
-                    "concept": "${var.concept.ciel.5622.uuid}",
-                    "label": "Other"
-                  }
-                ]
-              },
-              "required": true
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "label": "APGAR",
-      "sections": [
-        {
-          "label": "APGAR Score",
-          "isExpanded": true,
-          "questions": [
-            {
-              "label": "Assessment time",
-              "type": "obs",
-              "id": "assessment_time",
-              "questionOptions": {
-                "concept": "${var.concept.national.assessment-time.uuid}",
-                "rendering": "select",
-                "answers": [
-                  {
-                    "concept": "${var.concept.national.1-minute.uuid}",
-                    "label": "1 Minute"
-                  },
-                  {
-                    "concept": "${var.concept.national.5-minutes.uuid}",
-                    "label": "5 Minutes"
-                  },
-                  {
-                    "concept": "${var.concept.national.10-minutes.uuid}",
-                    "label": "10 Minutes"
-                  }
-                ]
-              },
-              "required": true
-            },
-            {
-              "label": "Colour (Appearance)",
-              "type": "obs",
-              "id": "colour_appearance",
-              "questionOptions": {
-                "concept": "${var.concept.national.colour-appearance.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 2,
-                "step": 1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
-                  "message": "Value must be between 0 and 2"
-                }
-              ],
-              "required": true
-            },
-            {
-              "label": "Heart rate (Pulse)",
-              "type": "obs",
-              "id": "heart_rate_pulse",
-              "questionOptions": {
-                "concept": "${var.concept.national.heart-rate-pulse.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 2,
-                "step": 1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
-                  "message": "Value must be between 0 and 2"
-                }
-              ],
-              "required": true
-            },
-            {
-              "label": "Muscle tone (Activity)",
-              "type": "obs",
-              "id": "muscle_tone_activity",
-              "questionOptions": {
-                "concept": "${var.concept.national.muscle-tone-activity.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 2,
-                "step": 1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
-                  "message": "Value must be between 0 and 2"
-                }
-              ],
-              "required": true
-            },
-            {
-              "label": "Reflex irritability (Grimace)",
-              "type": "obs",
-              "id": "reflex_irritability_grimace",
-              "questionOptions": {
-                "concept": "${var.concept.national.reflex-irritability-grimace.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 2,
-                "step": 1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
-                  "message": "Value must be between 0 and 2"
-                }
-              ],
-              "required": true
-            },
-            {
-              "label": "Respiration (Breathing)",
-              "type": "obs",
-              "id": "respiration_breathing",
-              "questionOptions": {
-                "concept": "${var.concept.national.respiration-breathing.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 2,
-                "step": 1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 2)",
-                  "message": "Value must be between 0 and 2"
-                }
-              ],
-              "required": true
-            },
-            {
-              "label": "Total APGAR score",
-              "type": "obs",
-              "id": "total_apgar_score",
-              "questionOptions": {
-                "concept": "${var.concept.national.total-apgar-score.uuid}",
-                "rendering": "number",
-                "min": 0,
-                "max": 10,
-                "step": 1
-              },
-              "validators": [
-                {
-                  "type": "js_expression",
-                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 10)",
-                  "message": "Value must be between 0 and 10"
-                }
-              ]
-            },
-            {
-              "label": "Time at which the baby was delivered.",
-              "type": "obs",
-              "id": "time_at_which_baby_delivered",
-              "questionOptions": {
-                "concept": "${var.concept.national.time-at-which-the-baby-was-delivered.uuid}",
-                "rendering": "date"
-              },
-              "datePickerFormat": "timer",
-              "required": true
             }
           ]
         }

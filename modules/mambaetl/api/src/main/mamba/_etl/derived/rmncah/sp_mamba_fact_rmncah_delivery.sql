@@ -4,8 +4,8 @@
 -- Rows: encounters of the national `Labor & Delivery` type (where every labour form saves;
 -- gaps note, gap 12) entered on `1. First and Second Stage of Labor and Delivery` or
 -- `3. Third Stage of Labor and Delivery`, by their form variables. A new version of either form
--- is a new form uuid, so the variable (or this list) must cover it. Third Stage 1.0 and 1.1 stay
--- listed through their frozen variables (LE-637).
+-- is a new form uuid, so the variable (or this list) must cover it. First and Second Stage 1.2 and
+-- 1.3 and Third Stage 1.0 to 1.2 stay listed through their frozen variables (LE-637, LE-341).
 --
 -- Episodes: rows of one patient record whose encounter_datetime is within 42 days of the
 -- previous row are one delivery (matrix note; qa/reporting README, ambiguity 6). An episode
@@ -13,14 +13,16 @@
 --
 -- Columns:
 --   delivery_method_uuid     answer to Delivery method on this encounter
---   delivery_method          'svd' / 'caesarean'
+--   delivery_method          'svd' / 'assisted' (vacuum or forceps) / 'breech' (vaginal breech) /
+--                            'caesarean'; the middle two exist from First and Second Stage 1.4
 --   is_caesarean             1 when this encounter records Caesarean section (CIEL 1171)
---   birth_outcome_uuid       RESERVED, always NULL today: no form asks for a birth outcome
---                            (gaps note, gap 1). A later form version fills it; reports may
---                            select it already.
+--   birth_outcome_uuid       RESERVED, always NULL. Third Stage 1.3 records the outcome per baby
+--                            (CIEL 159917 inside a Baby Delivered Details group), and this table
+--                            has one row per encounter, so one value would miscount twins. Count
+--                            births from a per-baby table, not from here.
 --   is_episode_start, episode_start_encounter_id, episode_start_datetime
---   episode_delivery_method  'caesarean' if any row of the episode records it, else 'svd' if any
---                            does, else NULL (no method recorded in the episode)
+--   episode_delivery_method  the first of 'caesarean', 'assisted', 'breech', 'svd' that any row of
+--                            the episode records, else NULL (no method recorded in the episode)
 --
 -- RMNCAH-026: over rows with is_episode_start = 1 and episode_start_datetime in the period,
 -- denominator = episode_delivery_method IS NOT NULL, numerator = 'caesarean'.
@@ -82,6 +84,8 @@ SELECT s.encounter_id,
        FIRST_VALUE(s.encounter_datetime) OVER (PARTITION BY s.client_id, s.episode_seq ORDER BY s.encounter_datetime, s.encounter_id),
        CASE
            WHEN MAX(s.is_caesarean) OVER (PARTITION BY s.client_id, s.episode_seq) = 1 THEN 'caesarean'
+           WHEN MAX(s.delivery_method = 'assisted') OVER (PARTITION BY s.client_id, s.episode_seq) = 1 THEN 'assisted'
+           WHEN MAX(s.delivery_method = 'breech') OVER (PARTITION BY s.client_id, s.episode_seq) = 1 THEN 'breech'
            WHEN MAX(s.delivery_method = 'svd') OVER (PARTITION BY s.client_id, s.episode_seq) = 1 THEN 'svd'
            END
 FROM (SELECT r.*,
@@ -106,6 +110,8 @@ FROM (SELECT r.*,
                          ob.delivery_method_uuid,
                          CASE ob.delivery_method_uuid
                              WHEN '${var.concept.national.spontaneous-vaginal-delivery-svd.uuid}' THEN 'svd'
+                             WHEN '${var.concept.national.assisted-vaginal-delivery.uuid}' THEN 'assisted'
+                             WHEN '${var.concept.national.vaginal-breech-delivery.uuid}' THEN 'breech'
                              WHEN '${var.concept.ciel.cesarean-section.uuid}' THEN 'caesarean'
                              END      AS delivery_method,
                          IF(ob.delivery_method_uuid = '${var.concept.ciel.cesarean-section.uuid}', 1, 0) AS is_caesarean
@@ -130,8 +136,11 @@ FROM (SELECT r.*,
                   WHERE e.voided = 0
                     AND et.uuid = '${var.encountertype.labor-delivery.uuid}'
                     AND f.uuid IN ('${var.form.first-and-second-stage-of-labor-and-delivery.uuid}',
+                                   '${var.form.1-first-and-second-stage-of-labor-and-delivery.v1-2.uuid}',
+                                   '${var.form.1-first-and-second-stage-of-labor-and-delivery.v1-3.uuid}',
                                    '${var.form.third-stage-of-labor-and-delivery.uuid}',
                                    '${var.form.3-third-stage-of-labor-and-delivery.v1-0.uuid}',
-                                   '${var.form.3-third-stage-of-labor-and-delivery.v1-1.uuid}')) d) r) s;
+                                   '${var.form.3-third-stage-of-labor-and-delivery.v1-1.uuid}',
+                                   '${var.form.3-third-stage-of-labor-and-delivery.v1-2.uuid}')) d) r) s;
 
 -- $END

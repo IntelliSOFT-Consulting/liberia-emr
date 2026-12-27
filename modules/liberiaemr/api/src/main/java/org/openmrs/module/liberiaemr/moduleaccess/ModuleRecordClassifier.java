@@ -82,6 +82,9 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.ANC, "anc-national", "consultation");
 		form(ModuleAccess.PNC, "pnc-visit", "mch-pnc");
 		form(ModuleAccess.PNC, "newborn-pnc", "mch-pnc");
+		// Both PNC forms 1.0 stay owned after the 1.1 bump (LE-341).
+		form(ModuleAccess.PNC, "mother-pnc.v1-0", "mch-pnc");
+		form(ModuleAccess.PNC, "newborn-pnc.v1-0", "mch-pnc");
 		form(ModuleAccess.PNC, "pnc-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning");
 		// Form 2.2 stays owned after the 2.3 bump.
@@ -94,9 +97,12 @@ public final class ModuleRecordClassifier {
 		        "third-stage-of-labor-and-delivery", "fourth-stage-monitoring-for-woman-and-baby" }) {
 			form(ModuleAccess.LABOR_AND_DELIVERY, form, "labor-delivery");
 		}
-		// Third Stage 1.0 and 1.1 stay owned after the 1.2 bump (LE-637).
+		// Frozen versions stay owned after a bump (LE-637, LE-341): an unknown form on this type is ambiguous.
+		form(ModuleAccess.LABOR_AND_DELIVERY, "1-first-and-second-stage-of-labor-and-delivery.v1-2", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "1-first-and-second-stage-of-labor-and-delivery.v1-3", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-0", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-1", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-2", "labor-delivery");
 	}
 
 	private static String uuid(String key) { return ContentUuids.get("var." + key + ".uuid"); }
