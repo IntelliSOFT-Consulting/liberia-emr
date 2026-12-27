@@ -1,0 +1,36 @@
+{
+  "_comment": [
+    "Laboratory runtime configuration. Must also be listed in SPA_CONFIG_URLS, after config-mch.json (IMPLEMENTATION.md §7).",
+    "labOrderableConcepts replaces the app default (the reference application's Tests Orderability set); resultsViewerConcepts replaces its example groups. O3 replaces arrays, it does not merge them, so a site that overrides either one must repeat the whole list.",
+    "Both name local concept sets in concepts/lab_convsets-lab.csv. To change what can be ordered, change that set."
+  ],
+  "@openmrs/esm-patient-tests-app": {
+    "orders": {
+      "labOrderableConcepts": [
+        "${var.concept.lab.test-catalogue.uuid}"
+      ]
+    },
+    "resultsViewerConcepts": [
+      {
+        "conceptUuid": "${var.concept.lab.haematology-results.uuid}",
+        "defaultOpen": true
+      },
+      {
+        "conceptUuid": "${var.concept.lab.infection-serology-results.uuid}",
+        "defaultOpen": true
+      },
+      {
+        "conceptUuid": "${var.concept.lab.blood-chemistry-results.uuid}",
+        "defaultOpen": true
+      },
+      {
+        "conceptUuid": "${var.concept.lab.urine-stool-results.uuid}",
+        "defaultOpen": true
+      },
+      {
+        "conceptUuid": "${var.concept.lab.other-results.uuid}",
+        "defaultOpen": false
+      }
+    ]
+  }
+}
