@@ -43,6 +43,8 @@ check() {  # check <pass|fail> <name> <edit> <expected message>
 }
 
 check pass unchanged ':'
+# A demo build has only the MOH export in content-common.
+[[ -n "$OCL" ]] || check pass demo-build "mkdir -p $COMMON/backend_configuration/ocl && python3 -c \"import zipfile; zipfile.ZipFile('$COMMON/backend_configuration/ocl/lib-mch-ciel-1.0.13.zip', 'w').writestr('export.json', '{}')\"" 'were NOT checked'
 check fail both-quantity-modes  "sedi 's/\"restrictTotalQuantityDispensed\": false/\"restrictTotalQuantityDispensed\": true/' $CONF" 'the app refuses'
 check fail no-substitution      "sedi 's/\"allowModifyingPrescription\": true/\"allowModifyingPrescription\": false/' $CONF" 'nothing can be substituted'
 check fail never-completes      "sedi 's/\"completeOrderWithThisDispense\": true/\"completeOrderWithThisDispense\": false/' $CONF" 'never completes'

@@ -9,7 +9,8 @@
 # With the OCL exports: the pause, close and substitution lists have answers, "Medications
 # unavailable" is one of them, fhir2 can store each dispense status, the unit and route sets have
 # members, every order frequency has a concept of class Frequency, and every drug concept exists.
-# Without --ocl it uses content-common's ocl/*.zip if fetched, and says so when it cannot check.
+# Without --ocl it uses content-common's ocl/*.zip if the *-common.zip exports were fetched, and says
+# so when it cannot check, as on a demo build.
 # Drug concepts that only the MOH collection (lib-*.zip, needs a token) supplies are counted, and
 # are a failure only when that export is there.
 set -euo pipefail
@@ -91,6 +92,10 @@ bare = sum(1 for d in drugs if not d["Strength"] or not d["Concept Dosage Form"]
 zips = sorted(glob.glob(os.path.join(ocl or os.path.join(common, "backend_configuration/ocl"), "*.zip")))
 if ocl and not zips:
     sys.exit(f"FAIL: no OCL exports in {ocl}")
+# A demo build keeps the shared exports in content-demo and leaves only the MOH one here. That is not
+# enough to check against; the production builds in the same pipeline do check.
+if not ocl and not any(z.endswith("-common.zip") for z in zips):
+    zips = []
 # Demo-only dictionaries, which a production build does not load.
 zips = [z for z in zips if not any(d in os.path.basename(z)
                                    for d in ("DemoQueueConcepts", "DemoPrograms", "GenericDemoForm"))]
