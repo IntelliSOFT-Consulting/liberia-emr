@@ -1,0 +1,349 @@
+{
+  "name": "Cervical and Breast Cancer Screening",
+  "uuid": "${var.form.cancer-screening.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Cervical and Breast Cancer Screening",
+  "pages": [
+    {
+      "label": "Cervical and Breast Cancer Screening",
+      "sections": [
+        {
+          "label": "Before screening",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Screening date",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Reason for screening",
+              "id": "reason_for_screening",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.cancer-screening-reason.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.cancer-screening-reason-first.uuid}",
+                    "label": "First screening"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-reason-routine.uuid}",
+                    "label": "Routine repeat screening"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-reason-follow-up.uuid}",
+                    "label": "Follow-up after an abnormal result or treatment"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-reason-symptoms.uuid}",
+                    "label": "Symptoms"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "HIV status, if already known",
+              "id": "hiv_status",
+              "type": "obs",
+              "questionInfo": "Copy a status already in the record or on the health card. This does not record an HIV test.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ciel.hiv-status.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Pregnant now?",
+              "id": "pregnant_now",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.cancer-screening-pregnant.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Cervical screening",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Cervical screening done today (select all that apply)",
+              "id": "cervical_screening_method",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.national.cancer-screening-cervical-method.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.cancer-screening-via.uuid}",
+                    "label": "VIA"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-pap-smear.uuid}",
+                    "label": "Pap smear"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-hpv-test.uuid}",
+                    "label": "HPV test"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1118.uuid}",
+                    "label": "Not done today"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue?.includes('${var.concept.ciel.1118.uuid}') && myValue.length > 1",
+                  "message": "'Not done today' cannot be selected together with a screening method."
+                }
+              ]
+            },
+            {
+              "label": "VIA result",
+              "id": "via_result",
+              "type": "obs",
+              "required": true,
+              "hide": {
+                "hideWhenExpression": "!cervical_screening_method?.includes('${var.concept.national.cancer-screening-via.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.cancer-screening-via.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.159008.uuid}",
+                    "label": "Suspicious for cancer"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Indeterminate"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Pap smear result",
+              "id": "pap_smear_result",
+              "type": "obs",
+              "questionInfo": "Leave blank until the result is known, then edit this form. Also leave it blank if the test was ordered from the laboratory: the laboratory enters that result.",
+              "hide": {
+                "hideWhenExpression": "!cervical_screening_method?.includes('${var.concept.national.cancer-screening-pap-smear.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.cancer-screening-pap-smear.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.145808.uuid}",
+                    "label": "Low-grade lesion (LSIL)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.145805.uuid}",
+                    "label": "High-grade lesion (HSIL)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.abnormal.uuid}",
+                    "label": "Other abnormality"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.159008.uuid}",
+                    "label": "Suspicious for cancer"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Indeterminate"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "HPV test result",
+              "id": "hpv_test_result",
+              "type": "obs",
+              "questionInfo": "Leave blank until the result is known, then edit this form. Also leave it blank if the test was ordered from the laboratory: the laboratory enters that result.",
+              "hide": {
+                "hideWhenExpression": "!cervical_screening_method?.includes('${var.concept.national.cancer-screening-hpv-test.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.cancer-screening-hpv-test.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Indeterminate"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Breast screening",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Clinical breast examination result",
+              "id": "clinical_breast_exam_result",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.cancer-screening-clinical-breast-exam.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.normal.uuid}",
+                    "label": "Normal"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.abnormal.uuid}",
+                    "label": "Abnormal, not suspicious for cancer"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-suspected-breast-cancer.uuid}",
+                    "label": "Suspicious for cancer"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1118.uuid}",
+                    "label": "Not done today"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Follow-up",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Follow-up action (select all that apply)",
+              "id": "follow_up_action",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.national.cancer-screening-follow-up-action.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.cancer-screening-action-same-day-treatment.uuid}",
+                    "label": "Same-day treatment"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-action-referred.uuid}",
+                    "label": "Referral"
+                  },
+                  {
+                    "concept": "${var.concept.national.cancer-screening-action-repeat.uuid}",
+                    "label": "Repeat screening test"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue?.includes('${var.concept.ciel.1107.uuid}') && myValue.length > 1",
+                  "message": "'None' cannot be selected together with another action."
+                }
+              ]
+            },
+            {
+              "label": "Next screening date",
+              "id": "next_screening_date",
+              "type": "obs",
+              "questionInfo": "Saving a date also books an outpatient appointment for that day.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ciel.return-visit-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "true"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "Next screening date cannot be before the visit date."
+                }
+              ],
+              "datePickerFormat": "calendar"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

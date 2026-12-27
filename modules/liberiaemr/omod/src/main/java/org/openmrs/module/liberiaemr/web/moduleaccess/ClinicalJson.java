@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * Removes encounter, observation, and order objects from visit and FHIR JSON. A keeper failure
+ * Removes encounter, observation, order, and diagnosis objects from visit and FHIR JSON. A keeper failure
  * drops that node. A document that cannot be safely parsed or filtered is emptied.
  */
 public final class ClinicalJson {
@@ -36,12 +36,24 @@ public final class ClinicalJson {
 	}
 
 	public static byte[] filter(byte[] body, Keeper keeper) {
+		return filter(body, keeper, false);
+	}
+
+	/**
+	 * Decides only objects nested under {@code diagnoses}, for a resource whose own service already
+	 * authorizes it but whose custom representation can reach an encounter's diagnoses.
+	 */
+	public static byte[] filterDiagnoses(byte[] body, Keeper keeper) {
+		return filter(body, keeper, true);
+	}
+
+	private static byte[] filter(byte[] body, Keeper keeper, boolean diagnosesOnly) {
 		if (body == null || body.length == 0 || keeper == null) {
 			return body;
 		}
 		try {
 			JsonNode root = MAPPER.readTree(body);
-			JsonNode filtered = walk(root, null, keeper);
+			JsonNode filtered = walk(root, null, keeper, diagnosesOnly);
 			return MAPPER.writeValueAsBytes(filtered == null ? MAPPER.createObjectNode() : filtered);
 		}
 		catch (Exception e) {
@@ -55,24 +67,36 @@ public final class ClinicalJson {
 		        StandardCharsets.UTF_8);
 	}
 
-	private static JsonNode walk(JsonNode node, String field, Keeper keeper) {
+	private static JsonNode walk(JsonNode node, String field, Keeper keeper, boolean diagnosesOnly) {
 		if (node == null || node.isNull()) { return node; }
 		if (node.isArray()) {
 			ArrayNode copy = MAPPER.createArrayNode();
 			for (JsonNode child : node) {
-				JsonNode walked = walk(child, field, keeper);
+				JsonNode walked = walk(child, field, keeper, diagnosesOnly);
 				if (walked != null) { copy.add(walked); }
 			}
 			return copy;
 		}
 		if (!node.isObject()) { return node; }
-		if (drop((ObjectNode) node, field, keeper)) { return null; }
+		if (diagnosesOnly ? dropDiagnosis((ObjectNode) node, field, keeper) : drop((ObjectNode) node, field, keeper)) { return null; }
 		ObjectNode copy = MAPPER.createObjectNode();
 		node.fields().forEachRemaining(entry -> {
-			JsonNode walked = walk(entry.getValue(), entry.getKey(), keeper);
+			JsonNode walked = walk(entry.getValue(), entry.getKey(), keeper, diagnosesOnly);
 			if (walked != null) { copy.set(entry.getKey(), walked); }
 		});
 		return copy;
+	}
+
+	/** As with other nested records, one without a uuid cannot be decided and is dropped. */
+	private static boolean dropDiagnosis(ObjectNode node, String field, Keeper keeper) {
+		if (!"diagnoses".equals(field)) { return false; }
+		String uuid = text(node, "uuid");
+		try {
+			return uuid == null || !keeper.keep("diagnosis", uuid, null, null);
+		}
+		catch (RuntimeException e) {
+			return true;
+		}
 	}
 
 	private static boolean drop(ObjectNode node, String field, Keeper keeper) {
@@ -101,7 +125,7 @@ public final class ClinicalJson {
 				String resource = text(node, "resourceType");
 				if ("Encounter".equals(resource) || "Observation".equals(resource) || "MedicationRequest".equals(resource)
 				        || "MedicationDispense".equals(resource) || "ServiceRequest".equals(resource)
-				        || "Immunization".equals(resource)) {
+				        || "Immunization".equals(resource) || "Condition".equals(resource)) {
 					return !keeper.keep(resource, text(node, "id"), null, null);
 				}
 			}

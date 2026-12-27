@@ -73,6 +73,9 @@ Each gap is written so it can become a content ticket.
 - **new package or national: add cervical and breast cancer screening.** No VIA, Pap smear,
   HPV test or clinical breast examination concept or form exists (NCD-006). Add the CIEL tests
   to the lab collection and add a screening form.
+  **Form added (LE-352)**, with local concepts: the CIEL tests are still not in any loaded
+  export. NCD-006 is **still not counted** until an ETL fact and the report read the form. See
+  [cancer-screening.md](../../metadata-specs/cancer-screening.md).
 - **national: replace the local ANC blood-pressure concepts.** *Blood Pressure
   (Systolic/Diastolic)* `17b1204b-…`/`a7367960-…` duplicate CIEL 5085/5086 and are used by all
   three ANC forms. Map them `SAME-AS` CIEL, or migrate the forms. Until then NCD-007 must union

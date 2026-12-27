@@ -56,6 +56,9 @@ public class ClinicalResponseFilter implements Filter {
 	 * service call has released its proxy, so the read is held until rendering finishes.
 	 */
 	private static final Pattern OBSERVATION = Pattern.compile("/ws/rest/v1/obs(/[^/]+)?/?$");
+	/** Diagnoses on their own, and the emrapi visits that carry them. Get Diagnoses is checked again while these render. */
+	private static final Pattern DIAGNOSIS = Pattern
+	        .compile("/ws/rest/.*/(patientdiagnoses|patientuniquediagnoses|emrapi/patient/[^/]+/visit)([/.]|$)");
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 
 	@Override
@@ -67,10 +70,15 @@ public class ClinicalResponseFilter implements Filter {
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
-		boolean clinical = interesting(http.getRequestURI());
-		if (clinical) { ModuleAccessGuard.holdReads(); }
+		boolean clinical = interesting(http.getRequestURI()) || interesting(resolved(http));
+		boolean diagnosis = !clinical && (isDiagnosis(http.getRequestURI()) || isDiagnosis(resolved(http)));
+		boolean hold = clinical || diagnosis;
+		// Any other REST resource can reach an encounter's diagnoses through its representation.
+		boolean diagnosesOnly = diagnosis
+		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http.getQueryString()));
+		if (hold) { ModuleAccessGuard.holdReads(); }
 		try {
-		if (!clinical) {
+		if (!clinical && !diagnosesOnly) {
 			chain.doFilter(request, response);
 			return;
 		}
@@ -83,11 +91,15 @@ public class ClinicalResponseFilter implements Filter {
 		}
 		boolean compressed = isGzip(body);
 		byte[] plain = compressed ? gunzip(body) : body;
-		byte[] filtered = authorize(plain);
+		if (diagnosesOnly && !new String(plain, StandardCharsets.UTF_8).contains("\"diagnoses\"")) {
+			write((HttpServletResponse) response, body);
+			return;
+		}
+		byte[] filtered = authorize(plain, diagnosesOnly);
 		write((HttpServletResponse) response, compressed ? gzip(filtered) : filtered);
 		}
 		finally {
-			if (clinical) { ModuleAccessGuard.releaseHeld(); }
+			if (hold) { ModuleAccessGuard.releaseHeld(); }
 		}
 	}
 
@@ -98,22 +110,44 @@ public class ClinicalResponseFilter implements Filter {
 	 */
 	static boolean interesting(String uri) {
 		if (uri == null) { return false; }
-		return uri.contains("/ws/fhir2/") || uri.contains("/ws/rest/v1/visit") || ENCOUNTER.matcher(uri).find()
+		return uri.contains("/ws/fhir2/") || uri.contains("/ms/fhir2Servlet") || uri.contains("/ws/rest/v1/visit")
+		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
 
-	private byte[] authorize(byte[] plain) {
+	static boolean isDiagnosis(String uri) { return uri != null && DIAGNOSIS.matcher(uri).find(); }
+
+	private static boolean isRest(String uri) { return uri != null && uri.contains("/ws/rest/"); }
+
+	/** Full and default encounter representations include diagnoses, so naming an encounter is enough. */
+	static boolean canNestDiagnoses(String query) {
+		if (query == null) { return false; }
+		String decoded;
+		try { decoded = java.net.URLDecoder.decode(query, "UTF-8"); }
+		catch (IOException | IllegalArgumentException e) { return true; }
+		return decoded.contains("diagnoses") || decoded.contains("encounter") || decoded.contains("full");
+	}
+
+	/** The path the container dispatches on, decoded and normalized. The raw URI may be written differently. */
+	private static String resolved(HttpServletRequest request) {
+		String servlet = request.getServletPath();
+		String info = request.getPathInfo();
+		return servlet == null && info == null ? null : (servlet == null ? "" : servlet) + (info == null ? "" : info);
+	}
+
+	private byte[] authorize(byte[] plain, boolean diagnosesOnly) {
 		boolean opened = false;
 		try {
 			if (!Context.isSessionOpen()) {
 				Context.openSession();
 				opened = true;
 			}
-			return ClinicalJson.filter(plain, this::keep);
+			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, this::keep) : ClinicalJson.filter(plain, this::keep);
 		}
 		catch (RuntimeException e) {
 			log.warn("Clinical response filter failed closed", e);
-			return ClinicalJson.filter(plain, (kind, uuid, formUuid, typeUuid) -> false);
+			ClinicalJson.Keeper none = (kind, uuid, formUuid, typeUuid) -> false;
+			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, none) : ClinicalJson.filter(plain, none);
 		}
 		finally {
 			if (opened) {
@@ -180,6 +214,12 @@ public class ClinicalResponseFilter implements Filter {
 			if ("order".equals(kind) || "MedicationRequest".equals(kind) || "ServiceRequest".equals(kind)) {
 				Order order = uuid == null ? null : Context.getOrderService().getOrderByUuid(uuid);
 				return order != null && guard.keepOrder(order, ModulePrivileges.current(), hadOrders);
+			}
+			if ("diagnosis".equals(kind) || "Condition".equals(kind)) {
+				Boolean kept = uuid == null ? null : guard.keepStoredDiagnosis(uuid, ModulePrivileges.current(),
+				    ModulePrivileges.own(PrivilegeConstants.GET_DIAGNOSES));
+				// A Condition that is not an encounter diagnosis is a problem-list entry, outside the modules.
+				return kept == null ? uuid != null && "Condition".equals(kind) : kept;
 			}
 			if ("MedicationDispense".equals(kind)) {
 				return org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.PHARMACY

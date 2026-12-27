@@ -221,9 +221,10 @@ export function usePartographEncounters(patientUuid: string | null): UsePartogra
           return true;
         }
 
-        // Check form name for Stage 3 or Delivery Summary (anchored to avoid matching Stage 1 / Stage 2)
+        // Check form name for Stage 3 (every frozen version) or Delivery Summary.
+        // Not /^3\./: that also matches "3. Family Planning".
         const formName = enc.form?.name || enc.form?.display || '';
-        if (/^3\.|third stage|delivery summary/i.test(formName)) return true;
+        if (/third stage|delivery summary/i.test(formName)) return true;
 
         return false;
       })

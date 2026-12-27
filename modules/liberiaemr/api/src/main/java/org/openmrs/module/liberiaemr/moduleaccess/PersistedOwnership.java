@@ -41,7 +41,20 @@ final class PersistedOwnership {
 			Integer id = identifier("select order_id from orders where uuid = :uuid", uuid);
 			return id == null ? null : order(classifier, id);
 		}
+		if (org.openmrs.Diagnosis.class.isAssignableFrom(type)) {
+			Integer id = identifier("select diagnosis_id from encounter_diagnosis where uuid = :uuid", uuid);
+			return id == null ? null : diagnosis(classifier, id);
+		}
 		return null;
+	}
+
+	/** A diagnosis belongs to the encounter it was recorded in. A row whose encounter cannot be read is ambiguous. */
+	static Ownership diagnosis(ModuleRecordClassifier classifier, Integer id) {
+		if (id == null) { return null; }
+		Object[] row = one("select d.encounter_id from encounter_diagnosis d where d.diagnosis_id = :id", id);
+		if (row == null) { return null; }
+		Ownership ownership = encounter(classifier, integer(row[0]));
+		return ownership == null ? Ownership.ambiguous() : ownership;
 	}
 
 	static Ownership encounter(ModuleRecordClassifier classifier, Integer id) {
