@@ -87,6 +87,16 @@ public class ProgramEpisodeFormRuleLookupTest extends BaseModuleContextSensitive
     }
 
     @Test
+    public void userWhoMayNotReadEnrolmentsGetsNoEpisodeInsteadOfAnError() {
+        enrolment("2020-01-01T10:00:00", null);
+        Context.flushSession();
+        String programUuid = program.getUuid();
+        Context.logout();
+        assertNull(rule.findActiveEnrolment(patient, programUuid));
+        Context.authenticate("admin", "test");
+    }
+
+    @Test
     public void completedAndVoidedEnrolmentsAreExcluded() {
         enrolment("2019-01-01T10:00:00", "2019-02-01T10:00:00");
         PatientProgram voided = enrolment("2020-01-01T10:00:00", null);

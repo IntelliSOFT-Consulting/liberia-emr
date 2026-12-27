@@ -1,0 +1,9 @@
+Uuid,Void/Retire,Workflow,State concept,Initial,Terminal
+${var.workflowstate.nutrition.outpatient.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.nutrition.state-outpatient.uuid},true,false
+${var.workflowstate.nutrition.supplementary.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.nutrition.state-supplementary.uuid},true,false
+${var.workflowstate.nutrition.inpatient.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.nutrition.state-inpatient.uuid},true,false
+${var.workflowstate.nutrition.cured.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.ciel.cure-outcome.uuid},false,true
+${var.workflowstate.nutrition.defaulted.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.nutrition.state-defaulted.uuid},false,true
+${var.workflowstate.nutrition.died.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.ciel.deceased.uuid},false,true
+${var.workflowstate.nutrition.non-response.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.nutrition.state-non-response.uuid},false,true
+${var.workflowstate.nutrition.transferred.uuid},,${var.workflow.nutrition-treatment.uuid},${var.concept.nutrition.state-transferred.uuid},false,true

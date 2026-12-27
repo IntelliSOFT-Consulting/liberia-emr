@@ -1,0 +1,108 @@
+dak_tab,dak_section,dak_data_element_id,dak_data_element_name,dak_answer_of,dak_data_type,dak_ciel,dak_read_date,decision,layer,domain,liberiaemr_variable,concept_uuid_source,form_field,status,notes
+Nutrition,LBR.EMR.Nutr,,SAM No,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Reg No,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Admission Date,,Date,,2026-12-26,derived,,,,,,verified,Date of the Nutrition Admission encounter; the enrolment date is on the programme.
+Nutrition,LBR.EMR.Nutr,,OTP Code,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,OTP Name,,String,,2026-12-26,derived,,,,,,verified,From the encounter location.
+Nutrition,LBR.EMR.Nutr,,County,,String,,2026-12-26,derived,,,,,,verified,From the encounter location.
+Nutrition,LBR.EMR.Nutr,,District,,String,,2026-12-26,derived,,,,,,verified,From the encounter location.
+Nutrition,LBR.EMR.Nutr,,MUAC at Admission,,Integer,,2026-12-26,reuse-ciel,common,concepts,var.concept.ciel.muac.uuid,CIEL 1343,nutrition_admission-national.json#muac,verified,Recorded in cm as in Triage and OPD. The DAK allows mm or cm.
+Nutrition,LBR.EMR.Nutr,,Weight-for-Height Z-score at Admission,,String,,2026-12-26,derived,,,,,nutrition_admission-national.json#whz,verified,Shown on the form from weight and length; not saved. See docs/metadata-specs/nutrition.md.
+Nutrition,LBR.EMR.Nutr,,Oedema Present at Admission,,List - select one,,2026-12-26,derived,,,,,nutrition_admission-national.json#oedema_grade,verified,Any grade other than None.
+Nutrition,LBR.EMR.Nutr,,Patient Name,,String,,2026-12-26,derived,,,,,,verified,Held by patient registration.
+Nutrition,LBR.EMR.Nutr,,Family Name,,String,,2026-12-26,derived,,,,,,verified,Held by patient registration.
+Nutrition,LBR.EMR.Nutr,,Age (months),,Integer,,2026-12-26,derived,,,,,,verified,Held by patient registration.
+Nutrition,LBR.EMR.Nutr,,Sex,,List - select one,,2026-12-26,derived,,,,,,verified,Held by patient registration.
+Nutrition,LBR.EMR.Nutr,,Address,,String,,2026-12-26,derived,,,,,,verified,Held by patient registration.
+Nutrition,LBR.EMR.Nutr,,Phone #,,String,,2026-12-26,derived,,,,,,verified,Held by patient registration.
+Nutrition,LBR.EMR.Nutr,,Breastfeeding,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Twins,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Parents Alive,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Caretaker Name,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Health of Caretaker,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Major Problem,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Update Immunisation,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Immunisation Card,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Measles Dose 1 Date,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Measles Dose 2 Date,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Referral Source,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Referral Source - Other Specify,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-In,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-In Source,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-In - Name of Facility,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-In - Registration No,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Date of IMAM Admission,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Date of Transfer,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Type of Admission,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,New admission,Type of Admission,Code,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-IN,Type of Admission,Code,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Relapse,Type of Admission,Code,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Readmission after defaulting <2 months,Type of Admission,Code,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Condition of Patient,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Handicap,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Handicap Specify,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Respiration,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Eyes,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Skin Lesions,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Oedema Grade (Examination),,List - select one,,2026-12-26,implement-local,national,concepts,var.concept.nutrition.oedema-grade.uuid,local,nutrition_admission-national.json#oedema_grade,review,Answers reuse CIEL 1107; 1498; 1499; 1500.
+Nutrition,LBR.EMR.Nutr,,Education Theme Given,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Education Given Date,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Education Given Signature,,Signature,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Home Visit Date,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Home Visit Reason(s),,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Home Visit Date Conducted,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Home Visit Conclusion,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-TO-IPF Date,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-TO-IPF Reason(s),,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-TO-IPF Destination,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-TO-IPF Result,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Date of Discharge/Exit,,Date,,2026-12-26,derived,,,,,,verified,Date the enrolment was completed.
+Nutrition,LBR.EMR.Nutr,,Discharge Outcome,,List - select one,,2026-12-26,implement-local,national,programworkflowstates,var.workflow.nutrition-treatment.uuid,local,nutrition_followup-national.json#treatment_status,review,Programme state. Not an observation.
+Nutrition,LBR.EMR.Nutr,,Cured,Discharge Outcome,Code,,2026-12-26,reuse-ciel,national,programworkflowstates,var.workflowstate.nutrition.cured.uuid,CIEL 159791,nutrition_followup-national.json#treatment_status,verified,
+Nutrition,LBR.EMR.Nutr,,Defaulter Confirmed,Discharge Outcome,Code,,2026-12-26,implement-local,national,programworkflowstates,var.workflowstate.nutrition.defaulted.uuid,local,nutrition_followup-national.json#treatment_status,review,one Defaulted state holds confirmed and unconfirmed. MOH to confirm.
+Nutrition,LBR.EMR.Nutr,,Defaulter Unconfirmed,Discharge Outcome,Code,,2026-12-26,implement-local,national,programworkflowstates,var.workflowstate.nutrition.defaulted.uuid,local,nutrition_followup-national.json#treatment_status,review,one Defaulted state holds confirmed and unconfirmed. MOH to confirm.
+Nutrition,LBR.EMR.Nutr,,Dead,Discharge Outcome,Code,,2026-12-26,reuse-ciel,national,programworkflowstates,var.workflowstate.nutrition.died.uuid,CIEL 159,nutrition_followup-national.json#treatment_status,verified,
+Nutrition,LBR.EMR.Nutr,,Internal Transfer-TO,Discharge Outcome,Code,,2026-12-26,implement-local,national,programworkflowstates,var.workflowstate.nutrition.transferred.uuid,local,nutrition_followup-national.json#treatment_status,review,a move between arms at one facility is a change of state; a move to another facility is Transferred.
+Nutrition,LBR.EMR.Nutr,,Non Response,Discharge Outcome,Code,,2026-12-26,implement-local,national,programworkflowstates,var.workflowstate.nutrition.non-response.uuid,local,nutrition_followup-national.json#treatment_status,review,
+Nutrition,LBR.EMR.Nutr,,Follow up in SFC,Discharge Outcome,Code,,2026-12-26,implement-local,national,programworkflowstates,var.workflowstate.nutrition.supplementary.uuid,local,nutrition_followup-national.json#treatment_status,review,the DAK counts this as an exit from OTP. Here it is a move to supplementary feeding. MOH to confirm.
+Nutrition,LBR.EMR.Nutr,,Discharge Outcome Cause,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Admission Length/Height,,Integer,,2026-12-26,reuse-ciel,common,concepts,var.concept.ciel.height.uuid,CIEL 5090,nutrition_admission-national.json#height,verified,
+Nutrition,LBR.EMR.Nutr,,Target Weight,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Target MUAC,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Admission Criteria (Free Text),,String,,2026-12-26,implement-local,national,concepts,var.concept.nutrition.admission-criterion.uuid,local,nutrition_admission-national.json#admission_criterion,review,Coded here so that it can be counted; the DAK has free text.
+Nutrition,LBR.EMR.Nutr,,Discharge Criteria (Free Text),,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Visit Number,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Visit Date,,Date,,2026-12-26,derived,,,,,nutrition_followup-national.json#encounterDate,verified,Date of the Nutrition Follow-up encounter.
+Nutrition,LBR.EMR.Nutr,,Follow-up Weight,,Integer,,2026-12-26,reuse-ciel,common,concepts,var.concept.ciel.weight.uuid,CIEL 5089,nutrition_followup-national.json#weight,verified,
+Nutrition,LBR.EMR.Nutr,,Follow-up Oedema Grade,,List - select one,,2026-12-26,implement-local,national,concepts,var.concept.nutrition.oedema-grade.uuid,local,nutrition_followup-national.json#oedema_grade,review,
+Nutrition,LBR.EMR.Nutr,,Follow-up MUAC,,Integer,,2026-12-26,reuse-ciel,common,concepts,var.concept.ciel.muac.uuid,CIEL 1343,nutrition_followup-national.json#muac,verified,
+Nutrition,LBR.EMR.Nutr,,Follow-up Diarrhoea Days,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Vomiting Days,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Fever Days,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Cough Days,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Pale Conjunctiva Grade,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Respiratory Rate,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Temperature,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Temperature Route,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Malaria Test Result,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Appetite Test Result,,List - select one,,2026-12-26,implement-local,national,concepts,var.concept.nutrition.appetite-test.uuid,local,nutrition_admission-national.json#appetite_test,review,Asked at admission only. The DAK asks it at each follow-up visit.
+Nutrition,LBR.EMR.Nutr,,Follow-up Appetite Test Quantity,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Treatment/Carer Choice,,List - select one,,2026-12-26,implement-local,national,programworkflowstates,var.workflow.nutrition-treatment.uuid,local,nutrition_followup-national.json#treatment_status,review,Programme state: outpatient or inpatient.
+Nutrition,LBR.EMR.Nutr,,Follow-up RUTF Sachets Given Back,,Integer,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up RUTF Sachets to Caretaker,,Integer,,2026-12-26,implement-local,national,concepts,var.concept.nutrition.rutf-sachets-given.uuid,local,nutrition_followup-national.json#rutf_sachets_given,review,
+Nutrition,LBR.EMR.Nutr,,Follow-up Internal Transfer/Absent Note,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Follow-up Need Home Visit,,List - select one,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Amoxicillin Date Given,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Amoxicillin Dose,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Antimalaria Drugs Date Given,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Antimalaria Drugs Dose,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Deworming (4th Visit) Date Given,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Deworming (4th Visit) Dose,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Measles Vaccine Date Given,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Measles Vaccine Dose,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Other Routine Medicine Date Given,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Other Routine Medicine Dose,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Other Routine Medicine Specify,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Specific Treatment Date,,Date,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Specific Treatment Observation,,String,,2026-12-26,unassigned,,,,,,pending,
+Nutrition,LBR.EMR.Nutr,,Specific Treatment Given,,String,,2026-12-26,unassigned,,,,,,pending,
