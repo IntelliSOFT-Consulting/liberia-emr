@@ -131,11 +131,22 @@ performs no clinical write.
 | Module | Mechanism |
 |---|---|
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
-| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. |
+| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup is described below. |
 | TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
 | Appointments | Existing View Appointments and View Appointment Services for read. Manage Appointments for create, status change, and reschedule. Recurring saves are advised because that service has no privilege check. |
+
+## Billing setup
+
+Billable services, prices, payment modes, exemptions, and cash points are written only by a user
+whose own roles hold `Manage Cashier Metadata`. `BillingMetadataWriteInterceptor` checks each
+database write of these records. This applies to every user, not only to the nine roles.
+
+- Daemon threads are allowed, so Initializer loads the content packages at startup.
+- A cashier's bill refers to these records and does not change them, so it is not affected.
+- No national role holds `Manage Cashier Metadata`. Prices change through the content packages, or
+  by an administrator. Granting it to a role is a change to the access matrix.
 
 ## Frontend
 
