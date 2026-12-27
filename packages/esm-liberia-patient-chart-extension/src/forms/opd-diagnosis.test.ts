@@ -36,7 +36,7 @@ describe('OPD diagnosis in the pinned form engine', () => {
       'Plan and Disposition',
     ]);
     assert.deepEqual(probe.layout.at(-2)[1], ['malariaRdt', 'primaryDiagnosis', 'otherDiagnosis']);
-    assert.deepEqual(probe.layout.at(-1)[1], ['nonPharmAdvice', 'followup_group', 'disposition_group']);
+    assert.deepEqual(probe.layout.at(-1)[1], ['nonPharmAdvice', 'followup_group', 'disposition_group', 'diedNextStep']);
   });
 
   it('saves one primary and several other diagnoses as encounter diagnoses', () => {
@@ -67,6 +67,32 @@ describe('OPD diagnosis in the pinned form engine', () => {
   // It does that only when conceptClasses is an array.
   it('offers only concepts of class Diagnosis', () => {
     assert.deepEqual(probe.found, { primaryDiagnosis: ['malaria'], otherDiagnosis: ['malaria'] });
+  });
+});
+
+describe('OPD death outcome (v2.4)', () => {
+  const DIED = '159AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+  it('adds Died after the three outcomes of v2.3', () => {
+    assert.equal(probe.outcome.version, '2.4');
+    assert.deepEqual(probe.outcome.answers, [
+      ['Discharged', '2537896a-7d27-4c71-8e93-4c265ffa5954'],
+      ['Admitted', '77eafb3f-58d3-4397-a6dc-d2c06e9062f3'],
+      ['Referred', 'dc98ea48-66e9-4b2a-8533-3833f8200d06'],
+      ['Died', DIED],
+    ]);
+  });
+
+  it('saves the death on the encounter, with its location', () => {
+    assert.deepEqual(probe.outcome.obs, [
+      ['ff5e39be-0b06-48aa-9c5e-2d834c32d9d7', [['ce085d74-323c-4c9a-9fdf-051de81dd020', DIED]]],
+    ]);
+    assert.equal(probe.outcome.location, 'location-uuid');
+  });
+
+  it('tells the provider to mark the patient deceased, only when the outcome is Died', () => {
+    assert.deepEqual(probe.outcome.hidden, { blank: true, discharged: true, died: false });
+    assert.match(probe.outcome.text, /does not mark the patient as deceased.*Mark patient deceased/);
   });
 });
 

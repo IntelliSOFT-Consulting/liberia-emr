@@ -1,7 +1,7 @@
 {
     "name": "OPD Consultation Form",
     "uuid": "${var.form.opd-consultation.uuid}",
-    "version": "2.3",
+    "version": "2.4",
     "published": true,
     "retired": false,
     "encounter": "Consultation",
@@ -1278,6 +1278,10 @@
                                             {
                                                 "concept": "${var.concept.ciel.disposition-refer.uuid}",
                                                 "label": "Referred"
+                                            },
+                                            {
+                                                "concept": "${var.concept.ciel.disposition-died.uuid}",
+                                                "label": "Died"
                                             }
                                         ]
                                     }
@@ -1316,6 +1320,20 @@
                                         "hideWhenExpression": "isEmpty(outcomeDisposition) || outcomeDisposition !== '${var.concept.ciel.disposition-refer.uuid}'"
                                     }
                                 }
+                            ]
+                        },
+                        {
+                            "id": "diedNextStep",
+                            "type": "markdown",
+                            "questionOptions": {
+                                "rendering": "markdown"
+                            },
+                            "hide": {
+                                "hideWhenExpression": "isEmpty(outcomeDisposition) || outcomeDisposition !== '${var.concept.ciel.disposition-died.uuid}'"
+                            },
+                            "value": [
+                                "**This form does not mark the patient as deceased.**",
+                                "Save this form first. Then open the patient's **Actions** menu, choose **Mark patient deceased**, and enter the date and cause of death. Until you do, the death is not counted in reports."
                             ]
                         }
                     ]

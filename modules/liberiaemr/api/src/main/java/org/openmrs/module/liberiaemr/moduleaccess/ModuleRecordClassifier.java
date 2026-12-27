@@ -78,10 +78,11 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation", "consultation");
-		// Forms 2.1 and 2.2 stay owned after the bump to 2.3. An unknown form on Consultation is unrelated,
+		// Forms 2.1 to 2.3 stay owned after the bump to 2.4. An unknown form on Consultation is unrelated,
 		// and unrelated records are readable without the General Consultation privilege.
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-1", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-2", "consultation");
+		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-3", "consultation");
 		form(ModuleAccess.ANC, "anc-initial", "anc-initial");
 		form(ModuleAccess.ANC, "anc-followup", "anc-followup");
 		form(ModuleAccess.ANC, "anc-national", "consultation");

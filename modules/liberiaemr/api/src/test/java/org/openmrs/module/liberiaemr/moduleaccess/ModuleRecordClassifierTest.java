@@ -79,7 +79,8 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void frozenOpdConsultationStaysGeneralConsultation() {
-		for (String form : new String[] { "opd-consultation-form.v2-1", "opd-consultation-form.v2-2" }) {
+		for (String form : new String[] { "opd-consultation-form.v2-1", "opd-consultation-form.v2-2",
+		        "opd-consultation-form.v2-3" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.consultation"));
 			assertEquals(form, ModuleAccess.GENERAL_CONSULTATION, frozen.module);
 			assertFalse(form, frozen.isUnrelated());
