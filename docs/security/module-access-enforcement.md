@@ -123,7 +123,7 @@ performs no clinical write.
 |---|---|
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
 | Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. |
-| TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. |
+| TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
 | Appointments | Existing View Appointments and View Appointment Services for read. Manage Appointments for create, status change, and reschedule. Recurring saves are advised because that service has no privilege check. |

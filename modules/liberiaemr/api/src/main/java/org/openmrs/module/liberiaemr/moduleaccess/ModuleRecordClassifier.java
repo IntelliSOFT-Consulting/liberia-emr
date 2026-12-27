@@ -65,7 +65,9 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.TB_SCREENING, "tb-screening");
 		type(ModuleAccess.ANC, "anc", "anc-initial", "anc-followup");
 		type(ModuleAccess.PNC, "pnc", "mch-pnc");
-		type(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning");
+		// The approved matrix has no cancer screening row. Family Planning is the module both nurses and
+		// midwives write (LE-352); a row of its own needs MOH approval.
+		type(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning", "cancer-screening");
 		type(ModuleAccess.LABOR_AND_DELIVERY, "labor-delivery", "labour-admission", "delivery", "partograph");
 		dedicatedTypes.put(uuid("encountertypes.lab-results"), ModuleAccess.LABORATORY);
 		dedicatedTypes.put(uuid("encountertypes.immunizations"), ModuleAccess.IMMUNIZATION);
@@ -88,6 +90,7 @@ public final class ModuleRecordClassifier {
 		// Form 2.2 stays owned after the 2.3 bump.
 		form(ModuleAccess.FAMILY_PLANNING, "3-family-planning.v2-2", "mch-family-planning");
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
+		form(ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");
 		for (String form : new String[] { "first-and-second-stage-of-labor-and-delivery", "partograph",
