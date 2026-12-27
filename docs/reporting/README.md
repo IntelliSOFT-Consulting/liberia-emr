@@ -273,6 +273,9 @@ Every report takes the same three parameters, with these exact names:
   and `-` replaced by `_`, e.g. `MAL_004_NUM`, `MAL_004_DEN`, `MAL_004_PCT`.
 - **Disaggregations** are suffixes: `_F`/`_M`; age bands such as `_LT1`, `_1_4`, `_5_14`,
   `_15_49`, `_50PLUS`, as the workbook defines them; and `_BY_FACILITY` data sets at central.
+- **`_DEN_MISSING`.** The records a denominator leaves out because the answer was never recorded, such
+  as births on form versions with no birth outcome (`RMNCAH_027_DEN_MISSING`). It is not part of the
+  denominator.
 - **DHIS2 alignment.** Where an indicator maps to a DHIS2 data element, the column **label**
   is that element's short name. Its `description` holds the DHIS2 UID once the MOH mapping
   exists; those mappings are still blocked in `central.env.example`. A later DHIS2 push then

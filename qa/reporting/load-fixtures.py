@@ -136,13 +136,14 @@ class Dataset:
         self.patients = OrderedDict((r["key"], r) for r in read_csv("patients.csv"))
         self.encounters = OrderedDict((r["key"], r) for r in read_csv("encounters.csv"))
         self.obs = read_csv("obs.csv")
+        self.babies = OrderedDict((r["key"], r) for r in read_csv("babies.csv"))
         self.diagnoses = read_csv("diagnoses.csv")
         self.orders = OrderedDict((r["key"], r) for r in read_csv("orders.csv"))
         self.check_structure()
 
     def check_structure(self):
         problems = []
-        for name in ("forms.csv", "patients.csv", "encounters.csv", "obs.csv", "diagnoses.csv", "orders.csv"):
+        for name in ("forms.csv", "patients.csv", "encounters.csv", "obs.csv", "babies.csv", "diagnoses.csv", "orders.csv"):
             with open(os.path.join(FIXTURES, name), encoding="utf-8") as f:
                 for n, line in enumerate(f, 1):
                     for hit in UUID_LITERAL.findall(line):
@@ -169,6 +170,11 @@ class Dataset:
             enc = self.encounters.get(o["encounter"])
             if enc and enc["voided"] and not o["voided"]:
                 problems.append("obs on voided encounter %s must be voided too" % o["encounter"])
+        for k, b in self.babies.items():
+            if b["encounter"] not in self.encounters:
+                problems.append("baby %s: unknown encounter %s" % (k, b["encounter"]))
+            elif self.encounters[b["encounter"]]["voided"] and not b["voided"]:
+                problems.append("baby %s: on a voided encounter, must be voided too" % k)
         for d in self.diagnoses:
             if d["encounter"] not in self.encounters:
                 problems.append("diagnosis: unknown encounter %s" % d["encounter"])
@@ -197,6 +203,17 @@ class Dataset:
         return out
 
 
+# One Baby Delivered Details group of the Third Stage form: babies.csv column -> question.
+BABY_GROUP = "${var.concept.mch.baby-delivered.uuid}"
+BABY_QUESTIONS = OrderedDict([
+    ("birth_time", "${var.concept.national.time-at-which-the-baby-was-delivered.uuid}"),
+    ("outcome", "${var.concept.ciel.birth-outcome.uuid}"),
+    ("sex", "${var.concept.national.sex.uuid}"),
+    ("birth_weight", "${var.concept.ciel.birth-weight.uuid}"),
+    ("breastfed", "${var.concept.mch.breastfed-within-1-hour.uuid}"),
+])
+
+
 def references(ds):
     """Every metadata reference the fixtures make, as (table, token, site, label)."""
     refs = []
@@ -216,6 +233,13 @@ def references(ds):
         refs.append(("concept", o["concept"], None, "obs on " + o["encounter"]))
         if is_ref(o["value"]):
             refs.append(("concept", o["value"], None, "obs answer on " + o["encounter"]))
+    refs.append(("concept", BABY_GROUP, None, "baby group"))
+    for column, question in BABY_QUESTIONS.items():
+        refs.append(("concept", question, None, "baby " + column))
+    for k, b in ds.babies.items():
+        for column in BABY_QUESTIONS:
+            if is_ref(b[column]):
+                refs.append(("concept", b[column], None, "baby %s %s" % (k, column)))
     for d in ds.diagnoses:
         refs.append(("concept", d["concept"], None, "diagnosis on " + d["encounter"]))
     for k, o in ds.orders.items():
@@ -250,6 +274,15 @@ def lint(ds, vs):
                 float(v)
             except ValueError:
                 problems.append("obs on %s: value %r is not numeric, date:YYYY-MM-DD or a reference" % (o["encounter"], v))
+    for k, b in ds.babies.items():
+        try:
+            datetime.strptime(b["birth_time"], "%H:%M")
+            float(b["birth_weight"])
+        except ValueError as e:
+            problems.append("baby %s: %s" % (k, e))
+        for column in ("outcome", "sex", "breastfed"):
+            if b[column] and not is_ref(b[column]):
+                problems.append("baby %s: %s must be a reference" % (k, column))
     if problems:
         raise FixtureError("\n".join(problems))
 
@@ -258,7 +291,8 @@ def id_of(table, uuid_value):
     col = {"concept": "concept_id", "encounter_type": "encounter_type_id", "form": "form_id",
            "location": "location_id", "drug": "drug_id", "visit_type": "visit_type_id",
            "patient_identifier_type": "patient_identifier_type_id", "person": "person_id",
-           "visit": "visit_id", "encounter": "encounter_id", "orders": "order_id"}[table]
+           "visit": "visit_id", "encounter": "encounter_id", "orders": "order_id",
+           "obs": "obs_id"}[table]
     return "(SELECT %s FROM %s WHERE uuid = %s)" % (col, table, q(uuid_value))
 
 
@@ -436,6 +470,41 @@ def data_sql(ds, vs, sites):
              q(when), loc, coded, numeric, dt, q(created), 1 if voided else 0, "@creator" if voided else "NULL",
              q(created + timedelta(minutes=5)) if voided else "NULL", q("LE-336 fixture: entered in error") if voided else "NULL",
              q(fixture_uuid("obs", "%s/%d" % (o["encounter"], counters[o["encounter"]])))))
+
+    # Each baby: a group obs, then its answers inside it. The birth time is a time of day; core
+    # stores a Time answer on 1970-01-01.
+    for k, b in ds.babies.items():
+        e = ds.encounters[b["encounter"]]
+        if e["patient"] not in pset:
+            continue
+        when = parse_dt(e["datetime"])
+        created = max(when, entered[b["encounter"]])
+        group = fixture_uuid("baby", k)
+        voided = bool(b["voided"])
+        rows = [(BABY_GROUP, "NULL", "NULL", "NULL", "NULL", group)]
+        for column, question in BABY_QUESTIONS.items():
+            v = b[column]
+            if not v:
+                continue
+            coded = numeric = dt = "NULL"
+            if column == "birth_time":
+                dt = q("1970-01-01 %s:00" % v)
+            elif is_ref(v):
+                coded = id_of("concept", vs.resolve(v))
+            else:
+                numeric = v
+            rows.append((question, coded, numeric, dt, "@baby", fixture_uuid("baby", k + "/" + column)))
+        for question, coded, numeric, dt, parent, u in rows:
+            w("INSERT INTO obs (person_id, concept_id, encounter_id, obs_group_id, obs_datetime, location_id, value_coded, value_numeric, value_datetime, creator, date_created, voided, voided_by, date_voided, void_reason, uuid, status) "
+              "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, @creator, %s, %d, %s, %s, %s, %s, 'FINAL');"
+              % (id_of("person", fixture_uuid("person", e["patient"])), id_of("concept", vs.resolve(question)),
+                 id_of("encounter", fixture_uuid("encounter", b["encounter"])), parent, q(when),
+                 id_of("location", vs.resolve(e["location"], ds.patients[e["patient"]]["site"])) if e["location"] else "NULL",
+                 coded, numeric, dt, q(created), 1 if voided else 0, "@creator" if voided else "NULL",
+                 q(created + timedelta(minutes=5)) if voided else "NULL",
+                 q("LE-336 fixture: entered in error") if voided else "NULL", q(u)))
+            if u == group:
+                w("SET @baby := %s;" % id_of("obs", group))
 
     counters.clear()
     for d in ds.diagnoses:
@@ -621,8 +690,8 @@ def main():
         vs = Variables()
         lint(ds, vs)
         if a.cmd == "lint":
-            print("ok: %d patients, %d encounters, %d obs, %d diagnoses, %d orders; no UUID literal; every reference resolves"
-                  % (len(ds.patients), len(ds.encounters), len(ds.obs), len(ds.diagnoses), len(ds.orders)))
+            print("ok: %d patients, %d encounters, %d obs, %d babies, %d diagnoses, %d orders; no UUID literal; every reference resolves"
+                  % (len(ds.patients), len(ds.encounters), len(ds.obs), len(ds.babies), len(ds.diagnoses), len(ds.orders)))
             return
         if a.cmd == "late-row-uuids":
             for name, value in late_uuids().items():

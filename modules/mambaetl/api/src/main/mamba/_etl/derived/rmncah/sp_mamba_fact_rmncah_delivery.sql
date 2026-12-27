@@ -1,5 +1,5 @@
 -- mamba_fact_rmncah_delivery: one row per live labour-and-delivery encounter, grouped into
--- delivery episodes (RMNCAH-026; later RMNCAH-014, 016, 027 and live-birth denominators).
+-- delivery episodes (RMNCAH-026; later RMNCAH-014 and 016).
 --
 -- Rows: encounters of the national `Labor & Delivery` type (where every labour form saves;
 -- gaps note, gap 12) entered on `1. First and Second Stage of Labor and Delivery` or
@@ -19,7 +19,7 @@
 --   birth_outcome_uuid       RESERVED, always NULL. Third Stage 1.3 records the outcome per baby
 --                            (CIEL 159917 inside a Baby Delivered Details group), and this table
 --                            has one row per encounter, so one value would miscount twins. Count
---                            births from a per-baby table, not from here.
+--                            births from mamba_fact_rmncah_birth, not from here.
 --   is_episode_start, episode_start_encounter_id, episode_start_datetime
 --   episode_delivery_method  the first of 'caesarean', 'assisted', 'breech', 'svd' that any row of
 --                            the episode records, else NULL (no method recorded in the episode)
