@@ -22,8 +22,10 @@ import org.openmrs.module.liberiaemrreports.reporting.IndicatorSql;
  */
 final class DeathsByCause {
 
+	private static final String NO_CONDITION = "1 = 1";
+
 	/** Every age. */
-	static final String ANY_AGE = "1 = 1";
+	static final String ANY_AGE = NO_CONDITION;
 
 	/** The NCD sheet's "between ages 30 and 70 years": 30 to 69 completed years at death. */
 	static final String AGED_30_TO_69_YEARS = "d.age_years_at_death BETWEEN 30 AND 69";
@@ -42,7 +44,7 @@ final class DeathsByCause {
 	static IndicatorQuery count(String code, String causeGroup, String age) {
 		String num = column(code, "NUM");
 		return IndicatorQuery.of(g -> IndicatorQuery.select(g, "d.facility_location_id",
-		    Arrays.asList(IndicatorSql.countDistinct(num, "pd.person_key", "1 = 1")),
+		    Arrays.asList(IndicatorSql.countDistinct(num, "pd.person_key", NO_CONDITION)),
 		    "FROM ${etl}.mamba_fact_ncd_death d" + Sql.joinPersonKey("d", "pd") + "\n" //
 		            + "WHERE d.cause_group = '" + causeGroup + "'\n" //
 		            + "  AND " + age + "\n" //
