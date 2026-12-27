@@ -4,3 +4,4 @@ ${var.encountertype.labor-delivery.uuid},,Labor & Delivery,Encounter for Labor a
 ${var.encountertype.pnc.uuid},,PNC Encounter,Encounter for Postnatal Care (PNC)
 ${var.encountertype.family-planning.uuid},,Family Planning,Encounter for Family Planning
 ${var.encountertype.tb-screening.uuid},,TB Screening,Encounter for TB Screening
+${var.encountertype.cancer-screening.uuid},,Cervical and Breast Cancer Screening,Encounter for cervical and breast cancer screening

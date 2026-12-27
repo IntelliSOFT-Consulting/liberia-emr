@@ -143,6 +143,7 @@ public class ClinicalJsonTest {
 		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ws/fhir2/R4/Observation"));
 		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encounter"));
 		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encounter/uuid"));
+		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ms/fhir2Servlet/R4/Observation"));
 		assertFalse(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encountertype/uuid"));
 		assertFalse(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encounterrole"));
 		// REST checks Get Observations while rendering, after the service call (LE-39).
@@ -230,6 +231,40 @@ public class ClinicalJsonTest {
 		assertTrue(filtered.contains("kept-encounter"));
 		assertFalse(filtered.contains("malaria-smear"));
 		assertFalse(filtered.contains("smear-result"));
+	}
+
+	@Test public void diagnosesNestedUnderAnotherResourceAreDecidedAndNothingElseIs() {
+		String body = "{\"uuid\":\"order\",\"display\":\"kept-order\",\"encounter\":{\"uuid\":\"enc\",\"diagnoses\":["
+		        + "{\"uuid\":\"opd\",\"display\":\"typhoid\"},{\"uuid\":\"anc\",\"display\":\"anaemia\"},{\"display\":\"no-uuid\"}]}}";
+		String filtered = new String(ClinicalJson.filterDiagnoses(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+		    (kind, uuid, form, type) -> "diagnosis".equals(kind) && "anc".equals(uuid)), java.nio.charset.StandardCharsets.UTF_8);
+		assertTrue(filtered.contains("kept-order"));
+		assertTrue(filtered.contains("anaemia"));
+		assertFalse(filtered.contains("typhoid"));
+		assertFalse(filtered.contains("no-uuid"));
+	}
+
+	@Test public void fhirConditionIsDecided() {
+		String body = "{\"resourceType\":\"Bundle\",\"entry\":[{\"resource\":{\"resourceType\":\"Condition\",\"id\":\"opd\"}},"
+		        + "{\"resource\":{\"resourceType\":\"Condition\",\"id\":\"anc\"}}]}";
+		String filtered = ClinicalJson.filter(body, (kind, uuid, form, type) -> "Condition".equals(kind) && "anc".equals(uuid));
+		assertTrue(filtered.contains("\"anc\""));
+		assertFalse(filtered.contains("\"opd\""));
+	}
+
+	@Test public void diagnosisPathsAndRepresentationsAreRecognized() {
+		assertTrue(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/patientdiagnoses"));
+		assertTrue(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/patientdiagnoses/uuid"));
+		assertTrue(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/emrapi/patientdiagnoses"));
+		assertTrue(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/emrapi/patientuniquediagnoses"));
+		assertTrue(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/emrapi/patient/uuid/visit"));
+		assertFalse(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/patient/uuid"));
+		assertFalse(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/emrapi/locationThatSupportsVisits"));
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(encounter:(diagnoses))"));
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(%65ncounter:default)"));
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses("limit=5&v=full"));
+		assertFalse(ClinicalResponseFilter.canNestDiagnoses("v=custom:(uuid,display)"));
+		assertFalse(ClinicalResponseFilter.canNestDiagnoses(null));
 	}
 
 	@Test public void unrelatedRestJsonIsUnchanged() {

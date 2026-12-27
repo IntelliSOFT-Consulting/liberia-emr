@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.openmrs.api.DiagnosisService;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.OrderService;
@@ -44,6 +45,7 @@ public class ModuleAccessLifecycleTest {
 				proxies.add(service(EncounterService.class));
 				proxies.add(service(ObsService.class));
 				proxies.add(service(OrderService.class));
+				proxies.add(service(DiagnosisService.class));
 				Advised visits = service(VisitService.class);
 				Advised provider = service(ProviderService.class);
 				activator.contextRefreshed();

@@ -57,8 +57,8 @@ export function isDeliveryEncounter(enc: EpisodeEncounter, config: LabourEpisode
     return true;
   }
   const formName = enc.form?.name || enc.form?.display || '';
-  // Anchored to avoid matching Stage 1 / Stage 2.
-  return /^3\.|third stage|delivery summary/i.test(formName);
+  // Covers the frozen Third Stage versions. Not /^3\./: that also matches "3. Family Planning".
+  return /third stage|delivery summary/i.test(formName);
 }
 
 /**
