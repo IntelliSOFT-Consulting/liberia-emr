@@ -145,8 +145,10 @@ database write of these records. This applies to every user, not only to the nin
 
 - Daemon threads are allowed, so Initializer loads the content packages at startup.
 - A cashier's bill refers to these records and does not change them, so it is not affected.
-- No national role holds `Manage Cashier Metadata`. Prices change through the content packages, or
-  by an administrator. Granting it to a role is a change to the access matrix.
+- No national role holds `Manage Cashier Metadata`, the Systems Administrator included. Setup changes
+  through the content packages, or by a System Developer account. Granting the privilege to a role is
+  a change to the access matrix.
+- It covers the setup records only, not bills or their lines.
 
 ## Frontend
 
