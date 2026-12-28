@@ -1,0 +1,12 @@
+key,encounter,birth_time,outcome,sex,birth_weight,breastfed,voided,purpose
+C-LD1-2/a,C-LD1-2,09:40,${var.concept.ciel.liveborn.uuid},${var.concept.ciel.1535.uuid},3.1,${var.concept.ciel.yes.uuid},,"live birth, breastfed within 1 hour"
+C-LD2-3/a,C-LD2-3,08:20,${var.concept.ciel.macerated-stillbirth.uuid},${var.concept.ciel.1534.uuid},2.2,${var.concept.ciel.no.uuid},,"macerated stillbirth with breastfeeding answered No: not in the NUT-019 denominator"
+C-LD3-2/a,C-LD3-2,00:10,${var.concept.ciel.fresh-stillbirth.uuid},${var.concept.ciel.1535.uuid},2.9,,,"stillbirth recorded after Q2"
+C-LD4-2/a,C-LD4-2,09:30,${var.concept.ciel.fresh-stillbirth.uuid},${var.concept.ciel.1534.uuid},2.7,,1,"voided with its encounter"
+C-LD5-2/a,C-LD5-2,10:15,${var.concept.ciel.liveborn.uuid},${var.concept.ciel.1534.uuid},3.4,,,"live birth, breastfeeding not answered"
+B-LD1-2/a,B-LD1-2,10:05,${var.concept.ciel.liveborn.uuid},${var.concept.ciel.1535.uuid},2.4,${var.concept.ciel.no.uuid},,"twin 1: live, not breastfed within 1 hour"
+B-LD1-2/b,B-LD1-2,10:20,${var.concept.ciel.fresh-stillbirth.uuid},${var.concept.ciel.1535.uuid},1.9,,,"twin 2: fresh stillbirth"
+B-LD3-2/a,B-LD3-2,11:30,${var.concept.ciel.liveborn.uuid},${var.concept.ciel.1534.uuid},2.5,${var.concept.ciel.yes.uuid},,"twin 1, entered again on B-LD3-3"
+B-LD3-2/b,B-LD3-2,11:30,${var.concept.ciel.liveborn.uuid},${var.concept.ciel.1534.uuid},2.6,${var.concept.ciel.no.uuid},,"twin 2: same time and sex as twin 1, another weight"
+B-LD3-2/c,B-LD3-2,11:30,${var.concept.ciel.fresh-stillbirth.uuid},${var.concept.ciel.1534.uuid},2.5,,1,"a third baby added in error and voided"
+B-LD3-3/a,B-LD3-3,11:30,${var.concept.ciel.liveborn.uuid},${var.concept.ciel.1534.uuid},2.5,${var.concept.ciel.yes.uuid},,"twin 1 again on a second form (one birth)"

@@ -22,9 +22,9 @@ import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.stereotype.Component;
 
 /**
- * The Nutrition sheet: the Feasible-now rows NUT-005, NUT-008 and NUT-009, read as
- * {@code qa/reporting/README.md} fixes them (ambiguities 2 to 4). NUT-005 and NUT-009 follow the
- * indicator names while the MOH decides the sheet's conflicting numerator texts (LE-356,
+ * The Nutrition sheet: the Feasible-now rows NUT-005, NUT-008, NUT-009, NUT-010 and
+ * NUT-019, read as {@code qa/reporting/README.md} fixes them (ambiguities 2 to 4, 17 and 18). NUT-005
+ * and NUT-009 follow the indicator names while the MOH decides the sheet's conflicting numerator texts (LE-356,
  * {@code docs/reporting/moh-decisions-le-356.md}).
  */
 @Component
@@ -48,7 +48,9 @@ public class NutritionReportManager extends LiberiaReportManager {
 		return Arrays.asList(
 		    "NUT-005: numerator only (the population of children aged 6-11 months is not in the EMR); implemented as named: children aged 6-11 completed months given one Vitamin A Blue 100,000 IU dose, on the Immunization form or as a drug order; the sheet's numerator text (two doses in 12 months, ages 6-59 months) is not implemented, pending the MOH's decision (LE-356); socio-economic status/wealth quintile and urban/rural not captured",
 		    "NUT-008: denominator is children aged 6-59 months with a MUAC recorded (the sheet's is a sampled population); socio-economic status/wealth quintile and urban/rural not captured",
-		    "NUT-009: count indicator, implemented as named: children aged 6-59 months with a weight-for-height z-score in [-3, -2) (moderate wasting), computed from same-encounter weight and height; the sheet's numerator text (stunted) is not implemented, pending the MOH's decision (LE-356); socio-economic status/wealth quintile and urban/rural not captured");
+		    "NUT-009: count indicator, implemented as named: children aged 6-59 months with a weight-for-height z-score in [-3, -2) (moderate wasting), computed from same-encounter weight and height; the sheet's numerator text (stunted) is not implemented, pending the MOH's decision (LE-356); socio-economic status/wealth quintile and urban/rural not captured",
+		    "NUT-010: count indicator: children aged 6-59 months marked deceased in the EMR with a cause of death of severe acute malnutrition; a child whose nutrition programme outcome is Died but who was not marked deceased is not counted; socio-economic status/wealth quintile not captured",
+		    "NUT-019: every live baby on the Third Stage form, twins each counted (the sheet says last-born children, a survey term), in the period of that form; denominator is live births with a Yes or No answer; NUT_019_DEN_MISSING is what it leaves out: live births with no answer, and Third Stage forms with no birth outcome (one per form); skilled attendance and facility type not captured");
 	}
 
 	@Override
@@ -57,7 +59,8 @@ public class NutritionReportManager extends LiberiaReportManager {
 	}
 
 	static List<IndicatorQuery> queries() {
-		return Arrays.asList(vitaminABlue(), lowMuac(), moderateWasting());
+		return Arrays.asList(vitaminABlue(), lowMuac(), moderateWasting(),
+		    DeathsByCause.count("NUT-010", "sam", DeathsByCause.AGED_6_TO_59_MONTHS), earlyBreastfeeding());
 	}
 
 	/**
@@ -119,5 +122,16 @@ public class NutritionReportManager extends LiberiaReportManager {
 		            + "  AND " + Sql.inPeriod(ENCOUNTER_DATETIME) + "\n" //
 		            + "  AND " + g.inScope("a")),
 		    num);
+	}
+
+	/**
+	 * NUT-019: live births on a Third Stage form in the period with a Yes or No to <i>Breastfed within 1
+	 * hour of birth</i>, and those with Yes. {@code _DEN_MISSING} counts what is left out: live births
+	 * with no answer, and forms with no birth outcome (versions before 1.3).
+	 */
+	static IndicatorQuery earlyBreastfeeding() {
+		return Births.ratio("NUT-019", "b.birth_outcome = 'live' AND b.is_breastfed_1h = 1",
+		    "b.birth_outcome = 'live' AND b.is_breastfed_1h IS NOT NULL",
+		    "b.birth_outcome IS NULL OR (b.birth_outcome = 'live' AND b.is_breastfed_1h IS NULL)");
 	}
 }

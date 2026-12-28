@@ -1,7 +1,7 @@
 # Indicator-report fixtures and expected values
 
-This directory holds the synthetic dataset and the hand-computed expected values for the 21
-*Feasible now* indicators of the MOH indicator reports (LE-336, parent LE-326), and the
+This directory holds the synthetic dataset and the hand-computed expected values for the 28
+built indicators of the MOH indicator reports (LE-336, parent LE-326), and the
 scripts that compare a stack's reports with them. CI runs the Careysburg comparison on a clean
 facility stack (`run-stack-check.sh`, in the *Initializer against a clean database* job);
 central's is run by hand. How and why is in the ETL runbook,
@@ -15,12 +15,13 @@ and the `*-gaps.md` files beside it. The deployment model and location attributi
 | File | Format | What it is |
 | --- | --- | --- |
 | `fixtures/patients.csv` | CSV, one row per patient record | 113 synthetic patient records: 81 at Careysburg and 32 at Barnersville |
-| `fixtures/forms.csv` | CSV | The 11 forms that encounters reference, by `${var.*}` or `form:<name>@<version>`. ANC Initial Visit v1.1 and Immunization v1.1 are created retired if they are missing |
-| `fixtures/encounters.csv` | CSV | 147 encounters: time, type, form, location, back-dated entry time, voided flags |
-| `fixtures/obs.csv` | CSV | 189 observations: numeric, coded (`${var.*}` or `CIEL:<id>`) or `date:YYYY-MM-DD`, with a result time and an order for lab results |
+| `fixtures/forms.csv` | CSV | The 16 forms that encounters reference, by `${var.*}` or `form:<name>@<version>`. Superseded versions are created retired if they are missing |
+| `fixtures/encounters.csv` | CSV | 156 encounters: time, type, form, location, back-dated entry time, voided flags |
+| `fixtures/obs.csv` | CSV | 190 observations: numeric, coded (`${var.*}` or `CIEL:<id>`) or `date:YYYY-MM-DD`, with a result time and an order for lab results |
+| `fixtures/babies.csv` | CSV | 11 babies on Third Stage forms: each is loaded as one *Baby Delivered Details* obs group with its answers |
 | `fixtures/diagnoses.csv` | CSV | 30 `encounter_diagnosis` rows, as written by the O3 Visit Note |
 | `fixtures/orders.csv` | CSV | 33 orders: 12 drug orders and 21 test orders |
-| `expected-values.csv` | CSV, 14 columns | 336 rows: 21 indicators × 2 periods × 8 instance and scope pairs |
+| `expected-values.csv` | CSV, 14 columns | 448 rows: 28 indicators × 2 periods × 8 instance and scope pairs |
 | `load-fixtures.py` | Python 3, standard library only | Lints the fixtures, prints the SQL, or loads it into a stack's database. `load-late-row` adds the one row the incremental-run check needs |
 | `compare-reports.py` | Python 3, standard library only | Runs the five reports on a stack through reportingrest and compares them with `expected-values.csv`; `--dump` writes every data set it read |
 | `compare-instances.py` | Python 3, standard library only | From two `--dump` files, checks that a facility's reports equal central's reports scoped to it, every column, EMR-OPS-007, EMR-OPS-015 and MAL-001 excepted by default |
@@ -54,16 +55,17 @@ located at the facility root.
 
 | Edge case | Rows |
 | --- | --- |
-| Age-band boundaries | exactly 6 months (`C-VITA1`); 5 months 27 days (`C-VITA2`); exactly 12 months (`C-VITA3`); 11 months 29 days (`B-VITA1`); exactly 60 months (`C-MUAC3`, `C-DIA2`, `C-PNE4`); 59 months (`C-MUAC4`, `C-DIA3`, `C-PNE3`, `B-WHZ2`); 17 years (`C-BP4`, `C-CHOL3`, `C-REN4`); the 18th birthday (`C-BP5`); the 30th birthday (`C-DTH3`); exactly 70 (`C-DTH2`); 49, turning 50 between the two period ends (`C-FP5`) |
+| Age-band boundaries | exactly 6 months (`C-VITA1`); 5 months 27 days (`C-VITA2`); exactly 12 months (`C-VITA3`); 11 months 29 days (`B-VITA1`); exactly 60 months (`C-MUAC3`, `C-DIA2`, `C-PNE4`); 59 months (`C-MUAC4`, `C-DIA3`, `C-PNE3`, `B-WHZ2`); 17 years (`C-BP4`, `C-CHOL3`, `C-REN4`); the 18th birthday (`C-BP5`); the 30th birthday (`C-DTH3`); exactly 70 (`C-DTH2`, `C-REN6`); SAM deaths at 59 months (`C-MUAC4`), 60 months (`C-MUAC3`) and exactly 5 months (`C-MUAC6`); 49, turning 50 between the two period ends (`C-FP5`) |
 | Value thresholds | MUAC exactly 11.5 (`C-MUAC5`); BP 139/89 and 120/90 (`C-BP2`, `C-BP3`); cholesterol exactly 5.0 (`C-BP1`); gestational age exactly 28 and 27 (`C-ANC1-3`, `C-ANC6-1`); WHZ below −3 (`C-WHZ4`) |
-| Voided encounters | `C-ANC4-1`, `C-FP6-1`, `C-LD4-1` (its visit is voided too) |
+| Voided encounters | `C-ANC4-1`, `C-FP6-1`, `C-LD4-1` and `C-LD4-2` (their visit is voided too) |
 | Voided obs and diagnoses | `C-ANC4-2` (a 3rd dose replaced by a 2nd), `C-VITA6-1`, `C-MUAC8-1`, `C-BP7-1`, `C-MAL4-1`, `C-REN5-1`; the diagnoses on `C-DIA6-1` and `C-CAN3-1` |
+| Births | twins, one live and one stillborn (`B-LD1-2`); live twins alike but for weight (`B-LD3-2`), the first entered again on a second form (`B-LD3-3`), and a third baby voided; a form version with no birth outcome (`B-LD2-2`); breastfeeding not answered (`C-LD5-2`) and answered No for a stillbirth (`C-LD2-3`); a stillbirth just after Q2 (`C-LD3-2`) |
 | One patient at both facilities | person X is `C-X` and `B-X`: same name, birthdate, sex and National ID `QA-NID-0001` |
 | Old and new form versions | ANC Initial Visit v1.1 (`C-ANC2-1`, retired) and v1.3 (current MCH initial encounters); ANC Follow-up Visit v1.2 (current MCH follow-up encounters); 3. Family Planning v1.0 (national, `C-FP2-1`) and v2.2 |
 | Both ANC form families | MCH ANC Initial/Follow-up, and the national `1. ANC Form` (`C-ANC3`, `B-ANC2`) |
 | Forms on the shared Consultation encounter type | `1. ANC Form`, `3. Family Planning` v1.0, Immunization, OPD Consultation Form (`B-BP2-1`) |
 | Events at period boundaries | 31 March at 23:59:59 (`C-ANC2-2`, `C-MAL5` result, `B-PNC2-1`); 1 April at 00:00:00 (`C-ANC3-1`); 30 June at 23:59:59 (`C-ANC3-2`, `B-DIA3-1`); 1 July at 00:00:00 (`C-LD3-1`); an episode that spans the Q1/Q2 boundary (`C-DIA5`) |
-| Death with no encounter | `C-DTH1`–`C-DTH4` and `B-DTH1`: the death is on `person` only, and location comes from the last visit |
+| Death with no encounter | `C-DTH1`–`C-DTH4` and `B-DTH1`: the death is on `person` only, and location comes from the last visit. The other causes of death are on patients of other cases, after their last visit (`C-MAL1`, `C-BP1`, …) |
 | Encounter with no location | `C-MUAC7-1`, attributed by its visit's location |
 | Same-day versus back-dated entry (EMR-OPS-008) | `C-MUAC7-1` (3 days late), `C-PNE2-2` (7 days), `B-PNC2-1` (entered after midnight), `B-BP2-1` (2 days); every other encounter is entered at `encounter_datetime` |
 | Duplicate-patient pairs (EMR-OPS-007) | `C-DUP1A`/`B` share name, birthdate and sex, with no National ID. `B-DUP2A`/`B` also share a National ID, so central's CPI service links them |
@@ -232,8 +234,8 @@ alternatives give the same number wherever possible.
    The MOH's options for all three rows, and NUT-007's, are in
    [`docs/reporting/moh-decisions-le-356.md`](../../docs/reporting/moh-decisions-le-356.md).
    - NUT-007 is *Needs new data capture*, so it is not in this set.
-4. **Numerator-only rows.** These are RMNCAH-017, 019, 020 and 028, NUT-005, MAL-004, NCD-002
-   and NCD-005. NUT-009 is a count. They have no denominator or value; the population is not
+4. **Numerator-only rows.** These are RMNCAH-017, 019, 020 and 028, NUT-005, MAL-004, MAL-018
+   and NCD-001 to 005. NUT-009 and NUT-010 are counts. They have no denominator or value; the population is not
    in the EMR.
    - RMNCAH-026 and NUT-008 carry the facility denominator from the CSV. The sheet's
      denominator is a population.
@@ -313,9 +315,27 @@ alternatives give the same number wherever possible.
     across that person's records.
 16. **EMR-OPS-008.** This counts encounters, not people, so roll-ups are sums. The excluded
     system types are those listed in the CSV; of them, the fixtures use only *Order*. Voided
-    encounters (`C-ANC4-1`, `C-FP6-1`, `C-LD4-1`) are out of both the numerator and the
+    encounters (`C-ANC4-1`, `C-FP6-1`, `C-LD4-1`, `C-LD4-2`) are out of both the numerator and the
     denominator, per the CSV's `voided=0`. Each row's `reasoning` gives the count as
     encounters in the period, minus Order, minus voided.
+17. **Deaths by cause: NCD-001 to 004, MAL-018, NUT-010** (LE-326).
+    - Only a coded cause on *Mark patient deceased* counts. The last diagnosis is never a proxy
+      (`C-MAL3` had malaria and died of pneumonia).
+    - "Ages 30 and 70" is 30 to 69 completed years, as for NCD-002. MAL-018 has no age limit. NUT-010
+      is 6 to 59 completed months.
+    - MAL-018 is numerator only. Its name asks for a rate per 1000 persons, but the sheet's
+      denominator text is total deaths. The number of deaths is the same in both.
+    - NUT-010 does not read the nutrition programme's *Died* outcome.
+18. **Births: RMNCAH-027 and NUT-019** (LE-326).
+    - One birth per baby, in the period of the Third Stage encounter (contracts §3.2).
+    - RMNCAH-027 is stillbirths over births with an outcome. NUT-019 is over live births with a Yes or
+      No answer. The sheet says "last-born children", a survey term; the matrix says facility births
+      with valid information, so each twin counts.
+    - A Third Stage form before v1.3 has no outcome. It is in neither part, never a live birth, and
+      `_DEN_MISSING` counts it. `compare-reports.py` does not check that column;
+      `RmncahReportManagerTest` and `NutritionReportManagerTest` do.
+    - The same birth time, sex and weight on a second form of the same 42-day delivery episode is one
+      birth. Alike twins on one form are two.
 
 ## What the test step needs from the other workstreams
 
@@ -362,6 +382,11 @@ voided encounters, obs, diagnoses and orders dropped and the matrix's encounter-
 exclusions applied. It matched all 312 rows it covers, which is every row except the 24
 central EMR-OPS-007 and EMR-OPS-015 rows. Those depend on CPI linking, and they were checked by
 hand.
+
+**The LE-326 rows** (seven indicators, and the EMR-OPS-008 values that the nine new encounters
+change) were counted by hand. The derived ETL procedures and the report SQL were then run on a
+throwaway MariaDB 10.11 with a cut-down OpenMRS schema and hand-made concept maps: all 448
+rows matched, run separately for each facility and for central.
 
 This check does not replace running the loader on a stack built from `main`, which the test
 step does.

@@ -636,8 +636,9 @@ outcome, weight and APGAR. The group is saved on the mother's encounter.
   changed.
 - Inside the group use only `failsWhenExpression` validators. The engine does not rename a
   `referenceQuestionId` for the second baby, and adding a baby crashes on a `warnsWhenExpression`.
-- Count births per group, not per encounter. `mamba_fact_rmncah_delivery` has one row per encounter and
-  leaves `birth_outcome_uuid` NULL.
+- Count births per group, not per encounter: `mamba_fact_rmncah_birth` has one row per baby and serves
+  RMNCAH-027 and NUT-019 (LE-326). `mamba_fact_rmncah_delivery` has one row per encounter. A new
+  Third Stage version must be added to the form lists of both.
 
 *Delivery method* (First and Second Stage v1.4) gains *Assisted vaginal delivery (vacuum or forceps)* and
 *Vaginal breech delivery*. *Place of Delivery* (Mother PNC v1.1) gains *En route or other place*. These

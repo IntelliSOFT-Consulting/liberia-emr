@@ -21,7 +21,7 @@ import org.openmrs.module.liberiaemrreports.scope.InstanceRole;
 import org.openmrs.module.liberiaemrreports.uuid.ReportSheet;
 
 /**
- * MAL-002, MAL-003 and MAL-004 in Q3 2026. Keys {@code cpi:anc} and {@code cpi:mal} are one woman
+ * MAL-002, MAL-003, MAL-004 and MAL-018 in Q3 2026. Keys {@code cpi:anc} and {@code cpi:mal} are one woman
  * and one patient with a record at each facility.
  */
 public class MalariaReportManagerTest extends IndicatorReportTestBase {
@@ -69,6 +69,21 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		person(117, "1990-01-01", "F");
 		person(118, "1990-01-01", "F");
 		person(119, "1990-01-01", "F");
+
+		String death = "mamba_fact_ncd_death (client_id, death_date, age_years_at_death, cause_group, location_id,"
+		        + " facility_location_id)";
+		etl(death, "(180, '2026-07-10 00:00:00', 2, 'malaria', " + F1 + ", " + F1 + ")",
+		    "(181, '2026-09-30 10:00:00', 75, 'malaria', " + F1_OPD + ", " + F1 + ")", // any age
+		    "(182, '2026-07-10 00:00:00', 40, 'pneumonia', " + F1 + ", " + F1 + ")",
+		    "(183, '2026-07-10 00:00:00', 30, 'malaria', " + F2 + ", " + F2 + ")",
+		    "(184, '2026-06-30 00:00:00', 30, 'malaria', " + F1 + ", " + F1 + ")", // before Q3
+		    "(185, '2026-07-10 00:00:00', 30, 'malaria', NULL, NULL)"); // no visit: not attributable
+		person(180, "2024-01-01", "F");
+		person(181, "1951-01-01", "M");
+		person(182, "1986-01-01", "M");
+		person(183, "1996-01-01", "F");
+		person(184, "1996-01-01", "F");
+		person(185, "1996-01-01", "M");
 	}
 
 	@Test
@@ -77,7 +92,9 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		assertRatio(row, "MAL_002", 2, 3, 66.7); // num 100, 102; den 100, 101, cpi:anc
 		assertRatio(row, "MAL_003", 1, 2, 50.0); // den 100, 101; num 100
 		assertCount(row, "MAL_004_NUM", 6); // 110, 113 twice, 114 once, 116, 118 once
+		assertCount(row, "MAL_018_NUM", 2); // 180, 181
 		assertFalse(row.containsKey("MAL_004_DEN"));
+		assertFalse(row.containsKey("MAL_018_DEN"));
 	}
 
 	@Test
@@ -87,12 +104,14 @@ public class MalariaReportManagerTest extends IndicatorReportTestBase {
 		assertRatio(f2, "MAL_002", 1, 1, 100.0);
 		assertRatio(f2, "MAL_003", 1, 1, 100.0);
 		assertCount(f2, "MAL_004_NUM", 1);
+		assertCount(f2, "MAL_018_NUM", 1);
 
 		Map<String, Object> county = q3(ReportSheet.MALARIA, COUNTY);
 		assertRatio(county, "MAL_002", 3, 4, 75.0);
 		assertRatio(county, "MAL_003", 2, 3, 66.7);
 		// 116's result is day 6 of the same person's episode at facility two
 		assertCount(county, "MAL_004_NUM", 6);
+		assertCount(county, "MAL_018_NUM", 3);
 	}
 
 	@Test
