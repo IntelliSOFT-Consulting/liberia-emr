@@ -8,3 +8,5 @@ ${var.orderfrequency.every-two-hours.uuid},,CIEL:162245,12
 ${var.orderfrequency.every-twelve-hours.uuid},,CIEL:162251,2
 ${var.orderfrequency.every-three-hours.uuid},,CIEL:162246,8
 ${var.orderfrequency.every-four-hours.uuid},,CIEL:162247,6
+${var.orderfrequency.every-six-hours.uuid},,CIEL:162249,4
+${var.orderfrequency.every-hour.uuid},,CIEL:162244,24

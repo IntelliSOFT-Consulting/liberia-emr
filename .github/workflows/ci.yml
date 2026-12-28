@@ -177,6 +177,12 @@ jobs:
         run: |
           ./scripts/validate/lab-catalogue.sh
           ./scripts/validate/tests/lab-catalogue.test.sh
+      # LE-31: references only here, as above.
+      - name: Dispensing has the content it needs
+        run: |
+          ./scripts/validate/pharmacy-dispensing.sh
+          ./scripts/validate/tests/pharmacy-dispensing.test.sh
+          node --test distribution/frontend/patch-dispensing-pharmacy.test.cjs
       # LE-33: stock locations, alert jobs, email off, roles and menu. No OCL exports here.
       - name: The stock content is consistent
         run: |

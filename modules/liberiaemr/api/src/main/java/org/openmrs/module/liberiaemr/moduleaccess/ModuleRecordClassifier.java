@@ -71,6 +71,10 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.LABOR_AND_DELIVERY, "labor-delivery", "labour-admission", "delivery", "partograph");
 		dedicatedTypes.put(uuid("encountertypes.lab-results"), ModuleAccess.LABORATORY);
 		dedicatedTypes.put(uuid("encountertypes.immunizations"), ModuleAccess.IMMUNIZATION);
+		// The approved matrix has no referral row (LE-648). A referral repeats what the consultation found, so
+		// only the roles that may already read that can open it. Midwives cannot; MOH to decide.
+		type(ModuleAccess.GENERAL_CONSULTATION, "referral");
+		form(ModuleAccess.GENERAL_CONSULTATION, "referral", "referral");
 		// The approved matrix has no nutrition row. General Consultation is the closest (LE-350);
 		// a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");
