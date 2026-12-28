@@ -78,14 +78,20 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation", "consultation");
-		// Forms 2.1 to 2.3 stay owned after the bump to 2.4. An unknown form on Consultation is unrelated,
+		// Forms 2.0 to 2.3 stay owned after the bump to 2.4. An unknown form on Consultation is unrelated,
 		// and unrelated records are readable without the General Consultation privilege.
+		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-0", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-1", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-2", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-3", "consultation");
 		form(ModuleAccess.ANC, "anc-initial", "anc-initial");
 		form(ModuleAccess.ANC, "anc-followup", "anc-followup");
 		form(ModuleAccess.ANC, "anc-national", "consultation");
+		// Earlier ANC versions stay owned. scripts/validate/form-access.sh fails when a version is missing here.
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-2", "anc-initial");
+		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-0", "anc-followup");
+		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-1", "anc-followup");
+		form(ModuleAccess.ANC, "1-anc-form.v1-1", "consultation");
 		form(ModuleAccess.PNC, "pnc-visit", "mch-pnc");
 		form(ModuleAccess.PNC, "newborn-pnc", "mch-pnc");
 		// Both PNC forms 1.0 stay owned after the 1.1 bump (LE-341).
@@ -98,8 +104,10 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
-		// Form 1.15 stays owned after the 1.16 bump (LE-350).
-		form(ModuleAccess.IMMUNIZATION, "immunization.v1-15", "consultation");
+		// Immunization 1.0 to 1.15 stay owned.
+		for (int minor = 0; minor <= 15; minor++) {
+			form(ModuleAccess.IMMUNIZATION, "immunization.v1-" + minor, "consultation");
+		}
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");
 		for (String form : new String[] { "first-and-second-stage-of-labor-and-delivery", "partograph",
 		        "third-stage-of-labor-and-delivery", "fourth-stage-monitoring-for-woman-and-baby" }) {
@@ -111,6 +119,9 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-0", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-1", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-2", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-1", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-2", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-3", "labor-delivery");
 	}
 
 	private static String uuid(String key) { return ContentUuids.get("var." + key + ".uuid"); }
