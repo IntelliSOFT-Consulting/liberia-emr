@@ -33,21 +33,36 @@ done
 
 request() { # path: sets CODE and LOCATION, exactly as sent
   local headers
-  headers="$(curl -sk --max-time 30 -o /dev/null -D - "$BASE_URL$1" | tr -d '\r')"
+  CODE="" LOCATION=""
+  headers="$(curl -sk --max-time 30 -o /dev/null -D - "$BASE_URL$1" | tr -d '\r')" \
+    || { WHY="$1 gave no answer"; return 1; }
   CODE="$(awk 'NR==1 {print $2}' <<<"$headers")"
   LOCATION="$(awk 'tolower($1)=="location:" {print $2}' <<<"$headers")"
   echo "$1 -> $CODE ${LOCATION:-(no redirect)}"
 }
 
-request /openmrs/admin/index.htm
-if [[ "$ADMIN_UI" == on ]]; then
-  [[ "$CODE" == 30? && "$LOCATION" == "$BASE_URL"/* ]] \
-    || { echo "FAIL: expected a redirect to $BASE_URL/" >&2; exit 1; }
-else
-  [[ "$CODE" == 404 && -z "$LOCATION" ]] \
-    || { echo "FAIL: expected the gateway's 404, with no redirect" >&2; exit 1; }
-fi
+# A redirect to a path on the same host ("/openmrs/login.htm") keeps https. "//host/" does not.
+check() { # sets WHY when it fails
+  request /openmrs/admin/index.htm || return 1
+  if [[ "$ADMIN_UI" == on ]]; then
+    [[ "$CODE" == 30? && ( "$LOCATION" == "$BASE_URL"/* || "$LOCATION" =~ ^/([^/]|$) ) ]] \
+      || { WHY="expected a redirect to $BASE_URL/"; return 1; }
+  else
+    [[ "$CODE" == 404 && -z "$LOCATION" ]] \
+      || { WHY="expected the gateway's 404, with no redirect"; return 1; }
+  fi
+  request /openmrs/ || return 1
+  [[ "$LOCATION" != http://* ]] || { WHY="redirected to plain http"; return 1; }
+}
 
-request /openmrs/
-[[ "$LOCATION" != http://* ]] || { echo "FAIL: redirected to plain http" >&2; exit 1; }
-echo "ok: no redirect leaves https"
+# The first page after a restart can be slow or fail once, and a failure here rolls a server back.
+for attempt in 1 2 3 4; do
+  if check; then
+    echo "ok: no redirect leaves https"
+    exit 0
+  fi
+  echo "attempt $attempt of 4: $WHY" >&2
+  (( attempt == 4 )) || sleep "${RETRY_DELAY:-20}"
+done
+echo "FAIL: $WHY" >&2
+exit 1
