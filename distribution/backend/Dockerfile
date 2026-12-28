@@ -154,6 +154,8 @@ RUN set -eu; \
 # closes the gap the module README used to paper over — dropping a hand-built .omod into a
 # running container, which §8 forbids, since a mutable checkout never reaches production.
 FROM maven:3.9-eclipse-temurin-17 AS module
+# Longer retries when Maven Central answers 429 (ci.yml).
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
 
 # The module's own pom carries an x.y.z-SNAPSHOT on main: that is its DEVELOPMENT stream, which
 # .github/workflows/modules.yml re-deploys to Repsy on every merge to main. An image must
@@ -277,6 +279,8 @@ RUN set -eu; \
 # distro.properties is copied into this stage alone, so a change to any other pin does not
 # rebuild the in-tree modules above.
 FROM maven:3.9-eclipse-temurin-17 AS auditlog
+# Longer retries when Maven Central answers 429 (ci.yml).
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
 
 WORKDIR /build
 COPY distribution/distro.properties /build/distro.properties
@@ -320,6 +324,8 @@ RUN set -eu; \
 # The omod embeds the module's legacy OWA, whose build downloads Node and runs yarn; that is
 # most of this stage's time, and it is cached with the stage.
 FROM maven:3.9-eclipse-temurin-17 AS bedmanagement
+# Longer retries when Maven Central answers 429 (ci.yml).
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
 
 WORKDIR /build
 COPY distribution/distro.properties /build/distro.properties

@@ -128,3 +128,25 @@ describe('labour and postnatal form versions', () => {
     assert.doesNotMatch(gp, /newborn-pnc/);
   });
 });
+
+describe('Third Stage babies in the reporting ETL', () => {
+  const root = resolve(here, '../../../..');
+  const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+  const sql = read('modules/mambaetl/api/src/main/mamba/_etl/derived/rmncah/sp_mamba_fact_rmncah_birth.sql');
+  const mch = 'content-packages/content-liberia-mch/configuration';
+
+  it('read every version of the form', () => {
+    const versions = read(`${mch}/variables.properties`).match(/^var\.form\.(3-)?third-stage-of-labor-and-delivery[^=]*/gm);
+    assert.ok(versions.length >= 4);
+    for (const version of versions) assert.ok(sql.includes(`'\${${version}}'`), version);
+  });
+
+  it('map each birth outcome the form offers, and no other', () => {
+    const form = JSON.parse(read(`${mch}/backend_configuration/ampathforms/third_stage_of_labor_and_delivery-mch.json`));
+    const questions = form.pages.flatMap((page) => page.sections).flatMap((section) => section.questions);
+    const baby = questions.find((question) => question.id === 'baby');
+    const outcome = baby.questions.find((question) => question.id === 'birth_outcome');
+    const mapped = [...sql.matchAll(/WHEN '([^']+)' THEN '\w+'/g)].map((match) => match[1]);
+    assert.deepEqual(mapped, outcome.questionOptions.answers.map((answer) => answer.concept));
+  });
+});

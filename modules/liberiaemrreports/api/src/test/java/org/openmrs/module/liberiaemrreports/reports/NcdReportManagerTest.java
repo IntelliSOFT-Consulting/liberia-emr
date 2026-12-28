@@ -20,7 +20,7 @@ import org.openmrs.module.liberiaemrreports.scope.InstanceRole;
 import org.openmrs.module.liberiaemrreports.uuid.ReportSheet;
 
 /**
- * NCD-002, 005, 007, 011 and 015 in Q3 2026. Keys {@code cpi:ca} and {@code cpi:bp} are people with
+ * NCD-001 to 005, 007, 011 and 015 in Q3 2026. Keys {@code cpi:ca} and {@code cpi:bp} are people with
  * a record at each facility.
  */
 public class NcdReportManagerTest extends IndicatorReportTestBase {
@@ -33,7 +33,7 @@ public class NcdReportManagerTest extends IndicatorReportTestBase {
 
 	@Before
 	public void loadFacts() throws Exception {
-		// NCD-002
+		// NCD-001 to 004
 		String death = "mamba_fact_ncd_death (client_id, death_date, age_years_at_death, cause_group, location_id,"
 		        + " facility_location_id)";
 		etl(death, "(120, '2026-07-10 00:00:00', 30, 'cancer', " + F1 + ", " + F1 + ")",
@@ -41,13 +41,29 @@ public class NcdReportManagerTest extends IndicatorReportTestBase {
 		    "(122, '2026-07-10 00:00:00', 50, 'infectious', " + F1 + ", " + F1 + ")",
 		    "(123, '2026-09-30 00:00:00', 69, 'cancer', " + F2 + ", " + F2 + ")",
 		    "(124, '2026-06-30 00:00:00', 45, 'cancer', " + F1 + ", " + F1 + ")",
-		    "(125, '2026-07-10 00:00:00', 45, 'cancer', NULL, NULL)"); // no visit: not attributable
+		    "(125, '2026-07-10 00:00:00', 45, 'cancer', NULL, NULL)", // no visit: not attributable
+		    "(126, '2026-07-10 00:00:00', 45, 'cvd', " + F1 + ", " + F1 + ")",
+		    "(127, '2026-07-10 00:00:00', 29, 'cvd', " + F1 + ", " + F1 + ")",
+		    "(128, '2026-07-10 00:00:00', 69, 'cvd', " + F2 + ", " + F2 + ")",
+		    "(129, '2026-07-10 00:00:00', 30, 'diabetes', " + F1 + ", " + F1 + ")",
+		    "(170, '2026-07-10 00:00:00', 70, 'diabetes', " + F1 + ", " + F1 + ")",
+		    "(171, '2026-07-10 00:00:00', 60, 'crd', " + F1_OPD + ", " + F1 + ")",
+		    "(172, '2026-07-10 00:00:00', 50, 'crd', NULL, NULL)",
+		    "(173, '2026-07-10 00:00:00', 50, NULL, " + F1 + ", " + F1 + ")"); // no cause given
 		person(120, "1996-07-10", "F");
 		person(121, "1956-01-01", "M");
 		person(122, "1976-01-01", "M");
 		person(123, "1957-01-01", "M");
 		person(124, "1981-01-01", "F");
 		person(125, "1981-01-01", "F");
+		person(126, "1981-01-01", "F");
+		person(127, "1997-01-01", "M");
+		person(128, "1957-01-01", "M");
+		person(129, "1996-01-01", "F");
+		person(170, "1956-01-01", "M");
+		person(171, "1966-01-01", "M");
+		person(172, "1976-01-01", "F");
+		person(173, "1976-01-01", "M");
 
 		// NCD-005
 		etl(DX, "(1, 1, 1, 130, '2026-07-05 09:00:00', " + F1 + ", " + F1 + ", 'C50', 'cancer')",
@@ -117,7 +133,10 @@ public class NcdReportManagerTest extends IndicatorReportTestBase {
 	@Test
 	public void facility_shouldCountItsOwnPeople() throws Exception {
 		Map<String, Object> row = q3(ReportSheet.NCD, null);
+		assertCount(row, "NCD_001_NUM", 1); // 126; 127 was 29
 		assertCount(row, "NCD_002_NUM", 1); // 120, on the 30th birthday
+		assertCount(row, "NCD_003_NUM", 1); // 129; 170 was 70
+		assertCount(row, "NCD_004_NUM", 1); // 171
 		assertCount(row, "NCD_005_NUM", 3); // 130 breast and cervical, cpi:ca cervical
 		assertCount(row, "NCD_005_NUM_BREAST", 1);
 		assertCount(row, "NCD_005_NUM_CERVICAL", 2);
@@ -125,7 +144,9 @@ public class NcdReportManagerTest extends IndicatorReportTestBase {
 		assertRatio(row, "NCD_007", 3, 4, 75.0); // den 140, 141, 143, cpi:bp
 		assertRatio(row, "NCD_011", 1, 2, 50.0); // den 150 (latest 4.5), 151 (5.0)
 		assertRatio(row, "NCD_015", 2, 2, 100.0); // num 160, 162; den 160, 161
-		assertFalse(row.containsKey("NCD_002_DEN"));
+		for (String code : new String[] { "NCD_001", "NCD_002", "NCD_003", "NCD_004" }) {
+			assertFalse(code, row.containsKey(code + "_DEN"));
+		}
 		assertFalse(row.containsKey("NCD_005_DEN"));
 	}
 
@@ -133,7 +154,9 @@ public class NcdReportManagerTest extends IndicatorReportTestBase {
 	public void central_shouldRollUpAndJudgeWithinTheScope() throws Exception {
 		asRole(InstanceRole.CENTRAL);
 		Map<String, Object> f2 = q3(ReportSheet.NCD, FACILITY_TWO);
+		assertCount(f2, "NCD_001_NUM", 1); // 128
 		assertCount(f2, "NCD_002_NUM", 1);
+		assertCount(f2, "NCD_003_NUM", 0);
 		assertCount(f2, "NCD_005_NUM", 1);
 		assertCount(f2, "NCD_005_NUM_PROSTATE", 1);
 		assertRatio(f2, "NCD_007", 1, 2, 50.0); // cpi:bp's latest reading anywhere is not raised
@@ -141,7 +164,10 @@ public class NcdReportManagerTest extends IndicatorReportTestBase {
 		assertRatio(f2, "NCD_015", 1, 0, null);
 
 		Map<String, Object> national = q3(ReportSheet.NCD, null);
+		assertCount(national, "NCD_001_NUM", 2);
 		assertCount(national, "NCD_002_NUM", 2); // not 125, which no location claims
+		assertCount(national, "NCD_003_NUM", 1);
+		assertCount(national, "NCD_004_NUM", 1); // not 172, which no location claims
 		// cpi:ca's cervical cancer was first diagnosed at facility two, before Q3
 		assertCount(national, "NCD_005_NUM", 3);
 		assertCount(national, "NCD_005_NUM_CERVICAL", 1);
