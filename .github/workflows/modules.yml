@@ -65,6 +65,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref_name != 'main' && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
+  # Longer retries when Maven Central answers 429, as in ci.yml.
+  MAVEN_ARGS: "-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
   JAVA_VERSION: '17'
 
 jobs:
@@ -78,6 +80,7 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: 'modules/liberiaemr/**/pom.xml'
       # This is what makes the `scripts/ci/` and `qa/ci/` entries in the pull_request `paths`
       # filter above meaningful: without it, nothing in this workflow ever runs the test
       # suite, and it starts decaying the day a change breaks it silently. Runs before the
@@ -109,6 +112,7 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: 'modules/liberiaemrreports/**/pom.xml'
       - name: Build and test
         working-directory: modules/liberiaemrreports
         run: mvn -B clean package
@@ -176,6 +180,7 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: 'modules/liberiaemr/**/pom.xml'
           # Generates ~/.m2/settings.xml with a <server> whose id matches the repository id
           # used by -DaltDeploymentRepository below. The two names must stay equal.
           #

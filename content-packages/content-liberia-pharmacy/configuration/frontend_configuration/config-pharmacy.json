@@ -1,17 +1,18 @@
 {
   "_comment": [
     "Dispensing runtime configuration (LE-31). Must also be listed in SPA_CONFIG_URLS, after config-lab.json (IMPLEMENTATION.md §7). See docs/metadata-specs/pharmacy.md.",
-    "allowModifyingPrescription lets the pharmacist substitute another formulation. restrictTotalQuantityDispensed must then stay false: the app cannot count what is left once units may change, and stops with an error if both are true.",
-    "completeOrderWithThisDispense shows the tick box that ends a prescription. Without it, and without the quantity count, a dispensed prescription would stay active until it expires. For a partial dispense the pharmacist clears the box.",
+    "restrictTotalQuantityDispensed counts what is left, refuses more than that, and completes the prescription when nothing is left.",
+    "allowModifyingPrescription stays false until the MOH decides who may substitute a medicine or change a dose. It opens product, dose, route and frequency together, and the app stops with an error if it is true with the count on.",
+    "completeOrderWithThisDispense stays false: its box is ticked by default, so a part dispense would end the prescription.",
     "enableStockDispense stays false until stock is set up (LE-33): when it is true, a medicine with no batch in stock management cannot be dispensed at all.",
     "reasonForPause and reasonForClose share one CIEL set. It holds 'Medications unavailable', the answer for out of stock."
   ],
   "@openmrs/esm-dispensing-app": {
     "dispenseBehavior": {
-      "allowModifyingPrescription": true,
-      "restrictTotalQuantityDispensed": false
+      "allowModifyingPrescription": false,
+      "restrictTotalQuantityDispensed": true
     },
-    "completeOrderWithThisDispense": true,
+    "completeOrderWithThisDispense": false,
     "enableStockDispense": false,
     "valueSets": {
       "reasonForPause": {

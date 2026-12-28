@@ -32,9 +32,9 @@ The CIEL sets are used as published. No local reason or type is added.
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| `allowModifyingPrescription` | `true` | Needed to substitute |
-| `restrictTotalQuantityDispensed` | `false` | It counts what is left, but the app refuses it together with the setting above. Substitution and the automatic count cannot both be had in this version |
-| `completeOrderWithThisDispense` | `true` | Shows the box that ends the prescription. Without the count, nothing else completes it |
+| `restrictTotalQuantityDispensed` | `true` | Shows what is left, refuses more than that, and completes the prescription when nothing is left |
+| `allowModifyingPrescription` | `false` | It opens product, dose, route and frequency together, for everyone who dispenses. Who may do that is the MOH's decision (see [Questions](#questions)). The app refuses it together with the count, so allowing it later also removes the limit |
+| `completeOrderWithThisDispense` | `false` | Its box is ticked by default, so a part dispense would end the prescription |
 | `enableStockDispense` | `false` | See [Stock](#stock-deduction) |
 | `valueSets` | the CIEL sets above | Stated so the check can prove they load |
 
@@ -43,8 +43,7 @@ days, no location filter.
 
 ### The frontend patch
 
-- **Quantity and formulation open for `Manage Pharmacy`.** The app locks both, not only
-  substitution, behind `Task: dispensing.create.dispense.allowSubstitutions`, which no national role
+- **Quantity opens for `Manage Pharmacy`.** The app locks it, and formulation, behind `Task: dispensing.create.dispense.allowSubstitutions`, which no national role
   holds. A pharmacist could dispense only the full quantity. No role is changed; the server already
   requires `Manage Pharmacy` for the dispense.
 - **The patient search works again.** A term with a digit searches the identifier (whole number); any
@@ -56,14 +55,14 @@ days, no location filter.
 
 | Case | What the pharmacist does | Result |
 | --- | --- | --- |
-| Full dispense | *Dispense*, leaves *Complete order with this dispense* ticked | Prescription *Completed* |
-| Partial | Enters the smaller quantity and **clears the box** (it is ticked by default when there are no refills) | Stays *Active*; each dispense is in the history |
-| Substitution | Edits the medicine, picks another formulation, gives type and reason, enters the new dose and quantity | Dispense records what was given, the type and the reason |
+| Full dispense | *Dispense* | Prescription *Completed* |
+| Partial | Enters the smaller quantity | Stays *Active* and shows what is left; *Completed* when the rest is given |
+| Another product or dose | *Close*, with a reason | The clinician writes a new prescription |
 | Out of stock, will come | *Pause*, reason *Medications unavailable* | *Paused*; can be dispensed later |
 | Out of stock, will not come | *Close*, same reason | *Closed*; the clinician prescribes something else |
 
-- Only formulations of the **same drug concept** are offered. A different medicine needs a new
-  prescription, which is what the DAK asks (step 18).
+- **Substitution is locked for now.** When it is allowed, only formulations of the same drug concept
+  are offered. A different medicine always needs a new prescription, as the DAK asks (step 18).
 - The clinician sees *On hold*, *Declined* or *Completed* on the order in the chart's Orders page.
 
 ## What the pinned versions do not do
@@ -74,7 +73,9 @@ days, no location filter.
 | Interaction, pregnancy, kidney and liver checks | Nothing in either app or in core | Whole requirement (DT.LAB.5). Needs a rule source; see Q6 |
 | Duplicate medicine | Core refuses a second active order for the same product (another strength is accepted); Dispensing warns when the same medicine, dose and quantity is dispensed again within 7 days | Same-class duplicates |
 | Medicine label | *Print prescriptions* prints an instruction sheet: medicine, dose, route, frequency, quantity, prescriber, facility | No label per dispensed item, no batch or expiry, and it prints what was **ordered**, not what was dispensed. `esm-patient-label-printing-app` prints patient identifier stickers only |
-| Remaining quantity, *Partially dispensed* | The history shows each quantity | No total, no such status |
+| *Partially dispensed* | The quantity dispensed and what is left | No such status; it shows *Active* |
+| Expired prescriptions not listed | They leave the list 90 days after the visit | A finished course can still be dispensed until then, whatever its duration |
+| A prescription stopped by the clinician | It cannot be opened for dispensing | If it is stopped while the form is open, the dispense still saves |
 | Active list without completed prescriptions | A status column | Completed, closed and cancelled ones are still listed. `fhir2` cannot filter them out of a prescription search |
 | Tell the clinician about out of stock | Order status in the chart | No message, and the reason is not shown there |
 | Correct a mistake | Edit and delete exist in the app | No national role holds those privileges |
@@ -128,18 +129,21 @@ As a Physician Assistant, prescribe two medicines. As a Pharmacist at the Pharma
 
 1. Dispensing lists the prescription first. Search finds it by name and by identifier.
 2. Allergies are shown on it.
-3. Dispense part of the first medicine with the box cleared: it stays *Active*. Dispense the rest with
-   the box ticked: it is *Completed*. If both parts are equal, the duplicate warning appears first.
-4. Substitute a formulation. It cannot be saved without a type and a reason.
+3. Dispense part of the first medicine: it stays *Active* and shows what is left. Enter more than is
+   left: it cannot be saved. Dispense the rest: it is *Completed*. If both parts are equal, the
+   duplicate warning appears first.
+4. Product, dose, route and frequency cannot be changed.
 5. Pause the second medicine with *Medications unavailable*, then dispense it.
 6. Close a prescription. The prescriber sees *Declined* on the order.
+7. Record what happens with a course that ended last month, and with a prescription the clinician stops
+   while the dispensing form is open.
 
 ## Questions
 
 - Which product, strength and form does each of the 232 bare rows mean, and should they be offered?
 - Should medicines show the name used in Liberia, such as paracetamol?
-- May a pharmacist change the dose, route or frequency while dispensing, or only the product and
-  quantity? The app opens all of them together.
+- Who may substitute a medicine, or change the dose, route or frequency, while dispensing? The app
+  opens all of them together. Until this is answered they stay locked.
 - Who may correct or delete a dispense record?
 - After how many days does an undispensed prescription lapse? The app uses 90.
 - What must a medicine label show, and on what printer?

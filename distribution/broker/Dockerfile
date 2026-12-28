@@ -3,6 +3,8 @@
 # Prometheus metrics plugin, built from source: 2.3.0 is the last line on javax servlets,
 # which Artemis 2.33's embedded Jetty needs. Pinned to the commit behind tag v2.3.0.
 FROM maven:3.9-eclipse-temurin-17 AS metrics-plugin
+# Longer retries when Maven Central answers 429 (ci.yml).
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
 ARG METRICS_PLUGIN_COMMIT=24eb8d605321637a92ad2ca1f4bea9154034e8db
 WORKDIR /src
 RUN curl -fsSL "https://github.com/rh-messaging/artemis-prometheus-metrics-plugin/archive/${METRICS_PLUGIN_COMMIT}.tar.gz" \

@@ -19,11 +19,12 @@ import java.util.Map;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.module.liberiaemrreports.EtlTestSupport;
 import org.openmrs.module.liberiaemrreports.scope.InstanceRole;
 import org.openmrs.module.liberiaemrreports.uuid.ReportSheet;
 
 /**
- * RMNCAH-017, 018, 019, 020, 021, 026 and 028 in Q3 2026. Children are under 5 at their
+ * RMNCAH-017 to 021 and 026 to 028 in Q3 2026. Children are under 5 at their
  * diagnoses unless noted; client 7 is client 1's record at facility two (one person).
  */
 public class RmncahReportManagerTest extends IndicatorReportTestBase {
@@ -103,6 +104,18 @@ public class RmncahReportManagerTest extends IndicatorReportTestBase {
 		    "(53, 53, 'patient:53', " + F2 + ", " + F2 + ", 1, '2026-07-15 03:00:00', 'svd')",
 		    "(54, 54, 'patient:54', " + F1 + ", " + F1 + ", 1, '2026-06-29 03:00:00', 'caesarean')");
 
+		// births; client 51 has twins, one stillborn
+		String birth = "mamba_fact_rmncah_birth (encounter_id, baby_obs_id, client_id, location_id, facility_location_id,"
+		        + " encounter_datetime, birth_outcome, is_breastfed_1h, is_repeat)";
+		etl(birth, "(250, 1, 50, " + F1 + ", " + F1 + ", '2026-07-05 05:00:00', 'live', 1, 0)",
+		    "(251, 2, 51, " + F1_OPD + ", " + F1 + ", '2026-08-10 05:00:00', 'live', 0, 0)",
+		    "(251, 3, 51, " + F1_OPD + ", " + F1 + ", '2026-08-10 05:00:00', 'fresh_stillbirth', NULL, 0)",
+		    "(252, 0, 52, " + F1 + ", " + F1 + ", '2026-09-12 05:00:00', NULL, NULL, 0)", // older form: no outcome
+		    "(253, 4, 55, " + F1 + ", " + F1 + ", '2026-09-30 23:30:00', 'macerated_stillbirth', NULL, 0)",
+		    "(254, 5, 50, " + F1 + ", " + F1 + ", '2026-07-06 05:00:00', 'live', 1, 1)", // client 50's baby again
+		    "(255, 6, 54, " + F1 + ", " + F1 + ", '2026-06-29 05:00:00', 'fresh_stillbirth', NULL, 0)", // before Q3
+		    "(256, 7, 53, " + F2 + ", " + F2 + ", '2026-07-15 05:00:00', 'live', 1, 0)");
+
 		// Mother PNC
 		String pnc = "mamba_fact_rmncah_mother_pnc (encounter_id, client_id, person_key, location_id,"
 		        + " facility_location_id, is_episode_start, episode_start_datetime, episode_place_of_delivery)";
@@ -122,6 +135,31 @@ public class RmncahReportManagerTest extends IndicatorReportTestBase {
 		assertRatio(row, "RMNCAH_021", 1, 2, 50.0);
 		assertRatio(row, "RMNCAH_026", 1, 2, 50.0);
 		assertCount(row, "RMNCAH_028_NUM", 1);
+	}
+
+	@Test
+	public void stillbirths_shouldCountEachTwinAndLeaveUnknownOutcomesOut() throws Exception {
+		Map<String, Object> row = q3(ReportSheet.RMNCAH, null);
+		// 50's baby once, 51's twins, 55's; 52's older form is not a live birth
+		assertRatio(row, "RMNCAH_027", 2, 4, 50.0);
+		assertCount(row, "RMNCAH_027_DEN_MISSING", 1);
+
+		asRole(InstanceRole.CENTRAL);
+		Map<String, Object> f2 = q3(ReportSheet.RMNCAH, FACILITY_TWO);
+		assertRatio(f2, "RMNCAH_027", 0, 1, 0.0);
+		assertCount(f2, "RMNCAH_027_DEN_MISSING", 0);
+		Map<String, Object> national = q3(ReportSheet.RMNCAH, null);
+		assertRatio(national, "RMNCAH_027", 2, 5, 40.0);
+		assertCount(national, "RMNCAH_027_DEN_MISSING", 1);
+	}
+
+	@Test
+	public void stillbirths_shouldHaveNoValueWhenOnlyOlderFormsExist() throws Exception {
+		EtlTestSupport.execute(getConnection(), "DELETE FROM " + EtlTestSupport.SCHEMA
+		        + ".mamba_fact_rmncah_birth WHERE birth_outcome IS NOT NULL");
+		Map<String, Object> row = q3(ReportSheet.RMNCAH, null);
+		assertRatio(row, "RMNCAH_027", 0, 0, null);
+		assertCount(row, "RMNCAH_027_DEN_MISSING", 1);
 	}
 
 	@Test

@@ -7,7 +7,7 @@
 | Component version patched | `@openmrs/esm-dispensing-app` `1.11.1` (pinned in `distribution/distro.properties`) |
 | Why not configuration | The app fixes the worklist query and the two task privileges in code. No configuration key changes them. |
 | Removal condition | The app reads its worklist without `Get Encounters`, and lets a distribution choose the privileges for dispensing, for quantity and for formulation. Then delete this file, `distribution/frontend/patch-dispensing-pharmacy.cjs`, its test, and the `COPY` + `RUN` lines in `distribution/frontend/Dockerfile`. |
-| Owner | TODO |
+| Owner | Ken Omondi, until another is named |
 
 ## What the patch must preserve
 
@@ -17,7 +17,7 @@ Check each of these by hand when `esm-dispensing-app` is bumped. The anchors onl
 | --- | --- |
 | The worklist is read from `MedicationRequest`, one row for each encounter | The query needs `Get Encounters`, which the Pharmacist does not hold |
 | *Dispense* shows for `Manage Pharmacy` | It needs `Task: dispensing.create.dispense`, which no national role holds |
-| Quantity and formulation open for `Manage Pharmacy` (LE-31) | They need `Task: dispensing.create.dispense.allowSubstitutions`, which no national role holds, so only the full quantity can be dispensed |
+| Quantity opens for `Manage Pharmacy` (LE-31). Formulation and dose follow it only if `allowModifyingPrescription` is on; it is off | They need `Task: dispensing.create.dispense.allowSubstitutions`, which no national role holds, so only the full quantity can be dispensed |
 | Search by patient identifier (a term with a digit) or name | The worklist ignored the search term |
 | Newest prescriptions first | `fhir2` 4.2.0 answers oldest first and cannot sort them |
 

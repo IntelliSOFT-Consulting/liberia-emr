@@ -68,12 +68,13 @@ with open(os.path.join(pharmacy, "frontend_configuration/config-pharmacy.json"),
     app = json.load(f)[APP]
 modify = app["dispenseBehavior"]["allowModifyingPrescription"]
 count = app["dispenseBehavior"]["restrictTotalQuantityDispensed"]
-if modify and count:
-    problems.append("config: allowModifyingPrescription and restrictTotalQuantityDispensed are both true, which the app refuses")
-if not modify:
-    problems.append("config: allowModifyingPrescription is false, so nothing can be substituted")
-if not count and not app.get("completeOrderWithThisDispense"):
-    problems.append("config: completeOrderWithThisDispense is off, so a dispensed prescription never completes")
+if modify:
+    problems.append("config: allowModifyingPrescription is true, so anyone who dispenses can change product, dose,"
+                    " route and frequency. That needs the MOH's decision (docs/metadata-specs/pharmacy.md)")
+if not count:
+    problems.append("config: restrictTotalQuantityDispensed is false, so more than was prescribed can be dispensed")
+if app.get("completeOrderWithThisDispense"):
+    problems.append("config: completeOrderWithThisDispense is on, so a part dispense ends the prescription by default")
 value_sets = {name: resolve(f"config: {name}", app["valueSets"][name]["uuid"])
               for name in ("reasonForPause", "reasonForClose", "substitutionReason", "substitutionType")}
 

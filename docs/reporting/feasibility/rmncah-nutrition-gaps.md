@@ -1,13 +1,14 @@
 # RMNCAH and Nutrition feasibility: gaps and shared data elements
 
 Companion to [`rmncah-nutrition.csv`](rmncah-nutrition.csv): 45 indicators, RMNCAH-009 to 030 and
-NUT-001 to 023. The review ran against `main` at `811b1d7`.
+NUT-001 to 023. The review ran against `main` at `811b1d7`; the counts include the rows made
+feasible since (RMNCAH-027, NUT-010 and NUT-019, LE-326).
 
 | Classification | RMNCAH | Nutrition | Total |
 | --- | --- | --- | --- |
-| Feasible now | 7 | 3 | 10 |
+| Feasible now | 8 | 5 | 13 |
 | Feasible with content change | 2 | 1 | 3 |
-| Needs new data capture | 3 | 6 | 9 |
+| Needs new data capture | 2 | 4 | 6 |
 | Not EMR-sourced | 10 | 13 | 23 |
 
 How the classes were applied:
@@ -43,8 +44,9 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
    * **Ask:** add a per-baby Birth outcome question (live birth / fresh stillbirth / macerated
      stillbirth) to a new version of `3. Third Stage of Labor and Delivery` (v1.1), or write the
      Delivery Summary. A new version creates a new form UUID, so reports must union v1.0 and v1.1.
-   * **Capture added (LE-341)** in Third Stage v1.3, per baby, as CIEL 159917. No indicator reads it
-     yet: RMNCAH-027 needs a per-baby table, and earlier versions have no outcome.
+   * **Capture added (LE-341)** in Third Stage v1.3, per baby, as CIEL 159917. **RMNCAH-027 is
+     built (LE-326)** on `mamba_fact_rmncah_birth`. Earlier versions have no outcome: they are in
+     neither part, and `RMNCAH_027_DEN_MISSING` counts them.
 2. **Newborn data sits on the mother's chart.**
    * `3. Third Stage` records the baby's weight as `Weight (kg)` CIEL 5089, the same concept as
      the mother's weight, on the mother's encounter.
@@ -62,8 +64,9 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
      criterion) and a workflow of exit states: cured, defaulted, died, non-response, transferred.
    * The SAM diagnoses (CIEL 163302 and relatives) and RUTF (`85be45f9-…`) already exist.
    * **Capture added (LE-350).** Programme *Nutrition Treatment* with an admission and a
-     follow-up/discharge form. The outcome is a programme state. No indicator reads it yet: see
-     [`nutrition.md`](../../metadata-specs/nutrition.md), section 5.
+     follow-up/discharge form. The outcome is a programme state. **No indicator reads it**: NUT-007
+     and NUT-011 wait on their definitions. See [`nutrition.md`](../../metadata-specs/nutrition.md),
+     section 5. NUT-010 is built from the cause of death instead (gap 9).
 4. **No SGBV case form.** This blocks RMNCAH-022 and RMNCAH-029.
    * **Ask:** a clinical-management-of-rape/GBV form with type of violence, hours since
      incident, HTS offered and result, PEP given, and EC given.
@@ -84,7 +87,7 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
      Immunization form still has no such question**, so children seen only there are not covered.
 7. **No early-initiation-of-breastfeeding question** (NUT-019). Add "breastfed within 1 hour"
    per baby to Third or Fourth Stage, in the same new version as gap 1. **Capture added (LE-341)** in
-   Third Stage v1.3. No indicator reads it yet.
+   Third Stage v1.3, and **NUT-019 is built (LE-326)**.
 8. **Neurological-disorder concept set** (RMNCAH-030).
    * Add a reporting ConvSet that lists the qualifying diagnoses.
    * Add hydrocephalus to the `LIB/mch` (or a new) OCL collection. It is in no loaded dictionary.
@@ -94,7 +97,7 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
      `9272a14b-7260-4353-9e5b-5787b5dead9d`, whose OCL answers are only: Infectious disease,
      Other, Traumatic injury, Unnatural death, Neoplasm/cancer, Unknown.
    * No maternal, neonatal or SAM cause, and no malaria, CVD or diabetes cause, can be coded.
-   * **Added (LE-348):** a national question with all of these answers.
+   * **Added (LE-348):** a national question with all of these answers. NUT-010 reads it (LE-326).
 10. **FP encounter-type variable is declared twice with different values.**
     * `var.encountertype.family-planning.uuid` is `87cba9c7-e1c9-4919-8b55-1251670d43d5` in
       content-liberia-national and `d260ac4b-8e21-4045-8bed-8cf60ad4b6c3` in
@@ -189,11 +192,13 @@ One flat table per group below should serve every listed indicator.
     is computed from same-encounter weight and height; a stored BMI (1342) is not read. HAZ
     and WAZ are not derived, so a stunting reading of NUT-009 or a NUT-012 proxy would need
     them added.
-* **Delivery table** (L&D forms: delivery method, baby sex, weight, APGAR, and birth outcome once
-  gap 1 lands). It serves RMNCAH-014, 016, 026, 027, NUT-019, and any live-birth denominator.
+* **Delivery table** (L&D forms: delivery method). It serves RMNCAH-014, 016 and 026.
+* **Birth table** (`mamba_fact_rmncah_birth`, LE-326; one row per baby from Third Stage: outcome,
+  sex, weight, breastfed within 1 hour). It serves RMNCAH-027, NUT-019, and any live-birth
+  denominator. APGAR is not in it.
 * **Deaths table** (`person.dead`, `death_date`, `cause_of_death`, age at death, last visit
   location). It serves the RMNCAH-009 to 012 proxies, NUT-010, **MAL-018** and **NCD-001 to
-  004**. Gap 9 limits every one of them.
+  004**. Deaths recorded before gap 9 closed (LE-348) keep the coarse causes.
 * **Haemoglobin** (CIEL 21 from lab results and Mother PNC). It serves NUT-002/015 proxies and
   NCD work.
 * **Form and encounter identity.** Gaps 10 to 12 (duplicate FP key, stale OPD/Triage form
