@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.ncd-visit.uuid},,NCD Visit,First assessment or follow-up visit for hypertension or diabetes

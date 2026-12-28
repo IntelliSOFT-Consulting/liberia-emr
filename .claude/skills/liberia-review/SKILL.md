@@ -95,6 +95,7 @@ output. Check nothing regresses below the MOH ICT SOP baseline: 13-char password
 timeout, audit logs retained ≥3 months, TLS for facility↔cloud sync, encrypted backups. A
 role or privilege that gains reach it didn't have, or a global property that relaxes one of
 these, is a **contract breach** — treat it as the top finding regardless of intent.
+Report it only in the form that "Output" gives for security: no details in public.
 
 ### Data hygiene (§11, Appendix)
 - **No demo content, demo patients, test users, or sample observations** in any production
@@ -118,6 +119,15 @@ these, is a **contract breach** — treat it as the top finding regardless of in
   not a blocker — it breaks tracking, not the product.
 
 ## Output
+
+**This repository is public, and so is everything you post.** Never describe a security
+weakness: not what is open, who could use it, how, or which control is missing. This covers
+the change itself, code around it, and a weakness the change closes. It holds for the review
+body, inline comments and any summary, and it overrides "Rank by severity" and the "concrete
+failure scenario" below. Instead, post one line in the review body, with no inline comment:
+"A maintainer should check the access and security rules in this change privately before
+merging." Do not name the file, role, endpoint or setting, and do not say how serious it is.
+Never quote a secret or patient data; ask for a private check in the same way.
 
 Report findings most-severe first. For each: the file and location, one sentence stating the
 defect, the concrete failure scenario, and which IMPLEMENTATION.md rule it breaks (e.g.

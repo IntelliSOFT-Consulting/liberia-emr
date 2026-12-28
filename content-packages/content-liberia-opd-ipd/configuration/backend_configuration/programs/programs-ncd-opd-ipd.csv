@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description,Program concept,Outcomes concept
+${var.program.ncd.uuid},,Non-communicable Diseases,Long-term care of hypertension and diabetes,${var.concept.ncd.program.uuid},

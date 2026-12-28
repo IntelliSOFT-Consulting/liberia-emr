@@ -77,6 +77,10 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
      `Vit.-A.Blue 100,000iu` (`eb2f71a4-…`).
    * **Ask:** add a `Vit.-A.Red 200,000iu` answer concept (local, national layer), and add MNP
      as an answer or Drug row (NUT-004). Both go into Immunization v1.2.
+   * **Red was already added** (LE-564): it is in Immunization v1.15 and later, with the same age and
+     30-day checks as Blue. `mamba_fact_nutrition_vitamin_a` does not read it from the form yet.
+   * **MNP captured since Immunization v1.16 (LE-350)**, as its own Yes/No question. No indicator
+     reads it yet: see [`nutrition.md`](../../metadata-specs/nutrition.md), section 6.
 6. **No infant-feeding status per child** (NUT-003).
    * The only question is `Exclusive Breastfeeding` (`b16bbe12-…`), asked of the mother on the
      FP form for LAM.

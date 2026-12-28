@@ -34,10 +34,10 @@ function propertiesOf(text) {
   return properties;
 }
 
-const properties = propertiesOf(readFileSync(resolve(
+const properties = propertiesOf(['content-common', 'content-liberia-national'].map((name) => readFileSync(resolve(
   repoRoot,
-  'content-packages/content-liberia-national/configuration/variables.properties',
-), 'utf8'));
+  `content-packages/${name}/configuration/variables.properties`,
+), 'utf8')).join('\n'));
 
 function substitute(value) {
   if (typeof value === 'string') {

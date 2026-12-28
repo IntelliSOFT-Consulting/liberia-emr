@@ -80,6 +80,9 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-admission");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
+		// The approved matrix has no NCD row either (LE-646). Hypertension and diabetes are seen in consultation.
+		type(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit");
+		form(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit", "ncd-visit");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
 		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
 		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
@@ -116,8 +119,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
-		// Immunization 1.0 to 1.14 stay owned.
-		for (int minor = 0; minor <= 14; minor++) {
+		// Immunization 1.0 to 1.15 stay owned.
+		for (int minor = 0; minor <= 15; minor++) {
 			form(ModuleAccess.IMMUNIZATION, "immunization.v1-" + minor, "consultation");
 		}
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");
