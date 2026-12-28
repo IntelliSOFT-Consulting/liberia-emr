@@ -1,0 +1,9 @@
+<config>
+  <globalProperties>
+    <globalProperty>
+      <property>mail.smtp_host</property>
+      <value></value>
+      <description>Empty on purpose: stock alerts are shown in the EMR, never emailed (LE-33). OpenMRS fills this with localhost, and the stock expiry job then emails every recipient who has an address. Password reset email does not use it.</description>
+    </globalProperty>
+  </globalProperties>
+</config>

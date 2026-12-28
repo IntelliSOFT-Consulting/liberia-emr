@@ -51,6 +51,9 @@ public final class EtlTestSupport {
 	        "mamba_fact_rmncah_delivery (encounter_id INT PRIMARY KEY, client_id INT, person_key VARCHAR(46),"
 	                + " location_id INT, facility_location_id INT, is_episode_start INT, episode_start_datetime TIMESTAMP,"
 	                + " episode_delivery_method VARCHAR(10))",
+	        "mamba_fact_rmncah_birth (encounter_id INT, baby_obs_id INT, client_id INT, location_id INT,"
+	                + " facility_location_id INT, encounter_datetime TIMESTAMP, birth_outcome VARCHAR(20),"
+	                + " is_breastfed_1h INT, is_repeat INT NOT NULL, PRIMARY KEY (encounter_id, baby_obs_id))",
 	        "mamba_fact_rmncah_mother_pnc (encounter_id INT PRIMARY KEY, client_id INT, person_key VARCHAR(46),"
 	                + " location_id INT, facility_location_id INT, is_episode_start INT, episode_start_datetime TIMESTAMP,"
 	                + " episode_place_of_delivery VARCHAR(20))",
@@ -71,7 +74,7 @@ public final class EtlTestSupport {
 	                + " facility_location_id INT, resulted_at TIMESTAMP, test_code VARCHAR(30), test_group VARCHAR(20),"
 	                + " value_numeric DOUBLE, is_malaria_positive INT, PRIMARY KEY (order_id, result_obs_id))",
 	        "mamba_fact_ncd_death (client_id INT PRIMARY KEY, death_date TIMESTAMP, age_years_at_death INT,"
-	                + " cause_group VARCHAR(20), location_id INT, facility_location_id INT)",
+	                + " age_months_at_death INT, cause_group VARCHAR(20), location_id INT, facility_location_id INT)",
 	        "mamba_fact_ncd_blood_pressure (encounter_id INT PRIMARY KEY, client_id INT, encounter_datetime TIMESTAMP,"
 	                + " location_id INT, facility_location_id INT, is_raised INT)",
 	        "mamba_fact_emr_ops_visit (visit_id INT PRIMARY KEY, client_id INT, date_started TIMESTAMP,"

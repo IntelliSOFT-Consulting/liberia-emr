@@ -3,13 +3,13 @@
 This is the companion to [`malaria-ncd.csv`](malaria-ncd.csv). It covers the 38 Malaria
 (MAL-001…019) and NCDI (NCD-001…019) rows of the *Liberia EMR Indicator* sheet.
 
-**Result:** 8 are Feasible now, 8 need a content change, 3 need new data capture and 19 are
-Not EMR-sourced.
+**Result:** 12 are Feasible now, 4 need a content change, 3 need new data capture and 19 are
+Not EMR-sourced. MAL-018 and NCD-001, 003 and 004 moved to Feasible now with LE-348 and LE-326.
 
 | Sheet | Feasible now | Feasible with content change | Needs new data capture | Not EMR-sourced |
 | --- | --- | --- | --- | --- |
-| Malaria | 3 | 3 | 2 | 11 |
-| NCD | 5 | 5 | 1 | 8 |
+| Malaria | 4 | 2 | 2 | 11 |
+| NCD | 8 | 2 | 1 | 8 |
 
 **How this was checked.** The repo was treated as the source of truth, together with the OCL
 exports that the build loads. The refapp common ZIPs at the pinned upstream commit were read,
@@ -46,7 +46,8 @@ Each gap is written so it can become a content ticket.
   of NCD-002. It also affects RMNCAH mortality.
   **Added (LE-348):** the property now points to a national question with 24 answers (list in
   `docs/metadata-specs/opd.md` §5.2). `mamba_fact_ncd_death.cause_group` groups old and new
-  answers. No new indicator reads the new groups yet.
+  answers. **MAL-018, NCD-001, NCD-003, NCD-004 and NUT-010 are built on it (LE-326).** The cancer
+  site split of NCD-002 is not.
 - **opd-ipd: add a "Died" outcome.** The OPD Consultation Form's *Outcome/Disposition* offers
   only Discharged, Admitted and Referred. No emrapi `dispositionConfig.json` is loaded outside
   `content-demo`. A facility death is therefore recorded only through *Mark patient deceased*,
@@ -99,6 +100,9 @@ Each gap is written so it can become a content ticket.
 - **reporting metadata: add ETL concept sets.** These are *first-line antimalarials*, *strong
   opioids*, *glucose-lowering drugs* and *antibiotics for pneumonia*, so that the ETL does not
   hard-code drug UUIDs.
+- **MOH definition: MAL-018.** The name asks for deaths per 1000 persons per year; the denominator
+  text says total deaths in the period. The report gives the number of malaria deaths only, which
+  both readings share. Not yet in the LE-356 paper.
 - **MOH definition: MAL-003.** The numerator text says "three or more doses" (copied from
   MAL-002), but the name says "two doses in the third trimester". Get a ruling. Asked in
   [`../moh-decisions-le-356.md`](../moh-decisions-le-356.md) (LE-356), decision 4, together
