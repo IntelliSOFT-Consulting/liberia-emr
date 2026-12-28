@@ -96,13 +96,13 @@ The forms also need *Get*, *Add* and *Edit Patient Programs*. In practice:
 
 ## 5. What the indicators still need
 
-Nothing is reported yet.
+No indicator reads the programme yet. LE-326 built NUT-010 only, from the cause of death.
 
 | Indicator | Needs |
 | --- | --- |
 | NUT-007 cured | A fact with one row per enrolment: enrolment date, arms, outcome state, exit date, and age at admission. The MOH ruling on the definition (LE-356, decision 2) |
-| NUT-010 died | The same fact, outcome *Died*. Agree how it relates to a patient marked deceased |
-| NUT-011 defaulted | The same fact, outcome *Defaulted*, and the denominator: all exits or all admissions |
+| NUT-010 died | **Built (LE-326)** from *Mark patient deceased* with cause *Severe acute malnutrition*, at 6 to 59 months. The programme outcome *Died* is not read, so a child not also marked deceased is missed. ⚠ Agree whether that outcome should count too |
+| NUT-011 defaulted | The same fact, outcome *Defaulted*, and three rulings: the denominator (the workbook says all malnourished children enrolled; the usual rate divides by exits), which enrolments are severe, and whether a child belongs to the period of enrolment or of exit |
 
 Severe cases are the enrolments that were ever in the outpatient or inpatient arm, if the protocol
 keeps supplementary feeding for moderate cases. `mamba_fact_nutrition_anthropometry` does not read

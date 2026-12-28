@@ -33,10 +33,10 @@ numerator only.
 
 | Manager | Rows | Reads |
 | --- | --- | --- |
-| `RmncahReportManager` | RMNCAH-017, 018, 019, 020, 021, 026, 028 | `mamba_fact_rmncah_family_planning`, `_delivery`, `_mother_pnc`; `mamba_fact_malaria_diagnosis` and `_drug` |
-| `NutritionReportManager` | NUT-005, 008, 009 | `mamba_fact_nutrition_vitamin_a`, `_anthropometry` |
-| `MalariaReportManager` | MAL-002, 003, 004 | `mamba_fact_rmncah_anc_visit`, `mamba_fact_malaria_lab_result` |
-| `NcdReportManager` | NCD-002, 005, 007, 011, 015 | `mamba_fact_ncd_death`, `_blood_pressure`; `mamba_fact_malaria_diagnosis`, `_lab_result` |
+| `RmncahReportManager` | RMNCAH-017, 018, 019, 020, 021, 026, 027, 028 | `mamba_fact_rmncah_family_planning`, `_delivery`, `_birth`, `_mother_pnc`; `mamba_fact_malaria_diagnosis` and `_drug` |
+| `NutritionReportManager` | NUT-005, 008, 009, 010, 019 | `mamba_fact_nutrition_vitamin_a`, `_anthropometry`; `mamba_fact_ncd_death`; `mamba_fact_rmncah_birth` |
+| `MalariaReportManager` | MAL-002, 003, 004, 018 | `mamba_fact_rmncah_anc_visit`, `mamba_fact_malaria_lab_result`, `mamba_fact_ncd_death` |
+| `NcdReportManager` | NCD-001, 002, 003, 004, 005, 007, 011, 015 | `mamba_fact_ncd_death`, `_blood_pressure`; `mamba_fact_malaria_diagnosis`, `_lab_result` |
 | `EmrOpsReportManager` | EMR-OPS-007, 008, 015 | `mamba_fact_emr_ops_patient`, `_visit`; `mamba_dim_encounter`, `mamba_dim_emr_ops_encounter_type` |
 
 People are counted with `mamba_dim_person_cpi.person_key`, so at central a person with records
