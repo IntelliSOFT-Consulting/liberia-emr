@@ -179,6 +179,7 @@ B-FP2-1,${var.concept.mch.fp-chosen-method.uuid},${var.concept.mch.fp-implants.u
 B-FP2-1,${var.concept.national.family-planning-method-dispensed.uuid},${var.concept.mch.fp-implants.uuid},,,,
 B-LD1-1,${var.concept.national.delivery-method.uuid},${var.concept.ciel.cesarean-section.uuid},,,,
 B-LD2-1,${var.concept.national.delivery-method.uuid},${var.concept.national.spontaneous-vaginal-delivery-svd.uuid},,,,
+B-LD2-2,${var.concept.ciel.weight.uuid},3.2,,,,the baby's weight as Third Stage 1.0 to 1.2 saved it; not a birth outcome
 B-LD3-1,${var.concept.national.delivery-method.uuid},${var.concept.national.spontaneous-vaginal-delivery-svd.uuid},,,,
 B-PNC1-1,${var.concept.national.place-of-delivery.uuid},${var.concept.national.place-of-delivery-home.uuid},,,,
 B-PNC2-1,${var.concept.national.place-of-delivery.uuid},${var.concept.national.place-of-delivery-home.uuid},,,,

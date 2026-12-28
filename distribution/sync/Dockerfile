@@ -13,6 +13,8 @@
 # from environment variables at start-up; contracts are in the entrypoint scripts.
 
 FROM maven:3.9-eclipse-temurin-17 AS build
+# Longer retries when Maven Central answers 429 (ci.yml).
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
 
 ARG DBSYNC_VERSION
 RUN [ -n "$DBSYNC_VERSION" ] || { echo "DBSYNC_VERSION build-arg is required (sync.dbsync in distro.properties)" >&2; exit 2; }

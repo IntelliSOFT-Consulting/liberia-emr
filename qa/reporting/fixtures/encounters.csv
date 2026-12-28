@@ -24,11 +24,16 @@ C-FP4-2,C-FP4,2026-04-15 09:00:00,${var.encountertype.mch-family-planning.uuid},
 C-FP5-1,C-FP5,2025-09-01 09:00:00,${var.encountertype.mch-family-planning.uuid},fp-v2.2,${var.location.maternity.uuid},,,,
 C-FP6-1,C-FP6,2026-06-10 09:00:00,${var.encountertype.mch-family-planning.uuid},fp-v2.2,${var.location.maternity.uuid},,1,,voided encounter
 C-LD1-1,C-LD1,2026-02-14 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
+C-LD1-2,C-LD1,2026-02-14 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,one live birth
 C-LD2-1,C-LD2,2026-05-03 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
 C-LD2-2,C-LD2,2026-05-04 08:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,same delivery recorded again
+C-LD2-3,C-LD2,2026-05-04 09:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,stillbirth
 C-LD3-1,C-LD3,2026-07-01 00:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,first second after Q2
+C-LD3-2,C-LD3,2026-07-01 00:30:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,after Q2
 C-LD4-1,C-LD4,2026-04-12 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,1,1,voided encounter in a voided visit
+C-LD4-2,C-LD4,2026-04-12 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,1,1,voided encounter in a voided visit
 C-LD5-1,C-LD5,2026-06-15 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
+C-LD5-2,C-LD5,2026-06-15 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,
 C-PNC1-1,C-PNC1,2026-01-20 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
 C-PNC1-2,C-PNC1,2026-01-27 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,same delivery
 C-PNC2-1,C-PNC2,2026-05-10 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
@@ -116,8 +121,12 @@ B-ANC3-1,B-ANC3,2026-06-02 09:00:00,${var.encountertype.anc-initial.uuid},anc-in
 B-FP1-1,B-FP1,2026-06-25 09:00:00,${var.encountertype.mch-family-planning.uuid},fp-v2.3,${var.location.maternity.uuid},,,,
 B-FP2-1,B-FP2,2026-01-10 09:00:00,${var.encountertype.mch-family-planning.uuid},fp-v2.2,${var.location.maternity.uuid},,,,
 B-LD1-1,B-LD1,2026-03-05 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
+B-LD1-2,B-LD1,2026-03-05 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,twins
 B-LD2-1,B-LD2,2026-04-22 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
+B-LD2-2,B-LD2,2026-04-22 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.2,${var.location.maternity.uuid},,,,older version: no birth outcome
 B-LD3-1,B-LD3,2026-05-30 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
+B-LD3-2,B-LD3,2026-05-30 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,twins
+B-LD3-3,B-LD3,2026-05-30 15:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,the first twin entered again
 B-PNC1-1,B-PNC1,2026-04-02 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
 B-PNC2-1,B-PNC2,2026-03-31 23:59:59,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},2026-04-01 00:10:00,,,last second of Q1; entered after midnight
 B-VITA1-1,B-VITA1,2026-06-29 09:00:00,${var.encountertype.consultation.uuid},immunization-v1.1,${var.location.opd.uuid},,,,

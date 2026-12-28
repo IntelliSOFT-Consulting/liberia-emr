@@ -18,6 +18,7 @@ BEGIN
     CALL sp_mamba_fact_rmncah_anc_visit();
     CALL sp_mamba_fact_rmncah_family_planning();
     CALL sp_mamba_fact_rmncah_delivery();
+    CALL sp_mamba_fact_rmncah_birth();
     CALL sp_mamba_fact_rmncah_mother_pnc();
 
     -- ---- nutrition (RPT 6) ----

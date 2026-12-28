@@ -22,10 +22,10 @@ import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.stereotype.Component;
 
 /**
- * The Malaria sheet: the Feasible-now rows MAL-002, MAL-003 and MAL-004, read as
- * {@code qa/reporting/README.md} fixes them (ambiguities 1, 6 and 8). The ANC rows read RPT 6's
- * {@code mamba_fact_rmncah_anc_visit} (its ANC/IPTp contract), not a table of their own. MAL-003's
- * definition waits on the MOH (LE-356, {@code docs/reporting/moh-decisions-le-356.md}).
+ * The Malaria sheet: the Feasible-now rows MAL-002, MAL-003, MAL-004 and MAL-018,
+ * read as {@code qa/reporting/README.md} fixes them (ambiguities 1, 6, 8 and 17). The ANC rows read
+ * RPT 6's {@code mamba_fact_rmncah_anc_visit} (its ANC/IPTp contract), not a table of their own.
+ * MAL-003's definition waits on the MOH (LE-356, {@code docs/reporting/moh-decisions-le-356.md}).
  */
 @Component
 public class MalariaReportManager extends LiberiaReportManager {
@@ -50,7 +50,8 @@ public class MalariaReportManager extends LiberiaReportManager {
 		return Arrays.asList(
 		    "MAL-002: the numerator (women given a 3rd or later IPTp dose) is not a subset of the denominator (women at a first ANC contact), as the matrix defines them; both are reported",
 		    "MAL-003: denominator, women with an ANC contact in the 3rd trimester (trimester 3rd, or gestational age of 28 weeks or more); numerator, those of them whose IPTp dose at such a contact is the 2nd or later (at least two doses by the 3rd trimester); this is neither the sheet's numerator text (three or more doses) nor two doses both given within the 3rd trimester, pending the MOH's decision (LE-356); sex not meaningful (all are women)",
-		    "MAL-004: numerator only (the population at risk is not in the EMR); one case per person per 28 days; lab-order results and point-of-care RDTs entered on the Triage or OPD form both counted");
+		    "MAL-004: numerator only (the population at risk is not in the EMR); one case per person per 28 days; lab-order results and point-of-care RDTs entered on the Triage or OPD form both counted",
+		    "MAL-018: numerator only: deaths at any age marked in the EMR with a cause of death of malaria; no rate, because the name asks for one per 1000 persons (a population the EMR does not hold) while the sheet's denominator is all deaths; deaths recorded before malaria could be chosen as a cause are not counted; socio-economic status, education and urban/rural community type not captured");
 	}
 
 	@Override
@@ -59,7 +60,8 @@ public class MalariaReportManager extends LiberiaReportManager {
 	}
 
 	static List<IndicatorQuery> queries() {
-		return Arrays.asList(iptp3(), iptp2ThirdTrimester(), confirmedCases());
+		return Arrays.asList(iptp3(), iptp2ThirdTrimester(), confirmedCases(),
+		    DeathsByCause.count("MAL-018", "malaria", DeathsByCause.ANY_AGE));
 	}
 
 	/**

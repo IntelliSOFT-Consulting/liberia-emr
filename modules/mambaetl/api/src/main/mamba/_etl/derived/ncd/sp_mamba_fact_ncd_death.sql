@@ -1,5 +1,6 @@
 -- mamba_fact_ncd_death: one row per dead patient (LE-333; malaria-ncd-gaps.md §2 "Death fact").
--- Serves NCD-002 and NCD-017's denominator, MAL-018 and the RMNCAH under-5 deaths.
+-- Serves NCD-001 to 004, MAL-018 and NUT-010 (by cause_group); later NCD-017's denominator and the
+-- RMNCAH under-5 deaths.
 --
 -- A death is recorded only through "Mark patient deceased" (person.dead, death_date,
 -- cause_of_death). It has no encounter and no location (a "Died"

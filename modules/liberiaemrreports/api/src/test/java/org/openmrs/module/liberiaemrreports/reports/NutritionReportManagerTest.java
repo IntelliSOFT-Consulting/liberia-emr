@@ -20,7 +20,7 @@ import org.openmrs.module.liberiaemrreports.scope.InstanceRole;
 import org.openmrs.module.liberiaemrreports.uuid.ReportSheet;
 
 /**
- * NUT-005, NUT-008 and NUT-009 in Q3 2026. The ETL facts carry the child's age in months and person
+ * NUT-005, 008, 009, 010 and 019 in Q3 2026. The ETL facts carry the child's age in months and person
  * key; key {@code cpi:va} is one child with a record at each facility.
  */
 public class NutritionReportManagerTest extends IndicatorReportTestBase {
@@ -55,6 +55,34 @@ public class NutritionReportManagerTest extends IndicatorReportTestBase {
 		    "(12, 89, 'patient:89', '2026-07-15 09:00:00', " + F2 + ", " + F2 + ", 50, NULL, -2.40)",
 		    "(13, 90, 'patient:90', '2026-07-15 09:00:00', " + F1 + ", " + F1 + ", 5, NULL, -2.50)",
 		    "(14, 91, 'patient:91', '2026-07-15 09:00:00', " + F1 + ", " + F1 + ", 20, NULL, -3.90)");
+
+		String death = "mamba_fact_ncd_death (client_id, death_date, age_years_at_death, age_months_at_death, cause_group,"
+		        + " location_id, facility_location_id)";
+		etl(death, "(170, '2026-07-10 00:00:00', 0, 6, 'sam', " + F1 + ", " + F1 + ")",
+		    "(171, '2026-09-30 10:00:00', 4, 59, 'sam', " + F1_OPD + ", " + F1 + ")",
+		    "(172, '2026-07-10 00:00:00', 0, 5, 'sam', " + F1 + ", " + F1 + ")",
+		    "(173, '2026-07-10 00:00:00', 5, 60, 'sam', " + F1 + ", " + F1 + ")",
+		    "(174, '2026-07-10 00:00:00', 2, 30, 'diarrhoea', " + F1 + ", " + F1 + ")",
+		    "(175, '2026-07-10 00:00:00', 2, 30, 'sam', " + F2 + ", " + F2 + ")",
+		    "(176, '2026-06-30 00:00:00', 2, 30, 'sam', " + F1 + ", " + F1 + ")"); // before Q3
+		person(170, "2026-01-05", "F");
+		person(171, "2021-10-15", "M");
+		person(172, "2026-02-05", "M");
+		person(173, "2021-07-05", "F");
+		person(174, "2024-01-05", "F");
+		person(175, "2024-01-05", "M");
+		person(176, "2023-12-05", "M");
+
+		String birth = "mamba_fact_rmncah_birth (encounter_id, baby_obs_id, client_id, location_id, facility_location_id,"
+		        + " encounter_datetime, birth_outcome, is_breastfed_1h, is_repeat)";
+		etl(birth, "(1, 11, 190, " + F1 + ", " + F1 + ", '2026-07-05 05:00:00', 'live', 1, 0)", // twins
+		    "(1, 12, 190, " + F1 + ", " + F1 + ", '2026-07-05 05:00:00', 'live', 0, 0)",
+		    "(2, 21, 191, " + F1 + ", " + F1 + ", '2026-07-06 05:00:00', 'live', NULL, 0)", // not answered
+		    "(3, 0, 192, " + F1 + ", " + F1 + ", '2026-07-07 05:00:00', NULL, NULL, 0)", // older form
+		    "(4, 41, 193, " + F1 + ", " + F1 + ", '2026-07-08 05:00:00', 'fresh_stillbirth', 0, 0)",
+		    "(5, 51, 190, " + F1 + ", " + F1 + ", '2026-07-09 05:00:00', 'live', 1, 1)", // entered again
+		    "(6, 61, 194, " + F2 + ", " + F2 + ", '2026-07-15 05:00:00', 'live', 1, 0)",
+		    "(7, 71, 195, " + F1 + ", " + F1 + ", '2026-06-30 23:59:59', 'live', 1, 0)"); // before Q3
 	}
 
 	@Test
@@ -63,8 +91,12 @@ public class NutritionReportManagerTest extends IndicatorReportTestBase {
 		assertCount(row, "NUT_005_NUM", 2); // 70 once, cpi:va
 		assertRatio(row, "NUT_008", 1, 3, 33.3); // 80 (latest 12.1), 81 (11.4), 84 (11.5)
 		assertCount(row, "NUT_009_NUM", 2); // 86, 87 (exactly -3)
+		assertCount(row, "NUT_010_NUM", 2); // 170 (6 months), 171 (59 months)
+		assertRatio(row, "NUT_019", 1, 2, 50.0); // the twins; a stillbirth's No is not a No
+		assertCount(row, "NUT_019_DEN_MISSING", 2); // 191, and 192's older form
 		assertFalse(row.containsKey("NUT_005_DEN"));
 		assertFalse(row.containsKey("NUT_009_DEN"));
+		assertFalse(row.containsKey("NUT_010_DEN"));
 	}
 
 	@Test
@@ -74,11 +106,16 @@ public class NutritionReportManagerTest extends IndicatorReportTestBase {
 		assertCount(f2, "NUT_005_NUM", 2);
 		assertRatio(f2, "NUT_008", 1, 1, 100.0);
 		assertCount(f2, "NUT_009_NUM", 1);
+		assertCount(f2, "NUT_010_NUM", 1);
+		assertRatio(f2, "NUT_019", 1, 1, 100.0);
 
 		Map<String, Object> national = q3(ReportSheet.NUTRITION, null);
 		assertCount(national, "NUT_005_NUM", 3);
 		assertRatio(national, "NUT_008", 2, 4, 50.0);
 		assertCount(national, "NUT_009_NUM", 3);
+		assertCount(national, "NUT_010_NUM", 3);
+		assertRatio(national, "NUT_019", 2, 3, 66.7);
+		assertCount(national, "NUT_019_DEN_MISSING", 2);
 	}
 
 	@Test
