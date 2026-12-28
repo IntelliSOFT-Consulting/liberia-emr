@@ -107,11 +107,13 @@
     "saw them, the national roles included. Each is shown only to a user holding what its page",
     "needs: System Administration the legacy admin's View Administration Functions, the queue",
     "screen the same queue privileges as the service queues dashboard, Dispensing Get Medication",
-    "Dispense (the Pharmacist). LiberiaEMR's own entries are gated in their routes.json."
+    "Dispense (the Pharmacist). LiberiaEMR's own entries are gated in their routes.json.",
+    "LE-33. The stock app registers its entry in a slot no pinned app shows, so it is added here."
   ],
   "@openmrs/esm-primary-navigation-app": {
     "extensionSlots": {
       "app-menu-slot": {
+        "add": ["stock-management-app-menu-item"],
         "configure": {
           "system-administration-app-menu-link": {
             "Display conditions": { "privileges": ["View Administration Functions"] }
@@ -121,6 +123,9 @@
           },
           "dispensing-link": {
             "Display conditions": { "privileges": ["Get Medication Dispense"] }
+          },
+          "stock-management-app-menu-item": {
+            "Display conditions": { "privileges": ["App: stockmanagement.dashboard"] }
           }
         }
       },
@@ -130,6 +135,34 @@
             "Display conditions": {
               "privileges": ["Add Patients"]
             }
+          }
+        }
+      }
+    }
+  },
+  "@openmrs/esm-stock-management-app": {
+    "_comment": [
+      "LE-33. Each page is shown to a user holding what it reads; the server decides. Settings only",
+      "links to the legacy admin, which production blocks."
+    ],
+    "extensionSlots": {
+      "stock-page-dashboard-slot": {
+        "remove": ["settings-db-link"],
+        "configure": {
+          "operations-db-link": {
+            "Display conditions": { "privileges": ["App: stockmanagement.stockoperations"] }
+          },
+          "items-db-link": {
+            "Display conditions": { "privileges": ["App: stockmanagement.stockItems"] }
+          },
+          "sources-db-link": {
+            "Display conditions": { "privileges": ["App: stockmanagement.stockSources"] }
+          },
+          "user-scopes-db-link": {
+            "Display conditions": { "privileges": ["App: stockmanagement.userRoleScopes"] }
+          },
+          "reports-db-link": {
+            "Display conditions": { "privileges": ["App: stockmanagement.reports"] }
           }
         }
       }

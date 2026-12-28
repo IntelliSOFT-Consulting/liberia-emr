@@ -158,3 +158,11 @@ records are left out, and that an unknown patient is an empty list, not a 404. I
 refuses any host but localhost unless you pass `--allow-host`. Certificates are always verified; pass
 a self-signed test gateway's certificate with `--cacert`. Not yet wired into CI: it needs a
 central stack with a patient seeded at two facilities.
+
+## Stock alerts (`stock/`)
+
+`fire-stock-alerts.py` runs the expiry and low-stock jobs at once, lists the stock alerts, and fails
+if the expected ones are missing (LE-33). Enter the test stock by hand first:
+[stock.md](../../docs/metadata-specs/stock.md#showing-an-alert). The jobs write alerts, so use a
+training or UAT server; it refuses any host but localhost unless you pass `--allow-host`. Not wired
+into CI.

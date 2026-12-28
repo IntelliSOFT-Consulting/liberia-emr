@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    LE-33. Corrects two things stockmanagement 3.0.0 installs, which no Initializer domain can reach.
+    The module creates these rows before Initializer runs. See docs/metadata-specs/stock.md.
+-->
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-2.0.xsd">
+
+    <!-- The expiry and low-stock jobs are installed switched off, so no alert is ever made. Start
+         them with the server, and hourly: once a day at midnight never runs where the server is
+         off at night. An alert is not repeated for running more often. -->
+    <changeSet id="liberiaemr-stock-alert-jobs-1" author="intellisoft">
+        <update tableName="scheduler_task_config">
+            <column name="start_on_startup" valueNumeric="1"/>
+            <column name="repeat_interval" valueNumeric="3600"/>
+            <where>schedulable_class IN (
+                'org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob',
+                'org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob')</where>
+        </update>
+    </changeSet>
+
+    <!-- The module adds a "Main Store" and a "Main Pharmacy" to every database. Neither is a real
+         place here. Retire each one, unless stock, a rule or a user already uses it. -->
+    <changeSet id="liberiaemr-stock-placeholder-main-store-1" author="intellisoft">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT (SELECT COUNT(*) FROM stockmgmt_stock_operation o
+                          JOIN location l ON l.location_id = o.at_location_id
+                         WHERE l.uuid = '19dbe2c0-289d-11ed-bdcb-507b9dea1806')
+                     + (SELECT COUNT(*) FROM stockmgmt_stock_operation o
+                          JOIN stockmgmt_party p ON p.party_id IN (o.source_id, o.destination_id)
+                          JOIN location l ON l.location_id = p.location_id
+                         WHERE l.uuid = '19dbe2c0-289d-11ed-bdcb-507b9dea1806')
+                     + (SELECT COUNT(*) FROM stockmgmt_stock_item_transaction t
+                          JOIN stockmgmt_party p ON p.party_id = t.party_id
+                          JOIN location l ON l.location_id = p.location_id
+                         WHERE l.uuid = '19dbe2c0-289d-11ed-bdcb-507b9dea1806')
+                     + (SELECT COUNT(*) FROM stockmgmt_stock_rule r
+                          JOIN location l ON l.location_id = r.location_id
+                         WHERE l.uuid = '19dbe2c0-289d-11ed-bdcb-507b9dea1806')
+                     + (SELECT COUNT(*) FROM stockmgmt_user_role_scope_location s
+                          JOIN location l ON l.location_id = s.location_id
+                         WHERE l.uuid = '19dbe2c0-289d-11ed-bdcb-507b9dea1806')
+            </sqlCheck>
+        </preConditions>
+        <sql>
+            UPDATE location
+               SET retired = 1, retired_by = 1, date_retired = NOW(),
+                   retire_reason = 'Placeholder made by the stock management module'
+             WHERE uuid = '19dbe2c0-289d-11ed-bdcb-507b9dea1806' AND name = 'Main Store' AND retired = 0
+        </sql>
+    </changeSet>
+
+    <changeSet id="liberiaemr-stock-placeholder-main-pharmacy-1" author="intellisoft">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT (SELECT COUNT(*) FROM stockmgmt_stock_operation o
+                          JOIN location l ON l.location_id = o.at_location_id
+                         WHERE l.uuid = '7f65d926-57d6-4402-ae10-a5b3bcbf7986')
+                     + (SELECT COUNT(*) FROM stockmgmt_stock_operation o
+                          JOIN stockmgmt_party p ON p.party_id IN (o.source_id, o.destination_id)
+                          JOIN location l ON l.location_id = p.location_id
+                         WHERE l.uuid = '7f65d926-57d6-4402-ae10-a5b3bcbf7986')
+                     + (SELECT COUNT(*) FROM stockmgmt_stock_item_transaction t
+                          JOIN stockmgmt_party p ON p.party_id = t.party_id
+                          JOIN location l ON l.location_id = p.location_id
+                         WHERE l.uuid = '7f65d926-57d6-4402-ae10-a5b3bcbf7986')
+                     + (SELECT COUNT(*) FROM stockmgmt_stock_rule r
+                          JOIN location l ON l.location_id = r.location_id
+                         WHERE l.uuid = '7f65d926-57d6-4402-ae10-a5b3bcbf7986')
+                     + (SELECT COUNT(*) FROM stockmgmt_user_role_scope_location s
+                          JOIN location l ON l.location_id = s.location_id
+                         WHERE l.uuid = '7f65d926-57d6-4402-ae10-a5b3bcbf7986')
+            </sqlCheck>
+        </preConditions>
+        <sql>
+            UPDATE location
+               SET retired = 1, retired_by = 1, date_retired = NOW(),
+                   retire_reason = 'Placeholder made by the stock management module'
+             WHERE uuid = '7f65d926-57d6-4402-ae10-a5b3bcbf7986' AND name = 'Main Pharmacy' AND retired = 0
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>
