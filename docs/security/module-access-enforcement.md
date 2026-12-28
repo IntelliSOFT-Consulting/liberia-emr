@@ -187,6 +187,15 @@ still use their upstream task privileges.
 * Nested encounter, visit, and FHIR filtering is proven on the JSON walker and
   the policy tests, not by an HTTP call against a running backend.
 
+## A new form version
+
+A version bump makes a new form, and the old one keeps its records. When a form gets a new version,
+freeze the old one as `var.form.<form name>.v<major>-<minor>.uuid`, add it to
+`liberiaemr-uuids.properties`, and list it in `ModuleRecordClassifier` with the module and encounter
+type of the current version. `scripts/validate/form-access.sh` checks every form variable, every form
+the newest release shipped, and that each rule agrees with the form and its encounter type. It cannot
+see a version that came and went between two releases and was never frozen.
+
 ## Upgrade
 
 Initializer 2.12.0 replaces a role's privileges and inherited roles from the
