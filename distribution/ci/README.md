@@ -48,8 +48,8 @@ commit against the branch point:
 - `sync-hardening` builds the broker, sender, receiver and expiry exporter images and runs
   the broker refusal suite, the compose wiring check, the alert delivery test and the
   promtool rule tests. It runs only when the commit touches `distribution/{sync,broker,
-  monitoring,compose,env}/`, `distro.properties`, `scripts/security/`, `scripts/sync/`,
-  `qa/sync/` or `ci.yml`.
+  monitoring,compose,env,gateway}/`, `distro.properties`, `scripts/security/`, `scripts/sync/`,
+  `qa/sync/`, `qa/gateway/` or `ci.yml`. It also checks redirects through the gateway (LE-381).
 
 `e2e` is not one of them. It needs both `changes` and `build-test`, but its condition
 (`always()` and `build-test` succeeded) ignores the outputs of `changes`, so it runs whenever
