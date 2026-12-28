@@ -120,6 +120,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-1", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-2", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-1", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-2", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-3", "labor-delivery");
 	}
 
 	private static String uuid(String key) { return ContentUuids.get("var." + key + ".uuid"); }

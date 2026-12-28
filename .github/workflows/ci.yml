@@ -162,7 +162,9 @@ jobs:
         run: ./scripts/validate/tests/released-uuids.test.sh
       # A new form version leaves the old one in the database. Both need a module.
       - name: Every form has a module in the access model
-        run: ./scripts/validate/form-access.sh
+        run: |
+          ./scripts/validate/form-access.sh
+          ./scripts/validate/tests/form-access.test.sh
       # LE-30: references only here. build-distribution.sh repeats it against the OCL exports.
       - name: The laboratory test catalogue is consistent
         run: |

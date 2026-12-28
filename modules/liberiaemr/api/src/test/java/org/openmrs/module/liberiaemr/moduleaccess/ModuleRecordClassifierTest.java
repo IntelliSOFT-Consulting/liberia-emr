@@ -123,7 +123,8 @@ public class ModuleRecordClassifierTest {
 		        "1-first-and-second-stage-of-labor-and-delivery.v1-3",
 		        "3-third-stage-of-labor-and-delivery.v1-0", "3-third-stage-of-labor-and-delivery.v1-1",
 		        "3-third-stage-of-labor-and-delivery.v1-2",
-		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-1" }) {
+		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-1", "4-fourth-stage-monitoring-for-woman-and-baby.v1-2",
+		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-3" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.labor-delivery"));
 			assertEquals(form, ModuleAccess.LABOR_AND_DELIVERY, frozen.module);
 			assertFalse(form, frozen.ambiguous);
