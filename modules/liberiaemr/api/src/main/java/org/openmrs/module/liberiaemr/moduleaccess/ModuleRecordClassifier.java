@@ -81,6 +81,10 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-admission");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
+		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
+		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
+		type(ModuleAccess.GENERAL_CONSULTATION, "emergency-assessment");
+		form(ModuleAccess.GENERAL_CONSULTATION, "emergency-assessment", "emergency-assessment");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation", "consultation");
 		// Forms 2.0 to 2.3 stay owned after the bump to 2.4. An unknown form on Consultation is unrelated,
 		// and unrelated records are readable without the General Consultation privilege.

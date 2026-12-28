@@ -1,0 +1,27 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.emergency.airway-obstructed.uuid},,Airway obstructed,Airway obstructed,Emergency sign: the airway is blocked or threatened,Misc,N/A,
+${var.concept.emergency.severe-dehydration.uuid},,Severe dehydration,Severe dehydration,Emergency sign. Triage records it only together with shock,Misc,N/A,
+${var.concept.emergency.signs.uuid},,Emergency signs at assessment,Emergency signs at assessment,Emergency signs found when the patient is assessed. Red Emergency Signs holds those seen at triage,Question,Coded,${var.concept.emergency.airway-obstructed.uuid};${var.concept.sign.apnoea.uuid};${var.concept.sign.severe-resp-distress.uuid};${var.concept.ciel.143050.uuid};${var.concept.sign.circulatory-failure.uuid};${var.concept.ciel.147241.uuid};${var.concept.ciel.144576.uuid};${var.concept.ciel.113054.uuid};${var.concept.emergency.severe-dehydration.uuid}
+${var.concept.emergency.bite.uuid},,Bite or sting,Bite or sting,The emergency was caused by a bite or sting,Misc,N/A,
+${var.concept.emergency.cause.uuid},,External cause of emergency,Caused by,"Whether an injury, a bite or sting, or poisoning caused the emergency",Question,Coded,${var.concept.ciel.124193.uuid};${var.concept.emergency.bite.uuid};${var.concept.ciel.114088.uuid}
+${var.concept.emergency.injury-mechanism.uuid},,Mechanism of injury,How the injury happened,How the injury happened,Question,Coded,${var.concept.ciel.119964.uuid};${var.concept.ciel.118350.uuid};${var.concept.ciel.116543.uuid};${var.concept.ciel.158883.uuid};${var.concept.ciel.117746.uuid};${var.concept.ciel.5622.uuid};${var.concept.ciel.1067.uuid}
+${var.concept.emergency.place-home.uuid},,Injured at home,Home,The injury happened at home,Misc,N/A,
+${var.concept.emergency.place-road.uuid},,Injured on a road,Road,The injury happened on a road,Misc,N/A,
+${var.concept.emergency.place-work.uuid},,Injured at work,Work,The injury happened at work,Misc,N/A,
+${var.concept.emergency.place-school.uuid},,Injured at school,School,The injury happened at school,Misc,N/A,
+${var.concept.emergency.injury-place.uuid},,Place of injury,Where the injury happened,Kind of place where the injury happened,Question,Coded,${var.concept.emergency.place-home.uuid};${var.concept.emergency.place-road.uuid};${var.concept.emergency.place-work.uuid};${var.concept.emergency.place-school.uuid};${var.concept.ciel.5622.uuid};${var.concept.ciel.1067.uuid}
+${var.concept.emergency.injury-details.uuid},,Details of emergency injury,Details of the injury,More about how and where the injury happened,Question,Text,
+${var.concept.emergency.bite-snake.uuid},,Snake bite,Snake,Bite by a snake,Misc,N/A,
+${var.concept.emergency.bite-insect.uuid},,Insect or scorpion bite or sting,Insect or scorpion,Bite or sting by an insect or a scorpion,Misc,N/A,
+${var.concept.emergency.bite-type.uuid},,Type of bite or sting,Bitten or stung by,What bit or stung the patient,Question,Coded,${var.concept.emergency.bite-snake.uuid};${var.concept.ciel.121605.uuid};${var.concept.emergency.bite-insect.uuid};${var.concept.ciel.1067.uuid}
+${var.concept.emergency.poison-medicine.uuid},,Poisoning by a medicine,Medicine,The poison was a medicine,Misc,N/A,
+${var.concept.emergency.poison-chemical.uuid},,Poisoning by a pesticide or other chemical,Pesticide or other chemical,The poison was a pesticide or other chemical,Misc,N/A,
+${var.concept.emergency.poison-food.uuid},,Poisoning by a food or plant,Food or plant,The poison was a food or a plant,Misc,N/A,
+${var.concept.emergency.poison-type.uuid},,Type of poison,Type of poison,Type of substance that poisoned the patient,Question,Coded,${var.concept.emergency.poison-medicine.uuid};${var.concept.emergency.poison-chemical.uuid};${var.concept.emergency.poison-food.uuid};${var.concept.ciel.5622.uuid};${var.concept.ciel.1067.uuid}
+${var.concept.emergency.agent-details.uuid},,Bite or poisoning agent - details,Animal or substance,Name or description of the animal or substance,Question,Text,
+${var.concept.emergency.exposure-date.uuid},,Date of bite or poisoning,Date of bite or poisoning,"Date the patient was bitten, stung or poisoned",Question,Date,
+${var.concept.emergency.exposure-time.uuid},,Time of bite or poisoning,Time of bite or poisoning,"Time the patient was bitten, stung or poisoned",Question,Time,
+${var.concept.emergency.treatment-log.uuid},,Emergency treatment log,Treatment given,"Emergency treatment in time order: time, action, dose and who gave it, one line for each",Question,Text,
+${var.concept.emergency.ended-time.uuid},,Time emergency ended,Time the emergency ended,Time the emergency ended,Question,Time,
+${var.concept.emergency.referred.uuid},,Referred to another facility after emergency care,Referred,Outcome of emergency care. CIEL 167731 on the OPD form is an internal transfer,Misc,N/A,
+${var.concept.emergency.outcome.uuid},,Emergency outcome,Outcome of the emergency,What happened to the patient when the emergency ended,Question,Coded,${var.concept.ciel.disposition-discharge.uuid};${var.concept.ciel.disposition-admit.uuid};${var.concept.emergency.referred.uuid};${var.concept.ciel.disposition-died.uuid}

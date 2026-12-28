@@ -119,6 +119,15 @@ public class ModuleRecordClassifierTest {
 		assertFalse(frozen.ambiguous);
 	}
 
+	@Test public void emergencyAssessmentIsGeneralConsultationWithAndWithoutItsForm() {
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION, classifier.assessStoredEncounter(
+		    encounter("emergency-assessment", "encountertype.emergency-assessment")).module);
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION, classifier.assessStoredEncounter(
+		    encounter(null, "encountertype.emergency-assessment")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("emergency-assessment", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("emergency-assessment", "encountertype.triage")).ambiguous);
+	}
+
 	@Test public void frozenPncVersionsStayPnc() {
 		for (String form : new String[] { "mother-pnc.v1-0", "newborn-pnc.v1-0" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.mch-pnc"));
