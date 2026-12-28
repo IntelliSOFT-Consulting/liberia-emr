@@ -1,0 +1,19 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers,Absolute low,Absolute high,Units,Allow decimals
+${var.concept.kmc.program.uuid},,Kangaroo mother care programme,KMC programme,Programme concept for kangaroo mother care of a small or early baby,Program,N/A,,,,,
+${var.concept.kmc.state-in-care.uuid},,In kangaroo mother care,In care,The baby is receiving kangaroo mother care,State,N/A,,,,,
+${var.concept.kmc.discharged.uuid},,Discharged from kangaroo mother care,Discharged,Kangaroo mother care ended with discharge. The provider decides: no criteria are set,State,N/A,,,,,
+${var.concept.kmc.transferred-or-referred.uuid},,Transferred or referred during kangaroo mother care,Transferred or referred,The baby was sent to another ward or facility,State,N/A,,,,,
+${var.concept.kmc.stopped-by-family.uuid},,Kangaroo mother care stopped by the family,Stopped by the family,The family stopped kangaroo mother care before discharge,State,N/A,,,,,
+${var.concept.kmc.workflow.uuid},,Kangaroo mother care status,KMC status,Whether the baby is in kangaroo mother care and how it ended,Workflow,N/A,,,,,
+${var.concept.kmc.enrolment-reason.uuid},,Reason for kangaroo mother care,KMC reason,Why the baby was enrolled. More than one can apply,Question,Coded,${var.concept.ciel.low-birth-weight.uuid};${var.concept.ciel.premature-birth.uuid},,,,
+${var.concept.kmc.gestational-age-at-birth.uuid},,Gestational age at birth (completed weeks),Gestational age at birth,Completed weeks of pregnancy when this baby was born. Recorded on the baby's chart. CIEL 1438 is the current gestation of a pregnant woman,Question,Numeric,,0,45,weeks,No
+${var.concept.kmc.start-date.uuid},,Kangaroo mother care start date,KMC start date,Date kangaroo mother care started,Question,Date,,,,,
+${var.concept.kmc.skin-to-skin-hours.uuid},,Hours of skin-to-skin contact in the last 24 hours,Skin-to-skin hours,Total hours of skin-to-skin contact in the 24 hours before the record,Question,Numeric,,0,24,hours,Yes
+${var.concept.kmc.feeding-at-breast.uuid},,Fed at the breast,At the breast,The baby feeds at the breast,Misc,N/A,,,,,
+${var.concept.kmc.feeding-cup-or-spoon.uuid},,Fed by cup or spoon,Cup or spoon,Feeds are given by cup or spoon,Misc,N/A,,,,,
+${var.concept.kmc.feeding-tube.uuid},,Fed by feeding tube,Feeding tube,Feeds are given through a feeding tube,Misc,N/A,,,,,
+${var.concept.kmc.feeding-method.uuid},,Feeding method in kangaroo mother care,Feeding method,How feeds are given. What the baby is fed is Infant Feeding Status,Question,Coded,${var.concept.kmc.feeding-at-breast.uuid};${var.concept.kmc.feeding-cup-or-spoon.uuid};${var.concept.kmc.feeding-tube.uuid};${var.concept.ciel.5622.uuid},,,,
+${var.concept.kmc.note.uuid},,Kangaroo mother care note,KMC note,Free text note on the daily record,Question,Text,,,,,
+${var.concept.kmc.end-outcome.uuid},,Kangaroo mother care outcome,KMC outcome,How kangaroo mother care ended. Died does not mark the patient as deceased,Question,Coded,${var.concept.kmc.discharged.uuid};${var.concept.kmc.transferred-or-referred.uuid};${var.concept.kmc.stopped-by-family.uuid};${var.concept.ciel.deceased.uuid},,,,
+${var.concept.kmc.end-date.uuid},,Kangaroo mother care end date,KMC end date,Date kangaroo mother care ended,Question,Date,,,,,
+${var.concept.kmc.end-reason.uuid},,Reason kangaroo mother care ended,KMC end reason,Reason in the provider's words,Question,Text,,,,,

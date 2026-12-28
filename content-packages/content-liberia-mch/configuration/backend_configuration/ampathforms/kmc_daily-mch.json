@@ -1,0 +1,261 @@
+{
+  "name": "Kangaroo Mother Care Daily Record",
+  "uuid": "${var.form.kmc-daily.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Kangaroo Mother Care",
+  "pages": [
+    {
+      "label": "Kangaroo Mother Care Daily Record",
+      "sections": [
+        {
+          "label": "Today",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Date of this record",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "id": "baby_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Record this on the **baby's own chart**, not the mother's."
+              ]
+            },
+            {
+              "label": "Weight (kg)",
+              "id": "weight",
+              "type": "obs",
+              "questionInfo": "In kilograms: 900 g is 0.9. Leave blank if not weighed.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.weight-kg.uuid}",
+                "step": 0.001
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue <= 0 || myValue > 10)",
+                  "message": "Enter the weight in kilograms, more than 0 and at most 10. For example, 900 g is 0.9."
+                }
+              ]
+            },
+            {
+              "label": "Temperature (°C)",
+              "id": "temperature",
+              "type": "obs",
+              "questionInfo": "Leave blank if not taken.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.temperature.uuid}",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 25 || myValue > 43)",
+                  "message": "Temperature must be between 25 and 43 °C."
+                }
+              ]
+            },
+            {
+              "label": "Hours of skin-to-skin contact in the last 24 hours (0 if none)",
+              "id": "skin_to_skin_hours",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.kmc.skin-to-skin-hours.uuid}",
+                "step": 0.5
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 24)",
+                  "message": "Enter the hours in the last 24 hours, from 0 to 24."
+                }
+              ]
+            },
+            {
+              "label": "Infant feeding",
+              "id": "infant_feeding",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.mch.infant-feeding.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-exclusive.uuid}",
+                    "label": "Exclusive breastfeeding"
+                  },
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-partial.uuid}",
+                    "label": "Partial breastfeeding"
+                  },
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-none.uuid}",
+                    "label": "Not breastfed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "How the feeds are given (select all that apply)",
+              "id": "feeding_method",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.kmc.feeding-method.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.kmc.feeding-at-breast.uuid}",
+                    "label": "At the breast"
+                  },
+                  {
+                    "concept": "${var.concept.kmc.feeding-cup-or-spoon.uuid}",
+                    "label": "Cup or spoon"
+                  },
+                  {
+                    "concept": "${var.concept.kmc.feeding-tube.uuid}",
+                    "label": "Feeding tube"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Danger signs, including signs of infection and poor feeding",
+              "id": "danger_signs",
+              "type": "obs",
+              "required": true,
+              "questionInfo": "The same list as Newborn PNC. Choose None if there are none.",
+              "questionOptions": {
+                "rendering": "checkbox-searchable",
+                "concept": "${var.concept.mch.newborn-pnc-complications.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  },
+                  {
+                    "concept": "${var.concept.mch.noisy-breathing.uuid}",
+                    "label": "Noisy breathing (grunting, stridor)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.143050.uuid}",
+                    "label": "Cyanosis"
+                  },
+                  {
+                    "concept": "${var.concept.mch.slow-breathing-gasping-apnoea.uuid}",
+                    "label": "Slow breathing, gasping, apnoea"
+                  },
+                  {
+                    "concept": "${var.concept.mch.flaring-of-nostrils.uuid}",
+                    "label": "Flaring of the nostrils with each breath"
+                  },
+                  {
+                    "concept": "${var.concept.mch.not-able-to-feed.uuid}",
+                    "label": "Not able to feed at all or not feeding well"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.143388.uuid}",
+                    "label": "Fits or convulsions"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.150915.uuid}",
+                    "label": "Abdominal distension"
+                  },
+                  {
+                    "concept": "${var.concept.mch.fast-breathing.uuid}",
+                    "label": "Fast breathing (breathing rate ≥ 60/min)"
+                  },
+                  {
+                    "concept": "${var.concept.mch.severe-chest-indrawing.uuid}",
+                    "label": "Severe chest in-drawing"
+                  },
+                  {
+                    "concept": "${var.concept.mch.movement-only-when-stimulated.uuid}",
+                    "label": "Movement only when stimulated or no movement at all"
+                  },
+                  {
+                    "concept": "${var.concept.mch.draining-purulent-discharge-stump-cut.uuid}",
+                    "label": "Draining purulent discharge from stump or cut"
+                  },
+                  {
+                    "concept": "${var.concept.mch.bleeding-from-stump-cut.uuid}",
+                    "label": "Bleeding from stump or cut"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.140238.uuid}",
+                    "label": "Fever"
+                  },
+                  {
+                    "concept": "${var.concept.mch.low-body-temperature.uuid}",
+                    "label": "Low body temperature (< 35.5 °C)"
+                  },
+                  {
+                    "concept": "${var.concept.mch.jaundice-first-24hrs.uuid}",
+                    "label": "Any jaundice in the first 24 hrs of life"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && arrayContains(myValue, '${var.concept.ciel.1107.uuid}') && myValue.length > 1",
+                  "message": "Choose either None or the signs found, not both."
+                }
+              ]
+            },
+            {
+              "label": "Other signs: details",
+              "id": "other_danger_sign_details",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "isEmpty(danger_signs) || !arrayContains(danger_signs, '${var.concept.ciel.5622.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.mch.other-newborn-complication-details.uuid}"
+              }
+            },
+            {
+              "label": "Note",
+              "id": "note",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.kmc.note.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

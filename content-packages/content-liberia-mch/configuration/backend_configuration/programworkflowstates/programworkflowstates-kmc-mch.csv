@@ -1,0 +1,6 @@
+Uuid,Void/Retire,Workflow,State concept,Initial,Terminal
+${var.workflowstate.kmc.in-care.uuid},,${var.workflow.kmc-care.uuid},${var.concept.kmc.state-in-care.uuid},true,false
+${var.workflowstate.kmc.discharged.uuid},,${var.workflow.kmc-care.uuid},${var.concept.kmc.discharged.uuid},false,true
+${var.workflowstate.kmc.transferred-or-referred.uuid},,${var.workflow.kmc-care.uuid},${var.concept.kmc.transferred-or-referred.uuid},false,true
+${var.workflowstate.kmc.stopped-by-family.uuid},,${var.workflow.kmc-care.uuid},${var.concept.kmc.stopped-by-family.uuid},false,true
+${var.workflowstate.kmc.died.uuid},,${var.workflow.kmc-care.uuid},${var.concept.ciel.deceased.uuid},false,true

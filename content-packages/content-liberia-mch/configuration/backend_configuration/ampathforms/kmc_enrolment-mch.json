@@ -1,0 +1,121 @@
+{
+  "name": "Kangaroo Mother Care Enrolment",
+  "uuid": "${var.form.kmc-enrolment.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Kangaroo Mother Care",
+  "pages": [
+    {
+      "label": "Kangaroo Mother Care Enrolment",
+      "sections": [
+        {
+          "label": "Enrolment",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Date of this record",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "id": "baby_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Record this on the **baby's own chart**, not the mother's. This form does not enrol the baby in the Kangaroo Mother Care programme. Do that on the Programs page."
+              ]
+            },
+            {
+              "label": "Reason for kangaroo mother care (select all that apply)",
+              "id": "enrolment_reason",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.kmc.enrolment-reason.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.low-birth-weight.uuid}",
+                    "label": "Birth weight below 2500 g"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.premature-birth.uuid}",
+                    "label": "Born early"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Birth weight (kg)",
+              "id": "birth_weight",
+              "type": "obs",
+              "questionInfo": "In kilograms: 900 g is 0.9. Leave blank if not known.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.birth-weight.uuid}",
+                "step": 0.001
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue <= 0 || myValue > 10)",
+                  "message": "Enter the weight in kilograms, more than 0 and at most 10. For example, 900 g is 0.9."
+                }
+              ]
+            },
+            {
+              "label": "Gestational age at birth (completed weeks)",
+              "id": "gestational_age_at_birth",
+              "type": "obs",
+              "questionInfo": "Leave blank if not known.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.kmc.gestational-age-at-birth.uuid}",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 45)",
+                  "message": "Enter completed weeks, from 0 to 45."
+                }
+              ]
+            },
+            {
+              "label": "Date kangaroo mother care started",
+              "id": "start_date",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.kmc.start-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

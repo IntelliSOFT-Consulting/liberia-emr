@@ -109,6 +109,11 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.PNC, "mother-pnc.v1-0", "mch-pnc");
 		form(ModuleAccess.PNC, "newborn-pnc.v1-0", "mch-pnc");
 		form(ModuleAccess.PNC, "pnc-national", "consultation");
+		// The approved matrix has no kangaroo mother care row (LE-649). PNC is the closest: it owns Newborn PNC.
+		type(ModuleAccess.PNC, "kmc");
+		form(ModuleAccess.PNC, "kmc-enrolment", "kmc");
+		form(ModuleAccess.PNC, "kmc-daily", "kmc");
+		form(ModuleAccess.PNC, "kmc-end", "kmc");
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning");
 		// Form 2.2 stays owned after the 2.3 bump.
 		form(ModuleAccess.FAMILY_PLANNING, "3-family-planning.v2-2", "mch-family-planning");

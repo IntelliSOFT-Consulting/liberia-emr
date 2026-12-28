@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description,Program concept,Outcomes concept
+${var.program.kmc.uuid},,Kangaroo Mother Care,Kangaroo mother care for a small or early baby,${var.concept.kmc.program.uuid},

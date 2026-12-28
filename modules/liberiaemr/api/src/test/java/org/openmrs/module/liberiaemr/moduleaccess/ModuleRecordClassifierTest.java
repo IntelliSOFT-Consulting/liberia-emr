@@ -145,6 +145,17 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void kangarooMotherCareIsPncWithAndWithoutItsForm() {
+		assertEquals(ModuleAccess.PNC,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.kmc")).module);
+		for (String form : new String[] { "kmc-enrolment", "kmc-daily", "kmc-end" }) {
+			assertEquals(form, ModuleAccess.PNC,
+			    classifier.assessStoredEncounter(encounter(form, "encountertype.kmc")).module);
+			assertTrue(form, classifier.assessStoredEncounter(encounter(form, "encountertype.mch-pnc")).ambiguous);
+			assertTrue(form, classifier.assessStoredEncounter(encounter(form, "encountertype.vitals")).ambiguous);
+		}
+	}
+
 	@Test public void frozenLabourFormVersionsStayLaborAndDelivery() {
 		for (String form : new String[] { "1-first-and-second-stage-of-labor-and-delivery.v1-2",
 		        "1-first-and-second-stage-of-labor-and-delivery.v1-3",

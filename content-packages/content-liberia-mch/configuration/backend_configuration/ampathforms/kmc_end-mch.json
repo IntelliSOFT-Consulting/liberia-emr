@@ -1,0 +1,114 @@
+{
+  "name": "Kangaroo Mother Care End of Care",
+  "uuid": "${var.form.kmc-end.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Kangaroo Mother Care",
+  "pages": [
+    {
+      "label": "Kangaroo Mother Care End of Care",
+      "sections": [
+        {
+          "label": "End of kangaroo mother care",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Date of this record",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "id": "baby_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Record this on the **baby's own chart**, not the mother's. This form does not close the enrolment of the baby in the Kangaroo Mother Care programme. Do that on the Programs page."
+              ]
+            },
+            {
+              "label": "How kangaroo mother care ended",
+              "id": "end_outcome",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.kmc.end-outcome.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.kmc.discharged.uuid}",
+                    "label": "Discharged"
+                  },
+                  {
+                    "concept": "${var.concept.kmc.transferred-or-referred.uuid}",
+                    "label": "Transferred or referred"
+                  },
+                  {
+                    "concept": "${var.concept.kmc.stopped-by-family.uuid}",
+                    "label": "Stopped by the family"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.deceased.uuid}",
+                    "label": "Died"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "died_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "hide": {
+                "hideWhenExpression": "end_outcome !== '${var.concept.ciel.deceased.uuid}'"
+              },
+              "value": [
+                "**This form does not mark the baby as deceased.** Also choose *Mark patient deceased* in the patient Actions menu, and record the date and cause of death there."
+              ]
+            },
+            {
+              "label": "Date kangaroo mother care ended",
+              "id": "end_date",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.kmc.end-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Reason, in your own words",
+              "id": "end_reason",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.kmc.end-reason.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}
