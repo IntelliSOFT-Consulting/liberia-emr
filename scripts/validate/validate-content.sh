@@ -1525,6 +1525,51 @@ sys.exit(1 if problems else 0)
 PY
 ok "pulse 250 is the loaded adult ceiling; pediatric absolute high stays 230 on the demo stack"
 
+section "appointment settings"
+# LE-16, docs/metadata-specs/appointments.md. The appointments module can mark appointments
+# Missed or Completed at midnight and can text patients. Each switch is off, in one file.
+python3 - "$PKG_DIR" <<'PY' || err "appointment settings (see above)"
+import csv, glob, os, sys
+import xml.etree.ElementTree as ET
+
+pkg_dir = sys.argv[1]
+NATIONAL = f"{pkg_dir}/content-liberia-national/configuration/backend_configuration"
+AUTHORITY = f"{NATIONAL}/globalproperties/gp-appointments.xml"
+SWITCHES = ("SchedulerMarksMissed", "SchedulerMarksComplete",
+            "sms.enableAppointmentBookingSMSAlert", "sms.enableAppointmentReminderSMSAlert")
+problems = []
+found = {name: [] for name in SWITCHES}
+default_service = None
+
+for f in sorted(glob.glob(f"{pkg_dir}/*/configuration/backend_configuration/globalproperties/*.xml")):
+    for gp in ET.parse(f).findall("./globalProperties/globalProperty"):
+        name = (gp.findtext("property") or "").strip()
+        value = (gp.findtext("value") or "").strip()
+        if name in found:
+            found[name].append((f, value))
+        if name == "liberiaemr.defaultAppointmentServiceUuid":
+            default_service = value
+
+for name, defs in found.items():
+    if defs != [(AUTHORITY, "false")]:
+        shown = ", ".join(f"{os.path.relpath(f, pkg_dir)}={v}" for f, v in defs) or "nowhere"
+        problems.append(f"{name} must be false, once, in {os.path.relpath(AUTHORITY, pkg_dir)}; found: {shown}")
+
+# The service that a form's next-visit date is booked into must be one that is offered.
+offered = set()
+for f in glob.glob(f"{NATIONAL}/appointmentservicedefinitions/*.csv"):
+    with open(f, newline="") as fh:
+        offered |= {r["Uuid"].strip() for r in csv.DictReader(fh)
+                    if (r.get("Void/Retire") or "").strip().lower() != "true"}
+if default_service not in offered:
+    problems.append(f"liberiaemr.defaultAppointmentServiceUuid={default_service} is not an active appointment service")
+
+for p in problems:
+    print(f"       {p}", file=sys.stderr)
+sys.exit(1 if problems else 0)
+PY
+ok "automatic status changes and SMS are off; form bookings use an active service"
+
 echo
 if [[ $fail -ne 0 ]]; then
   echo "content validation FAILED" >&2

@@ -1,0 +1,448 @@
+{
+  "name": "Emergency Assessment",
+  "uuid": "${var.form.emergency-assessment.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Emergency Assessment",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "description": "Emergency signs, treatment given and outcome. Does not admit, refer or mark the patient as deceased.",
+  "pages": [
+    {
+      "label": "Emergency Assessment",
+      "sections": [
+        {
+          "label": "Assessment",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "treat_first",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Treat first.** Only the date and time are required. Save at any point, then edit this form to add more."
+              ]
+            },
+            {
+              "label": "Date and time of assessment",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionInfo": "Filled in when the form is opened. Change it if the patient was assessed earlier.",
+              "questionOptions": {
+                "rendering": "datetime",
+                "calculate": {
+                  "calculateExpression": "encounterDate"
+                }
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Emergency signs found at assessment (select all that apply)",
+              "id": "emergency_signs",
+              "type": "obs",
+              "questionInfo": "Only signs that are new or that Triage did not record. Blank does not mean that there are no signs.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.emergency.signs.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.emergency.airway-obstructed.uuid}",
+                    "label": "Airway obstructed"
+                  },
+                  {
+                    "concept": "${var.concept.sign.apnoea.uuid}",
+                    "label": "Not breathing (apnoea)"
+                  },
+                  {
+                    "concept": "${var.concept.sign.severe-resp-distress.uuid}",
+                    "label": "Severe respiratory distress"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.143050.uuid}",
+                    "label": "Cyanosis"
+                  },
+                  {
+                    "concept": "${var.concept.sign.circulatory-failure.uuid}",
+                    "label": "Circulatory failure"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.147241.uuid}",
+                    "label": "Bleeding"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.144576.uuid}",
+                    "label": "Coma"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.113054.uuid}",
+                    "label": "Convulsions"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.severe-dehydration.uuid}",
+                    "label": "Severe dehydration"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Treatment",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Treatment given",
+              "id": "treatment_log",
+              "type": "obs",
+              "questionInfo": "One line for each treatment: time, action, dose, who gave it. Start with the time and end with a full stop. This does not order or dispense a medicine.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.emergency.treatment-log.uuid}",
+                "rows": 8
+              }
+            }
+          ]
+        },
+        {
+          "label": "Injury, bite or poisoning",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Caused by (leave blank if none applies)",
+              "id": "emergency_cause",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.emergency.cause.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.124193.uuid}",
+                    "label": "Injury"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.bite.uuid}",
+                    "label": "Bite or sting"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.114088.uuid}",
+                    "label": "Poisoning"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "How did the injury happen?",
+              "id": "injury_mechanism",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.emergency.injury-mechanism.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.119964.uuid}",
+                    "label": "Road traffic accident"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.118350.uuid}",
+                    "label": "Fall"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.116543.uuid}",
+                    "label": "Burn"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.158883.uuid}",
+                    "label": "Stab wound"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.117746.uuid}",
+                    "label": "Gunshot"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.ciel.124193.uuid}')"
+              }
+            },
+            {
+              "label": "Where did the injury happen?",
+              "id": "injury_place",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.emergency.injury-place.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.emergency.place-home.uuid}",
+                    "label": "Home"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.place-road.uuid}",
+                    "label": "Road"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.place-work.uuid}",
+                    "label": "Work"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.place-school.uuid}",
+                    "label": "School"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.ciel.124193.uuid}')"
+              }
+            },
+            {
+              "label": "Details of the injury",
+              "id": "injury_details",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.emergency.injury-details.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.ciel.124193.uuid}')"
+              }
+            },
+            {
+              "label": "Bitten or stung by",
+              "id": "bite_type",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.emergency.bite-type.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.emergency.bite-snake.uuid}",
+                    "label": "Snake"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.121605.uuid}",
+                    "label": "Other animal"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.bite-insect.uuid}",
+                    "label": "Insect or scorpion"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.emergency.bite.uuid}')"
+              }
+            },
+            {
+              "label": "Type of poison",
+              "id": "poison_type",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.emergency.poison-type.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.emergency.poison-medicine.uuid}",
+                    "label": "Medicine"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.poison-chemical.uuid}",
+                    "label": "Pesticide or other chemical"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.poison-food.uuid}",
+                    "label": "Food or plant"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.ciel.114088.uuid}')"
+              }
+            },
+            {
+              "label": "Animal or substance, if known",
+              "id": "agent_details",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.emergency.agent-details.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.emergency.bite.uuid}') && !emergency_cause?.includes('${var.concept.ciel.114088.uuid}')"
+              }
+            },
+            {
+              "label": "Date of bite or poisoning",
+              "id": "exposure_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.emergency.exposure-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.emergency.bite.uuid}') && !emergency_cause?.includes('${var.concept.ciel.114088.uuid}')"
+              }
+            },
+            {
+              "label": "Time of bite or poisoning, if known",
+              "id": "exposure_time",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.emergency.exposure-time.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "!emergency_cause?.includes('${var.concept.emergency.bite.uuid}') && !emergency_cause?.includes('${var.concept.ciel.114088.uuid}')"
+              },
+              "datePickerFormat": "timer"
+            }
+          ]
+        },
+        {
+          "label": "Outcome",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "outcome_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Leave this section blank while the patient is still being treated. When the emergency ends, edit this form and record the outcome."
+              ]
+            },
+            {
+              "label": "Time the emergency ended",
+              "id": "ended_time",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.emergency.ended-time.uuid}"
+              },
+              "datePickerFormat": "timer"
+            },
+            {
+              "label": "Outcome",
+              "id": "emergency_outcome",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.emergency.outcome.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.disposition-discharge.uuid}",
+                    "label": "Home"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.disposition-admit.uuid}",
+                    "label": "Admitted"
+                  },
+                  {
+                    "concept": "${var.concept.emergency.referred.uuid}",
+                    "label": "Referred"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.disposition-died.uuid}",
+                    "label": "Died"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(ended_time)",
+                  "message": "Record the outcome, because a time is entered for the end of the emergency."
+                }
+              ]
+            },
+            {
+              "id": "admitted_next_step",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This form does not admit the patient.**",
+                "The ward admits the patient on the **Wards** page."
+              ],
+              "hide": {
+                "hideWhenExpression": "emergency_outcome !== '${var.concept.ciel.disposition-admit.uuid}'"
+              }
+            },
+            {
+              "id": "referred_next_step",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This form does not refer the patient.**",
+                "It sends nothing to the other facility. Arrange the referral and the transport as well."
+              ],
+              "hide": {
+                "hideWhenExpression": "emergency_outcome !== '${var.concept.emergency.referred.uuid}'"
+              }
+            },
+            {
+              "id": "died_next_step",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This form does not mark the patient as deceased.**",
+                "Save this form first. Then open the patient's **Actions** menu, choose **Mark patient deceased**, and enter the date and cause of death. Until you do, the death is not counted in reports."
+              ],
+              "hide": {
+                "hideWhenExpression": "emergency_outcome !== '${var.concept.ciel.disposition-died.uuid}'"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

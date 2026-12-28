@@ -52,6 +52,9 @@
   },
   "@openmrs/esm-appointments-app": {
     "_comment_display": "Appointments is a module-access entitlement. Read is View Appointments and View Appointment Services. Write adds Manage Appointments (appointments-api 2.1.0). getAllAppointments, search, and get-by-uuid accept View Appointments. getAllAppointmentServices, used by GET /appointment/appointmentSummary and GET /appointmentService/all/default, accepts View Appointment Services. The home link is the extension clinical-appointments-dashboard-link; this module display condition applies to that extension. The framework privilege check still shows the extension to System Developer. Direct URL access is unchanged.",
+    "_comment_states": "LE-16, docs/metadata-specs/appointments.md. appointmentStatuses is the status list on the edit form. Requested is left out: EMR.K has no such state, and an appointment saved as Requested has no Check in button. WalkIn is added to the app's default type.",
+    "appointmentStatuses": ["Scheduled", "CheckedIn", "Completed", "Cancelled", "Missed"],
+    "appointmentTypes": ["Scheduled", "WalkIn"],
     "Display conditions": {
       "privileges": ["View Appointments"]
     }
@@ -396,6 +399,12 @@
     "orderBy": "name",
     "formSections": [
       {
+        "name": "Emergency",
+        "forms": [
+          "Emergency Assessment"
+        ]
+      },
+      {
         "name": "TB Forms",
         "forms": [
           "TB Screening"
@@ -438,6 +447,12 @@
         "forms": [
           "Immunization",
           "Adverse Event Following Immunization (AEFI)"
+        ]
+      },
+      {
+        "name": "Referral",
+        "forms": [
+          "Referral"
         ]
       },
       {
