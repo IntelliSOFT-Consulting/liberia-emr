@@ -271,6 +271,20 @@ describe('Sign-in for every login role', () => {
     });
   });
 
+  // LE-635: ending the session on the home page leaves it no dashboard. That broke the extension
+  // slot store ("undefined is not iterable", which fails this test) and the page never moved on.
+  it('returns an idle user from the home page to the login page', () => {
+    loginAs(userFor('Records Officer'), 'role-sign-in-idle');
+    cy.visit('/openmrs/spa/home');
+    cy.contains(/patients currently in queue/i, { timeout: 30000 }).should('be.visible');
+    cy.window().then((win) => {
+      win.localStorage.setItem('liberiaemr.lastHumanActivityAt', String(Date.now() - 60 * 60 * 1000));
+      win.dispatchEvent(new win.Event('focus'));
+    });
+    cy.location('pathname', { timeout: 30000 }).should('eq', '/openmrs/spa/login');
+    cy.get('#username', { timeout: 30000 }).should('be.visible');
+  });
+
   it('opens the app menu for the Sync Conflict Reviewer with only entries it can use, and no 403', () => {
     loginAs(userFor('Sync Conflict Reviewer'), 'role-sign-in');
     loadLocalEsms(DASHBOARD_APPS);
