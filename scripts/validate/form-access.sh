@@ -45,12 +45,12 @@ source = open(f"{MODULE}/java/org/openmrs/module/liberiaemr/moduleaccess/ModuleR
               encoding="utf-8").read()
 source = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
 
-# The rules, from the calls themselves: form name -> (module, encounter type).
+# The rules, from the calls themselves: form name -> (module, encounter type variable).
 rules, rule_problems = {}, []
 def rule(module, name, encounter):
     if name in rules:
         rule_problems.append(f"{name} is listed twice")
-    rules[name] = (module, encounter)
+    rules[name] = (module, encounter if encounter.startswith("encountertypes.") else f"encountertype.{encounter}")
 for module, name, encounter in re.findall(r'form\(ModuleAccess\.(\w+), "([^"]+)", "([^"]+)"\)', source):
     rule(module, name, encounter)
 # for (int minor = 0; minor <= 14; minor++) { form(ModuleAccess.X, "name.v1-" + minor, "type");
@@ -63,15 +63,23 @@ for names, module, encounter in re.findall(
         r'String form : new String\[\] \{([^}]*)\}\) \{\s*form\(ModuleAccess\.(\w+), form, "([^"]+)"\)', source):
     for name in re.findall(r'"([^"]+)"', names):
         rule(module, name, encounter)
-calls = len(re.findall(r"(?<!void )\bform\(ModuleAccess\.", source))
-read = len(re.findall(r'form\(ModuleAccess\.\w+, (?:"[^"]+"(?: \+ minor)?|form), "[^"]+"\)', source))
+# The same loop for an encounter type of the common layer: forms.put(uuid("form." + form), new FormRule(…));
+for names, module, encounter in re.findall(
+        r'String form : new String\[\] \{([^}]*)\}\) \{\s*forms\.put\(uuid\("form\." \+ form\), '
+        r'new FormRule\(ModuleAccess\.(\w+), uuid\("([^"]+)"\)\)\)', source):
+    for name in re.findall(r'"([^"]+)"', names):
+        rule(module, name, encounter)
+calls = len(re.findall(r"(?<!void )\bform\(ModuleAccess\.|new FormRule\(ModuleAccess\.", source))
+read = len(re.findall(r'form\(ModuleAccess\.\w+, (?:"[^"]+"(?: \+ minor)?|form), "[^"]+"\)'
+                      r'|\{\s*forms\.put\(uuid\("form\." \+ form\), new FormRule\(ModuleAccess\.\w+, uuid\("[^"]+"\)\)\)', source))
 if calls != read or not rules:
     sys.exit(f"FAIL: {calls} form(...) calls in ModuleRecordClassifier.java, {read} understood. Update this script.")
 listed = set(rules)
 
 # Encounter types that belong to one module: type(ModuleAccess.X, "a", "b") and dedicatedTypes.put(...).
-dedicated = {n: m for m, names in re.findall(r'\btype\(ModuleAccess\.(\w+), ([^;]*)\);', source)
+dedicated = {f"encountertype.{n}": m for m, names in re.findall(r'\btype\(ModuleAccess\.(\w+), ([^;]*)\);', source)
              for n in re.findall(r'"([^"]+)"', names)}
+dedicated.update(re.findall(r'dedicatedTypes\.put\(uuid\("([^"]+)"\), ModuleAccess\.(\w+)\)', source))
 bound = set(re.findall(r"^\s*(var\.[^=\s]+)\s*=", open(f"{MODULE}/resources/liberiaemr-uuids.properties",
                                                        encoding="utf-8").read(), re.M))
 type_names = {}
@@ -79,7 +87,7 @@ for path in glob.glob(f"{root}/content-packages/*/configuration/backend_configur
     if "/content-demo/" not in path:
         with open(path, encoding="utf-8-sig", newline="") as f:
             for row in csv.DictReader(f):
-                m = re.match(r"\$\{var\.encountertype\.(.+)\.uuid\}$", row["Uuid"])
+                m = re.match(r"\$\{var\.(encountertypes?\..+)\.uuid\}$", row["Uuid"])
                 if m:
                     type_names[m[1]] = row["Name"]
 current = {}
@@ -90,7 +98,7 @@ for path in glob.glob(f"{root}/content-packages/*/configuration/backend_configur
 for name, (module, encounter) in sorted(rules.items()):
     if dedicated.get(encounter, module) != module:
         rule_problems.append(f"{name} is {module}, but its encounter type {encounter} is {dedicated[encounter]}")
-    for key in (f"var.form.{name}.uuid", f"var.encountertype.{encounter}.uuid"):
+    for key in (f"var.form.{name}.uuid", f"var.{encounter}.uuid"):
         if key not in bound:
             rule_problems.append(f"{key} is not in liberiaemr-uuids.properties")
     actual = current.get(forms.get(f"var.form.{name}.uuid"))

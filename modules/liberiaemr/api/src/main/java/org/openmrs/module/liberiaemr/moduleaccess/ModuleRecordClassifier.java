@@ -95,6 +95,10 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-1", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-2", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-3", "consultation");
+		// The inpatient forms (LE-29), all saved on Inpatient Note.
+		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary" }) {
+			forms.put(uuid("form." + form), new FormRule(ModuleAccess.GENERAL_CONSULTATION, uuid("encountertypes.inpatient-note")));
+		}
 		form(ModuleAccess.ANC, "anc-initial", "anc-initial");
 		form(ModuleAccess.ANC, "anc-followup", "anc-followup");
 		form(ModuleAccess.ANC, "anc-national", "consultation");

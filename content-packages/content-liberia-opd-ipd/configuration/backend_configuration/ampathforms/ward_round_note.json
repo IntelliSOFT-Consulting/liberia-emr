@@ -1,0 +1,143 @@
+{
+  "name": "Ward Round Note",
+  "uuid": "${var.form.ward-round-note.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Inpatient Note",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "description": "Progress note, fluid balance and nursing note for an inpatient. Does not change the ward or the admission.",
+  "pages": [
+    {
+      "label": "Progress Note",
+      "sections": [
+        {
+          "label": "Progress Note",
+          "isExpanded": "true",
+          "questions": [
+            {
+              "id": "vitalsNotice",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Record vital signs under **Vitals**. Do not copy them here."
+              ]
+            },
+            {
+              "id": "subjective",
+              "label": "Subjective",
+              "type": "obs",
+              "questionInfo": "What the patient or family reports.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ciel.subjective-note.uuid}",
+                "rows": 3
+              }
+            },
+            {
+              "id": "objective",
+              "label": "Objective",
+              "type": "obs",
+              "questionInfo": "Examination findings and results.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ciel.objective-note.uuid}",
+                "rows": 3
+              }
+            },
+            {
+              "id": "assessment",
+              "label": "Assessment",
+              "type": "obs",
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && isEmpty(subjective) && isEmpty(objective) && isEmpty(plan) && isEmpty(nursingNote) && isEmpty(fluidIntake) && isEmpty(fluidOutput)",
+                  "message": "Fill in at least one part of this note"
+                }
+              ],
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ipd.assessment.uuid}",
+                "rows": 3
+              }
+            },
+            {
+              "id": "plan",
+              "label": "Plan",
+              "type": "obs",
+              "questionInfo": "Enter medicines and tests as orders, not only here.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.treatment-plan.uuid}",
+                "rows": 3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Fluid Balance and Nursing",
+      "sections": [
+        {
+          "label": "Fluid Balance and Nursing",
+          "isExpanded": "true",
+          "questions": [
+            {
+              "id": "fluidIntake",
+              "label": "Total fluid intake (mL)",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ipd.fluid-intake.uuid}",
+                "disallowDecimals": true,
+                "min": "0"
+              }
+            },
+            {
+              "id": "fluidOutput",
+              "label": "Total fluid output (mL)",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ipd.fluid-output.uuid}",
+                "disallowDecimals": true,
+                "min": "0"
+              }
+            },
+            {
+              "id": "fluidPeriod",
+              "label": "Hours covered by these totals",
+              "type": "obs",
+              "required": true,
+              "hide": {
+                "hideWhenExpression": "isEmpty(fluidIntake) && isEmpty(fluidOutput)"
+              },
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ipd.fluid-period.uuid}",
+                "disallowDecimals": true,
+                "min": "1",
+                "max": "24"
+              }
+            },
+            {
+              "id": "nursingNote",
+              "label": "Nursing note",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ipd.nursing-note.uuid}",
+                "rows": 4
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -96,6 +96,14 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void inpatientFormsAreGeneralConsultationOnInpatientNoteOnly() {
+		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary" }) {
+			assertEquals(form, ModuleAccess.GENERAL_CONSULTATION,
+			    classifier.assessStoredEncounter(encounter(form, "encountertypes.inpatient-note")).module);
+			assertTrue(form, classifier.assessStoredEncounter(encounter(form, "encountertype.consultation")).ambiguous);
+		}
+	}
+
 	@Test public void ncdVisitIsGeneralConsultationWithAndWithoutItsForm() {
 		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
 		    classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.ncd-visit")).module);

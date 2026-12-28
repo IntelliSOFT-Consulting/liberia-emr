@@ -44,6 +44,9 @@ check "a rule is commented out" "var.form.pnc-visit.uuid" "$JAVA" 's#^(\s*)(form
 check "a rule names the wrong module" "anc-initial is PNC" "$JAVA" 's/ANC, "anc-initial", /PNC, "anc-initial", /'
 check "a rule names the wrong encounter type" "but the form uses" "$JAVA" \
   's/(GENERAL_CONSULTATION, "opd-consultation", )"consultation"/\1"nutrition-admission"/'
+check "an inpatient form is missing from its loop" "var.form.ward-round-note.uuid" "$JAVA" 's/"ward-round-note", //'
+check "the inpatient loop names the wrong encounter type" "discharge-summary is" "$JAVA" \
+  's/uuid\("encountertypes.inpatient-note"\)/uuid("encountertypes.lab-results")/'
 check "a rule is listed twice" "listed twice" "$JAVA" 's/^(\s*form\(.*"pnc-visit".*)$/\1 \1/'
 check "a UUID is missing from the module" "is not in liberiaemr-uuids.properties" "$UUIDS" '/^var.form.pnc-visit.uuid/d'
 check "a frozen version is not listed" "var.form.new-form.v1-0.uuid" "$MCH" \

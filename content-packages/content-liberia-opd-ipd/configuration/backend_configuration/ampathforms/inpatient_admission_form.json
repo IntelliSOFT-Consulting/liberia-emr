@@ -1,0 +1,122 @@
+{
+  "name": "Inpatient Admission Form",
+  "uuid": "${var.form.inpatient-admission.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Inpatient Note",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "description": "Clinical admission note. Does not admit the patient: the ward admits on the Wards page.",
+  "pages": [
+    {
+      "label": "Admission",
+      "sections": [
+        {
+          "label": "Admission",
+          "isExpanded": "true",
+          "questions": [
+            {
+              "id": "admissionNotice",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Saving this form does not admit the patient.**",
+                "The ward admits the patient on the **Wards** page: open the ward, then **Manage**, then **Add patient to ward**. The ward and admission time are taken from there."
+              ]
+            },
+            {
+              "id": "admissionReason",
+              "label": "Reason for admission",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ipd.admission-reason.uuid}",
+                "rows": 3
+              }
+            },
+            {
+              "id": "admittingDiagnosis",
+              "label": "Admitting diagnosis",
+              "type": "diagnosis",
+              "questionOptions": {
+                "rendering": "ui-select-extended",
+                "diagnosis": {
+                  "rank": 1,
+                  "isConfirmed": false,
+                  "conceptClasses": [
+                    "${var.conceptclass.diagnosis.uuid}"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "otherAdmittingDiagnosis",
+              "label": "Other diagnosis",
+              "type": "diagnosis",
+              "questionOptions": {
+                "rendering": "repeating",
+                "diagnosis": {
+                  "rank": 2,
+                  "isConfirmed": false,
+                  "conceptClasses": [
+                    "${var.conceptclass.diagnosis.uuid}"
+                  ]
+                },
+                "repeatOptions": {
+                  "addText": "Add another diagnosis"
+                }
+              }
+            },
+            {
+              "id": "historySummary",
+              "label": "History summary",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ciel.history-presenting-complaint.uuid}",
+                "rows": 4
+              }
+            },
+            {
+              "id": "examinationSummary",
+              "label": "Examination summary",
+              "type": "obs",
+              "questionInfo": "Record vital signs under Vitals, not here.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ciel.general-exam-findings.uuid}",
+                "rows": 4
+              }
+            },
+            {
+              "id": "knownAllergies",
+              "label": "Known allergies",
+              "type": "obs",
+              "questionInfo": "Write \"None known\" if you asked and there are none. Also enter each allergy under Allergies in the chart: this answer does not update that list.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.known-allergies.uuid}",
+                "rows": 2
+              }
+            },
+            {
+              "id": "initialPlan",
+              "label": "Initial plan",
+              "type": "obs",
+              "questionInfo": "Enter medicines and tests as orders, not only here.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.treatment-plan.uuid}",
+                "rows": 4
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

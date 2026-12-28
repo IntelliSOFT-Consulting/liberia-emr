@@ -424,6 +424,14 @@
         ]
       },
       {
+        "name": "Inpatient",
+        "forms": [
+          "Inpatient Admission Form",
+          "Ward Round Note",
+          "Discharge Summary"
+        ]
+      },
+      {
         "name": "Labor and Delivery",
         "forms": [
           "1. First and Second Stage of Labor and Delivery",
