@@ -139,6 +139,13 @@ RUN node /app/patch-form-engine-checkbox.cjs
 COPY patch-form-engine-schema-identity.cjs /app/patch-form-engine-schema-identity.cjs
 RUN node /app/patch-form-engine-schema-identity.cjs
 
+# Form engine app 12.3.4 fills a blank answer in the first row of a repeating group with the
+# answer of a later row, and a correction then changes that row's record (LE-650). The patch
+# takes the rule of the newer library. Runs after the schema patch above, whose -liberia2
+# directory it renames to -liberia3.
+COPY patch-form-engine-repeat-rows.cjs /app/patch-form-engine-repeat-rows.cjs
+RUN node /app/patch-form-engine-repeat-rows.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------
