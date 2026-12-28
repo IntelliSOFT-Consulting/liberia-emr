@@ -95,7 +95,8 @@ RUN node /app/patch-order-server-time.cjs
 
 # Dispensing 1.11.1 lists prescriptions through a generic encounter query and gates the
 # Dispense button on a task privilege outside the module access matrix. The patch reads
-# MedicationRequest and shows Dispense for Manage Pharmacy.
+# MedicationRequest, newest first and searchable by patient, and opens Dispense, the quantity and
+# the formulation for Manage Pharmacy.
 COPY patch-dispensing-pharmacy.cjs /app/patch-dispensing-pharmacy.cjs
 RUN node /app/patch-dispensing-pharmacy.cjs
 
