@@ -172,6 +172,11 @@ jobs:
         run: |
           ./scripts/validate/lab-catalogue.sh
           ./scripts/validate/tests/lab-catalogue.test.sh
+      # LE-33: stock locations, alert jobs, email off, roles and menu. No OCL exports here.
+      - name: The stock content is consistent
+        run: |
+          ./scripts/validate/stock-content.sh
+          ./scripts/validate/tests/stock-content.test.sh
       # LE-34: cash points, payment modes and any fee schedule. It cannot tell an approved price.
       - name: The billing content is consistent
         run: |
