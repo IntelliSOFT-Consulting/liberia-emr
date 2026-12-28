@@ -77,12 +77,10 @@ encounter type, *Kangaroo Mother Care*, as Newborn PNC and Mother PNC share *Pos
 A 900 g baby is entered as 0.9 kg. Entering 900 is refused with a message that says so. These limits
 catch typing errors. They are not clinical ranges.
 
-### One danger sign is left out
+### Danger signs
 
-⚠ Newborn PNC has 17 answers; this form offers 16. The one left out is CIEL 137998. Section 1 of
-[mch.md](mch.md) lists it as *Hypothermia of newborn* (low temperature), but `concepts-mch.csv` loads
-it as *Bleeding from stump*. Until that is settled, an answer saved on it can be read either way. The
-temperature is entered as a figure, and *Bleeding from stump or cut* is a separate answer.
+The list is the same 17 answers as Newborn PNC, *Low body temperature (< 35.5 °C)* among them. Choosing
+it does not depend on the temperature entered as a figure, and nothing compares the two.
 
 ### Died
 
@@ -148,10 +146,6 @@ For the MOH and facilities:
 
 10. Who may use these forms? The matrix has no row for them.
 11. Which facilities offer kangaroo mother care, and on which ward?
-
-For the terminology owner:
-
-12. What is CIEL 137998? See *One danger sign is left out*.
 
 ## 6. Not covered
 

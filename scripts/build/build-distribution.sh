@@ -201,6 +201,11 @@ PY
 echo "== checking the laboratory test catalogue against the shipped exports =="
 "$ROOT/scripts/validate/lab-catalogue.sh"
 
+# Without its answer lists the dispensing app cannot pause, close or substitute, and a drug whose
+# concept is missing does not load (LE-31).
+echo "== checking dispensing content against the shipped exports =="
+"$ROOT/scripts/validate/pharmacy-dispensing.sh"
+
 # Builds the content ZIPs and, with them, target/configuration — the tree with ${var.*}
 # resolved. The backend image builds these again inside its own content stage; the local
 # build is what the frontend config collection below reads.

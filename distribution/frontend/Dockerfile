@@ -95,7 +95,8 @@ RUN node /app/patch-order-server-time.cjs
 
 # Dispensing 1.11.1 lists prescriptions through a generic encounter query and gates the
 # Dispense button on a task privilege outside the module access matrix. The patch reads
-# MedicationRequest and shows Dispense for Manage Pharmacy.
+# MedicationRequest, newest first and searchable by patient, and opens Dispense, the quantity and
+# the formulation for Manage Pharmacy.
 COPY patch-dispensing-pharmacy.cjs /app/patch-dispensing-pharmacy.cjs
 RUN node /app/patch-dispensing-pharmacy.cjs
 
@@ -138,6 +139,13 @@ RUN node /app/patch-form-engine-checkbox.cjs
 # directory it renames to -liberia2.
 COPY patch-form-engine-schema-identity.cjs /app/patch-form-engine-schema-identity.cjs
 RUN node /app/patch-form-engine-schema-identity.cjs
+
+# Form engine app 12.3.4 fills a blank answer in the first row of a repeating group with the
+# answer of a later row, and a correction then changes that row's record (LE-650). The patch
+# takes the rule of the newer library. Runs after the schema patch above, whose -liberia2
+# directory it renames to -liberia3.
+COPY patch-form-engine-repeat-rows.cjs /app/patch-form-engine-repeat-rows.cjs
+RUN node /app/patch-form-engine-repeat-rows.cjs
 
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding

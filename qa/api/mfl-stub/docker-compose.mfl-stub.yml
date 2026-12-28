@@ -23,7 +23,15 @@
 #   nothing in CI can reach the live MFL.
 # - JAVA_TOOL_OPTIONS: a truststore of the JDK's own CAs plus the stub's throwaway CA, so the
 #   sync talks to the stub over real, verified TLS. JAVA_OPTS (heap, timezone) is left alone.
+#
+# What it changes on the gateway: it listens on 127.0.0.1 only, like the stub. GitHub's runners
+# have their own proxy on 127.0.0.2:443, and with it 0.0.0.0:443 cannot be opened.
 services:
+  gateway:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+
   backend:
     environment:
       LIBERIAEMR_MFL_USERNAME: qa-mfl-stub

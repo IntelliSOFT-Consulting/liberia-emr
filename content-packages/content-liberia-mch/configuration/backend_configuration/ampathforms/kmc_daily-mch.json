@@ -209,6 +209,10 @@
                     "label": "Fever"
                   },
                   {
+                    "concept": "${var.concept.mch.low-body-temperature.uuid}",
+                    "label": "Low body temperature (< 35.5 °C)"
+                  },
+                  {
                     "concept": "${var.concept.mch.jaundice-first-24hrs.uuid}",
                     "label": "Any jaundice in the first 24 hrs of life"
                   },

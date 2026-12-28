@@ -1,0 +1,311 @@
+{
+  "name": "Referral",
+  "uuid": "${var.form.referral.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Referral",
+  "pages": [
+    {
+      "label": "Referral",
+      "sections": [
+        {
+          "label": "Referral",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "scope_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Use this form to refer the client to **another facility**. A move to another service in this facility is not a referral."
+              ]
+            },
+            {
+              "label": "Date of referral",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Urgency",
+              "id": "urgency",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.referral-urgency.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.queue-routine.uuid}",
+                    "label": "Routine"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.queue-emergency.uuid}",
+                    "label": "Emergency"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Direction",
+              "id": "direction",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.referral-direction.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.referral-direction-up.uuid}",
+                    "label": "Up (to a higher level of care)"
+                  },
+                  {
+                    "concept": "${var.concept.national.referral-direction-down.uuid}",
+                    "label": "Down (to a lower level of care)"
+                  },
+                  {
+                    "concept": "${var.concept.national.referral-direction-sideways.uuid}",
+                    "label": "Sideways (to the same level of care)"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Receiving facility",
+              "id": "receiving_facility",
+              "type": "obs",
+              "required": true,
+              "questionInfo": "Write the name as it is on the Master Facility List.",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.national.referral-receiving-facility.uuid}"
+              }
+            },
+            {
+              "label": "Contact person at the receiving facility",
+              "id": "contact_person",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.national.referral-contact-person.uuid}"
+              }
+            },
+            {
+              "label": "Contact phone number",
+              "id": "contact_phone",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.national.referral-contact-phone.uuid}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Clinical information",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Reason for referral",
+              "id": "referral_reason",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ciel.164359.uuid}"
+              }
+            },
+            {
+              "label": "Clinical summary",
+              "id": "clinical_summary",
+              "type": "obs",
+              "questionInfo": "Brief history, main findings and diagnosis.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.national.referral-clinical-summary.uuid}"
+              }
+            },
+            {
+              "label": "Treatment given before referral",
+              "id": "treatment_given",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.national.referral-treatment-given.uuid}"
+              }
+            },
+            {
+              "label": "Transport",
+              "id": "transport",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.referral-transport.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.referral-transport-ambulance.uuid}",
+                    "label": "Ambulance"
+                  },
+                  {
+                    "concept": "${var.concept.national.referral-transport-facility-vehicle.uuid}",
+                    "label": "Other vehicle arranged by this facility"
+                  },
+                  {
+                    "concept": "${var.concept.national.referral-transport-own.uuid}",
+                    "label": "Arranged by the client or family"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Feedback from the receiving facility",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "feedback_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Leave this section blank until the receiving facility answers.** The referral stays open until the outcome and the closing date are entered.",
+                "To add feedback later, do not start a new form. In the chart open **Visits**, then **All encounters**, find this Referral and choose **Edit this encounter**."
+              ]
+            },
+            {
+              "label": "Did the receiving facility accept the referral?",
+              "id": "referral_accepted",
+              "type": "obs",
+              "questionInfo": "If the client then goes to a different facility, close this referral and record a new one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.referral-accepted.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Date the client arrived",
+              "id": "arrival_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.national.referral-arrival-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "The arrival date cannot be before the date of referral."
+                }
+              ]
+            },
+            {
+              "label": "Received by (name)",
+              "id": "receiver_name",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.national.referral-receiver-name.uuid}"
+              }
+            },
+            {
+              "label": "Received by (position)",
+              "id": "receiver_position",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.national.referral-receiver-position.uuid}"
+              }
+            },
+            {
+              "label": "Actions taken or services provided",
+              "id": "services_provided",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.national.referral-services-provided.uuid}"
+              }
+            },
+            {
+              "label": "Outcome and feedback",
+              "id": "referral_outcome",
+              "type": "obs",
+              "questionInfo": "If the client did not go, write that here and close the referral.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.national.referral-outcome.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(closed_date)",
+                  "message": "Enter the outcome before closing the referral."
+                }
+              ]
+            },
+            {
+              "label": "Date the referral was closed",
+              "id": "closed_date",
+              "type": "obs",
+              "questionInfo": "Leave blank to keep the referral open.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.national.referral-closed-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(referral_outcome)",
+                  "message": "Enter the date the referral was closed."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "The closing date cannot be before the date of referral."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && !isEmpty(arrival_date) && isDateBefore(myValue, dayjs(arrival_date).startOf('day').toDate())",
+                  "message": "The closing date cannot be before the arrival date."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

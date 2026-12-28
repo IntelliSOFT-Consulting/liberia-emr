@@ -1,0 +1,32 @@
+<!--
+  LE-16. The four switches of the appointments module (2.1.0) that act without a user. All are
+  off, which is also the module's default; they are written here so that turning one on is a
+  reviewed change. Reasons and conditions: docs/metadata-specs/appointments.md.
+
+  - SchedulerMarksMissed: at midnight, marks every past Scheduled appointment Missed. While
+    SchedulerMarksComplete is false it also marks Checked in appointments Missed, so clients who
+    came are counted as absent. Never turn it on alone.
+  - SchedulerMarksComplete: at midnight, marks past Checked in appointments Completed.
+  - sms.*: need Bahmni's communication module, which this distribution does not include, and the
+    module checks no consent. The SMS gateway is open question Q20.
+-->
+<config>
+    <globalProperties>
+        <globalProperty>
+            <property>SchedulerMarksMissed</property>
+            <value>false</value>
+        </globalProperty>
+        <globalProperty>
+            <property>SchedulerMarksComplete</property>
+            <value>false</value>
+        </globalProperty>
+        <globalProperty>
+            <property>sms.enableAppointmentBookingSMSAlert</property>
+            <value>false</value>
+        </globalProperty>
+        <globalProperty>
+            <property>sms.enableAppointmentReminderSMSAlert</property>
+            <value>false</value>
+        </globalProperty>
+    </globalProperties>
+</config>

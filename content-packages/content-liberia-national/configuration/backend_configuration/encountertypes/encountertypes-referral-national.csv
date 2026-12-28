@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.referral.uuid},,Referral,Referral to another facility and the feedback from it

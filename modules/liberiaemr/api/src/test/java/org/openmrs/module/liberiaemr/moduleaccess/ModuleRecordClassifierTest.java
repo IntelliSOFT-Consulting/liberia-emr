@@ -78,6 +78,15 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void referralIsGeneralConsultationWithAndWithoutItsForm() {
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter("referral", "encountertype.referral")).module);
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.referral")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("referral", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("referral", "encountertype.vitals")).ambiguous);
+	}
+
 	@Test public void frozenOpdConsultationStaysGeneralConsultation() {
 		for (String form : new String[] { "opd-consultation-form.v2-0", "opd-consultation-form.v2-1", "opd-consultation-form.v2-2",
 		        "opd-consultation-form.v2-3" }) {
@@ -108,6 +117,15 @@ public class ModuleRecordClassifierTest {
 		    encounter("3-family-planning.v2-2", "encountertype.mch-family-planning"));
 		assertEquals(ModuleAccess.FAMILY_PLANNING, frozen.module);
 		assertFalse(frozen.ambiguous);
+	}
+
+	@Test public void emergencyAssessmentIsGeneralConsultationWithAndWithoutItsForm() {
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION, classifier.assessStoredEncounter(
+		    encounter("emergency-assessment", "encountertype.emergency-assessment")).module);
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION, classifier.assessStoredEncounter(
+		    encounter(null, "encountertype.emergency-assessment")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("emergency-assessment", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("emergency-assessment", "encountertype.triage")).ambiguous);
 	}
 
 	@Test public void frozenPncVersionsStayPnc() {

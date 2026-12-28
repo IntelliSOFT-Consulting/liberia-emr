@@ -126,14 +126,9 @@ describe('Kangaroo mother care content', () => {
     }
   });
 
-  // The loaded name of CIEL 137998 says bleeding, the specification says low temperature.
-  it('leaves out the one danger sign whose name is in doubt', () => {
+  it('offers every danger sign of Newborn PNC', () => {
     const concept = c('mch.newborn-pnc-complications');
-    const offered = probe.forms.daily.answers[concept];
-    assert.deepEqual(
-      probe.conceptAnswers[concept].filter((answer: string) => !offered.includes(answer)),
-      [c('ciel.137998')],
-    );
+    assert.deepEqual([...probe.forms.daily.answers[concept]].sort(), [...probe.conceptAnswers[concept]].sort());
   });
 
   // Without this column OpenMRS refuses half an hour when the form is saved.

@@ -1,0 +1,22 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.national.referral-direction-up.uuid},,Referral up,Up,To a higher level of care,Misc,N/A,
+${var.concept.national.referral-direction-down.uuid},,Referral down,Down,"To a lower level of care, such as back to the primary care facility",Misc,N/A,
+${var.concept.national.referral-direction-sideways.uuid},,Referral sideways,Sideways,To another facility at the same level of care,Misc,N/A,
+${var.concept.national.referral-direction.uuid},,Referral direction,Direction,Level of the receiving facility compared with this one,Question,Coded,${var.concept.national.referral-direction-up.uuid};${var.concept.national.referral-direction-down.uuid};${var.concept.national.referral-direction-sideways.uuid}
+${var.concept.national.referral-urgency.uuid},,Referral urgency,Urgency,Whether the referral is routine or an emergency. Set by the clinician,Question,Coded,${var.concept.national.queue-routine.uuid};${var.concept.ciel.queue-emergency.uuid}
+${var.concept.national.referral-receiving-facility.uuid},,Referral receiving facility,Receiving facility,Name of the other facility the client is referred to. Never a service in the same facility,Question,Text,
+${var.concept.national.referral-contact-person.uuid},,Referral contact person,Contact person,Person to contact at the receiving facility,Question,Text,
+${var.concept.national.referral-contact-phone.uuid},,Referral contact phone number,Contact phone,Phone number of the contact person at the receiving facility,Question,Text,
+${var.concept.national.referral-clinical-summary.uuid},,Referral clinical summary,Clinical summary,"Brief history, main findings and diagnosis sent with the client",Question,Text,
+${var.concept.national.referral-treatment-given.uuid},,Treatment given before referral,Treatment before referral,Treatment given before the client left,Question,Text,
+${var.concept.national.referral-transport-ambulance.uuid},,Referral by ambulance,Ambulance,Ambulance arranged by the referring facility,Misc,N/A,
+${var.concept.national.referral-transport-facility-vehicle.uuid},,Referral by other vehicle arranged by the facility,Other facility vehicle,Vehicle other than an ambulance arranged by the referring facility,Misc,N/A,
+${var.concept.national.referral-transport-own.uuid},,Referral by own transport,Own transport,Transport arranged by the client or family,Misc,N/A,
+${var.concept.national.referral-transport.uuid},,Referral transport,Transport,How the client travels to the receiving facility,Question,Coded,${var.concept.national.referral-transport-ambulance.uuid};${var.concept.national.referral-transport-facility-vehicle.uuid};${var.concept.national.referral-transport-own.uuid}
+${var.concept.national.referral-accepted.uuid},,Referral accepted,Accepted,Whether the receiving facility accepted the referral,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.national.referral-arrival-date.uuid},,Referral arrival date,Arrival date,Date the client arrived at the receiving facility,Question,Date,
+${var.concept.national.referral-receiver-name.uuid},,Referral receiving person,Received by,Person at the receiving facility who received the client,Question,Text,
+${var.concept.national.referral-receiver-position.uuid},,Referral receiving person position,Position of receiver,Position of the person who received the client,Question,Text,
+${var.concept.national.referral-services-provided.uuid},,Referral services provided,Services provided,Actions taken or services provided by the receiving facility,Question,Text,
+${var.concept.national.referral-outcome.uuid},,Referral outcome and feedback,Outcome and feedback,How the referral ended and what the receiving facility advises,Question,Text,
+${var.concept.national.referral-closed-date.uuid},,Referral closed date,Date closed,Date the referral was completed. The referral is open while this is blank,Question,Date,
