@@ -78,6 +78,7 @@ reads them.
 | `mamba_fact_rmncah_anc_visit` | one ANC contact, from both form families | MAL-002, MAL-003, MAL-011; later RMNCAH-016 |
 | `mamba_fact_rmncah_family_planning` | one encounter on any version of `3. Family Planning` | RMNCAH-017 |
 | `mamba_fact_rmncah_delivery` | one L&D encounter (any version of First and Second Stage from 1.2, or of Third Stage), with 42-day delivery episodes. Not one row per baby | RMNCAH-026; later RMNCAH-014 |
+| `mamba_fact_rmncah_birth` | one baby on a Third Stage form, on the mother's chart; a form with no birth outcome (before v1.3) is one row with `baby_obs_id = 0` and a NULL outcome, never a live birth. Count rows with `is_repeat = 0` | RMNCAH-027, NUT-019 |
 | `mamba_fact_rmncah_mother_pnc` | one Mother PNC encounter (v1.0 or v1.1), with 42-day delivery episodes | RMNCAH-028 |
 | `mamba_fact_nutrition_anthropometry` | one Triage, Vitals or OPD encounter with weight, height or MUAC; WHZ computed here | NUT-008, NUT-009; the NCD-008 BMI proxy |
 | `mamba_fact_nutrition_vitamin_a` | one Vitamin A dose, from the Immunization form or a drug order | NUT-005 |
@@ -132,6 +133,12 @@ A `var.form.*` value is the uuid Initializer derives from the form's name and ve
 same rows.
 
 The Triage form needs no match, because Triage is its own encounter type.
+
+## Death table
+
+`mamba_fact_ncd_death` (the `ncd` section) has one row per patient marked deceased, incremental, with
+the coded `cause_group` and the age at death. It serves NCD-001 to 004 (`cvd`, `cancer`, `diabetes`,
+`crd`), MAL-018 (`malaria`) and NUT-010 (`sam`). The proxy cause is not used by any report.
 
 ## Sync backlog tables (EMR-OPS-005, LE-354)
 

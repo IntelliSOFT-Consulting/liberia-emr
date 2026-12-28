@@ -22,9 +22,9 @@ import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.stereotype.Component;
 
 /**
- * The RMNCAH sheet: the Feasible-now rows RMNCAH-017, 018, 019, 020, 021, 026 and 028. The readings
+ * The RMNCAH sheet: the Feasible-now rows RMNCAH-017 to 021 and 026 to 028. The readings
  * are the matrix's ({@code docs/reporting/feasibility/rmncah-nutrition.csv}) as
- * {@code qa/reporting/README.md} fixes them (ambiguities 4 to 7 and 11).
+ * {@code qa/reporting/README.md} fixes them (ambiguities 4 to 7, 11 and 18).
  */
 @Component
 public class RmncahReportManager extends LiberiaReportManager {
@@ -54,6 +54,7 @@ public class RmncahReportManager extends LiberiaReportManager {
 		    "RMNCAH-020: numerator only (the under-5 population is not in the EMR); socio-economic status/wealth quintile not captured",
 		    "RMNCAH-021: socio-economic status/wealth quintile not captured",
 		    "RMNCAH-026: denominator is the facility's deliveries with a delivery method recorded (the sheet's is expected deliveries, a population); facility type, socio-economic status/wealth quintile and cadre of professionals not captured",
+		    "RMNCAH-027: births on the Third Stage form with a birth outcome recorded, twins each counted, in the period of that form; numerator, fresh and macerated stillbirths; RMNCAH_027_DEN_MISSING is the Third Stage forms with no birth outcome (one per form; versions before 1.3 never asked it), which are in neither part, so the percentage covers only births with a known outcome; facility type, socio-economic status/wealth quintile and cadre of professionals not captured",
 		    "RMNCAH-028: numerator only (expected deliveries are a population); counts only home deliveries that reach a PNC visit; facility type, socio-economic status/wealth quintile and cadre of professionals not captured");
 	}
 
@@ -65,7 +66,8 @@ public class RmncahReportManager extends LiberiaReportManager {
 	static List<IndicatorQuery> queries() {
 		return Arrays.asList(contraceptivePrevalence(), underFiveTreated("RMNCAH-018", "diarrhoea", "is_oral_rehydration"),
 		    underFiveNewEpisodes("RMNCAH-019", "diarrhoea"), underFiveNewEpisodes("RMNCAH-020", "pneumonia"),
-		    underFiveTreated("RMNCAH-021", "pneumonia", "is_pneumonia_antibiotic"), caesareanDeliveries(), homeDeliveries());
+		    underFiveTreated("RMNCAH-021", "pneumonia", "is_pneumonia_antibiotic"), caesareanDeliveries(), stillbirths(),
+		    homeDeliveries());
 	}
 
 	/**
@@ -166,6 +168,15 @@ public class RmncahReportManager extends LiberiaReportManager {
 		            + "  AND " + Sql.inPeriod("f.episode_start_datetime") + "\n" //
 		            + "  AND " + g.inScope("f")),
 		    column(code, "NUM"), column(code, "DEN"), column(code, "PCT"));
+	}
+
+	/**
+	 * RMNCAH-027: stillbirths over births, live or still, on a Third Stage form in the period. A form
+	 * with no birth outcome (versions before 1.3) is in neither part; {@code _DEN_MISSING} counts those.
+	 */
+	static IndicatorQuery stillbirths() {
+		return Births.ratio("RMNCAH-027", "b.birth_outcome IN ('fresh_stillbirth', 'macerated_stillbirth')",
+		    "b.birth_outcome IS NOT NULL", "b.birth_outcome IS NULL");
 	}
 
 	/**
