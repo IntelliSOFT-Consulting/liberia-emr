@@ -273,11 +273,17 @@ The parent is `Newborn Postnatal Contact` (`var.concept.mch.newborn-pnc-contact.
 12. Draining purulent discharge from stump or cut — `var.concept.mch.draining-purulent-discharge-stump-cut.uuid` (Local MCH)
 13. Bleeding from stump or cut — `var.concept.mch.bleeding-from-stump-cut.uuid` (Local MCH)
 14. Fever/high body temperature (≥ 37.5 °C) (CIEL 140238)
-15. Low body temperature (< 35.5 °C) (CIEL 137998 `Hypothermia of newborn`)
+15. Low body temperature (< 35.5 °C) — `var.concept.mch.low-body-temperature.uuid` (Local MCH)
 16. Any jaundice in the first 24 hrs of life — `var.concept.mch.jaundice-first-24hrs.uuid` (Local MCH)
 17. Other (specify) (CIEL 5622)
 
-None (CIEL 1107), Cyanosis (CIEL 143050), Convulsions in the newborn (CIEL 143388), Abdominal distension (CIEL 150915), Fever (CIEL 140238), Hypothermia of newborn (CIEL 137998), and Other (CIEL 5622) reuse verified CIEL concepts. The 10 remaining answers are local MCH `Misc / N/A` concepts created because no exact/clinically equivalent CIEL term exists. `Other newborn complication details` (`var.concept.mch.other-newborn-complication-details.uuid`) is a companion Question/Text concept for free text when Other is selected.
+None (CIEL 1107), Cyanosis (CIEL 143050), Convulsions in the newborn (CIEL 143388), Abdominal distension (CIEL 150915), Fever (CIEL 140238) and Other (CIEL 5622) reuse verified CIEL concepts. The 11 remaining answers are local MCH `Misc / N/A` concepts created because no exact/clinically equivalent CIEL term exists. `Other newborn complication details` (`var.concept.mch.other-newborn-complication-details.uuid`) is a companion Question/Text concept for free text when Other is selected.
+
+⚠ **CIEL 137998 is no longer an answer (LE-651).** It was chosen as *Hypothermia of newborn*, but release 1.0.0
+loaded it with the name *Bleeding from stump*. Staff could not record low body temperature, and saw
+bleeding twice. The concept keeps the name staff saw, so earlier records still read as they were
+entered. Do not rename it: a record of bleeding would become one of low temperature. Before it is used
+again for anything, the terminology owner should check its meaning in CIEL.
 
 The numeric temperature `<36.5 °C` hypothermia and `≥37.5 °C` fever thresholds are implemented as Form Engine non-blocking warning rules, distinct from the stored DAK coded danger sign `Low body temperature (< 35.5 °C)`. `Any jaundice in the first 24 hrs of life` triggers an urgent visual markdown alert for pathological jaundice. Existing national concepts are retained for Received Kangaroo care (conditionally displayed when birth weight < 2.5 kg), Chlorhexidine administration (Before/After 24hrs), Nevirapine start date, and Complications Identified and Managed. Standard non-obs markdown components provide static PNC1 (BCG before discharge) and PNC4 (6-week vaccines) immunization reminders.
 

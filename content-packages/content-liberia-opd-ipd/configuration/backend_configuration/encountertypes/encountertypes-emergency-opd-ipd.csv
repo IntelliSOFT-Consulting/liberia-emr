@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.emergency-assessment.uuid},,Emergency Assessment,"Emergency signs, treatment and outcome of one emergency"

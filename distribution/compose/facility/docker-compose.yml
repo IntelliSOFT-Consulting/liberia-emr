@@ -199,14 +199,14 @@ services:
       # the file is present in the image. See IMPLEMENTATION.md §7.
       #
       # This list must match, in order, what collect-frontend-config.sh actually collected;
-      # build-distribution.sh compares the two and fails on drift. The lab, pharmacy and
-      # opd-ipd layers carry no frontend config yet — add their entries here in layer order
-      # at the same time as the first config-<layer>.json.
+      # build-distribution.sh compares the two and fails on drift. Add a new entry here in
+      # layer order at the same time as its config-<layer>.json.
       SPA_CONFIG_URLS: >-
         /openmrs/spa/config/config-core.json,
         /openmrs/spa/config/config-national.json,
         /openmrs/spa/config/config-mch.json,
         /openmrs/spa/config/config-lab.json,
+        /openmrs/spa/config/config-pharmacy.json,
         /openmrs/spa/config/config-opd.json,
         /openmrs/spa/config/config-site.json
       SPA_DEFAULT_LOCALE: en

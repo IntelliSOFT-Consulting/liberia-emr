@@ -177,6 +177,12 @@ jobs:
         run: |
           ./scripts/validate/lab-catalogue.sh
           ./scripts/validate/tests/lab-catalogue.test.sh
+      # LE-31: references only here, as above.
+      - name: Dispensing has the content it needs
+        run: |
+          ./scripts/validate/pharmacy-dispensing.sh
+          ./scripts/validate/tests/pharmacy-dispensing.test.sh
+          node --test distribution/frontend/patch-dispensing-pharmacy.test.cjs
       # LE-33: stock locations, alert jobs, email off, roles and menu. No OCL exports here.
       - name: The stock content is consistent
         run: |
@@ -1084,24 +1090,16 @@ jobs:
             exit 1
           fi
 
-      # Twice a runner still held port 443 when the gateway started. Try for about a minute, and
-      # show what holds the port each time, because the cause is not known yet.
+      # The mfl-stub overlay puts the gateway on 127.0.0.1 only: a runner's own proxy can hold
+      # 127.0.0.2:443. If the port is taken all the same, show by what.
       - name: Start the frontend and the gateway
         run: |
-          for attempt in 1 2 3 4 5; do
-            if docker compose \
-                 -f distribution/compose/facility/docker-compose.yml \
-                 -f distribution/compose/facility/docker-compose.demo.yml \
-                 -f qa/api/mfl-stub/docker-compose.mfl-stub.yml \
-                 --env-file "$RUNNER_TEMP/e2e.env" up -d frontend gateway; then
-              exit 0
-            fi
-            echo "== attempt $attempt failed; listeners on 80 and 443 ==" >&2
-            sudo ss -ltnp '( sport = :80 or sport = :443 )' >&2 || true
-            if (( attempt < 5 )); then sleep 15; fi
-          done
-          echo "FAIL: the frontend or the gateway did not start" >&2
-          exit 1
+          docker compose \
+            -f distribution/compose/facility/docker-compose.yml \
+            -f distribution/compose/facility/docker-compose.demo.yml \
+            -f qa/api/mfl-stub/docker-compose.mfl-stub.yml \
+            --env-file "$RUNNER_TEMP/e2e.env" up -d frontend gateway \
+            || { sudo ss -ltnp '( sport = :80 or sport = :443 )' >&2; exit 1; }
 
       - name: Wait for the gateway to serve the SPA
         run: |
