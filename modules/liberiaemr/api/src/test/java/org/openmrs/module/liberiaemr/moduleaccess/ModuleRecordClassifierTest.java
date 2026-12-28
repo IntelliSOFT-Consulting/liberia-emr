@@ -56,6 +56,8 @@ public class ModuleRecordClassifierTest {
 		String[][] cases = {
 		    { "TB_SCREENING", "tb-screening", "tb-screening" },
 		    { "GENERAL_CONSULTATION", "opd-consultation", "consultation" },
+		    { "GENERAL_CONSULTATION", "nutrition-admission", "nutrition-admission" },
+		    { "GENERAL_CONSULTATION", "nutrition-followup", "nutrition-followup" },
 		    { "ANC", "anc-initial", "anc-initial" }, { "ANC", "anc-followup", "anc-followup" },
 		    { "ANC", "anc-national", "consultation" }, { "PNC", "pnc-visit", "mch-pnc" },
 		    { "PNC", "newborn-pnc", "mch-pnc" }, { "PNC", "pnc-national", "consultation" },
@@ -77,7 +79,8 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void frozenOpdConsultationStaysGeneralConsultation() {
-		for (String form : new String[] { "opd-consultation-form.v2-1", "opd-consultation-form.v2-2" }) {
+		for (String form : new String[] { "opd-consultation-form.v2-1", "opd-consultation-form.v2-2",
+		        "opd-consultation-form.v2-3" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.consultation"));
 			assertEquals(form, ModuleAccess.GENERAL_CONSULTATION, frozen.module);
 			assertFalse(form, frozen.isUnrelated());
@@ -116,7 +119,8 @@ public class ModuleRecordClassifierTest {
 		    { "FAMILY_PLANNING", "family-planning" }, { "FAMILY_PLANNING", "mch-family-planning" },
 		    { "FAMILY_PLANNING", "cancer-screening" },
 		    { "LABOR_AND_DELIVERY", "labor-delivery" }, { "LABOR_AND_DELIVERY", "labour-admission" },
-		    { "LABOR_AND_DELIVERY", "delivery" }, { "LABOR_AND_DELIVERY", "partograph" } };
+		    { "LABOR_AND_DELIVERY", "delivery" }, { "LABOR_AND_DELIVERY", "partograph" },
+		    { "GENERAL_CONSULTATION", "nutrition-admission" }, { "GENERAL_CONSULTATION", "nutrition-followup" } };
 		for (String[] c : cases) {
 			assertEquals(ModuleAccess.valueOf(c[0]), classifier.assessStoredEncounter(encounter(null, "encountertype." + c[1])).module);
 		}

@@ -806,6 +806,9 @@ pkg_dir = sys.argv[1]
 MODULE_OWNED = {
     "Queue Location": "queue module",
     "Appointment Location": "appointments module",
+    "Main Store": "stockmanagement module",
+    "Main Pharmacy": "stockmanagement module",
+    "Dispensary": "stockmanagement module",
 }
 
 defined = {}

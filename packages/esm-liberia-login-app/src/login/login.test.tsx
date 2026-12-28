@@ -12,6 +12,7 @@ import {
   useSession,
 } from '@openmrs/esm-framework';
 import { mockConfig } from '../../__mocks__/config.mock';
+import { HUMAN_ACTIVITY_STORAGE_KEY } from '../session-idle/idle-timeout';
 import renderWithRouter from '../test-helpers/render-with-router';
 import Login from './login.component';
 
@@ -233,6 +234,38 @@ describe('Login', () => {
 
     await waitFor(() => expect(refetchCurrentUser).toHaveBeenCalledWith('yoshi', 'no-tax-fraud'));
   });
+
+  it.each([
+    { authenticated: true, outcome: 'replaces' },
+    { authenticated: false, outcome: 'keeps' },
+  ])(
+    '$outcome the activity time of an earlier session when authenticated is $authenticated (LE-635)',
+    async ({ authenticated }) => {
+      const stale = Date.now() - 60 * 60 * 1000;
+      localStorage.setItem(HUMAN_ACTIVITY_STORAGE_KEY, String(stale));
+      mockLogin.mockResolvedValue({ loaded: true, session: { authenticated, sessionId: '123' } } as SessionStore);
+      mockUseConfig.mockReturnValue({ ...mockConfig, showPasswordOnSeparateScreen: false });
+      const user = userEvent.setup();
+      mockLogin.mockClear();
+
+      renderWithRouter(Login, {}, { route: '/login' });
+      const before = Date.now();
+      await user.type(screen.getByRole('textbox', { name: /username/i }), 'yoshi');
+      await user.type(screen.getByLabelText(/^password$/i), 'no-tax-fraud');
+      await user.click(screen.getByRole('button', { name: /log in/i }));
+      await waitFor(() => expect(refetchCurrentUser).toHaveBeenCalled());
+
+      if (authenticated) {
+        await waitFor(() =>
+          expect(Number(localStorage.getItem(HUMAN_ACTIVITY_STORAGE_KEY))).toBeGreaterThanOrEqual(before),
+        );
+      } else {
+        await screen.findByText(/invalid username or password/i);
+        expect(localStorage.getItem(HUMAN_ACTIVITY_STORAGE_KEY)).toBe(String(stale));
+      }
+      localStorage.clear();
+    },
+  );
 
   it('should focus the username input', async () => {
     mockUseConfig.mockReturnValue({
