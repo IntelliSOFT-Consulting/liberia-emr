@@ -461,6 +461,12 @@
           "Nutrition Admission",
           "Nutrition Follow-up and Discharge"
         ]
+      },
+      {
+        "name": "Non-communicable Diseases",
+        "forms": [
+          "NCD Visit"
+        ]
       }
     ]
   },

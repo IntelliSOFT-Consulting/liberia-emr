@@ -1,0 +1,28 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.ncd.program.uuid},,Non-communicable disease programme,NCD programme,Programme concept for long-term care of hypertension and diabetes,Program,N/A,
+${var.concept.ncd.state-in-care.uuid},,In care for a non-communicable disease,In care,Attending the facility for hypertension or diabetes,State,N/A,
+${var.concept.ncd.state-transferred-out.uuid},,Transferred out from NCD care,Transferred out,Care for hypertension or diabetes continues at another facility,State,N/A,
+${var.concept.ncd.workflow.uuid},,NCD care status,NCD care status,Whether the client is in care for hypertension or diabetes and how care ended,Workflow,N/A,
+${var.concept.ncd.visit-kind.uuid},,NCD visit kind,Type of NCD visit,Whether this is the first NCD assessment or a follow-up visit,Question,Coded,${var.concept.ciel.new-visit.uuid};${var.concept.ciel.follow-up-visit-regular.uuid}
+${var.concept.ncd.conditions.uuid},,Conditions managed at NCD visit,NCD conditions,Conditions managed at this visit. Not a diagnosis record: the diagnosis is made in the consultation,Question,Coded,${var.concept.ciel.117399.uuid};${var.concept.ciel.119481.uuid}
+${var.concept.ncd.tobacco-use.uuid},,Tobacco use at NCD visit,Tobacco use,Use of any tobacco (smoked or smokeless). CIEL 163201 covers smoking only,Question,Coded,${var.concept.ciel.1090.uuid};${var.concept.ciel.159450.uuid};${var.concept.ciel.159452.uuid}
+${var.concept.ncd.lifestyle-satisfactory.uuid},,Lifestyle satisfactory,Satisfactory,Judged by the provider. No target is set,Misc,N/A,
+${var.concept.ncd.lifestyle-needs-improvement.uuid},,Lifestyle needs improvement,Needs improvement,Judged by the provider. No target is set,Misc,N/A,
+${var.concept.ncd.diet.uuid},,Diet at NCD visit,Diet,Diet as judged by the provider,Question,Coded,${var.concept.ncd.lifestyle-satisfactory.uuid};${var.concept.ncd.lifestyle-needs-improvement.uuid}
+${var.concept.ncd.physical-activity.uuid},,Physical activity at NCD visit,Physical activity,Physical activity as judged by the provider,Question,Coded,${var.concept.ncd.lifestyle-satisfactory.uuid};${var.concept.ncd.lifestyle-needs-improvement.uuid}
+${var.concept.ncd.hypertension-stage-1.uuid},,Hypertension stage 1,Stage 1,Set by the clinician. Not calculated,Misc,N/A,
+${var.concept.ncd.hypertension-stage-2.uuid},,Hypertension stage 2,Stage 2,Set by the clinician. Not calculated,Misc,N/A,
+${var.concept.ncd.hypertension-stage-3.uuid},,Hypertension stage 3,Stage 3,Set by the clinician. Not calculated,Misc,N/A,
+${var.concept.ncd.hypertension-stage.uuid},,Hypertension stage (clinician),Hypertension stage,Stage set by the clinician. Not calculated from the readings,Question,Coded,${var.concept.ncd.hypertension-stage-1.uuid};${var.concept.ncd.hypertension-stage-2.uuid};${var.concept.ncd.hypertension-stage-3.uuid}
+${var.concept.ncd.diabetes-type.uuid},,Diabetes type (clinician),Diabetes type,Type of diabetes set by the clinician,Question,Coded,${var.concept.ciel.diabetes-type-1.uuid};${var.concept.ciel.diabetes-type-2.uuid};${var.concept.ciel.gestational-diabetes.uuid};${var.concept.ciel.5622.uuid}
+${var.concept.ncd.foot-exam-date.uuid},,Date of diabetic foot examination,Foot examination date,Date of the latest foot examination,Question,Date,
+${var.concept.ncd.foot-exam-finding.uuid},,Diabetic foot examination finding,Foot examination,Result of the latest foot examination,Question,Coded,${var.concept.ciel.normal.uuid};${var.concept.ciel.abnormal.uuid}
+${var.concept.ncd.foot-exam-detail.uuid},,Diabetic foot examination - details,Foot findings,What was abnormal on the foot examination,Question,Text,
+${var.concept.ncd.eye-exam-date.uuid},,Date of NCD eye examination,Eye examination date,Date of the latest eye examination for hypertension or diabetes,Question,Date,
+${var.concept.ncd.eye-exam-finding.uuid},,NCD eye examination finding,Eye examination,Result of the latest eye examination for hypertension or diabetes,Question,Coded,${var.concept.ciel.normal.uuid};${var.concept.ciel.abnormal.uuid}
+${var.concept.ncd.eye-exam-detail.uuid},,NCD eye examination - details,Eye findings,What was abnormal on the eye examination,Question,Text,
+${var.concept.ncd.controlled.uuid},,Condition controlled,Controlled,Judged by the clinician. Not calculated,Misc,N/A,
+${var.concept.ncd.not-controlled.uuid},,Condition not controlled,Not controlled,Judged by the clinician. Not calculated,Misc,N/A,
+${var.concept.ncd.hypertension-control.uuid},,Hypertension control at this visit,Hypertension control,Control judged by the clinician. Not calculated from the readings,Question,Coded,${var.concept.ncd.controlled.uuid};${var.concept.ncd.not-controlled.uuid};${var.concept.ciel.1118.uuid}
+${var.concept.ncd.diabetes-control.uuid},,Diabetes control at this visit,Diabetes control,Control judged by the clinician. Not calculated from the results,Question,Coded,${var.concept.ncd.controlled.uuid};${var.concept.ncd.not-controlled.uuid};${var.concept.ciel.1118.uuid}
+${var.concept.ncd.next-visit-date.uuid},,Next NCD visit date,Next NCD visit,Date agreed for the next NCD visit. Not CIEL 5096: saving that one books an Outpatient Department appointment,Question,Date,

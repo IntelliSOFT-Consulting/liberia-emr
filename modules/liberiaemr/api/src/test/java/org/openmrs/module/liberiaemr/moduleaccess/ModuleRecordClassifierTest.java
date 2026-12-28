@@ -96,6 +96,15 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void ncdVisitIsGeneralConsultationWithAndWithoutItsForm() {
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.ncd-visit")).module);
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.ncd-visit")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("ncd-visit", "encountertype.vitals")).ambiguous);
+	}
+
 	@Test public void frozenAncVersionsStayAnc() {
 		String[][] frozen = { { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-follow-up-visit.v1-0", "anc-followup" },
 		        { "anc-follow-up-visit.v1-1", "anc-followup" }, { "1-anc-form.v1-1", "consultation" } };

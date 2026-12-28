@@ -1,0 +1,580 @@
+{
+  "name": "NCD Visit",
+  "uuid": "${var.form.ncd-visit.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "NCD Visit",
+  "pages": [
+    {
+      "label": "NCD Visit",
+      "sections": [
+        {
+          "label": "Visit",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Visit date",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Type of visit",
+              "id": "visit_kind",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.visit-kind.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.new-visit.uuid}",
+                    "label": "First assessment"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.follow-up-visit-regular.uuid}",
+                    "label": "Follow-up"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Conditions managed (select all that apply)",
+              "id": "ncd_conditions",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.ncd.conditions.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.117399.uuid}",
+                    "label": "Hypertension"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.119481.uuid}",
+                    "label": "Diabetes"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "vitals_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Blood pressure, weight, height and blood sugar are recorded at Triage or under **Vitals**. They are not asked again here."
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Lifestyle",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Tobacco use (smoked or smokeless)",
+              "id": "tobacco_use",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record tobacco use at the first assessment.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.new-visit.uuid}"
+                ]
+              },
+              "questionInfo": "At a follow-up visit, leave blank if nothing has changed.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.tobacco-use.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1090.uuid}",
+                    "label": "Never"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.159450.uuid}",
+                    "label": "Currently"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.159452.uuid}",
+                    "label": "In the past"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Alcohol use",
+              "id": "alcohol_use",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record alcohol use at the first assessment.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.new-visit.uuid}"
+                ]
+              },
+              "questionInfo": "At a follow-up visit, leave blank if nothing has changed.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ciel.alcohol-use.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1090.uuid}",
+                    "label": "Never"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.159450.uuid}",
+                    "label": "Currently"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.159452.uuid}",
+                    "label": "In the past"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Diet",
+              "id": "diet",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record diet at the first assessment.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.new-visit.uuid}"
+                ]
+              },
+              "questionInfo": "At a follow-up visit, leave blank if nothing has changed.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.diet.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ncd.lifestyle-satisfactory.uuid}",
+                    "label": "Satisfactory"
+                  },
+                  {
+                    "concept": "${var.concept.ncd.lifestyle-needs-improvement.uuid}",
+                    "label": "Needs improvement"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Physical activity",
+              "id": "physical_activity",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record physical activity at the first assessment.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.new-visit.uuid}"
+                ]
+              },
+              "questionInfo": "At a follow-up visit, leave blank if nothing has changed.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.physical-activity.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ncd.lifestyle-satisfactory.uuid}",
+                    "label": "Satisfactory"
+                  },
+                  {
+                    "concept": "${var.concept.ncd.lifestyle-needs-improvement.uuid}",
+                    "label": "Needs improvement"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Hypertension",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Repeat systolic blood pressure (mmHg)",
+              "id": "repeat_systolic",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.117399.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.systolic.uuid}",
+                "min": "0",
+                "max": "250",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(repeat_diastolic)",
+                  "message": "Enter both the systolic and the diastolic pressure."
+                }
+              ]
+            },
+            {
+              "label": "Repeat diastolic blood pressure (mmHg)",
+              "id": "repeat_diastolic",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.117399.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.diastolic.uuid}",
+                "min": "0",
+                "max": "150",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(repeat_systolic)",
+                  "message": "Enter both the systolic and the diastolic pressure."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && !isEmpty(repeat_systolic) && myValue >= repeat_systolic",
+                  "message": "Diastolic pressure cannot be greater than or equal to systolic pressure."
+                }
+              ]
+            },
+            {
+              "label": "Hypertension stage, set by the clinician",
+              "id": "hypertension_stage",
+              "type": "obs",
+              "questionInfo": "The system does not work out the stage. At a follow-up visit, leave blank if nothing has changed.",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.117399.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.hypertension-stage.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ncd.hypertension-stage-1.uuid}",
+                    "label": "Stage 1"
+                  },
+                  {
+                    "concept": "${var.concept.ncd.hypertension-stage-2.uuid}",
+                    "label": "Stage 2"
+                  },
+                  {
+                    "concept": "${var.concept.ncd.hypertension-stage-3.uuid}",
+                    "label": "Stage 3"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Hypertension control at this visit",
+              "id": "hypertension_control",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record hypertension control at a follow-up visit.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.follow-up-visit-regular.uuid}"
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.117399.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.hypertension-control.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ncd.controlled.uuid}",
+                    "label": "Controlled"
+                  },
+                  {
+                    "concept": "${var.concept.ncd.not-controlled.uuid}",
+                    "label": "Not controlled"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1118.uuid}",
+                    "label": "Not assessed today"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Diabetes",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Type of diabetes",
+              "id": "diabetes_type",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record the type of diabetes at the first assessment.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.new-visit.uuid}"
+                ]
+              },
+              "questionInfo": "At a follow-up visit, leave blank if nothing has changed.",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.119481.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.diabetes-type.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.diabetes-type-1.uuid}",
+                    "label": "Type 1"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.diabetes-type-2.uuid}",
+                    "label": "Type 2"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.gestational-diabetes.uuid}",
+                    "label": "Gestational",
+                    "hide": {
+                      "hideWhenExpression": "sex === 'M'"
+                    }
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "HbA1c (%)",
+              "id": "hba1c",
+              "type": "obs",
+              "questionInfo": "Enter a new result only, in %. Leave blank if there is none.",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.119481.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.hba1c.uuid}",
+                "min": "0",
+                "max": "100",
+                "step": 0.1
+              }
+            },
+            {
+              "label": "Date of latest foot examination",
+              "id": "foot_exam_date",
+              "type": "obs",
+              "questionInfo": "Leave blank if no new examination was done since the last visit.",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.119481.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ncd.foot-exam-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Foot examination finding",
+              "id": "foot_exam_finding",
+              "type": "obs",
+              "required": true,
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.119481.uuid}') || isEmpty(foot_exam_date)"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.foot-exam-finding.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.normal.uuid}",
+                    "label": "Normal"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.abnormal.uuid}",
+                    "label": "Abnormal"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "What was abnormal on the foot examination",
+              "id": "foot_exam_detail",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.119481.uuid}') || isEmpty(foot_exam_date) || foot_exam_finding !== '${var.concept.ciel.abnormal.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.ncd.foot-exam-detail.uuid}"
+              }
+            },
+            {
+              "label": "Diabetes control at this visit",
+              "id": "diabetes_control",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record diabetes control at a follow-up visit.",
+                "referenceQuestionId": "visit_kind",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.follow-up-visit-regular.uuid}"
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!ncd_conditions?.includes('${var.concept.ciel.119481.uuid}')"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.diabetes-control.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ncd.controlled.uuid}",
+                    "label": "Controlled"
+                  },
+                  {
+                    "concept": "${var.concept.ncd.not-controlled.uuid}",
+                    "label": "Not controlled"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1118.uuid}",
+                    "label": "Not assessed today"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Eye examination",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Date of latest eye examination",
+              "id": "eye_exam_date",
+              "type": "obs",
+              "questionInfo": "Leave blank if no new examination was done since the last visit.",
+              "hide": {
+                "hideWhenExpression": "isEmpty(ncd_conditions)"
+              },
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ncd.eye-exam-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Eye examination finding",
+              "id": "eye_exam_finding",
+              "type": "obs",
+              "required": true,
+              "hide": {
+                "hideWhenExpression": "isEmpty(ncd_conditions) || isEmpty(eye_exam_date)"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ncd.eye-exam-finding.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.normal.uuid}",
+                    "label": "Normal"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.abnormal.uuid}",
+                    "label": "Abnormal"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "What was abnormal on the eye examination",
+              "id": "eye_exam_detail",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "isEmpty(ncd_conditions) || isEmpty(eye_exam_date) || eye_exam_finding !== '${var.concept.ciel.abnormal.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.ncd.eye-exam-detail.uuid}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Plan",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Plan and advice",
+              "id": "plan",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.treatment-plan.uuid}"
+              }
+            },
+            {
+              "label": "Next visit date",
+              "id": "next_visit_date",
+              "type": "obs",
+              "questionInfo": "This does not book an appointment. Book it in Appointments.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ncd.next-visit-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "true"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "Next visit date cannot be before the visit date."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

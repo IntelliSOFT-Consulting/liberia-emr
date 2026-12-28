@@ -1,0 +1,5 @@
+Uuid,Void/Retire,Workflow,State concept,Initial,Terminal
+${var.workflowstate.ncd.in-care.uuid},,${var.workflow.ncd-care.uuid},${var.concept.ncd.state-in-care.uuid},true,false
+${var.workflowstate.ncd.lost-to-follow-up.uuid},,${var.workflow.ncd-care.uuid},${var.concept.national.lost-to-follow-up.uuid},false,true
+${var.workflowstate.ncd.transferred-out.uuid},,${var.workflow.ncd-care.uuid},${var.concept.ncd.state-transferred-out.uuid},false,true
+${var.workflowstate.ncd.died.uuid},,${var.workflow.ncd-care.uuid},${var.concept.ciel.deceased.uuid},false,true

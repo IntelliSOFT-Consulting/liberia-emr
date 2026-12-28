@@ -80,6 +80,9 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-admission");
 		form(ModuleAccess.GENERAL_CONSULTATION, "nutrition-followup", "nutrition-followup");
+		// The approved matrix has no NCD row either (LE-646). Hypertension and diabetes are seen in consultation.
+		type(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit");
+		form(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit", "ncd-visit");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
 		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
 		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
