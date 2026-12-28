@@ -79,7 +79,7 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void frozenOpdConsultationStaysGeneralConsultation() {
-		for (String form : new String[] { "opd-consultation-form.v2-1", "opd-consultation-form.v2-2",
+		for (String form : new String[] { "opd-consultation-form.v2-0", "opd-consultation-form.v2-1", "opd-consultation-form.v2-2",
 		        "opd-consultation-form.v2-3" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.consultation"));
 			assertEquals(form, ModuleAccess.GENERAL_CONSULTATION, frozen.module);
@@ -92,6 +92,22 @@ public class ModuleRecordClassifierTest {
 			assertEquals(form, ModuleAccess.GENERAL_CONSULTATION,
 			    classifier.assessStoredEncounter(encounter(form, "encountertypes.inpatient-note")).module);
 			assertTrue(form, classifier.assessStoredEncounter(encounter(form, "encountertype.consultation")).ambiguous);
+		}
+	}
+
+	@Test public void frozenAncVersionsStayAnc() {
+		String[][] frozen = { { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-follow-up-visit.v1-0", "anc-followup" },
+		        { "anc-follow-up-visit.v1-1", "anc-followup" }, { "1-anc-form.v1-1", "consultation" } };
+		for (String[] f : frozen) {
+			assertEquals(f[0], ModuleAccess.ANC, classifier.assessStoredEncounter(encounter(f[0], "encountertype." + f[1])).module);
+		}
+	}
+
+	@Test public void frozenImmunizationVersionsStayImmunization() {
+		for (int minor = 0; minor <= 14; minor++) {
+			String form = "immunization.v1-" + minor;
+			assertEquals(form, ModuleAccess.IMMUNIZATION,
+			    classifier.assessStoredEncounter(encounter(form, "encountertype.consultation")).module);
 		}
 	}
 
@@ -114,7 +130,9 @@ public class ModuleRecordClassifierTest {
 		for (String form : new String[] { "1-first-and-second-stage-of-labor-and-delivery.v1-2",
 		        "1-first-and-second-stage-of-labor-and-delivery.v1-3",
 		        "3-third-stage-of-labor-and-delivery.v1-0", "3-third-stage-of-labor-and-delivery.v1-1",
-		        "3-third-stage-of-labor-and-delivery.v1-2" }) {
+		        "3-third-stage-of-labor-and-delivery.v1-2",
+		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-1", "4-fourth-stage-monitoring-for-woman-and-baby.v1-2",
+		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-3" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.labor-delivery"));
 			assertEquals(form, ModuleAccess.LABOR_AND_DELIVERY, frozen.module);
 			assertFalse(form, frozen.ambiguous);
