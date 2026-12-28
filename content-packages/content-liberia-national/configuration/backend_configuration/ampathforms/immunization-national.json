@@ -1,7 +1,7 @@
 {
   "name": "Immunization",
   "uuid": "${var.form.immunization.uuid}",
-  "version": "1.15",
+  "version": "1.16",
   "published": true,
   "retired": false,
   "processor": "EncounterFormProcessor",
@@ -746,6 +746,75 @@
                   "type": "js_expression",
                   "failsWhenExpression": "!isEmpty(supp_activities) && !isEmpty(myValue) && vitaminABlock(patient.birthDate, tdEncounterDate, myValue, supp_activities, vitamin_a_history, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', mode, vitaminAEditingEncounterUuid()) !== ''",
                   "message": "This Vitamin A dose cannot be recorded on this date."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Micronutrient powder and mosquito net",
+          "isExpanded": true,
+          "hide": {
+            "hideWhenExpression": "age > 18"
+          },
+          "questions": [
+            {
+              "label": "Micronutrient powder (MNP) given",
+              "type": "obs",
+              "id": "mnp_given",
+              "questionOptions": {
+                "concept": "${var.concept.national.mnp-given.uuid}",
+                "rendering": "radio",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Long-lasting insecticidal net (LLIN) given",
+              "type": "obs",
+              "id": "llin_given",
+              "questionOptions": {
+                "concept": "${var.concept.national.llin-received-at-anc.uuid}",
+                "rendering": "radio",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Number of nets given",
+              "type": "obs",
+              "id": "llin_quantity",
+              "hide": {
+                "hideWhenExpression": "llin_given !== '${var.concept.ciel.yes.uuid}'"
+              },
+              "questionOptions": {
+                "concept": "${var.concept.national.llin-quantity-given.uuid}",
+                "rendering": "number",
+                "min": "1",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "llin_given === '${var.concept.ciel.yes.uuid}' && isEmpty(myValue)",
+                  "message": "Enter the number of nets given."
                 }
               ]
             }

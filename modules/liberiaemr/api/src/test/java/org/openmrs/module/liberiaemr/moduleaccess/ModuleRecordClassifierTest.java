@@ -105,7 +105,7 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void frozenImmunizationVersionsStayImmunization() {
-		for (int minor = 0; minor <= 14; minor++) {
+		for (int minor = 0; minor <= 15; minor++) {
 			String form = "immunization.v1-" + minor;
 			assertEquals(form, ModuleAccess.IMMUNIZATION,
 			    classifier.assessStoredEncounter(encounter(form, "encountertype.consultation")).module);

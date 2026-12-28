@@ -112,8 +112,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
-		// Immunization 1.0 to 1.14 stay owned.
-		for (int minor = 0; minor <= 14; minor++) {
+		// Immunization 1.0 to 1.15 stay owned.
+		for (int minor = 0; minor <= 15; minor++) {
 			form(ModuleAccess.IMMUNIZATION, "immunization.v1-" + minor, "consultation");
 		}
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");

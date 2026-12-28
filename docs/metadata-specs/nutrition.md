@@ -1,10 +1,10 @@
-# Metadata specification: Nutrition treatment (CMAM)
+# Metadata specification: Nutrition treatment (CMAM) and supplements
 
 Treatment of acute malnutrition: a programme, an admission form and a follow-up/discharge form
 (LE-350, first part). Implemented in `content-packages/content-liberia-national/`.
 
 > Status: **first cut, not clinically approved.** Items marked ⚠ need the MOH nutrition unit or the
-> terminology owner. The Vitamin A Red, MNP and LLIN part of the ticket is not done here.
+> terminology owner. Section 6 covers the supplements on the Immunization form.
 
 DAK source: the *Nutrition* tab of the Liberia EMR data dictionary (an OTP chart), traced in
 [`../dak/traceability-nutrition.csv`](../dak/traceability-nutrition.csv). The tab gives no data
@@ -108,7 +108,28 @@ Severe cases are the enrolments that were ever in the outpatient or inpatient ar
 keeps supplementary feeding for moderate cases. `mamba_fact_nutrition_anthropometry` does not read
 these two forms, so their weight and MUAC do not reach NUT-008 or NUT-009.
 
-## 6. ⚠ Open items
+## 6. Supplements on the Immunization form (v1.16)
+
+| Question | Saved as | For |
+| --- | --- | --- |
+| Supplementary immunization activities: Vit.-A.Blue or Vit.-A.Red | local; both answers already existed in v1.15 | NUT-005, NUT-006 |
+| Micronutrient powder (MNP) given: yes, no | local (`var.concept.national.mnp-given.uuid`) | NUT-004 |
+| Long-lasting insecticidal net (LLIN) given: yes, no | the ANC question *LLIN received at ANC* | MAL-011 |
+| Number of nets given, whole number, asked and required after *yes* | local, numeric, at least 1 (`var.concept.national.llin-quantity-given.uuid`) | MAL-011 |
+
+- **Vitamin A is unchanged.** Red is offered from 12 to 59 months, with the same 30-day minimum as
+  Blue. The rules are in
+  [`vitamin-a-supplementation.md`](../architecture/vitamin-a-supplementation.md).
+- **MNP is a question of its own**, not another answer beside Vitamin A. That question takes one answer,
+  so a child given both could not be recorded, and its Vitamin A checks would reject MNP.
+- MNP and nets are optional and have **no age, dose or interval rule**. Like the rest of the page, they
+  are hidden above 18 years. Pregnant women are asked about nets on the ANC forms.
+- The new questions call no chart extension helper, so they do not depend on its version.
+- ⚠ The net question keeps the name *LLIN received at ANC* wherever the concept name is shown. Use the
+  form, not the concept, to tell an immunization visit from an ANC visit.
+- No report reads the new questions yet, and the Vitamin A fact reads only Blue from the form.
+
+## 7. ⚠ Open items
 
 For the MOH nutrition unit:
 
@@ -126,6 +147,14 @@ For the MOH nutrition unit:
 8. Must the appetite test and complications be asked again at each follow-up visit, as in the DAK?
 9. Which module should own nutrition, and which roles should write it? Should Physician Assistants
    get the programme privileges?
+10. Should the form limit micronutrient powder to 6 to 23 months, the age in NUT-004? Today the form
+    does not, so the report must.
+11. Are nets given at immunization visits to adults who are not seen at ANC? They cannot be recorded
+    on the Immunization form today.
+
+For the terminology owner: should *LLIN received at ANC* get a name that does not mention ANC, now that
+the Immunization form uses it? The MNP and net quantity concepts are local: the public CIEL exports the
+build loads have no equivalent. The MOH collection was not checked.
 
 For the terminology owner: every `var.concept.nutrition.*` concept is local because no loaded export
 has an equivalent. Confirm a CIEL term or keep it. Do not guess a mapping.
