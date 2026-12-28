@@ -21,6 +21,8 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io/intellisoft-consulting
+  # Longer retries when Maven Central answers 429, as in ci.yml.
+  MAVEN_ARGS: "-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
   # The sites one release builds (LE-360). The guard checks them and the build matrix reads
   # them from its output, so there is one list. Shared images come from the first facility
   # site in it (scripts/build/image-refs.sh).
@@ -93,6 +95,11 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
       - name: Build immutable versioned images
         run: |
           ./scripts/build/build-distribution.sh \

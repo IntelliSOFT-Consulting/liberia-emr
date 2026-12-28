@@ -1,2 +1,3 @@
 uuid,Void/Retire,name,attributes
 ${var.paymentmode.cash.uuid},,Cash,
+${var.paymentmode.mobile-money.uuid},,Mobile Money,
