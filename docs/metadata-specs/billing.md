@@ -46,6 +46,9 @@ package.
 - **The app's non-paying groups are switched off** (`nonPayingPatientCategories`). It offered *child
   under 5* and *student*, which nobody approved, and choosing one stopped the visit from starting.
   *Non paying* itself still works.
+- **A bill line uses a listed price** (LE-654): one of the current prices of its service or stock item,
+  and a quantity of at least 1. A saved line keeps its price when the list changes. To charge a
+  different amount, use the price list, a discount or an exemption.
 - **`billing.timesheetRequired` stays unset.** The app has no screen to open a timesheet.
 
 ## Adding a fee schedule
