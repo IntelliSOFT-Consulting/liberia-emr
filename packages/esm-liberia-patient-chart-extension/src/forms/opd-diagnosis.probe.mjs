@@ -11,6 +11,8 @@ const { cloneRepeatField } = await import(`${engine}/components/repeat/helpers.j
 const { prepareEncounter, hydrateRepeatField } = await import(
   `${engine}/processors/encounter/encounter-processor-helper.js`
 );
+const { evaluateHide } = await import(`${engine}/utils/form-helper.js`);
+const { evaluateExpression } = await import(`${engine}/utils/expression-runner.js`);
 const { ConceptDataSource } = await import(`${engine}/datasources/concept-data-source.js`);
 
 const adapters = { obs: ObsAdapter, obsGroup: ObsAdapter, diagnosis: EncounterDiagnosisAdapter };
@@ -40,7 +42,8 @@ function load(file) {
   const layout = raw.pages.map((page) => [page.label, page.sections.flatMap((s) => s.questions.map((q) => q.id))]);
   const form = DefaultFormSchemaTransformer.transform(structuredClone(raw));
   const fields = form.pages.flatMap((page) => page.sections).flatMap((section) => section.questions);
-  return { raw, layout, fields, field: (id) => fields.find((item) => item.id === id) };
+  const all = fields.flatMap((item) => [item, ...(item.questions ?? [])]);
+  return { raw, layout, fields, all, field: (id) => all.find((item) => item.id === id) };
 }
 
 function encounterFrom(form, fields, stored = null, deletedFields = []) {
@@ -126,6 +129,22 @@ for (const id of ['primaryDiagnosis', 'otherDiagnosis']) {
   found[id] = (await new ConceptDataSource().fetchData('malaria', datasource(id).config)).map((c) => c.uuid);
 }
 
+// Outcome: a death saves as an observation at the encounter, and only then does the next step show.
+const outcome = load('opd_consultation_form.json');
+const died = vars.get('var.concept.ciel.disposition-died.uuid');
+const nextStepHidden = (value) => {
+  const node = { value: outcome.field('diedNextStep'), type: 'field' };
+  evaluateHide(node, outcome.all, { outcomeDisposition: value }, 'enter', patient, evaluateExpression, () => {});
+  return node.value.isHidden;
+};
+const hidden = {
+  blank: nextStepHidden(''),
+  discharged: nextStepHidden(vars.get('var.concept.ciel.disposition-discharge.uuid')),
+  died: nextStepHidden(died),
+};
+set(outcome.field('outcomeDisposition'), died);
+const death = encounterFrom(outcome, outcome.fields);
+
 const triage = load('triage_form.json');
 const describe = (form, id) => ({
   concept: form.field(id).questionOptions.concept,
@@ -144,6 +163,14 @@ process.stdout.write(
     created: slim(created.diagnoses),
     createdObs: created.obs.map((o) => [o.concept, o.value]),
     blank: { diagnoses: blank.diagnoses, obs: blank.obs },
+    outcome: {
+      version: outcome.raw.version,
+      answers: outcome.field('outcomeDisposition').questionOptions.answers.map((a) => [a.label, a.concept]),
+      hidden,
+      text: outcome.field('diedNextStep').value.join(' '),
+      obs: death.obs.map((group) => [group.concept, group.groupMembers.map((o) => [o.concept, o.value])]),
+      location: death.location,
+    },
     reopened: { ...values },
     edited: slim(edited.diagnoses),
     found,

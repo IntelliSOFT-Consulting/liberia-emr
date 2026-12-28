@@ -27,7 +27,8 @@
       "${var.form.triage-form.v2-2.uuid}",
       "${var.form.opd-consultation.uuid}",
       "${var.form.opd-consultation-form.v2-1.uuid}",
-      "${var.form.opd-consultation-form.v2-2.uuid}"
+      "${var.form.opd-consultation-form.v2-2.uuid}",
+      "${var.form.opd-consultation-form.v2-3.uuid}"
     ],
     "dedicatedTypeUuids": [
       "${var.encountertype.triage.uuid}",

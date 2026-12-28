@@ -25,9 +25,9 @@ import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.stereotype.Component;
 
 /**
- * The NCD sheet: the Feasible-now rows NCD-002, 005, 007, 011 and 015, read as
- * {@code qa/reporting/README.md} fixes them (ambiguities 8 to 10). NCD-007 and NCD-011 are crude
- * rates: the WHO standard weights for age-standardisation are not yet fixed.
+ * The NCD sheet: the Feasible-now rows NCD-001 to 005, 007, 011 and 015, read as
+ * {@code qa/reporting/README.md} fixes them (ambiguities 8 to 10 and 17). NCD-007 and NCD-011 are
+ * crude rates: the WHO standard weights for age-standardisation are not yet fixed.
  */
 @Component
 public class NcdReportManager extends LiberiaReportManager {
@@ -55,7 +55,10 @@ public class NcdReportManager extends LiberiaReportManager {
 	@Override
 	protected List<String> getNotes() {
 		return Arrays.asList(
-		    "NCD-002: numerator only (years of exposure at ages 30-70 are not in the EMR); cancer site (breast, cervical, prostate) not captured, the cause of death is coded only as neoplasm/cancer; socio-economic status, education and urban/rural community type not captured",
+		    "NCD-001: numerator only (years of exposure at ages 30-70 are not in the EMR); deaths marked in the EMR at ages 30-69 with a cause of death of cardiovascular disease or stroke; deaths recorded before these causes could be chosen are not counted; socio-economic status, education and urban/rural community type not captured",
+		    "NCD-002: numerator only (years of exposure at ages 30-70 are not in the EMR); cancer site (breast, cervical, prostate) not split here; socio-economic status, education and urban/rural community type not captured",
+		    "NCD-003: as NCD-001, for diabetes",
+		    "NCD-004: as NCD-001, for chronic respiratory disease (asthma, COPD, chronic lung disease)",
 		    "NCD-005: numerator only (the at-risk population is not in the EMR); first-ever diagnosis within the report's scope, per person and ICD-10 category; socio-economic status, education and urban/rural community type not captured",
 		    "NCD-007: crude, not age-standardised (the WHO standard weights are not yet fixed); socio-economic status, education and urban/rural community type not captured",
 		    "NCD-011: crude, not age-standardised (the WHO standard weights are not yet fixed); socio-economic status, education and urban/rural community type not captured",
@@ -68,23 +71,14 @@ public class NcdReportManager extends LiberiaReportManager {
 	}
 
 	static List<IndicatorQuery> queries() {
-		return Arrays.asList(cancerDeaths(), newCancers(), raisedBloodPressure(), raisedCholesterol(), renalDisease());
+		return Arrays.asList(deathsAged30To69("NCD-001", "cvd"), deathsAged30To69("NCD-002", "cancer"),
+		    deathsAged30To69("NCD-003", "diabetes"), deathsAged30To69("NCD-004", "crd"), newCancers(),
+		    raisedBloodPressure(), raisedCholesterol(), renalDisease());
 	}
 
-	/**
-	 * NCD-002, numerator only: people who died in the period aged 30-69 with a coded cause of death
-	 * of cancer, attributed to their last visit's location.
-	 */
-	static IndicatorQuery cancerDeaths() {
-		String num = column("NCD-002", "NUM");
-		return IndicatorQuery.of(g -> IndicatorQuery.select(g, "d.facility_location_id",
-		    Arrays.asList(IndicatorSql.countDistinct(num, "pd.person_key", ALL_ROWS)),
-		    "FROM ${etl}.mamba_fact_ncd_death d" + Sql.joinPersonKey("d", "pd") + "\n" //
-		            + "WHERE d.cause_group = 'cancer'\n" //
-		            + "  AND d.age_years_at_death BETWEEN 30 AND 69\n" //
-		            + "  AND " + Sql.inPeriod("d.death_date") + "\n" //
-		            + "  AND " + g.inScope("d")),
-		    num);
+	/** NCD-001 to 004, numerator only: see {@link DeathsByCause#count}. */
+	private static IndicatorQuery deathsAged30To69(String code, String causeGroup) {
+		return DeathsByCause.count(code, causeGroup, DeathsByCause.AGED_30_TO_69_YEARS);
 	}
 
 	/**

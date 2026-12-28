@@ -53,6 +53,13 @@ env:
   JAVA_VERSION: "17"
   REGISTRY: intellisoftdev
   IMAGE_NAME: liberia-emr
+  # Maven Central refuses a busy address with 429. By default Maven gives up on a file after about
+  # 30 seconds; this waits up to three and a half minutes. The Dockerfiles set the same.
+  #
+  # The cache-dependency-path on each setup-java step keeps one Maven cache per kind of build. With
+  # one shared key, the first job to finish saves it, and a module build has none of the plugins and
+  # OMODs that the content and image builds need.
+  MAVEN_ARGS: "-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000"
 
 jobs:
   # ---------------------------------------------------------------------
@@ -165,6 +172,16 @@ jobs:
         run: |
           ./scripts/validate/lab-catalogue.sh
           ./scripts/validate/tests/lab-catalogue.test.sh
+      # LE-33: stock locations, alert jobs, email off, roles and menu. No OCL exports here.
+      - name: The stock content is consistent
+        run: |
+          ./scripts/validate/stock-content.sh
+          ./scripts/validate/tests/stock-content.test.sh
+      # LE-34: cash points, payment modes and any fee schedule. It cannot tell an approved price.
+      - name: The billing content is consistent
+        run: |
+          ./scripts/validate/billing-content.sh
+          ./scripts/validate/tests/billing-content.test.sh
       # LE-360: the release guard runs the same check, but only when a tag is cut. Reading the
       # site list from release.yml keeps one list and catches a colliding site on the PR.
       - name: Every image a release publishes has a distinct reference
@@ -233,6 +250,9 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
 
       - name: Cache SonarQube Packages
         uses: actions/cache@v4
@@ -359,6 +379,9 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
       - name: Generate CycloneDX SBOM
         run: mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
       - name: Upload CycloneDX SBOM
@@ -387,6 +410,9 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
 
       - name: Compute cache week
         id: date
@@ -462,6 +488,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
       # run-clean-install.sh starts a built distribution; it does not build one, and the
       # image is not published from a pull request, so this job builds it via
       # build-distribution.sh, which fetches the OCL/CIEL exports (OCL_API_TOKEN below) before
@@ -550,6 +581,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
       - name: Build the backend image under test
         run: |
           ./scripts/build/build-distribution.sh \
@@ -602,6 +638,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
       # Site is fixed to careysburg to match initializer-clean-db — this is
       # a CI smoke build, not a per-site release artifact. Version is the
       # commit SHA: build-distribution.sh refuses -SNAPSHOT/latest, and a
@@ -880,6 +921,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -1037,13 +1083,24 @@ jobs:
             exit 1
           fi
 
+      # Twice a runner still held port 443 when the gateway started. Try for about a minute, and
+      # show what holds the port each time, because the cause is not known yet.
       - name: Start the frontend and the gateway
         run: |
-          docker compose \
-            -f distribution/compose/facility/docker-compose.yml \
-            -f distribution/compose/facility/docker-compose.demo.yml \
-            -f qa/api/mfl-stub/docker-compose.mfl-stub.yml \
-            --env-file "$RUNNER_TEMP/e2e.env" up -d frontend gateway
+          for attempt in 1 2 3 4 5; do
+            if docker compose \
+                 -f distribution/compose/facility/docker-compose.yml \
+                 -f distribution/compose/facility/docker-compose.demo.yml \
+                 -f qa/api/mfl-stub/docker-compose.mfl-stub.yml \
+                 --env-file "$RUNNER_TEMP/e2e.env" up -d frontend gateway; then
+              exit 0
+            fi
+            echo "== attempt $attempt failed; listeners on 80 and 443 ==" >&2
+            sudo ss -ltnp '( sport = :80 or sport = :443 )' >&2 || true
+            if (( attempt < 5 )); then sleep 15; fi
+          done
+          echo "FAIL: the frontend or the gateway did not start" >&2
+          exit 1
 
       - name: Wait for the gateway to serve the SPA
         run: |
@@ -1187,6 +1244,9 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            modules/*/pom.xml
+            modules/*/*/pom.xml
       - name: Build and Package
         working-directory: modules/liberiaemr
         run: mvn -B clean package
@@ -1304,6 +1364,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
 
       - uses: docker/login-action@v3
         with:
@@ -1360,6 +1425,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            content-packages/**/pom.xml
+            distribution/distro.properties
+            scripts/build/resolve-modules.sh
       - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}

@@ -1,17 +1,24 @@
 -- mamba_fact_ncd_death: one row per dead patient (LE-333; malaria-ncd-gaps.md §2 "Death fact").
--- Serves NCD-002 and NCD-017's denominator, MAL-018 and the RMNCAH under-5 deaths.
+-- Serves NCD-001 to 004, MAL-018 and NUT-010 (by cause_group); later NCD-017's denominator and the
+-- RMNCAH under-5 deaths.
 --
 -- A death is recorded only through "Mark patient deceased" (person.dead, death_date,
--- cause_of_death). It has no encounter and no location, so:
+-- cause_of_death). It has no encounter and no location (a "Died"
+-- outcome on the OPD form is an observation and is not read here), so:
 --
 --   location_id           the location of the patient's LAST live visit started on or before
 --                         the death day (the latest visit if none is), falling back to that visit's
 --                         last encounter's attribution location when the visit has none.
 --                         NULL when the patient has no visit at all: such a death cannot be
 --                         attributed.
---   cause_group           the coded cause of death. concept.causeOfDeath has only six answers
---                         (LE-348): cancer (Neoplasm/cancer), infectious, trauma, unnatural,
---                         other, unknown. NULL when the cause is not coded.
+--   cause_group           the coded cause of death (concept.causeOfDeath's answers, LE-348).
+--                         Older answers: cancer (Neoplasm/cancer), infectious, trauma,
+--                         unnatural, other, unknown. Added: malaria, tb, hiv, pneumonia,
+--                         diarrhoea, maternal, neonatal, sam, cvd (with stroke), diabetes, crd,
+--                         and the cancer sites, which also count as cancer. Set from the
+--                         concept, not its ICD-10 map: CIEL maps SAM to E63.9. "Other" in the
+--                         O3 screen saves only free text, so that text alone is other. NULL
+--                         when there is no cause, or a concept that is not listed.
 --   proxy_icd10_group     the ICD-10 group of the patient's last live coded diagnosis on or
 --   proxy_icd10_code      before the death day (mamba_fact_malaria_diagnosis). A PROXY, not the
 --                         underlying cause.
@@ -52,13 +59,6 @@ CREATE TABLE IF NOT EXISTS mamba_fact_ncd_death
     INDEX mamba_idx_cause_group (cause_group)
 );
 
-SET @dth_cancer = (SELECT concept_id FROM mamba_source_db.concept WHERE uuid = '${var.concept.ciel.116030.uuid}');
-SET @dth_infectious = (SELECT concept_id FROM mamba_source_db.concept WHERE uuid = '${var.concept.ciel.151673.uuid}');
-SET @dth_trauma = (SELECT concept_id FROM mamba_source_db.concept WHERE uuid = '${var.concept.ciel.124193.uuid}');
-SET @dth_unnatural = (SELECT concept_id FROM mamba_source_db.concept WHERE uuid = '${var.concept.ciel.166078.uuid}');
-SET @dth_other = (SELECT concept_id FROM mamba_source_db.concept WHERE uuid = '${var.concept.ciel.5622.uuid}');
-SET @dth_unknown = (SELECT concept_id FROM mamba_source_db.concept WHERE uuid = '${var.concept.ciel.1067.uuid}');
-
 -- ---- the current state of every dead patient ----
 DROP TEMPORARY TABLE IF EXISTS mamba_tmp_dth;
 CREATE TEMPORARY TABLE mamba_tmp_dth
@@ -69,6 +69,7 @@ CREATE TEMPORARY TABLE mamba_tmp_dth
     gender                    VARCHAR(50)  NULL,
     cause_of_death_concept_id INT          NULL,
     cause_of_death_non_coded  VARCHAR(255) NULL,
+    cause_group               VARCHAR(20)  NULL,
     last_visit_id             INT          NULL,
     last_visit_started        DATETIME     NULL,
     location_id               INT          NULL,
@@ -83,6 +84,41 @@ FROM mamba_source_db.person p
 WHERE p.dead = 1
   AND p.voided = 0
   AND pt.voided = 0;
+
+-- The cause group: the six older answers and the LE-348 ones.
+UPDATE mamba_tmp_dth d
+    INNER JOIN mamba_source_db.concept c ON c.concept_id = d.cause_of_death_concept_id
+SET d.cause_group = CASE
+           WHEN c.uuid IN ('${var.concept.ciel.116030.uuid}',
+                          '${var.concept.ciel.113753.uuid}',
+                          '${var.concept.ciel.116023.uuid}',
+                          '${var.concept.ciel.134788.uuid}',
+                          '${var.concept.ciel.135118.uuid}') THEN 'cancer'
+           WHEN c.uuid = '${var.concept.ciel.151673.uuid}' THEN 'infectious'
+           WHEN c.uuid = '${var.concept.ciel.124193.uuid}' THEN 'trauma'
+           WHEN c.uuid = '${var.concept.ciel.166078.uuid}' THEN 'unnatural'
+           WHEN c.uuid = '${var.concept.ciel.116128.uuid}' THEN 'malaria'
+           WHEN c.uuid = '${var.concept.ciel.112141.uuid}' THEN 'tb'
+           WHEN c.uuid = '${var.concept.ciel.138405.uuid}' THEN 'hiv'
+           WHEN c.uuid = '${var.concept.ciel.114100.uuid}' THEN 'pneumonia'
+           WHEN c.uuid = '${var.concept.ciel.142412.uuid}' THEN 'diarrhoea'
+           WHEN c.uuid = '${var.concept.national.maternal-death.uuid}' THEN 'maternal'
+           WHEN c.uuid = '${var.concept.ciel.154223.uuid}' THEN 'neonatal'
+           WHEN c.uuid = '${var.concept.ciel.163302.uuid}' THEN 'sam'
+           WHEN c.uuid IN ('${var.concept.ciel.119270.uuid}',
+                          '${var.concept.ciel.111103.uuid}') THEN 'cvd'
+           WHEN c.uuid = '${var.concept.ciel.119481.uuid}' THEN 'diabetes'
+           WHEN c.uuid IN ('${var.concept.ciel.155569.uuid}',
+                          '${var.concept.ciel.121375.uuid}',
+                          '${var.concept.ciel.1295.uuid}') THEN 'crd'
+           WHEN c.uuid = '${var.concept.ciel.5622.uuid}' THEN 'other'
+           WHEN c.uuid = '${var.concept.ciel.1067.uuid}' THEN 'unknown'
+           END;
+
+UPDATE mamba_tmp_dth
+SET cause_group = 'other'
+WHERE cause_of_death_concept_id IS NULL
+  AND TRIM(cause_of_death_non_coded) <> '';
 
 -- The last live visit started on or before the death date; the latest visit when none is.
 UPDATE mamba_tmp_dth d
@@ -134,6 +170,7 @@ WHERE d.client_id IS NULL
    OR NOT (d.gender <=> f.gender)
    OR NOT (d.cause_of_death_concept_id <=> f.cause_of_death_concept_id)
    OR NOT (d.cause_of_death_non_coded <=> f.cause_of_death_non_coded)
+   OR NOT (d.cause_group <=> f.cause_group)
    OR NOT (d.last_visit_id <=> f.last_visit_id)
    OR NOT (d.location_id <=> f.location_id)
    OR NOT (d.proxy_diagnosis_id <=> f.proxy_diagnosis_id)
@@ -154,14 +191,7 @@ SELECT d.client_id,
        TIMESTAMPDIFF(DAY, d.birthdate, d.death_date),
        d.cause_of_death_concept_id,
        d.cause_of_death_non_coded,
-       CASE d.cause_of_death_concept_id
-           WHEN @dth_cancer THEN 'cancer'
-           WHEN @dth_infectious THEN 'infectious'
-           WHEN @dth_trauma THEN 'trauma'
-           WHEN @dth_unnatural THEN 'unnatural'
-           WHEN @dth_other THEN 'other'
-           WHEN @dth_unknown THEN 'unknown'
-           END,
+       d.cause_group,
        d.last_visit_id,
        d.last_visit_started,
        d.location_id,

@@ -395,6 +395,15 @@ class OpdConsultationFormPage {
         this.assertFieldHidden('referralDestination');
         this.assertFieldHidden('referralReason');
 
+        // Not 'Mark patient deceased': the chart's closed Actions menu always holds an item of that name.
+        cy.contains('This form does not mark the patient as deceased').should('not.exist');
+
+        this.selectDropdownOption('outcomeDisposition', 'Died');
+        this.assertFieldHidden('referralDestination');
+        cy.contains('This form does not mark the patient as deceased', { timeout: this.timeout })
+            .scrollIntoView()
+            .should('be.visible');
+
         this.selectDropdownOption('outcomeDisposition', 'Referred');
         cy.get('#referralDestination', { timeout: this.timeout })
             .scrollIntoView()
