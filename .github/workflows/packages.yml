@@ -79,6 +79,11 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: npm-publish
+    # npm trusted publishing: npm accepts this repository, this file name and this environment.
+    # Renaming any of them stops publishing until the packages' settings on npmjs.com are changed.
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -90,9 +95,11 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Install an npm version that supports trusted publishing
+        run: npm install --global npm@11.21.3
+
       - name: Version & Publish Pre-releases to npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
@@ -166,6 +173,11 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'release'
     environment: npm-publish
+    # npm trusted publishing: npm accepts this repository, this file name and this environment.
+    # Renaming any of them stops publishing until the packages' settings on npmjs.com are changed.
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -177,9 +189,10 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Install an npm version that supports trusted publishing
+        run: npm install --global npm@11.21.3
+
       - name: Publish Stable Releases to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
         run: |
           set -euo pipefail
           failed=()

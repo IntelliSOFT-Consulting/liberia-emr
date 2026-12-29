@@ -28,6 +28,10 @@
     "liberia",
     "sync"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IntelliSOFT-Consulting/liberia-emr.git"
+  },
   "publishConfig": {
     "access": "public"
   },

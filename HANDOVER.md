@@ -69,7 +69,7 @@ complete:
 
 | Registry | Namespace | Holds | Published by | GitHub secrets / environment |
 | --- | --- | --- | --- | --- |
-| npm | `@liberiaemr` | The four ESMs | `packages.yml` | `NPM_AUTH_TOKEN` in `npm-publish` |
+| npm | `@liberiaemr` | The four ESMs | `packages.yml` | No secret. Trusted publishing from `npm-publish`, set on each package on npmjs.com; if the repository moves, set it again |
 | Repsy | `intellisoftdev/liberiaemr` | `liberiaemr-omod` | `modules.yml` | `REPSY_USERNAME`, `REPSY_PASSWORD` in `repsy-publish` |
 | Docker Hub | `intellisoftdev` | `:latest` and `:<sha>` images from `main` (dev) | `ci.yml` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
 | GHCR | `ghcr.io/intellisoft-consulting` | Release images (the push step is still a stub) | `release.yml` | None — the per-run `GITHUB_TOKEN` with `packages: write`; moves with the GitHub organisation |

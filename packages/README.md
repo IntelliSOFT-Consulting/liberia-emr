@@ -46,8 +46,12 @@ on a GitHub release, and on manual dispatch. It loops over every `packages/*` wh
    dist-tag `latest` — the **same version for every package**, whatever its `package.json`
    says.
 
-Both publish jobs run in the `npm-publish` environment with `NPM_AUTH_TOKEN`. One package's
-failure does not stop the others; the job fails at the end and names them.
+Both publish jobs run in the `npm-publish` environment and use npm **trusted publishing**: there is
+no token. Each package's settings on npmjs.com name this repository, `packages.yml` and
+`npm-publish`, and its `repository.url` must be this repository. **A new package** cannot be created
+this way: a maintainer publishes its first version by hand, then adds the trusted publisher.
+
+One package's failure does not stop the others; the job fails at the end and names them.
 
 **Publishing does not deploy.** The image takes only what `distro.properties` pins. After a
 publish, re-pin deliberately to the exact version you verified — never to `next` or
