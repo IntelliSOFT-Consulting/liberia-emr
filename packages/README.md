@@ -40,8 +40,9 @@ on a GitHub release, and on manual dispatch. It loops over every `packages/*` wh
    `package.json` names `"eslint"`), `yarn typescript`,
    `yarn build`. It does **not** run the tests.
 2. **Pre-release** (push to `main` only): publishes `<base version>-pre.<run number>` with
-   dist-tag `next`. Every package in the loop gets the same run number, so the pre-releases
-   of one run line up (`…-pre.53`). A version already on npm is skipped.
+   dist-tag `next`, for each package that differs from its last pre-release
+   (`scripts/build/package-changed.sh`). Unchanged packages keep their version, so the numbers of
+   the packages differ. A version already on npm is skipped.
 3. **Stable** (release created): publishes the release tag, minus any leading `v`, with
    dist-tag `latest` — the **same version for every package**, whatever its `package.json`
    says.

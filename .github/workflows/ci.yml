@@ -159,6 +159,9 @@ jobs:
       # lets references, placeholders and allowlisted throwaways through.
       - name: The secret scanner catches what it should
         run: ./scripts/validate/tests/no-secrets.test.sh
+
+      - name: Package change check tests
+        run: ./scripts/validate/tests/package-changed.test.sh
       - name: Refuse demo content in a production distribution
         run: ./scripts/validate/no-demo-in-release.sh
       # LE-399: shipped content is append-only. Fails a change that removes or re-UUIDs anything

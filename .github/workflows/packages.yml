@@ -88,6 +88,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # package-changed.sh compares with the commit last published
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -114,6 +116,11 @@ jobs:
               echo "== Skipping $pkg_name (private) =="
               continue
             fi
+
+            # Only a package that differs from its last pre-release gets a new version.
+            state=$(scripts/build/package-changed.sh "$pkg_dir")
+            echo "== $pkg_name — $state =="
+            [[ "$state" == unchanged:* ]] && continue
 
             echo "== Packaging and Publishing $pkg_name (pre-release) =="
             # Each package runs in its own subshell so one failure does not
@@ -165,7 +172,7 @@ jobs:
             exit 1
           fi
 
-          echo "All pre-release packages published."
+          echo "Every changed package is published."
 
   release:
     name: Publish Stable Release to npm
