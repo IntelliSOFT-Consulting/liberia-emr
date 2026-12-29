@@ -37,12 +37,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/openmrs/openmrs-esm-core.git"
+    "url": "git+https://github.com/IntelliSOFT-Consulting/liberia-emr.git"
   },
   "bugs": {
-    "url": "https://github.com/openmrs/openmrs-esm-core/issues"
+    "url": "https://github.com/IntelliSOFT-Consulting/liberia-emr/issues"
   },
-  "homepage": "https://github.com/openmrs/openmrs-esm-core#readme",
+  "homepage": "https://github.com/IntelliSOFT-Consulting/liberia-emr#readme",
   "publishConfig": {
     "access": "public"
   },
