@@ -128,6 +128,7 @@ public class ModuleRecordClassifierTest {
 	@Test public void frozenAncVersionsStayAnc() {
 		String[][] frozen = { { "anc-initial-visit.v1-0", "anc-initial" }, { "anc-initial-visit.v1-1", "anc-initial" },
 		        { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-initial-visit.v1-3", "anc-initial" },
+		        { "anc-initial-visit.v1-4", "anc-initial" }, { "anc-follow-up-visit.v1-3", "anc-followup" },
 		        { "anc-follow-up-visit.v1-0", "anc-followup" }, { "anc-follow-up-visit.v1-1", "anc-followup" },
 		        { "anc-follow-up-visit.v1-2", "anc-followup" }, { "1-anc-form.v1-1", "consultation" },
 		        { "anc-form.v1-0", "consultation" }, { "anc-form.v1-1", "consultation" } };

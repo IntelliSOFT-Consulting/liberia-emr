@@ -106,16 +106,20 @@ public class AncIptpDoseTest {
 
 	@Test
 	public void bumpsAncForms_andFreezesThePreviousDerivedUuids() throws IOException {
-		assertEquals("1.4", formVersion("anc-initial.json"));
-		assertEquals("1.3", formVersion("anc-followup.json"));
-		assertEquals(derived("ANC Initial Visit", "1.4"), mchVars.get("var.form.anc-initial.uuid"));
+		assertEquals("1.5", formVersion("anc-initial.json"));
+		assertEquals("1.4", formVersion("anc-followup.json"));
+		assertEquals(derived("ANC Initial Visit", "1.5"), mchVars.get("var.form.anc-initial.uuid"));
+		assertEquals("3ba0b1bb-ac50-3c97-9222-5c8b20bd1e9d", derived("ANC Initial Visit", "1.4"));
+		assertEquals(derived("ANC Initial Visit", "1.4"), mchVars.get("var.form.anc-initial-visit.v1-4.uuid"));
 		assertEquals("889c74c1-e051-3d9e-8275-31cd187ebd11", derived("ANC Initial Visit", "1.3"));
 		assertEquals(derived("ANC Initial Visit", "1.3"), mchVars.get("var.form.anc-initial-visit.v1-3.uuid"));
 		assertEquals("30259289-f0ea-3604-b57d-91bfe4e68d5d", derived("ANC Initial Visit", "1.2"));
 		assertEquals(derived("ANC Initial Visit", "1.2"), mchVars.get("var.form.anc-initial-visit.v1-2.uuid"));
 		assertEquals("85866817-17b2-3c4f-b531-b06bddf7728a", derived("ANC Follow-up Visit", "1.2"));
 		assertEquals(derived("ANC Follow-up Visit", "1.2"), mchVars.get("var.form.anc-follow-up-visit.v1-2.uuid"));
-		assertEquals(derived("ANC Follow-up Visit", "1.3"), mchVars.get("var.form.anc-followup.uuid"));
+		assertEquals(derived("ANC Follow-up Visit", "1.4"), mchVars.get("var.form.anc-followup.uuid"));
+		assertEquals("cc111f01-9d2e-3d02-9ef8-8693dd1c3d05", derived("ANC Follow-up Visit", "1.3"));
+		assertEquals(derived("ANC Follow-up Visit", "1.3"), mchVars.get("var.form.anc-follow-up-visit.v1-3.uuid"));
 		assertEquals("2818c1e9-9e97-3829-8065-1ae43b590736", derived("ANC Follow-up Visit", "1.1"));
 		assertEquals(derived("ANC Follow-up Visit", "1.1"), mchVars.get("var.form.anc-follow-up-visit.v1-1.uuid"));
 		assertTrue(read(form("anc-initial.json")).contains("\"uuid\": \"${var.form.anc-initial.uuid}\""));
@@ -203,7 +207,8 @@ public class AncIptpDoseTest {
 	public void gestationalAgeIsReadFromBothFollowupConcepts() throws IOException {
 		String followup = read(form("anc-followup.json"));
 		assertTrue(followup.contains("${var.concept.ciel.gestational-age.uuid}"));
-		assertFalse(followup.contains("${var.concept.national.gestational-age-weeks.uuid}"));
+		// No question saves it. The contact schedule still reads it from earlier visits.
+		assertFalse(followup.contains("\"concept\": \"${var.concept.national.gestational-age-weeks.uuid}\""));
 		String sql = read(repo.resolve(
 		    "modules/mambaetl/api/src/main/mamba/_etl/derived/rmncah/sp_mamba_fact_rmncah_anc_visit.sql"));
 		String filter = sql.substring(sql.indexOf("AND q.uuid IN ("));

@@ -10,8 +10,8 @@ is recorded against the existing concepts, using the variables — never a bare 
 
 | Form | Variable | Encounter type | Status |
 | --- | --- | --- | --- |
-| ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.4; v1.0 to v1.3 frozen as `var.form.anc-initial-visit.v1-*.uuid`) |
-| ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.3; v1.0 to v1.2 frozen as `var.form.anc-follow-up-visit.v1-*.uuid`) |
+| ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.5; v1.0 to v1.4 frozen as `var.form.anc-initial-visit.v1-*.uuid`) |
+| ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.4; v1.0 to v1.3 frozen as `var.form.anc-follow-up-visit.v1-*.uuid`) |
 | Delivery Summary | `${var.form.delivery-summary.uuid}` | Delivery | not written |
 | Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.1; v1.0 frozen as `var.form.mother-pnc.v1-0.uuid`) |
 | Newborn PNC | `${var.form.newborn-pnc.uuid}` | Postnatal Visit | released (`newborn-pnc.json`, v1.1; v1.0 frozen as `var.form.newborn-pnc.v1-0.uuid`). Recorded on the newborn's own chart |
@@ -85,6 +85,10 @@ concepts accept. ANC Follow-up Visit 1.3 does the same, adds the required return
 gestational age, fundal height and fetal heart tone under the concepts Initial uses. Records saved
 on earlier versions are not converted; readers take both concepts
 ([mch.md](../../../../../docs/metadata-specs/mch.md), *Converged ANC concepts*).
+
+ANC Initial Visit 1.5 and ANC Follow-up Visit 1.4 add danger signs and a read-only contact schedule
+([antenatal-schedule.md](../../../../../docs/metadata-specs/antenatal-schedule.md)). No earlier question
+changed.
 
 ## Before writing any of these
 
