@@ -23,6 +23,7 @@ import { routineConfigSchema } from './immunizations/routine-config';
 import { configSchema } from './config-schema';
 import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-config-schema';
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
+import { growthConfigSchema } from './growth-chart/growth-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
 import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { admissionChartContext } from './discharge-chart/admission-chart-context';
@@ -67,6 +68,7 @@ export function startupApp() {
     ...currentPregnancyAncConfigSchema,
     routineImmunizations: routineConfigSchema,
     externalRecords: externalRecordsConfigSchema,
+    growthChart: growthConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
   registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
@@ -165,6 +167,9 @@ export const externalRecordsDashboard = getAsyncLifecycle(
   () => import('./external-records/external-records-dashboard.extension'),
   options,
 );
+
+/** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
+export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
 
 export const routineImmunizationSchedule = getAsyncLifecycle(
   () => import('./immunizations/routine-schedule.extension'),

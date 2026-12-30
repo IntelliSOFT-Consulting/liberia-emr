@@ -8,6 +8,11 @@
     "The same card shows Triage, OPD, and Vitals values.",
     "Fasting blood glucose (CIEL 160912) is not this measurement."
   ],
+  "@liberiaemr/esm-liberia-patient-chart-extension": {
+    "growthChart": {
+      "headCircumferenceConceptUuid": "${var.concept.sick-child.head-circumference.uuid}"
+    }
+  },
   "liberia-rbs-history": {
     "title": "Initial blood sugar / RBS",
     "displayMode": "table",
