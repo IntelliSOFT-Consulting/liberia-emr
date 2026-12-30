@@ -84,6 +84,11 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit");
 		form(ModuleAccess.GENERAL_CONSULTATION, "ncd-visit", "ncd-visit");
 		form(ModuleAccess.TB_SCREENING, "tb-screening", "tb-screening");
+		// The approved matrix has no HIV row (LE-657). Every role that writes General Consultation may already read
+		// HIV results under PNC or Laboratory; Midwife and Lab Technician stay out until the MOH decides.
+		type(ModuleAccess.GENERAL_CONSULTATION, "hiv-testing", "hiv-care-visit");
+		form(ModuleAccess.GENERAL_CONSULTATION, "hiv-testing", "hiv-testing");
+		form(ModuleAccess.GENERAL_CONSULTATION, "hiv-care-visit", "hiv-care-visit");
 		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
 		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "emergency-assessment");

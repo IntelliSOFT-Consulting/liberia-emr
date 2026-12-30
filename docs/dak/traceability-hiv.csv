@@ -1,0 +1,46 @@
+dak_tab,dak_section,dak_data_element_id,dak_data_element_name,dak_answer_of,dak_data_type,dak_ciel,dak_read_date,decision,layer,domain,liberiaemr_variable,concept_uuid_source,form_field,status,notes
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE1,Consent to test,,Yes / No,,2026-12-30,implement-local,national,concepts,var.concept.hiv.test-consent.uuid,local,consent,review,Answers CIEL 1065; 1066. No ends the test part.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE2,Date enrolled in care,,Links the test to care,,2026-12-30,implement-local,national,concepts,var.concept.hiv.enrolment-date.uuid,local,enrolment_date,review,
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE3,WHO clinical stage,,1 to 4,,2026-12-30,implement-local,national,concepts,var.concept.hiv.who-stage.uuid,local,who_stage,review,Set by the provider.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE4,"ART regimen, line and start date",,From the national list,,2026-12-30,implement-local,national,concepts,var.concept.hiv.art-regimen.uuid,local,art_regimen,review,Text. The national list is not available.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE4,"ART regimen, line and start date",,From the national list,,2026-12-30,implement-local,national,concepts,var.concept.hiv.art-line.uuid,local,art_line,review,First; second; third.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE4,"ART regimen, line and start date",,From the national list,,2026-12-30,implement-local,national,concepts,var.concept.hiv.art-start-date.uuid,local,art_start_date,review,First start of ART. To confirm.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE5,Adherence,,Tool to be agreed,,2026-12-30,implement-local,national,concepts,var.concept.hiv.adherence.uuid,local,adherence,review,Good; fair; poor as judged by the provider.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE6,Viral load and date,,"Copies/mL, or below detection",,2026-12-30,reuse-ciel,national,concepts,var.concept.ciel.856.uuid,CIEL 856,viral_load,verified,Already in tests-national.csv.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE6,Viral load and date,,"Copies/mL, or below detection",,2026-12-30,reuse-ciel,national,concepts,var.concept.ciel.1305.uuid,CIEL 1305,viral_load_undetected,review,Answer CIEL 1306 Beyond detectable limit read as below detection. To confirm.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE6,Viral load and date,,"Copies/mL, or below detection",,2026-12-30,implement-local,national,concepts,var.concept.hiv.viral-load-date.uuid,local,viral_load_date,review,Sample date or result date to confirm.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE7,Preventive therapy,,"Co-trimoxazole, TB preventive treatment",,2026-12-30,implement-local,national,concepts,var.concept.hiv.preventive-therapy.uuid,local,preventive_therapy,review,Answers CIEL 105281; local; CIEL 1107.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE8,Infant prophylaxis and test results,,"Date, type, result; outcome at 18 months",,2026-12-30,deferred,,,,,,pending,Not in the first part. Needs the national schedule and a mother and infant link.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV.NDE9,Follow-up status,,"Active, transferred, stopped, lost, died",,2026-12-30,implement-local,national,concepts,var.concept.hiv.follow-up-status.uuid,local,follow_up_status,review,Lost is the national concept; died is CIEL 159.
+EMR DAK draft 2.4,HIV (EMR.HIV),EMR.HIV,Next visit,,,,2026-12-30,implement-local,national,concepts,var.concept.hiv.next-visit-date.uuid,local,next_visit_date,review,"No data element. Local, so that no appointment is booked."
+EMR DAK draft 2.4,HIV tab,,Date of test,,Date,,2026-12-30,derived,,,,,encounterDate,verified,The encounter date.
+EMR DAK draft 2.4,HIV tab,,HTC access type,,Coding,,2026-12-30,implement-local,national,concepts,var.concept.hiv.test-reason.uuid,local,test_reason,review,The dictionary gives no answers. Reasons in plain words.
+EMR DAK draft 2.4,HIV tab,,HIV rapid test outcome,,Coding,,2026-12-30,implement-local,national,concepts,var.concept.hiv.test-result.uuid,local,test_result,review,Final result only. Answers CIEL 703; 664; 1138.
+EMR DAK draft 2.4,HIV tab,,Linkage to care,,Coding,,2026-12-30,implement-local,national,concepts,var.concept.hiv.linkage.uuid,local,linkage,review,The dictionary gives no answers.
+EMR DAK draft 2.4,HIV tab,,HIV Rapid Test 1 Result,,Coding,,2026-12-30,not-implemented,,,,,,pending,Waits for the national algorithm (Q8).
+EMR DAK draft 2.4,HIV tab,,HIV Rapid Test 2 Result,,Coding,,2026-12-30,not-implemented,,,,,,pending,Waits for the national algorithm (Q8).
+EMR DAK draft 2.4,HIV tab,,HIV Rapid Test 3 Result,,Coding,,2026-12-30,not-implemented,,,,,,pending,Waits for the national algorithm (Q8).
+EMR DAK draft 2.4,HIV tab,,Population type,,Coding,,2026-12-30,not-implemented,,,,,,pending,Very sensitive. Asked in the spec.
+EMR DAK draft 2.4,HIV tab,,Priority group,,Coding,,2026-12-30,not-implemented,,,,,,pending,Very sensitive. Asked in the spec.
+EMR DAK draft 2.4,HIV tab,,Repeat test within 3 months,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Result given to client,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Referred for DBS/PCR testing,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,DBS/PCR result,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,HIV type,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Partner HIV status,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Referral for re-testing,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Services offered,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Counsellor name,,String,,2026-12-30,derived,,,,,,verified,The encounter provider.
+EMR DAK draft 2.4,HIV tab,,Serial number,,Quantity,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Facility client number (Master Registration Number),,String,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Client full name,,String,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Client contact information,,String,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Sex,,Coding,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Date of birth,,Date,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Age,,Quantity,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Age group,,Coding,,2026-12-30,not-implemented,,,,,,verified,On the chart or not needed. Not asked again.
+EMR DAK draft 2.4,HIV tab,,Syphilis test performed,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Syphilis test result,,Coding,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Appointment date,,Date,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Condoms provided,,Integer,,2026-12-30,deferred,,,,,,pending,Not in the first part.
+EMR DAK draft 2.4,HIV tab,,Comments,,String,,2026-12-30,deferred,,,,,,pending,Not in the first part.
