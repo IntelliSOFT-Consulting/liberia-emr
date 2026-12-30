@@ -1211,11 +1211,23 @@ jobs:
         working-directory: packages/esm-liberia-login-app
         run: |
           yarn install --frozen-lockfile
+          yarn typescript
           yarn test
           yarn build
       - name: Verify e-partograph
         working-directory: packages/esm-liberia-epartograph-app
-        run: 'echo "TODO: yarn install --no-frozen-lockfile && yarn verify once the module is implemented"'
+        run: |
+          yarn install --frozen-lockfile
+          yarn typescript
+          yarn test
+          yarn build
+      - name: Verify patient chart extension
+        working-directory: packages/esm-liberia-patient-chart-extension
+        run: |
+          yarn install --frozen-lockfile
+          yarn typescript
+          yarn test
+          yarn build
       - name: Verify sync status page
         working-directory: packages/esm-liberia-sync-status-app
         run: |

@@ -90,6 +90,8 @@ CDS alerts are rendered through `PersistentNotification`, anchored via a React P
 yarn install
 yarn start        # openmrs develop, default backend
 yarn typescript
+yarn test         # jest + @openmrs/esm-framework/mock
+yarn verify       # yarn typescript && yarn test
 yarn build
 ```
 
@@ -98,8 +100,12 @@ yarn build
 directory does not exist. The files are under
 `content-packages/content-liberia-{national,mch}/configuration/frontend_configuration/`.
 
-There are no tests yet: `yarn test` points at a `jest.config.js` that is not in the package,
-and `yarn lint` / `yarn verify` call `eslint` and `turbo`, which are not dependencies.
+The tests cover the alert and action line geometry, the progress states, the lines the chart
+draws, and where a labour starts and ends. They read the line settings from the MCH content
+package's `config-mch.json`, so moving a line there fails them too. They record what the module
+does today; they are not a clinical sign-off of the rules.
+
+`yarn lint` calls `eslint`, which is not a dependency of this package.
 
 The tooling (`@openmrs/esm-framework`, `openmrs`) must stay on `10.0.0` to match
 `spa.core=10.0.0`: per `distro.properties`, 10.0.1-pre and newer inject a Module Federation
@@ -107,13 +113,13 @@ runtime guard the 10.0.0 app shell cannot satisfy, and the module refuses to sta
 
 ## Build and publish
 
-- **CI gate** (`ci.yml`, job `frontend`): nothing runs yet — the step is an
-  `echo "TODO: …"`.
-- **`packages.yml`**: `tsc` and build on changes to `packages/**` (no lint); publishes
+- **CI gate** (`ci.yml`, job `frontend`): `yarn install --frozen-lockfile`,
+  `yarn typescript`, `yarn test`, `yarn build` on every PR.
+- **`packages.yml`**: `tsc`, tests and build on changes to `packages/**` (no lint); publishes
   `1.0.0-pre.<run>` to npm tag `next` on a merge to `main`, and the release tag to `latest`
   on a GitHub release. See [`packages/README.md`](../README.md#ci-and-publishing).
-- **Pin**: `spa.frontendModules.@liberiaemr/esm-liberia-epartograph-app=1.0.0-pre.53` in
-  `distribution/distro.properties`, the build verified against `spa.core=10.0.0`. Re-pin
+- **Pin**: `spa.frontendModules.@liberiaemr/esm-liberia-epartograph-app` in
+  `distribution/distro.properties`, at the build verified against `spa.core=10.0.0`. Re-pin
   deliberately after each publish — never `next` (IMPLEMENTATION.md §6).
 
 The module is published as `@liberiaemr/esm-liberia-epartograph-app` and consumed through
