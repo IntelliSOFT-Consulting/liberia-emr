@@ -43,3 +43,21 @@ updates an existing property when the XML changes and creates it when it is abse
 
 Do not "resolve" a **NOT a GP** row by adding a plausible-looking property name to a CSV.
 Initializer will load it, OpenMRS will ignore it, and the control will silently not exist.
+
+## Sensitive values
+
+`gp-sensitive-values.xml` has the national switch and the national rules of
+[ADR 0016](../../../../../docs/adr/0016-sensitive-values.md). **The rules are an example for the trial, not
+an approved list.**
+
+- A site changes the switch with `liberiaemr.sensitiveValues.enabled.site`, and adds rules with
+  `liberiaemr.sensitiveValues.rules.<site>`, for example `rules.careysburg`. Both go in a file named after the
+  site, such as `gp-sensitive-values-careysburg.xml`: the image keeps one of two files with the same name.
+- Never set another layer's property. Initializer writes each changed file over the database, so the file that
+  changed last would win, not the site.
+- Never ship `liberiaemr.sensitiveValues.enabled` or `liberiaemr.sensitiveValues.revealMinutes`. They belong to
+  the administrator.
+- Do not list a general answer, such as *Positive*, by itself. It would hide that answer to every question. List
+  the question.
+
+`scripts/validate/sensitive-values.sh` checks this.

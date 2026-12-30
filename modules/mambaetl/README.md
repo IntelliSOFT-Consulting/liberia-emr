@@ -82,7 +82,7 @@ reads them.
 | `mamba_fact_rmncah_mother_pnc` | one Mother PNC encounter (v1.0 or v1.1), with 42-day delivery episodes | RMNCAH-028 |
 | `mamba_fact_nutrition_anthropometry` | one Triage, Vitals or OPD encounter with weight, height or MUAC; WHZ computed here | NUT-008, NUT-009; the NCD-008 BMI proxy |
 | `mamba_fact_nutrition_vitamin_a` | one Vitamin A dose, from the Immunization form or a drug order | NUT-005 |
-| `mamba_dim_nutrition_who_wflh` | WHO 2006 weight-for-length/height LMS reference, 2404 rows, seeded by the ETL | WHZ |
+| `mamba_dim_nutrition_who_wflh` | WHO 2006 weight-for-length/height LMS reference, 2404 rows, seeded by the ETL. GPL-3, see [its notice](api/src/main/resources/META-INF/who-growth-standards/NOTICE.md) | WHZ |
 
 ### The ANC/IPTp contract (`mamba_fact_rmncah_anc_visit`)
 

@@ -179,6 +179,11 @@ jobs:
         run: |
           ./scripts/validate/form-access.sh
           ./scripts/validate/tests/form-access.test.sh
+      # ADR 0016: a rule that cannot be used hides every value on a server that has the switch on.
+      - name: The sensitive value rules can be used
+        run: |
+          ./scripts/validate/sensitive-values.sh
+          ./scripts/validate/tests/sensitive-values.test.sh
       # LE-30: references only here. build-distribution.sh repeats it against the OCL exports.
       - name: The laboratory test catalogue is consistent
         run: |

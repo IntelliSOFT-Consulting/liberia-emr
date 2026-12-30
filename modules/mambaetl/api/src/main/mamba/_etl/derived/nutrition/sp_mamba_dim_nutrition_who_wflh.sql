@@ -22,9 +22,10 @@
 --
 -- LICENCE. Copyright holder: World Health Organization. The `anthro` package that distributes
 -- these files is licensed GPL-3; the same parameters are published by WHO in the 2006 report
--- and on the WHO website. The rows below are reference data only (no code is copied). Whether
--- redistributing them in this module needs a notice beyond this header is for the project's
--- licence owner to confirm.
+-- and on the WHO website. The rows below are reference data only (no code is copied). The
+-- project uses them under GPL-3, with the notice and licence text in
+-- api/src/main/resources/META-INF/who-growth-standards, which ship in the module's jar.
+-- A licence review is recorded as open in HANDOVER.md.
 --
 -- Seeded, not derived: the table is created if absent and reloaded only when its row count is
 -- not 2404, so an incremental run costs one COUNT(*). A full (drop-and-flatten) run starts from

@@ -23,6 +23,7 @@ import { routineConfigSchema } from './immunizations/routine-config';
 import { configSchema } from './config-schema';
 import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-config-schema';
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
+import { growthConfigSchema } from './growth-chart/growth-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
 import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { admissionChartContext } from './discharge-chart/admission-chart-context';
@@ -67,6 +68,7 @@ export function startupApp() {
     ...currentPregnancyAncConfigSchema,
     routineImmunizations: routineConfigSchema,
     externalRecords: externalRecordsConfigSchema,
+    growthChart: growthConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
   registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
@@ -166,10 +168,17 @@ export const externalRecordsDashboard = getAsyncLifecycle(
   options,
 );
 
+/** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
+export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
+
 export const routineImmunizationSchedule = getAsyncLifecycle(
   () => import('./immunizations/routine-schedule.extension'),
   options,
 );
+
+// Sensitive values (ADR 0016): the control in the patient banner, and the cover over a form with hidden answers.
+export const sensitiveControl = getAsyncLifecycle(() => import('./sensitive-values/sensitive-control.extension'), options);
+export const sensitiveFormGate = getAsyncLifecycle(() => import('./sensitive-values/sensitive-form-gate.extension'), options);
 
 /** No-access cards for upstream summary widgets a privilege denial would otherwise render as ErrorState. */
 export const restrictedSummary = getAsyncLifecycle(() => import('./restricted-summary/restricted-summary.component'), options);

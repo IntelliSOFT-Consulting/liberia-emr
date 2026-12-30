@@ -1,0 +1,26 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+// Other apps draw these elements, so the names are global.
+:global([data-liberia-sensitive-hidden]) {
+  color: $text-02;
+  font-style: italic;
+}
+
+// Not a blurred value: the browser does not have the value.
+:global([data-liberia-sensitive-hidden])::before {
+  content: '\2588\2588\2588\2588\2588';
+  display: inline-block;
+  margin-inline-end: layout.$spacing-03;
+  color: $text-02;
+  filter: blur(4px);
+  user-select: none;
+}
+
+:global(.liberia-sensitive-form-gate) {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  padding: layout.$spacing-05;
+  background-color: $ui-01;
+}

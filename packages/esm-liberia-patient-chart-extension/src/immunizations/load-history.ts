@@ -1,3 +1,4 @@
+import { holdsHiddenValue } from '../sensitive-values/sensitive-values.ts';
 import type { FhirImmunization, NationalEncounter } from './history';
 
 export type Page = {
@@ -39,6 +40,8 @@ export async function allPages<T>(
     if (seen.has(url)) throw new Error('Repeated history pagination link');
     seen.add(url);
     const page = await fetchPage(url);
+    // A hidden record is not evidence that a dose is absent.
+    if (holdsHiddenValue(page)) throw new Error('The history holds hidden sensitive values');
     if (fhir) {
       if (page.resourceType !== 'Bundle' || page.type !== 'searchset' ||
         (page.entry !== undefined && !Array.isArray(page.entry))) throw new Error('Invalid Immunization history response');

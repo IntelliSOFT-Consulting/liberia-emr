@@ -1,0 +1,14 @@
+<config>
+  <globalProperties>
+    <globalProperty>
+      <property>liberiaemr.sensitiveValues.enabled.national</property>
+      <value>false</value>
+      <description>National default: whether sensitive values are hidden until a permitted user shows them (ADR 0016). A site package overrides it with liberiaemr.sensitiveValues.enabled.site, and an administrator overrides both with liberiaemr.sensitiveValues.enabled</description>
+    </globalProperty>
+    <globalProperty>
+      <property>liberiaemr.sensitiveValues.rules.national</property>
+      <value>{"comment":"Example for the trial (LE-669), not an approved list. The clinical team and the MOH decide the list.","questions":["${var.concept.hiv.test-consent.uuid}","${var.concept.hiv.test-reason.uuid}","${var.concept.hiv.test-result.uuid}","${var.concept.hiv.linkage.uuid}"],"answers":["${var.concept.hiv.test-reason-family.uuid}","${var.concept.hiv.test-reason-exposure.uuid}"],"encounterTypes":["${var.encountertype.hiv-testing.uuid}"],"forms":["${var.form.hiv-testing.uuid}"]}</value>
+      <description>What the national layer lists as sensitive. A site adds to it with a property of its own, liberiaemr.sensitiveValues.rules.NAME. EXAMPLE FOR THE TRIAL, NOT AN APPROVED LIST</description>
+    </globalProperty>
+  </globalProperties>
+</config>
