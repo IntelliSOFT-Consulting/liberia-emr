@@ -38,6 +38,21 @@ describe('Appointments', () => {
   const mine = (): Cypress.Chainable<Array<Appointment>> =>
     asAdmin('POST', `${REST}/appointments/search`, { patientUuid: context.patient, startDate: `${day(-1)}T00:00:00.000Z` }).its('body');
 
+  /**
+   * The appointment for a form's date is saved by a listener on another thread, after the form's own
+   * save has answered. So this reads until the patient's appointments are on exactly these days, for
+   * up to 30 seconds. A lost move, or a second appointment, never matches and fails.
+   */
+  const expectDays = (days: Array<string>, what: string, deadline = Date.now() + 30000): Cypress.Chainable<unknown> =>
+    mine().then((rows) => {
+      const found = rows.map((row) => new Date(row.startDateTime).toISOString().slice(0, 10)).sort();
+      if (!Cypress._.isEqual(found, days) && Date.now() < deadline) {
+        return cy.wait(500).then(() => expectDays(days, what, deadline));
+      }
+      expect(found, what).to.deep.eq(days);
+      return cy.wrap(found);
+    });
+
   it('books each clinic service', () => {
     NAMES.forEach((name, index) => {
       book(nurse, booking(name, index + 1)).then(({ status, body }) => {
@@ -87,19 +102,13 @@ describe('Appointments', () => {
         obs(schema, path, day(14)),
       ]).then(({ status, body }) => {
         expect(status).to.eq(201);
-        mine().then((rows) => {
-          expect(rows, 'booked once').to.have.length(1);
-          expect(new Date(rows[0].startDateTime).toISOString().slice(0, 10)).to.eq(day(14));
-        });
+        expectDays([day(14)], 'booked once');
         asAdmin('GET', `${REST}/encounter/${body.uuid}?v=custom:(obs:(uuid,formFieldPath))`).then(({ body: saved }) => {
           const date = saved.obs.find((row: { formFieldPath: string }) => row.formFieldPath === `rfe-forms-${path}`);
           api(nurse, 'POST', `${REST}/encounter/${body.uuid}`, { obs: [{ ...obs(schema, path, day(21)), uuid: date.uuid }] })
             .its('status').should('eq', 200);
         });
-        mine().then((rows) => {
-          expect(rows, 'moved, not added').to.have.length(1);
-          expect(new Date(rows[0].startDateTime).toISOString().slice(0, 10)).to.eq(day(21));
-        });
+        expectDays([day(21)], 'moved, not added');
       });
     });
   });
