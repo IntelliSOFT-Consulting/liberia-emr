@@ -1,0 +1,3 @@
+Uuid,Void/Retire,Name,Description,View privilege,Edit privilege
+${var.encountertype.hiv-testing.uuid},,HIV Testing,Consent; result and linkage to care for one HIV test,${var.privilege.manage-general-consultation.uuid},${var.privilege.manage-general-consultation.uuid}
+${var.encountertype.hiv-care-visit.uuid},,HIV Care Visit,Enrolment or follow-up visit for HIV care and treatment,${var.privilege.manage-general-consultation.uuid},${var.privilege.manage-general-consultation.uuid}

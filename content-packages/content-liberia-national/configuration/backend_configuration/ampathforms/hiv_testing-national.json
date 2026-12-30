@@ -1,0 +1,183 @@
+{
+  "name": "HIV Testing",
+  "uuid": "${var.form.hiv-testing.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "HIV Testing",
+  "pages": [
+    {
+      "label": "HIV Testing",
+      "sections": [
+        {
+          "label": "Consent",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Date of the test, or of the offer if the client declines",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Does the client agree to an HIV test?",
+              "id": "consent",
+              "type": "obs",
+              "required": true,
+              "questionInfo": "If the client declines, save the form. No other question is asked.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.test-consent.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Test",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Reason for the test",
+              "id": "test_reason",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record the reason for the test.",
+                "referenceQuestionId": "consent",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.yes.uuid}"
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent !== '${var.concept.ciel.yes.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.test-reason.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.hiv.test-reason-client.uuid}",
+                    "label": "Client asked for a test"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.test-reason-provider.uuid}",
+                    "label": "Offered by the provider during other care"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.test-reason-family.uuid}",
+                    "label": "Partner, parent or child is living with HIV"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.test-reason-exposure.uuid}",
+                    "label": "Possible exposure to HIV"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.test-reason-repeat.uuid}",
+                    "label": "Repeat of an earlier test"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Final test result",
+              "id": "test_result",
+              "type": "obs",
+              "questionInfo": "Follow the national testing steps on paper and enter only the final result. The system does not show or check the steps. Leave blank until the final result is known, then edit this form.",
+              "hide": {
+                "hideWhenExpression": "consent !== '${var.concept.ciel.yes.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.test-result.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Inconclusive"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Linkage to care",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Linkage to HIV care",
+              "id": "linkage",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Record what was agreed about HIV care.",
+                "referenceQuestionId": "test_result",
+                "referenceQuestionAnswers": [
+                  "${var.concept.ciel.703.uuid}"
+                ]
+              },
+              "questionInfo": "Asked only after a positive result.",
+              "hide": {
+                "hideWhenExpression": "consent !== '${var.concept.ciel.yes.uuid}' || test_result !== '${var.concept.ciel.703.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.linkage.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.hiv.linkage-here.uuid}",
+                    "label": "Starts care at this facility"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.linkage-elsewhere.uuid}",
+                    "label": "Referred to another facility"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.linkage-declined.uuid}",
+                    "label": "Declined for now"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.linkage-pending.uuid}",
+                    "label": "Not yet linked"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

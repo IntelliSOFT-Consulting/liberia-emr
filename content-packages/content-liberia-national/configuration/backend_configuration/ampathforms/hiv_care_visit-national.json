@@ -1,0 +1,338 @@
+{
+  "name": "HIV Care Visit",
+  "uuid": "${var.form.hiv-care-visit.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "HIV Care Visit",
+  "pages": [
+    {
+      "label": "HIV Care Visit",
+      "sections": [
+        {
+          "label": "Visit",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Visit date",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Date enrolled in HIV care",
+              "id": "enrolment_date",
+              "type": "obs",
+              "questionInfo": "Enter it at the first care visit. At later visits, leave blank if nothing has changed.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.hiv.enrolment-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(encounterDate, dayjs(myValue).startOf('day').toDate())",
+                  "message": "The enrolment date cannot be after the visit date."
+                }
+              ]
+            },
+            {
+              "label": "WHO clinical stage, set by the provider",
+              "id": "who_stage",
+              "type": "obs",
+              "questionInfo": "The system does not work out the stage. Leave blank if it was not assessed.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.who-stage.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.hiv.who-stage-1.uuid}",
+                    "label": "Stage 1"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.who-stage-2.uuid}",
+                    "label": "Stage 2"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.who-stage-3.uuid}",
+                    "label": "Stage 3"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.who-stage-4.uuid}",
+                    "label": "Stage 4"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Antiretroviral treatment (ART)",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "ART regimen",
+              "id": "art_regimen",
+              "type": "obs",
+              "questionInfo": "Write the regimen as prescribed. The system suggests no regimen or dose, and this is not a prescription.",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.hiv.art-regimen.uuid}"
+              }
+            },
+            {
+              "label": "Line of treatment",
+              "id": "art_line",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.art-line.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.hiv.art-line-1.uuid}",
+                    "label": "First line"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.art-line-2.uuid}",
+                    "label": "Second line"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.art-line-3.uuid}",
+                    "label": "Third line"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "ART start date",
+              "id": "art_start_date",
+              "type": "obs",
+              "questionInfo": "The date the client first started ART, here or at another facility.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.hiv.art-start-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(encounterDate, dayjs(myValue).startOf('day').toDate())",
+                  "message": "The ART start date cannot be after the visit date."
+                }
+              ]
+            },
+            {
+              "label": "Adherence, judged by the provider",
+              "id": "adherence",
+              "type": "obs",
+              "questionInfo": "The system does not work out adherence.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.adherence.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.hiv.adherence-good.uuid}",
+                    "label": "Good"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.adherence-fair.uuid}",
+                    "label": "Fair"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.adherence-poor.uuid}",
+                    "label": "Poor"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Viral load",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Viral load (copies/mL)",
+              "id": "viral_load",
+              "type": "obs",
+              "questionInfo": "Enter a new result only. The system does not interpret it.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.856.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && viral_load_undetected?.includes('${var.concept.ciel.1306.uuid}')",
+                  "message": "Enter a number or choose below detection, not both."
+                }
+              ]
+            },
+            {
+              "label": "No number reported",
+              "id": "viral_load_undetected",
+              "type": "obs",
+              "questionInfo": "Choose this if the laboratory reported the result as below detection.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.ciel.1305.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1306.uuid}",
+                    "label": "Below detection"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Date of the viral load test",
+              "id": "viral_load_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.hiv.viral-load-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(encounterDate, dayjs(myValue).startOf('day').toDate())",
+                  "message": "The test date cannot be after the visit date."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && (!isEmpty(viral_load) || viral_load_undetected?.includes('${var.concept.ciel.1306.uuid}'))",
+                  "message": "Enter the date of the viral load test."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(viral_load) && !viral_load_undetected?.includes('${var.concept.ciel.1306.uuid}')",
+                  "message": "Enter the viral load result, or clear the date."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Preventive therapy",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Preventive therapy the client is taking (select all that apply)",
+              "id": "preventive_therapy",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.hiv.preventive-therapy.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.drug.co-trimoxazole.uuid}",
+                    "label": "Co-trimoxazole"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.tb-preventive-treatment.uuid}",
+                    "label": "TB preventive treatment"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "preventive_therapy?.includes('${var.concept.ciel.1107.uuid}') && preventive_therapy?.length > 1",
+                  "message": "Choose None on its own."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Follow-up",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Follow-up status",
+              "id": "follow_up_status",
+              "type": "obs",
+              "required": true,
+              "questionInfo": "If the client has died, also use Mark patient deceased.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.follow-up-status.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.hiv.status-active.uuid}",
+                    "label": "Active in care"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.status-transferred.uuid}",
+                    "label": "Transferred out"
+                  },
+                  {
+                    "concept": "${var.concept.hiv.status-stopped.uuid}",
+                    "label": "Stopped treatment"
+                  },
+                  {
+                    "concept": "${var.concept.national.lost-to-follow-up.uuid}",
+                    "label": "Lost to follow-up"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.deceased.uuid}",
+                    "label": "Died"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Next visit date",
+              "id": "next_visit_date",
+              "type": "obs",
+              "questionInfo": "This does not book an appointment.",
+              "hide": {
+                "hideWhenExpression": "follow_up_status === '${var.concept.ciel.deceased.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.hiv.next-visit-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "The next visit cannot be before this visit."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

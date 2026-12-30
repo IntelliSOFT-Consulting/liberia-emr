@@ -1,0 +1,38 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.hiv.test-consent.uuid},,HIV test consent,Consent to test,Whether the client agreed to an HIV test,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.hiv.test-reason-client.uuid},,HIV test asked for by the client,Client asked,The client asked for the test,Misc,N/A,
+${var.concept.hiv.test-reason-provider.uuid},,HIV test offered by the provider,Provider offered,The provider offered the test during other care,Misc,N/A,
+${var.concept.hiv.test-reason-family.uuid},,HIV test for a partner or family member,Partner or family,"A partner, parent or child is living with HIV",Misc,N/A,
+${var.concept.hiv.test-reason-exposure.uuid},,HIV test after possible exposure,Possible exposure,The client may have been exposed to HIV,Misc,N/A,
+${var.concept.hiv.test-reason-repeat.uuid},,HIV repeat test,Repeat test,Repeat of an earlier HIV test,Misc,N/A,
+${var.concept.hiv.test-reason.uuid},,HIV test reason,Reason for test,Main reason for the HIV test,Question,Coded,${var.concept.hiv.test-reason-client.uuid};${var.concept.hiv.test-reason-provider.uuid};${var.concept.hiv.test-reason-family.uuid};${var.concept.hiv.test-reason-exposure.uuid};${var.concept.hiv.test-reason-repeat.uuid};${var.concept.ciel.5622.uuid}
+${var.concept.hiv.test-result.uuid},,HIV test final result,Final result,Final result entered by the provider. Not worked out by the system. Not the result of one rapid test,Question,Coded,${var.concept.ciel.703.uuid};${var.concept.ciel.664.uuid};${var.concept.ciel.1138.uuid}
+${var.concept.hiv.linkage-here.uuid},,Linked to HIV care at this facility,Linked here,The client starts HIV care at this facility,Misc,N/A,
+${var.concept.hiv.linkage-elsewhere.uuid},,Referred to another facility for HIV care,Referred,The client chose or was sent to another facility for HIV care,Misc,N/A,
+${var.concept.hiv.linkage-declined.uuid},,HIV care declined for now,Declined for now,The client does not want to start HIV care now,Misc,N/A,
+${var.concept.hiv.linkage-pending.uuid},,Not yet linked to HIV care,Not yet linked,Linkage to HIV care is not settled,Misc,N/A,
+${var.concept.hiv.linkage.uuid},,HIV linkage to care,Linkage to care,What was agreed about HIV care after a positive result,Question,Coded,${var.concept.hiv.linkage-here.uuid};${var.concept.hiv.linkage-elsewhere.uuid};${var.concept.hiv.linkage-declined.uuid};${var.concept.hiv.linkage-pending.uuid}
+${var.concept.hiv.enrolment-date.uuid},,HIV care enrolment date,Enrolled in care,Date the client was enrolled in HIV care,Question,Date,
+${var.concept.hiv.who-stage-1.uuid},,WHO HIV clinical stage 1,Stage 1,Set by the provider. Not calculated,Misc,N/A,
+${var.concept.hiv.who-stage-2.uuid},,WHO HIV clinical stage 2,Stage 2,Set by the provider. Not calculated,Misc,N/A,
+${var.concept.hiv.who-stage-3.uuid},,WHO HIV clinical stage 3,Stage 3,Set by the provider. Not calculated,Misc,N/A,
+${var.concept.hiv.who-stage-4.uuid},,WHO HIV clinical stage 4,Stage 4,Set by the provider. Not calculated,Misc,N/A,
+${var.concept.hiv.who-stage.uuid},,WHO HIV clinical stage,WHO clinical stage,WHO clinical stage set by the provider. Not calculated,Question,Coded,${var.concept.hiv.who-stage-1.uuid};${var.concept.hiv.who-stage-2.uuid};${var.concept.hiv.who-stage-3.uuid};${var.concept.hiv.who-stage-4.uuid}
+${var.concept.hiv.art-regimen.uuid},,ART regimen,ART regimen,Antiretroviral regimen as written by the provider. Not an order or a prescription,Question,Text,
+${var.concept.hiv.art-line-1.uuid},,First-line ART,First line,Set by the provider,Misc,N/A,
+${var.concept.hiv.art-line-2.uuid},,Second-line ART,Second line,Set by the provider,Misc,N/A,
+${var.concept.hiv.art-line-3.uuid},,Third-line ART,Third line,Set by the provider,Misc,N/A,
+${var.concept.hiv.art-line.uuid},,ART line of treatment,ART line,Line of antiretroviral treatment set by the provider,Question,Coded,${var.concept.hiv.art-line-1.uuid};${var.concept.hiv.art-line-2.uuid};${var.concept.hiv.art-line-3.uuid}
+${var.concept.hiv.art-start-date.uuid},,ART start date,ART start date,Date the client first started antiretroviral treatment,Question,Date,
+${var.concept.hiv.adherence-good.uuid},,ART adherence good,Good,Judged by the provider. No threshold is set,Misc,N/A,
+${var.concept.hiv.adherence-fair.uuid},,ART adherence fair,Fair,Judged by the provider. No threshold is set,Misc,N/A,
+${var.concept.hiv.adherence-poor.uuid},,ART adherence poor,Poor,Judged by the provider. No threshold is set,Misc,N/A,
+${var.concept.hiv.adherence.uuid},,ART adherence,Adherence,Adherence to antiretroviral treatment as judged by the provider. Not calculated,Question,Coded,${var.concept.hiv.adherence-good.uuid};${var.concept.hiv.adherence-fair.uuid};${var.concept.hiv.adherence-poor.uuid}
+${var.concept.hiv.viral-load-date.uuid},,HIV viral load test date,Viral load date,Date of the viral load test that is recorded,Question,Date,
+${var.concept.hiv.tb-preventive-treatment.uuid},,TB preventive treatment,TB preventive treatment,Treatment to prevent TB. The medicine is not named,Misc,N/A,
+${var.concept.hiv.preventive-therapy.uuid},,HIV preventive therapy,Preventive therapy,Preventive therapy the client is taking,Question,Coded,${var.concept.ciel.drug.co-trimoxazole.uuid};${var.concept.hiv.tb-preventive-treatment.uuid};${var.concept.ciel.1107.uuid}
+${var.concept.hiv.status-active.uuid},,Active in HIV care,Active,Attending HIV care at this facility,Misc,N/A,
+${var.concept.hiv.status-transferred.uuid},,Transferred out of HIV care,Transferred out,HIV care continues at another facility,Misc,N/A,
+${var.concept.hiv.status-stopped.uuid},,HIV treatment stopped,Stopped,The client has stopped HIV treatment,Misc,N/A,
+${var.concept.hiv.follow-up-status.uuid},,HIV care follow-up status,Follow-up status,Whether the client is still in HIV care. Set by the provider,Question,Coded,${var.concept.hiv.status-active.uuid};${var.concept.hiv.status-transferred.uuid};${var.concept.hiv.status-stopped.uuid};${var.concept.national.lost-to-follow-up.uuid};${var.concept.ciel.deceased.uuid}
+${var.concept.hiv.next-visit-date.uuid},,Next HIV care visit date,Next HIV visit,Date agreed for the next HIV care visit. Not CIEL 5096: saving that one books an Outpatient Department appointment,Question,Date,
