@@ -57,12 +57,15 @@ class ANCInitialFormPage {
 
     verifyIptConditionalFields() {
         this.completeRequiredAssessmentFields();
-        cy.get('[data-testid="iptpDeferralReason-label"]', { timeout: this.timeout }).should('be.visible');
+        // The contact schedule above fills in once the pregnancy is dated, and moves these fields down.
+        cy.get('[data-testid="iptpDeferralReason-label"]', { timeout: this.timeout })
+            .scrollIntoView()
+            .should('be.visible');
         cy.get('#iptDoseAdministered').should('not.exist');
 
         cy.get('#womanReceivingIpt-Yes', { timeout: this.timeout }).check({ force: true });
         cy.get('[data-testid="iptpDeferralReason-label"]').should('not.exist');
-        cy.get('#iptDoseAdministered', { timeout: this.timeout }).should('be.visible');
+        cy.get('#iptDoseAdministered', { timeout: this.timeout }).scrollIntoView().should('be.visible');
 
         cy.intercept('POST', '**/ws/rest/v1/encounter**').as('saveAncInitial');
         cy.contains('button', 'Save', { timeout: this.timeout }).click();
