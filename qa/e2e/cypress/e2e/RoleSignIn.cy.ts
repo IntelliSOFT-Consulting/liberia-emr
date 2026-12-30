@@ -1,3 +1,4 @@
+import AuthenticationPage from '../pages/AuthenticationPage';
 import { ERROR_NOTIFICATION, recordFailedCalls } from '../support/landing';
 import { DASHBOARD_APPS, loadLocalEsms } from '../support/local-esm';
 import { api, asAdmin, type Auth, createUser, loginAs, REST, runPassword } from '../support/users';
@@ -285,6 +286,25 @@ describe('Sign-in for every login role', () => {
     cy.get('#username', { timeout: 30000 }).should('be.visible');
   });
 
+  // LE-635: a browser closed without logging out keeps the old activity time. The next sign-in must
+  // start a new idle period, not end the new session as soon as the location is confirmed.
+  it('keeps a user signed in when the browser still holds an old activity time', () => {
+    const user = userFor('Nurse');
+    cy.clearCookies();
+    cy.intercept('DELETE', '**/ws/rest/v1/session').as('logout');
+    cy.visit('/openmrs/spa/login', {
+      onBeforeLoad: (win) => win.localStorage.setItem('liberiaemr.lastHumanActivityAt', String(Date.now() - 60 * 60 * 1000)),
+    });
+    new AuthenticationPage().login(user.username, user.password);
+    cy.location('pathname', { timeout: 30000 }).should('match', /^\/openmrs\/spa\/home/);
+    cy.contains(/patients currently in queue/i, { timeout: 30000 }).should('be.visible');
+    cy.wait(10000);
+    cy.location('pathname').should('match', /^\/openmrs\/spa\/home/);
+    cy.get(ERROR_NOTIFICATION).should('not.exist');
+    cy.get('@logout.all').should('have.length', 0);
+    sessionPerson();
+  });
+
   it('opens the app menu for the Sync Conflict Reviewer with only entries it can use, and no 403', () => {
     loginAs(userFor('Sync Conflict Reviewer'), 'role-sign-in');
     loadLocalEsms(DASHBOARD_APPS);
@@ -317,6 +337,25 @@ describe('Sign-in for every login role', () => {
       api(user, 'GET', `${REST}/visit?includeInactive=false&v=custom:(uuid)`, undefined, false)
         .its('status')
         .should('eq', clinical ? 200 : 403);
+    });
+  });
+
+  it('opens the audit log to the ICT Auditor and no other role (LE-371)', () => {
+    ROLES.forEach(({ role }) => {
+      ['', '/export'].forEach((path) => {
+        api(userFor(role), 'GET', `${REST}/liberiaemr/auditlog${path}`, undefined, false)
+          .its('status')
+          .should('eq', role === 'ICT Auditor' ? 200 : 403);
+      });
+    });
+  });
+
+  it('opens the identity review queue to no role until its owner is named (LE-403)', () => {
+    ROLES.forEach(({ role }) => {
+      api(userFor(role), 'GET', `${REST}/liberiaemr/identity/reviews`, undefined, false).its('status').should('eq', 403);
+      api(userFor(role), 'POST', `${REST}/liberiaemr/identity/reviews/1/decision`, { decision: 'SAME', reason: 'QA' }, false)
+        .its('status')
+        .should('eq', 403);
     });
   });
 
