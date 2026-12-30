@@ -27,9 +27,15 @@ env:
   # them from its output, so there is one list. Shared images come from the first facility
   # site in it (scripts/build/image-refs.sh).
   RELEASE_SITES: careysburg barnersville central
+  # What the FIRST release upgrades from: the version published for facilities, which
+  # publish-version.yml put on Docker Hub without a git tag. If it publishes a newer one before
+  # the first release, change this. Unused once an x.y.z release tag lower than the one being
+  # built exists: scripts/release/upgrade-from.sh then picks that release.
+  FIRST_RELEASE_FROM: intellisoftdev/liberia-emr-backend-careysburg:1.0.1
   # The publish job promotes release candidates only once the full-stack and upgrade stages
-  # below really test them (IMPLEMENTATION.md section 8). Both are placeholders today, so
-  # promotion refuses to run: set this to "true" in the PR that implements them.
+  # below really test them (IMPLEMENTATION.md section 8). The upgrade stage is wired but has
+  # never run in a release, and the full-stack stage is a placeholder, so promotion refuses to
+  # run. qa/upgrade/README.md, "Before a release can publish", lists what is left.
   RELEASE_TESTS_READY: "false"
 
 jobs:
@@ -39,6 +45,7 @@ jobs:
     outputs:
       sites: ${{ steps.sites.outputs.sites }}
       shared_from: ${{ steps.sites.outputs.shared_from }}
+      upgrade_from: ${{ steps.upgrade.outputs.from }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +73,18 @@ jobs:
           for s in $RELEASE_SITES; do
             if [ "$s" != central ]; then echo "shared_from=$s" >> "$GITHUB_OUTPUT"; break; fi
           done
+      # Here rather than in upgrade-test: this job has every tag (fetch-depth 0), and a wrong
+      # version stops the release before anything is built.
+      - name: Choose the release to upgrade from
+        id: upgrade
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+          SITE: ${{ steps.sites.outputs.shared_from }}
+        run: |
+          from="$(./scripts/release/upgrade-from.sh --version "$VERSION" --registry "$REGISTRY" \
+            --site "$SITE" --first-release-from "$FIRST_RELEASE_FROM")"
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+          echo "upgrade test: $from -> $VERSION"
 
   build:
     name: Build distribution
@@ -147,15 +166,31 @@ jobs:
   upgrade-test:
     name: Upgrade from the previous release
     runs-on: ubuntu-latest
-    needs: full-stack-tests
+    needs: [guard, full-stack-tests]
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
+      # The candidates, and every release after the first, are on GHCR.
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       # THE critical stage. A clean install passes against an empty database, where there
       # is nothing to collide with. Only this stage surfaces UUID collisions, changed
       # concept datatypes, retired metadata still referenced by patient data, and altered
       # workflow semantics. See qa/upgrade/README.md.
-      - name: Restore the previous release database and upgrade onto it
-        run: ./qa/upgrade/run-upgrade.sh
+      # The script installs the previous release, writes its own synthetic patients, and moves
+      # that database to the candidate the build job pushed. One facility site's backend: the
+      # one the guard named.
+      - name: Install the previous release and upgrade it to the candidate
+        env:
+          CANDIDATE: ${{ github.event.inputs.version || github.ref_name }}-rc.${{ github.run_id }}
+          SITE: ${{ needs.guard.outputs.shared_from }}
+          UPGRADE_FROM: ${{ needs.guard.outputs.upgrade_from }}
+        run: ./qa/upgrade/run-upgrade.sh --from-image "$UPGRADE_FROM" --to "$CANDIDATE" --site "$SITE"
 
   publish:
     name: Publish images and packages
@@ -177,7 +212,7 @@ jobs:
       - name: Refuse to publish images the release has not tested
         if: env.RELEASE_TESTS_READY != 'true'
         run: |
-          echo "::error::The full-stack and upgrade stages are still placeholders, so nothing has tested the candidate images. Implement them against the -rc.${{ github.run_id }} candidates, then set RELEASE_TESTS_READY to true (IMPLEMENTATION.md section 8)."
+          echo "::error::The full-stack stage is still a placeholder, so the -rc.${{ github.run_id }} candidates are not fully tested. qa/upgrade/README.md lists what is left before RELEASE_TESTS_READY can be true (IMPLEMENTATION.md section 8)."
           exit 1
       - name: Promote the release candidates to the release tag
         env:

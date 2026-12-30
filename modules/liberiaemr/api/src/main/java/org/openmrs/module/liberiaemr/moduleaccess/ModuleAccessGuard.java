@@ -14,6 +14,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.aopalliance.intercept.MethodInterceptor;
@@ -36,7 +37,8 @@ import org.openmrs.util.PrivilegeConstants;
 
 /**
  * Encounter, observation, order, and diagnosis checks for matrix-role users. Other users keep OpenMRS
- * behavior, except that every diagnosis read requires Get Diagnoses. A proxied privilege lasts for this call only, and only after the module decision
+ * behavior, except that every diagnosis read requires Get Diagnoses. For every user, encounter, observation, and
+ * diagnosis reads also apply the encounter type's view privilege: see {@link EncounterViewPrivilege}. A proxied privilege lasts for this call only, and only after the module decision
  * allows the operation.
  *
  * <p>Proxied privileges, each required because the matrix allow would otherwise die on a generic
@@ -78,6 +80,8 @@ import org.openmrs.util.PrivilegeConstants;
 public final class ModuleAccessGuard implements MethodInterceptor {
 	private final ModuleRecordClassifier classifier = new ModuleRecordClassifier();
 	private final ThreadLocal<Boolean> inside = new ThreadLocal<>();
+	/** The same for a user outside the matrix, whose calls are otherwise not guarded. */
+	private final ThreadLocal<Boolean> insideOther = new ThreadLocal<>();
 	/** Read proxies kept until the REST filter finishes rendering the response. */
 	private static final ThreadLocal<List<String>> heldReads = new ThreadLocal<>();
 
@@ -89,7 +93,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			if (isSummaryDiagnosisRead(invocation.getMethod().getName())) {
 				Context.requirePrivilege(PrivilegeConstants.GET_DIAGNOSES);
 			}
-			return invocation.proceed();
+			return proceedOutsideMatrix(invocation);
 		}
 		inside.set(Boolean.TRUE);
 		List<String> proxied = new ArrayList<>();
@@ -112,6 +116,35 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			release(proxied);
 			inside.remove();
 		}
+	}
+
+	/** Reads that core makes while it serves another call are left whole, as they are for a matrix role. */
+	private Object proceedOutsideMatrix(MethodInvocation invocation) throws Throwable {
+		if (insideOther.get() != null) { return invocation.proceed(); }
+		insideOther.set(Boolean.TRUE);
+		try {
+			Object result = invocation.proceed();
+			String name = invocation.getMethod().getName();
+			return isEncounterRead(name) || isObservationRead(name) || isDiagnosisRead(name) ? viewable(result) : result;
+		}
+		finally {
+			insideOther.remove();
+		}
+	}
+
+	/** Applies the encounter type's view privilege. The result is returned as it is when nothing is left out. */
+	private static Object viewable(Object result) {
+		if (result instanceof Encounter || result instanceof Obs || result instanceof Diagnosis) {
+			return EncounterViewPrivilege.refused(Collections.singletonList(result)).isEmpty() ? result : omit();
+		}
+		if (!(result instanceof Collection)) { return result; }
+		Set<Object> refused = EncounterViewPrivilege.refused((Collection<?>) result);
+		if (refused.isEmpty()) { return result; }
+		Collection<Object> kept = result instanceof Set ? new LinkedHashSet<>() : new ArrayList<>();
+		for (Object item : (Collection<?>) result) {
+			if (!refused.contains(item)) { kept.add(item); }
+		}
+		return kept;
 	}
 
 	/**
@@ -195,14 +228,14 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		if (heldReads.get() != null && ModulePrivileges.anyClinicalRead(privileges)) {
 			proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES);
 		}
-		return filter(invocation.proceed(), privileges, had);
+		return viewable(filter(invocation.proceed(), privileges, had));
 	}
 
 	private Object readObservations(MethodInvocation invocation, List<String> proxied) throws Throwable {
 		Set<String> privileges = ModulePrivileges.current();
 		boolean had = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
 		if (!had && ModulePrivileges.anyClinicalRead(privileges)) { proxyRead(proxied, PrivilegeConstants.GET_OBS); }
-		return filter(invocation.proceed(), privileges, had);
+		return viewable(filter(invocation.proceed(), privileges, had));
 	}
 
 	private Object readOrders(MethodInvocation invocation, List<String> proxied) throws Throwable {
@@ -218,7 +251,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		Set<String> privileges = ModulePrivileges.current();
 		boolean had = ModulePrivileges.own(PrivilegeConstants.GET_DIAGNOSES);
 		if (!had && ModulePrivileges.anyClinicalRead(privileges)) { proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES); }
-		return filter(invocation.proceed(), privileges, had);
+		return viewable(filter(invocation.proceed(), privileges, had));
 	}
 
 	private Object filter(Object result, Set<String> privileges, boolean hadGenericRead) {

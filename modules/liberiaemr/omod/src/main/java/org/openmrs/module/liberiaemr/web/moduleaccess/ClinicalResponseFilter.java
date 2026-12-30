@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -36,6 +37,7 @@ import org.openmrs.Obs;
 import org.openmrs.Order;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
+import org.openmrs.module.liberiaemr.moduleaccess.EncounterViewPrivilege;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessGuard;
 import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
 import org.openmrs.util.PrivilegeConstants;
@@ -43,7 +45,8 @@ import org.openmrs.util.PrivilegeConstants;
 /**
  * Visit representations, records nested in an encounter, and FHIR reads do not enter the encounter,
  * observation, or order service advice. This filter applies that same decision to those paths, and
- * only for a matrix role.
+ * only for a matrix role. The encounter type's view privilege is applied to the same paths, and to the
+ * other resources that name an encounter, for every user.
  * Triage and Vitals stay because their ownership is excluded. Other URLs are not read.
  */
 public class ClinicalResponseFilter implements Filter {
@@ -59,6 +62,11 @@ public class ClinicalResponseFilter implements Filter {
 	/** Diagnoses on their own, and the emrapi visits that carry them. Get Diagnoses is checked again while these render. */
 	private static final Pattern DIAGNOSIS = Pattern
 	        .compile("/ws/rest/.*/(patientdiagnoses|patientuniquediagnoses|emrapi/patient/[^/]+/visit)([/.]|$)");
+	/** Resources whose usual representation names an encounter or holds a visit. */
+	private static final Pattern NAMES_ENCOUNTER = Pattern.compile("/ws/rest/.*/(order|ordergroup|medicationdispense|"
+	        + "procedure|queue|queue-entry|visit-queue-entry|bedPatientAssignment|emrapi)([/.]|$)", Pattern.CASE_INSENSITIVE);
+	/** The service decides this resource's observations. Their representation has no uuid. */
+	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 
 	@Override
@@ -76,16 +84,17 @@ public class ClinicalResponseFilter implements Filter {
 		// Any other REST resource can reach an encounter's diagnoses through its representation.
 		boolean diagnosesOnly = diagnosis
 		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http.getQueryString()));
+		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
 		if (hold) { ModuleAccessGuard.holdReads(); }
 		try {
-		if (!clinical && !diagnosesOnly) {
+		if (!clinical && !diagnosesOnly && !namesEncounter) {
 			chain.doFilter(request, response);
 			return;
 		}
 		Buffer buffer = new Buffer((HttpServletResponse) response);
 		chain.doFilter(request, buffer);
-		byte[] body = buffer.bytes();
-		if (!matrix()) {
+		byte[] body = applyViewPrivilege(http, buffer.bytes());
+		if (!matrix() || (!clinical && !diagnosesOnly)) {
 			write((HttpServletResponse) response, body);
 			return;
 		}
@@ -114,6 +123,8 @@ public class ClinicalResponseFilter implements Filter {
 		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
+
+	static boolean namesEncounter(String uri) { return uri != null && NAMES_ENCOUNTER.matcher(uri).find(); }
 
 	static boolean isDiagnosis(String uri) { return uri != null && DIAGNOSIS.matcher(uri).find(); }
 
@@ -148,6 +159,40 @@ public class ClinicalResponseFilter implements Filter {
 			log.warn("Clinical response filter failed closed", e);
 			ClinicalJson.Keeper none = (kind, uuid, formUuid, typeUuid) -> false;
 			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, none) : ClinicalJson.filter(plain, none);
+		}
+		finally {
+			if (opened) {
+				try { Context.closeSession(); }
+				catch (RuntimeException ignored) { }
+			}
+		}
+	}
+
+	/** The body as it is, unless it holds a record of an encounter type the caller may not view. */
+	private static byte[] applyViewPrivilege(HttpServletRequest request, byte[] body) {
+		// Only the path the container dispatched on may relax this.
+		String uri = resolved(request);
+		if (body.length == 0 || (uri != null && OBS_TREE.matcher(uri).find())) { return body; }
+		boolean opened = false;
+		boolean compressed = isGzip(body);
+		try {
+			if (!Context.isSessionOpen()) {
+				Context.openSession();
+				opened = true;
+			}
+			Set<String> refusedTypes = EncounterViewPrivilege.refusedTypes();
+			if (refusedTypes.isEmpty()) { return body; }
+			byte[] plain = compressed ? gunzip(body) : body;
+			// The encounter and obs resources return what their service decided.
+			byte[] filtered = ClinicalJson.filterViews(plain, refusedTypes, EncounterViewPrivilege::viewable,
+			    uri != null && (ENCOUNTER.matcher(uri).find() || OBSERVATION.matcher(uri).find()));
+			if (filtered == plain) { return body; }
+			return compressed ? gzip(filtered) : filtered;
+		}
+		catch (RuntimeException e) {
+			log.warn("Encounter view filter failed closed", e);
+			byte[] empty = ClinicalJson.empty(compressed ? gunzip(body) : body);
+			return compressed ? gzip(empty) : empty;
 		}
 		finally {
 			if (opened) {

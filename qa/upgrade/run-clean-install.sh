@@ -9,6 +9,8 @@
 #
 # The images it starts must already exist locally or be pullable: this script tests a built
 # distribution, it does not build one. See scripts/build/build-distribution.sh.
+# LIBERIAEMR_SITE in the environment picks a site's own images, as a release publishes them;
+# unset, the unsuffixed names that CI builds are used.
 # --no-frontend pairs with that script's flag of the same name — every assertion below is
 # about the backend, so a caller that skipped the frontend image skips starting it too.
 set -euo pipefail
@@ -95,6 +97,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
 
 cat > "$ENV_FILE" <<ENV
 REGISTRY=${REGISTRY:-ghcr.io/intellisoft-consulting}
+LIBERIAEMR_SITE=${LIBERIAEMR_SITE:-}
 LIBERIAEMR_VERSION=${VERSION}
 FACILITY_CODE=careysburg
 MYSQL_DATABASE=openmrs
@@ -293,23 +296,42 @@ iniz_log="$(dc exec -T backend \
 # content came clean, success started failing the gate. What actually proves Initializer ran
 # is metadata in the database that nothing else creates, so assert that directly.
 echo "== asserting Initializer applied its metadata =="
+# Each class by the UUID content-common declares: a class with the right name under another UUID
+# is a content failure too.
+CLASS_VARS="$ROOT/content-packages/content-common/configuration/variables.properties"
+class_uuid() { sed -n "s/^var\.conceptclass\.$1\.uuid=//p" "$CLASS_VARS" | tr -d '[:space:]'; }
 sentinels="$(dc exec -T db \
   mariadb -uroot -p"$DB_ROOT_PASSWORD" -N -e \
   'select concat((select count(*) from openmrs.order_frequency), " ",
                  (select count(*) from openmrs.location_tag_map), " ",
-                 (select count(*) from openmrs.program), " ",
-                 (select count(*) from openmrs.concept_class
-                    where name in ("Program","Workflow","State")));' 2>/dev/null || true)"
-read -r n_freq n_tagmap n_prog n_class <<<"$(printf '%s' "$sentinels" | tr -s '[:space:]' ' ')"
+                 (select count(*) from openmrs.program));' 2>/dev/null || true)"
+read -r n_freq n_tagmap n_prog <<<"$(printf '%s' "$sentinels" | tr -s '[:space:]' ' ')"
 for probe in "order frequencies:${n_freq:-0}" "location tag maps:${n_tagmap:-0}" \
-             "programs:${n_prog:-0}" "Program/Workflow/State classes:${n_class:-0}"; do
+             "programs:${n_prog:-0}"; do
   if [[ "${probe##*:}" == "0" ]]; then
     echo "FAIL: Initializer applied no ${probe%%:*} — it did not run, or its CSVs were rejected wholesale" >&2
-    echo "  sentinels (freq tagmap prog class): ${sentinels:-<none>}" >&2
+    echo "  sentinels (freq tagmap prog): ${sentinels:-<none>}" >&2
     exit 1
   fi
 done
-echo "   ${n_freq} order frequencies, ${n_tagmap} location tag maps, ${n_prog} programs, ${n_class}/3 concept classes"
+classes="$(dc exec -T db \
+  mariadb -uroot -p"$DB_ROOT_PASSWORD" -N -e \
+  'select uuid, name from openmrs.concept_class;' 2>/dev/null || true)"
+missing_class=0
+for name in Program Workflow State; do
+  uuid="$(class_uuid "$(tr '[:upper:]' '[:lower:]' <<<"$name")")"
+  if [[ -z "$uuid" ]]; then
+    echo "FAIL: no UUID for the $name concept class in ${CLASS_VARS#"$ROOT"/}" >&2
+    missing_class=1
+  elif ! grep -qi "^${uuid}[[:space:]]" <<<"$classes"; then
+    echo "FAIL: Initializer applied no $name concept class (expected uuid $uuid)" >&2
+    other="$(awk -F'\t' -v n="$name" '$2 == n { print $1 }' <<<"$classes")"
+    [[ -z "$other" ]] || echo "  a class named $name exists under another uuid: $other" >&2
+    missing_class=1
+  fi
+done
+(( missing_class == 0 )) || exit 1
+echo "   ${n_freq} order frequencies, ${n_tagmap} location tag maps, ${n_prog} programs, and the Program, Workflow and State concept classes"
 if grep -q 'ERROR' <<<"$iniz_log"; then
   echo "FAIL: Initializer rejected metadata" >&2
 
