@@ -8,7 +8,7 @@
  *
  * First consumer: TB Screening (content-liberia-national).
  * Also hosts globally loaded form-engine expression helpers (current-pregnancy
- * ANC numeric lookup for L&D Gravida/Parity prefill, Td pregnancy eligibility,
+ * ANC numeric lookup for L&D Gravida/Parity prefill, the ANC contact schedule, Td pregnancy eligibility,
  * Pediatric Pfizer age, interval and duplicate checks, HPV sex, age,
  * sequence and duplicate checks, the cross-visit already-captured vaccine
  * check, the transient WHO
@@ -23,6 +23,7 @@ import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-c
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
 import { growthConfigSchema } from './growth-chart/growth-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
+import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { registerFormEngineExpressionHelper } from './forms/register-form-engine-helpers';
 import { calcLiberiaWhz, isMuacRequired } from './forms/who-whz';
 import { loadVitaminAAdministrations } from './forms/vitamin-a-history';
@@ -67,6 +68,7 @@ export function startupApp() {
     growthChart: growthConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
+  registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
   registerFormEngineExpressionHelper('calcLiberiaWhz', calcLiberiaWhz);
   registerFormEngineExpressionHelper('isMuacRequired', isMuacRequired);
   registerFormEngineExpressionHelper('tdAdministrationGate', tdAdministrationGate);

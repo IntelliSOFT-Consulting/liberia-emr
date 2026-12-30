@@ -87,7 +87,9 @@
       "ancFormUuids": [
         "${var.form.1-anc-form.v1-1.uuid}",
         "${var.form.anc-national.uuid}",
+        "${var.form.anc-initial-visit.v1-4.uuid}",
         "${var.form.anc-initial.uuid}",
+        "${var.form.anc-follow-up-visit.v1-3.uuid}",
         "${var.form.anc-followup.uuid}"
       ]
     }

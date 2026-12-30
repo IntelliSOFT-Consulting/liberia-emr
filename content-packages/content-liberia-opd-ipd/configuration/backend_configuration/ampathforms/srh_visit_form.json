@@ -1,0 +1,612 @@
+{
+  "name": "SRH Visit",
+  "uuid": "${var.form.srh-visit.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "SRH Visit",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "description": "Sexual and reproductive health visit. The provider chooses the syndrome. Does not order medicines or tests, book an appointment or send a referral.",
+  "pages": [
+    {
+      "label": "SRH Visit",
+      "sections": [
+        {
+          "label": "Visit",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "privacy_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Ask in private. The client may skip any question.** Choose *Not disclosed* where it is offered, or leave the question blank. A blank answer does not mean No.",
+                "Only the visit date is required."
+              ]
+            },
+            {
+              "label": "Visit date",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Is the client pregnant?",
+              "id": "pregnant",
+              "type": "obs",
+              "questionInfo": "Ask only what is needed. This does not replace a pregnancy test.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.pregnant.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Not known"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "sex === 'M' && isEmpty(pregnant)"
+              }
+            },
+            {
+              "id": "antenatal_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "If the client is not yet in antenatal care, offer a visit there."
+              ],
+              "hide": {
+                "hideWhenExpression": "pregnant !== '${var.concept.ciel.yes.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Symptoms",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Symptoms the client reports (select all that apply)",
+              "id": "symptoms",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.srh.symptoms.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.123529.uuid}",
+                    "label": "Discharge from the urethra"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.123396.uuid}",
+                    "label": "Vaginal discharge"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.118771.uuid}",
+                    "label": "Pain on passing urine"
+                  },
+                  {
+                    "concept": "${var.concept.srh.genital-ulcer.uuid}",
+                    "label": "Genital ulcer or sore"
+                  },
+                  {
+                    "concept": "${var.concept.srh.genital-itching.uuid}",
+                    "label": "Genital itching"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.157544.uuid}",
+                    "label": "Lower abdominal pain"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.125203.uuid}",
+                    "label": "Swelling of the scrotum"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.125207.uuid}",
+                    "label": "Swelling in the groin"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "No symptoms"
+                  },
+                  {
+                    "concept": "${var.concept.srh.not-disclosed.uuid}",
+                    "label": "Not disclosed"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "symptoms?.includes('${var.concept.ciel.1107.uuid}') && symptoms?.length > 1",
+                  "message": "Choose No symptoms on its own."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "symptoms?.includes('${var.concept.srh.not-disclosed.uuid}') && symptoms?.length > 1",
+                  "message": "Choose Not disclosed on its own."
+                }
+              ]
+            },
+            {
+              "label": "Other symptom",
+              "id": "other_symptom",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.srh.other-symptom.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && symptoms?.includes('${var.concept.ciel.5622.uuid}')",
+                  "message": "Write the other symptom."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!symptoms?.includes('${var.concept.ciel.5622.uuid}')"
+              }
+            },
+            {
+              "label": "For how many days?",
+              "id": "symptom_days",
+              "type": "obs",
+              "questionInfo": "Count from the first symptom.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.duration-of-symptoms.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue % 1 !== 0)",
+                  "message": "Enter whole days."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "symptoms?.includes('${var.concept.ciel.1107.uuid}') || symptoms?.includes('${var.concept.srh.not-disclosed.uuid}')"
+              }
+            },
+            {
+              "id": "emergency_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This form does not check for an emergency.** If you judge that the client needs emergency care, do not wait to finish it. Use the **Emergency Assessment** form."
+              ],
+              "hide": {
+                "hideWhenExpression": "!symptoms?.includes('${var.concept.ciel.157544.uuid}') && !syndrome?.includes('${var.concept.ciel.157544.uuid}')"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Syndrome",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Syndrome, chosen by the provider (select all that apply)",
+              "id": "syndrome",
+              "type": "obs",
+              "questionInfo": "The system does not suggest a syndrome or check it against the symptoms.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.srh.syndrome.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.srh.urethral-discharge-syndrome.uuid}",
+                    "label": "Urethral discharge syndrome"
+                  },
+                  {
+                    "concept": "${var.concept.srh.vaginal-discharge-syndrome.uuid}",
+                    "label": "Vaginal discharge syndrome"
+                  },
+                  {
+                    "concept": "${var.concept.srh.genital-ulcer-syndrome.uuid}",
+                    "label": "Genital ulcer disease syndrome"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.157544.uuid}",
+                    "label": "Lower abdominal pain"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.125203.uuid}",
+                    "label": "Scrotal swelling"
+                  },
+                  {
+                    "concept": "${var.concept.srh.inguinal-bubo.uuid}",
+                    "label": "Inguinal bubo"
+                  },
+                  {
+                    "concept": "${var.concept.srh.partner-of-case.uuid}",
+                    "label": "Partner of a client with an STI"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "syndrome?.includes('${var.concept.ciel.1107.uuid}') && syndrome?.length > 1",
+                  "message": "Choose None on its own."
+                }
+              ]
+            },
+            {
+              "label": "Other syndrome",
+              "id": "other_syndrome",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.srh.other-syndrome.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && syndrome?.includes('${var.concept.ciel.5622.uuid}')",
+                  "message": "Write the other syndrome."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!syndrome?.includes('${var.concept.ciel.5622.uuid}')"
+              }
+            },
+            {
+              "id": "syndrome_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "A syndrome chosen here is not added to the list of diagnoses."
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Tests",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Tests done or ordered at this visit (select all that apply)",
+              "id": "tests",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.srh.tests.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.165303.uuid}",
+                    "label": "Syphilis test"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1040.uuid}",
+                    "label": "HIV test"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other test"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.167156.uuid}",
+                    "label": "A test was offered but not wanted"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "tests?.includes('${var.concept.ciel.1107.uuid}') && tests?.length > 1",
+                  "message": "Choose None on its own."
+                }
+              ]
+            },
+            {
+              "id": "results_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Do not write results here.** Order laboratory tests as usual and read the results under **Results**. Record an HIV test on the **HIV Testing** form."
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Treatment",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Was treatment given?",
+              "id": "treatment_given",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.treatment-given.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Treatment given",
+              "id": "treatment_details",
+              "type": "obs",
+              "questionInfo": "Write what was given, as decided by the provider.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.srh.treatment-details.uuid}",
+                "rows": 3
+              },
+              "hide": {
+                "hideWhenExpression": "treatment_given === '${var.concept.ciel.no.uuid}'"
+              }
+            },
+            {
+              "id": "treatment_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This is a record only. It does not order, dispense or charge for a medicine.** Order medicines as usual. The form suggests no medicine or dose."
+              ]
+            },
+            {
+              "label": "Number of condoms given",
+              "id": "condoms_given",
+              "type": "obs",
+              "questionInfo": "Enter 0 if none were given.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.srh.condoms-given.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue % 1 !== 0)",
+                  "message": "Enter a whole number."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Partner notification",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "partner_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "It is the client's choice. **Do not write the name of a partner on this form.**"
+              ]
+            },
+            {
+              "label": "Was partner notification offered?",
+              "id": "partner_offered",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.partner-offered.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "What did the client decide?",
+              "id": "partner_response",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.partner-response.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.srh.partner-accepted.uuid}",
+                    "label": "Accepted"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.167156.uuid}",
+                    "label": "Not wanted"
+                  },
+                  {
+                    "concept": "${var.concept.srh.partner-undecided.uuid}",
+                    "label": "Not decided yet"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "partner_offered !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "How will the partner be told?",
+              "id": "partner_method",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.partner-method.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.srh.method-client.uuid}",
+                    "label": "The client tells the partner"
+                  },
+                  {
+                    "concept": "${var.concept.srh.method-provider.uuid}",
+                    "label": "A health worker tells the partner"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "partner_offered !== '${var.concept.ciel.yes.uuid}' || partner_response !== '${var.concept.srh.partner-accepted.uuid}'"
+              }
+            },
+            {
+              "label": "Has the partner been told?",
+              "id": "partner_done",
+              "type": "obs",
+              "questionInfo": "It can also be recorded at a later visit.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.partner-done.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "Not yet"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Not known"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "partner_offered === '${var.concept.ciel.no.uuid}' || partner_response === '${var.concept.ciel.167156.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Counselling, follow-up and referral",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Adolescent counselling given",
+              "id": "adolescent_counselling",
+              "type": "obs",
+              "questionInfo": "For clients aged 10 to 19 years. Leave blank for others.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.srh.adolescent-counselling.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Topics covered",
+              "id": "adolescent_topics",
+              "type": "obs",
+              "questionInfo": "Write the topics only, not what the client said.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.srh.adolescent-topics.uuid}",
+                "rows": 2
+              },
+              "hide": {
+                "hideWhenExpression": "adolescent_counselling !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Follow-up date",
+              "id": "follow_up_date",
+              "type": "obs",
+              "questionInfo": "This does not book an appointment.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.srh.follow-up-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "The follow-up date cannot be before the visit date."
+                }
+              ]
+            },
+            {
+              "id": "referral_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This form does not send a referral.** To refer the client, save this form and fill in the **Referral** form. Write there only what the other facility needs to know."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
