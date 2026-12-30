@@ -10,10 +10,25 @@ The **indicator report runner** for the MOH reports built by `modules/liberiaemr
 4. read the figures grouped by indicator and disaggregation;
 5. export CSV or Excel.
 
-Aggregates only; nothing patient-level.
+The reports are aggregates only; nothing patient-level.
+
+The package also holds the [open referrals](#open-referrals) list, which is not a report.
 
 Why this is not `@openmrs/esm-reports-app` (which stays pinned for administrators):
 [ADR 0010](../../docs/adr/0010-indicator-reporting-mamba-etl.md) decision 8a.
+
+## Open referrals
+
+LE-667. A home dashboard at `/home/open-referrals`: the clients referred to another facility whose
+feedback is not complete. What *open* means, who sees the list and why it is built this way:
+[referral.md](../../docs/metadata-specs/referral.md) section 3.
+
+- It reads `GET /ws/rest/v1/liberiaemr/openreferrals`, served by `modules/liberiaemr` from the live
+  records, so it does not wait for the reporting ETL. The server filters, sorts and pages.
+- The link is shown to holders of `Manage General Consultation`, written once in `routes.json`. The
+  server decides again for every request.
+- It is here because this package already has the home dashboard link and the table tooling. It shares
+  nothing else with the reports, and the National Reporting Officer does not see it.
 
 ## Backend calls
 

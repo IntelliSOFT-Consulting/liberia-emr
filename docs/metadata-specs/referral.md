@@ -80,7 +80,47 @@ Limits:
 - The person adding feedback can also change the referral itself. OpenMRS keeps the earlier answer.
 - There is no list of open referrals across clients. Staff must open each chart.
 
-## 3. Other referral fields
+## 3. Open referrals list
+
+The home page has an **Open referrals** dashboard (LE-667): one list across clients, so that staff can see
+which referrals still need feedback.
+
+**Open** means a *Referral* encounter that is not voided and does not hold **both** an *Outcome and
+feedback* and a *Date the referral was closed*. Voided answers do not count.
+
+- It leaves the list when the feedback closes it, and returns when either answer is removed or voided.
+- *Not accepted*, an arrival date or any other feedback alone does not close it.
+- A client with two open referrals is listed twice.
+- A voided client is left out. After a merge, the referral is listed under the record that was kept.
+- A client who has died stays, marked *Deceased*, until someone closes the referral.
+
+| Column | From |
+| --- | --- |
+| Client, identifier | preferred name and preferred identifier; the name opens the chart at Visits |
+| Date of referral, days open | encounter date; whole days up to today on the server |
+| Urgency, receiving facility | the form |
+
+The reason for referral, the clinical summary and the contact are **not** shown; they are in the chart.
+The list sorts by days open (longest first, the default) or by urgency. It has no reminder, limit or
+colour for age.
+
+**Who sees it.** The same rule as the chart, asked of the same code
+([module-access-enforcement.md](../security/module-access-enforcement.md), *A list read with SQL*). The
+link is shown to holders of `Manage General Consultation`. A Clinician may read referrals but does not
+hold it, so has no link.
+
+**Where.** Each facility lists the referrals recorded at its own locations, as the indicator reports do,
+and any saved with no location. Central has no such list, as it has no patient queues.
+
+**Why this way.** Three options were compared:
+
+| Option | Result |
+| --- | --- |
+| A row report in the reports app | No. The report data is refreshed every 30 minutes at a facility, so a closed referral would stay listed. Reports are aggregates only (ADR 0010) and need `Export National Report`, which no clinical role holds |
+| Patient lists | No. A list holds clients, not referrals: no urgency, destination or days open, and a client appears once. Someone, or a job, would have to add and remove them. No clinical role holds the privilege today |
+| A read-only endpoint and a page | **Chosen.** One query on the live records, always current, with the chart's access rule. Nothing is stored |
+
+## 4. Other referral fields
 
 | Where | What it records | Relation to this form |
 | --- | --- | --- |
@@ -94,7 +134,7 @@ This form does not reuse the OPD destination concept. It is described as a *faci
 is in a package that loads after the national one. Count referrals by the *Referral* encounter type;
 adding the OPD outcome would count the same client twice.
 
-## 4. Printed letter
+## 5. Printed letter
 
 **Not included.** The `patientdocuments` module already shipped can print a saved form as a PDF from the
 encounter list (*Print this encounter*). Two things are missing:
@@ -108,7 +148,7 @@ That is the smallest option. The page would still show the empty feedback sectio
 person who printed it but not the referring provider. It has no space for a signature. A proper letter
 needs a custom stylesheet or a small module change.
 
-## 5. Concepts
+## 6. Concepts
 
 ⚠ **Terminology owner.** CIEL 164359 was read from the SOAP export that `content-common` ships. CIEL
 1065, 1066 and 1882 are already in use. Those exports have no fitting term for the concepts in
@@ -117,7 +157,7 @@ facility, contact, clinical summary, treatment before referral, transport, accep
 receiver, services provided, outcome and closing date. CIEL 1272 *Referrals ordered* lists services,
 not facilities, and does not fit.
 
-## 6. Access
+## 7. Access
 
 ⚠ The approved module matrix has no referral row. The form and its encounter type belong to **General
 Consultation**. No role or privilege changed.
@@ -137,7 +177,7 @@ Systems Administrator all write. It was not chosen because midwives would then r
 of every referred client, including general outpatients, whose consultations they cannot open today. The
 change is one word on two lines of `ModuleRecordClassifier`, and it applies to referrals already saved.
 
-## 7. ⚠ Open items
+## 8. ⚠ Open items
 
 For the MOH:
 
@@ -153,12 +193,13 @@ For the clinical team and facilities:
    emergency? All are optional.
 6. Is the contact person at the receiving facility, as the form says, or someone else?
 7. Is a list of outcomes wanted? It is free text, so it cannot be counted.
-8. Who follows up open referrals, and after how long?
+8. Who follows up open referrals, and after how long? The list shows days open and nothing more.
 9. Must OPD staff fill in this form each time the outcome is *Referred*?
 10. Must the diagnosis on referral be coded? It goes in the clinical summary today.
 11. Is a referral number needed? Registration asks for one on arrival, but the DAK does not list one.
+12. Should a referral of a client who has died stay on the open list until it is closed, as it does now?
 
-## 8. Not covered
+## 9. Not covered
 
 Electronic sending to another facility, clients referred in, internal moves between services, back-up
 contraception, bookings, and the referral completion indicator.

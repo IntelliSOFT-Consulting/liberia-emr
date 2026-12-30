@@ -1,0 +1,57 @@
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+ *
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
+ */
+package org.openmrs.module.liberiaemr.moduleaccess;
+
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.openmrs.Encounter;
+import org.openmrs.EncounterType;
+import org.openmrs.Form;
+import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
+
+/**
+ * For a list read with SQL, which {@link ModuleAccessGuard} does not see: which encounters of a type the
+ * caller could also open one at a time. The guard decides an encounter from its type and form alone, so
+ * asking it once for each form gives the same answer as asking it for each encounter.
+ */
+public final class EncounterListAccess {
+	private EncounterListAccess() { }
+
+	/**
+	 * The members of {@code forms} whose encounters of this type the caller may read, with their answers.
+	 * A null member stands for an encounter saved without a form. Empty when the caller may read none.
+	 */
+	public static Set<String> readableForms(String encounterType, Collection<String> forms) {
+		Set<String> readable = new LinkedHashSet<>();
+		if (!Context.isAuthenticated() || EncounterViewPrivilege.refusedTypes().contains(encounterType)) { return readable; }
+		if (!ModulePrivileges.matrixRole()) {
+			// Outside the matrix the ordinary OpenMRS checks decide, and they do not look at the form.
+			if (Context.hasPrivilege(PrivilegeConstants.GET_ENCOUNTERS) && Context.hasPrivilege(PrivilegeConstants.GET_OBS)) {
+				readable.addAll(forms);
+			}
+			return readable;
+		}
+		ModuleAccessGuard guard = new ModuleAccessGuard();
+		Set<String> privileges = ModulePrivileges.current();
+		boolean generic = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS) && ModulePrivileges.own(PrivilegeConstants.GET_OBS);
+		Encounter encounter = new Encounter();
+		encounter.setEncounterType(new EncounterType());
+		encounter.getEncounterType().setUuid(encounterType);
+		for (String uuid : forms) {
+			Form form = uuid == null ? null : new Form();
+			if (form != null) { form.setUuid(uuid); }
+			encounter.setForm(form);
+			if (guard.keepEncounter(encounter, privileges, generic)) { readable.add(uuid); }
+		}
+		return readable;
+	}
+}
