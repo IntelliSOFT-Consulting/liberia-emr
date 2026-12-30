@@ -10,6 +10,9 @@ import { api, asAdmin, type Auth, createUser, makeProvider, REST, runPassword } 
 const finance: Auth = { username: `e2e-finance-${Date.now()}`, password: runPassword('Bill') };
 const BILLING = `${REST}/billing`;
 
+/** The three messages of BillLinePriceInterceptor. */
+const REFUSED = /not in the price list|quantity on a bill must be at least 1|needs a service or an item/;
+
 type Price = { uuid: string; name: string; price: number; paymentMode: { uuid: string } };
 
 describe('Bills', () => {
@@ -38,7 +41,7 @@ describe('Bills', () => {
   after(() => voidPatient(context?.patient));
 
   const line = (overrides: Record<string, unknown> = {}) => ({
-    quantity: 1, price: Number(service.servicePrices[0].price), lineItemOrder: 0, paymentStatus: 'PENDING', billableService: service.uuid, ...overrides,
+    quantity: 1, price: Number(service.servicePrices[0].price), lineItemOrder: 0, status: 'PENDING', billableService: service.uuid, ...overrides,
   });
   const bill = (lineItem: Record<string, unknown>) =>
     api(finance, 'POST', `${BILLING}/bill`, {
@@ -52,7 +55,10 @@ describe('Bills', () => {
       const { billableService: _none, ...unnamed } = line();
       [line({ price: listed - 1 }), line({ price: 0 }), line({ price: listed + 1 }), line({ quantity: 0 }), line({ quantity: -1 }), unnamed]
         .forEach((lineItem) => {
-          bill(lineItem).then(({ status }) => expect(status, JSON.stringify(lineItem)).to.be.within(400, 500));
+          bill(lineItem).then(({ status, body }) => {
+            expect(status, JSON.stringify(lineItem)).to.be.at.least(400);
+            expect(JSON.stringify(body), 'refused by the price rule, not for another reason').to.match(REFUSED);
+          });
         });
       bills().should('have.length', before.length);
     });
@@ -84,12 +90,15 @@ describe('Bills', () => {
         servicePrices: service.servicePrices.map((row) => ({ uuid: row.uuid, name: row.name, price, paymentMode: row.paymentMode.uuid })),
       });
     bill(line()).then(({ status, body }) => {
-      expect(status).to.eq(201);
+      expect(status, JSON.stringify(body.error?.message ?? '')).to.eq(201);
       setPrice(listed + 50);
       asAdmin('GET', `${BILLING}/bill/${body.uuid}?v=full`).then(({ body: saved }) => {
         expect(Number(saved.lineItems[0].price), 'the saved bill').to.eq(listed);
       });
-      bill(line({ price: listed })).its('status').should('be.within', 400, 500);
+      bill(line({ price: listed })).then((old) => {
+        expect(old.status, 'the old price').to.be.at.least(400);
+        expect(JSON.stringify(old.body)).to.match(REFUSED);
+      });
       bill(line({ price: listed + 50 })).its('status').should('eq', 201);
       setPrice(listed);
       bill(line({ price: listed })).its('status').should('eq', 201);

@@ -95,8 +95,7 @@ describe('Family Planning form', () => {
         });
     });
 
-    // Temporarily quarantined (LE-610): dispensed options missing in CI run 39611495493; revisit after deployment.
-    Cypress._.times(3, (n) => it(`gates method-specific sections by chosen and dispensed method #${n}`, () => {
+    it('gates method-specific sections by chosen and dispensed method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyLamIsNotADispensedOption();
@@ -104,15 +103,13 @@ describe('Family Planning form', () => {
         familyPlanningForm.verifyDispensedImplantOpensImplantSections();
     }));
 
-    // Temporarily quarantined: dropdown detaches during click in CI run 39038512933 (LE-568).
-    Cypress._.times(3, (n) => it(`reveals the implant and Pregnancy sections when implants are dispensed with no chosen method #${n}`, () => {
+    it('reveals the implant and Pregnancy sections when implants are dispensed with no chosen method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyImplantGatesWithoutChosenMethod();
     }));
 
-    // Temporarily quarantined: parity detaches during typing in CI run 42183318787; re-enable after stabilizing the interaction.
-    Cypress._.times(3, (n) => it(`submits a fully completed implant visit and persists every answered field #${n}`, () => {
+    it('submits a fully completed implant visit and persists every answered field', () => {
         familyPlanningForm.completeAndSubmitImplantVisit();
     }));
 });

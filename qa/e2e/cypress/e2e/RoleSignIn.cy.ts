@@ -340,6 +340,25 @@ describe('Sign-in for every login role', () => {
     });
   });
 
+  it('opens the audit log to the ICT Auditor and no other role (LE-371)', () => {
+    ROLES.forEach(({ role }) => {
+      ['', '/export'].forEach((path) => {
+        api(userFor(role), 'GET', `${REST}/liberiaemr/auditlog${path}`, undefined, false)
+          .its('status')
+          .should('eq', role === 'ICT Auditor' ? 200 : 403);
+      });
+    });
+  });
+
+  it('opens the identity review queue to no role until its owner is named (LE-403)', () => {
+    ROLES.forEach(({ role }) => {
+      api(userFor(role), 'GET', `${REST}/liberiaemr/identity/reviews`, undefined, false).its('status').should('eq', 403);
+      api(userFor(role), 'POST', `${REST}/liberiaemr/identity/reviews/1/decision`, { decision: 'SAME', reason: 'QA' }, false)
+        .its('status')
+        .should('eq', 403);
+    });
+  });
+
   it('opens person records to the clinical roles only', () => {
     ROLES.forEach(({ role, clinical }) => {
       api(userFor(role), 'GET', `${REST}/person?q=E2E&limit=1`, undefined, false)
