@@ -89,6 +89,9 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.GENERAL_CONSULTATION, "hiv-testing", "hiv-care-visit");
 		form(ModuleAccess.GENERAL_CONSULTATION, "hiv-testing", "hiv-testing");
 		form(ModuleAccess.GENERAL_CONSULTATION, "hiv-care-visit", "hiv-care-visit");
+		// The approved matrix has no sexual and reproductive health row (LE-666). Midwives stay out until the MOH decides.
+		type(ModuleAccess.GENERAL_CONSULTATION, "srh-visit");
+		form(ModuleAccess.GENERAL_CONSULTATION, "srh-visit", "srh-visit");
 		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
 		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "emergency-assessment");
