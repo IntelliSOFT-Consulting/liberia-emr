@@ -103,6 +103,35 @@ class FamilyPlanningFormPage {
         poll();
     }
 
+    /** Clicks Yes once and does not repair a missing section, so a vanished one fails the test (LE-596). */
+    selectCounsellingYesOnce() {
+        this.checkOption('counsellingDone-Yes');
+    }
+
+    /** The counselled sections are there on every sample for `ms`, not only at one lucky moment. */
+    verifyCounselledSectionsStayRendered(ms: number) {
+        cy.get('#parity', { timeout: this.timeout }).should('exist');
+        cy.get('#chosenFamilyPlanningMethod', { timeout: this.timeout }).should('exist');
+        cy.window().then({ timeout: ms + 5000 }, (win) => new Cypress.Promise<number>((resolve) => {
+            const until = win.performance.now() + ms;
+            let missing = 0;
+            const sample = () => {
+                if (!win.document.querySelector('#parity') || !win.document.querySelector('#chosenFamilyPlanningMethod')) {
+                    missing += 1;
+                }
+                if (win.performance.now() >= until) {
+                    resolve(missing);
+                } else {
+                    win.setTimeout(sample, 100);
+                }
+            };
+            sample();
+        })).then((missing) => {
+            expect(missing, 'samples with Obstetric Profile or Method Record missing').to.equal(0);
+        });
+        cy.get('input[id="counsellingDone-Yes"]').should('be.checked');
+    }
+
     selectPurposeForCommodities() {
         cy.contains('label', /^For Commodities$/, { timeout: this.timeout })
             .invoke('attr', 'for')
@@ -461,7 +490,7 @@ class FamilyPlanningFormPage {
         this.checkOption(`${fieldId}-${answer}`);
     }
 
-    private setNumber(fieldId: string, value: string) {
+    setNumber(fieldId: string, value: string) {
         cy.get(`#${fieldId}`, { timeout: this.timeout })
             .scrollIntoView()
             .type(`{selectall}${value}`)

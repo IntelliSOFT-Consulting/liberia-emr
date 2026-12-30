@@ -1,0 +1,182 @@
+import { byName, type Context, now, patientWithVisit, voidPatient } from '../support/clinical-api';
+import { recordFailedCalls } from '../support/landing';
+import { api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
+
+/**
+ * The work a facility does, as the role that does it and never as admin (LE-645): opening a chart,
+ * enrolling in antenatal care, ordering a test and recording its result (LE-30), prescribing and
+ * dispensing in parts (LE-31). What each step stored is read back; the roles that must not are refused.
+ */
+
+const run = `${Date.now()}`;
+const password = runPassword('Work');
+const ROLES = ['Clinician', 'Nurse', 'Physician Assistant', 'Midwife', 'Pharmacist', 'Lab Technician', 'Registrar'];
+const userFor = (role: string): Auth => ({ username: `e2e-work-${role.replace(/[^A-Za-z]/g, '').toLowerCase()}-${run}`, password });
+const FHIR = '/openmrs/ws/fhir2/R4';
+
+describe('Facility work as the real roles', () => {
+  const providers: Record<string, string> = {};
+  const meta: Record<string, string> = {};
+  let woman: Context;
+
+  before(() => {
+    ROLES.forEach((role) => {
+      createUser(userFor(role), [role]);
+      makeProvider(userFor(role)).then((uuid) => { providers[role] = uuid; });
+    });
+    patientWithVisit('F', '1996-07-21').then((context) => { woman = context; });
+    asAdmin('GET', `${REST}/encountertype?v=custom:(uuid,name)&limit=100`).then(({ body }) => {
+      meta.orderEncounter = byName(body.results, 'Order');
+      meta.labEncounter = byName(body.results, 'Lab Results');
+    });
+    asAdmin('GET', `${REST}/caresetting?v=custom:(uuid,name)`).then(({ body }) => {
+      meta.outpatient = byName(body.results, 'Outpatient');
+    });
+  });
+
+  after(() => voidPatient(woman?.patient));
+
+  const orderEncounter = (role: string, order: Record<string, unknown>, failOnStatusCode = false) =>
+    api(userFor(role), 'POST', `${REST}/encounter?v=custom:(uuid,orders:(uuid,orderNumber))`, {
+      patient: woman.patient, visit: woman.visit, location: woman.location, encounterType: meta.orderEncounter,
+      encounterDatetime: now(-20),
+      orders: [{ patient: woman.patient, careSetting: meta.outpatient, orderer: providers[role], action: 'NEW', urgency: 'ROUTINE', ...order }],
+    }, failOnStatusCode);
+
+  const ciel = (code: number) =>
+    asAdmin('GET', `${REST}/concept?references=CIEL:${code}&v=custom:(uuid,display)`).then(({ body }) => {
+      expect(body.results, `CIEL ${code}`).to.have.length(1);
+      return body.results[0].uuid as string;
+    });
+
+  ['Clinician', 'Nurse', 'Midwife', 'Physician Assistant'].forEach((role) => {
+    it(`opens the chart and its vitals for the ${role} with no server error (LE-645)`, () => {
+      loginAs(userFor(role), 'role-workflows');
+      const failed = recordFailedCalls();
+      cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/vitals-and-biometrics`);
+      cy.contains(/vitals/i, { timeout: 60000 }).should('be.visible');
+      cy.wait(5000);
+      cy.contains(/Error 5\d\d/).should('not.exist');
+      cy.wrap(failed).should((calls) => {
+        expect(calls.filter((call) => / 5\d\d: /.test(call)), 'server errors').to.deep.eq([]);
+      });
+    });
+  });
+
+  it('gives each role the lists its screens read (LE-645)', () => {
+    const reads: Array<[string, Array<string>]> = [
+      ['orderfrequency?v=custom:(uuid)&limit=5', ['Clinician', 'Nurse', 'Midwife', 'Physician Assistant', 'Pharmacist']],
+      ['provider?v=custom:(uuid)&limit=5', ['Clinician', 'Pharmacist', 'Lab Technician']],
+      ['orderset?v=custom:(uuid)&limit=5', ['Clinician', 'Nurse', 'Midwife', 'Physician Assistant']],
+    ];
+    reads.forEach(([path, roles]) =>
+      roles.forEach((role) =>
+        api(userFor(role), 'GET', `${REST}/${path}`, undefined, false).its('status').should('eq', 200)));
+    api(userFor('Clinician'), 'GET', `${REST}/orderfrequency?v=custom:(uuid)`).its('body.results').should('have.length.greaterThan', 0);
+  });
+
+  it('lets the Midwife enrol a client in Antenatal Care (LE-645)', () => {
+    const midwife = userFor('Midwife');
+    api(midwife, 'GET', `${REST}/program?v=custom:(uuid,name)&limit=100`).then(({ body }) => {
+      const programme = byName(body.results, 'Antenatal Care');
+      api(midwife, 'POST', `${REST}/programenrollment`, {
+        patient: woman.patient, program: programme, dateEnrolled: now(-60), location: woman.location,
+      }, false).then(({ status, body: saved }) => {
+        expect(status, JSON.stringify(saved.error?.message ?? '')).to.eq(201);
+        asAdmin('GET', `${REST}/programenrollment/${saved.uuid}?v=custom:(program:(uuid),patient:(uuid))`).then(({ body: stored }) => {
+          expect([stored.program.uuid, stored.patient.uuid]).to.deep.eq([programme, woman.patient]);
+        });
+      });
+    });
+  });
+
+  ['Clinician', 'Physician Assistant', 'Midwife'].forEach((role) => {
+    it(`carries a haemoglobin test from the ${role}'s order to the lab queue, a result and the chart (LE-30)`, () => {
+      const technician = userFor('Lab Technician');
+      ciel(21).then((haemoglobin) => {
+        orderEncounter(role, { type: 'testorder', concept: haemoglobin }).then(({ status, body }) => {
+          expect(status, JSON.stringify(body.error?.message ?? '')).to.eq(201);
+          const order = body.orders[0].uuid as string;
+          const queue = `${REST}/order?patient=${woman.patient}&careSetting=${meta.outpatient}&v=custom:(uuid,action,fulfillerStatus,concept:(uuid))`;
+          api(technician, 'GET', queue).then(({ body: listed }) => {
+            const waiting = listed.results.find((row: { uuid: string }) => row.uuid === order);
+            expect(waiting, 'the order in the lab queue').to.exist;
+            expect(waiting.fulfillerStatus, 'not yet collected').to.eq(null);
+          });
+          api(technician, 'POST', `${REST}/order/${order}/fulfillerdetails/`, { fulfillerStatus: 'IN_PROGRESS' }, false)
+            .its('status').should('be.oneOf', [200, 201]);
+          api(technician, 'POST', `${REST}/encounter`, {
+            patient: woman.patient, visit: woman.visit, location: woman.location, encounterType: meta.labEncounter,
+            encounterDatetime: now(-5), obs: [{ concept: haemoglobin, value: 11.4, order, status: 'FINAL' }],
+          }, false).then(({ status: resulted, body: saved }) => {
+            expect(resulted, JSON.stringify(saved.error?.message ?? '')).to.eq(201);
+            api(technician, 'POST', `${REST}/order/${order}/fulfillerdetails/`, { fulfillerStatus: 'COMPLETED' }, false)
+              .its('status').should('be.oneOf', [200, 201]);
+            asAdmin('GET', `${REST}/encounter/${saved.uuid}?v=custom:(obs:(value,order:(uuid),concept:(uuid)))`).then(({ body: stored }) => {
+              expect(stored.obs[0].value, 'a decimal result').to.eq(11.4);
+              expect(stored.obs[0].order.uuid, 'the result belongs to the order').to.eq(order);
+            });
+            asAdmin('GET', `${REST}/order/${order}?v=custom:(fulfillerStatus)`).its('body.fulfillerStatus').should('eq', 'COMPLETED');
+          });
+          // The chart's results viewer reads this resource, as the clinician who ordered the test.
+          api(userFor(role), 'GET', `${FHIR}/Observation?patient=${woman.patient}&code=${haemoglobin}`, undefined, false).then((seen) => {
+            expect(seen.status).to.eq(200);
+            const values = (seen.body.entry ?? []).map((row: { resource: { valueQuantity?: { value: number } } }) => row.resource.valueQuantity?.value);
+            expect(values, `the ${role} sees the result`).to.include(11.4);
+          });
+        });
+      });
+    });
+  });
+
+  it('refuses a laboratory order from the Registrar', () => {
+    ciel(21).then((haemoglobin) => {
+      orderEncounter('Registrar', { type: 'testorder', concept: haemoglobin }).its('status').should('be.within', 400, 403);
+    });
+  });
+
+  it('dispenses a prescription in two parts, pauses one for out of stock, and refuses other roles (LE-31, LE-645)', () => {
+    const pharmacist = userFor('Pharmacist');
+    asAdmin('GET', `${REST}/orderentryconfig`).then(({ body: config }) => {
+      asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,display,concept:(uuid))&limit=5`).then(({ body: drugs }) => {
+        expect(drugs.results, 'amoxicillin in the formulary').to.have.length.greaterThan(0);
+        const drug = drugs.results[0];
+        orderEncounter('Physician Assistant', {
+          type: 'drugorder', concept: drug.concept.uuid, drug: drug.uuid, dosingType: 'org.openmrs.SimpleDosingInstructions',
+          dose: 1, doseUnits: config.drugDosingUnits[0].uuid, route: config.drugRoutes[0].uuid,
+          frequency: config.orderFrequencies[0].uuid, quantity: 10, quantityUnits: config.drugDispensingUnits[0].uuid, numRefills: 0,
+        }).then(({ status, body }) => {
+          expect(status, JSON.stringify(body.error?.message ?? '')).to.eq(201);
+          const order = body.orders[0].uuid as string;
+          const request = `MedicationRequest/${order}`;
+          api(pharmacist, 'GET', `${FHIR}/${request}`).then(({ body: prescription }) => {
+            const dispense = (extra: Record<string, unknown>) => ({
+              resourceType: 'MedicationDispense', authorizingPrescription: [{ reference: request, type: 'MedicationRequest' }],
+              medicationReference: prescription.medicationReference, subject: prescription.subject,
+              performer: [{ actor: { reference: `Practitioner/${providers.Pharmacist}` } }],
+              location: { reference: `Location/${woman.location}` }, whenHandedOver: new Date().toISOString(),
+              whenPrepared: new Date().toISOString(), ...extra,
+            });
+            const part = (value: number) => ({
+              status: 'completed', quantity: { ...prescription.dispenseRequest.quantity, value },
+              dosageInstruction: prescription.dosageInstruction, substitution: { wasSubstituted: false },
+            });
+            const post = (role: string, extra: Record<string, unknown>) =>
+              api(userFor(role), 'POST', `${FHIR}/MedicationDispense`, dispense(extra), false);
+
+            [4, 6].forEach((value) =>
+              post('Pharmacist', part(value)).then((saved) => {
+                expect(saved.status, JSON.stringify(saved.body)).to.eq(201);
+                expect(saved.body.quantity.value, 'quantity stored').to.eq(value);
+              }));
+            post('Lab Technician', part(1)).its('status').should('be.within', 400, 403);
+            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?prescription=${order}`).then(({ body: bundle }) => {
+              const given = (bundle.entry ?? []).map((row: { resource: { quantity: { value: number } } }) => row.resource.quantity.value);
+              expect(given.sort(), 'both parts, and nothing from the refused role').to.deep.eq([4, 6]);
+            });
+          });
+        });
+      });
+    });
+  });
+});

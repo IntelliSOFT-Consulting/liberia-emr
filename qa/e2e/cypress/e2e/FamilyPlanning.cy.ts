@@ -76,6 +76,25 @@ describe('Family Planning form', () => {
         familyPlanningForm.verifyEmptyPurposeOfVisitBlocksSave();
     });
 
+    // LE-596: the page object's retry would hide the defect, so this uses none of it. The visit is
+    // reopened three times because the sections used to vanish only on some of them.
+    it('keeps Obstetric Profile and Method Record open while Counselling Done stays Yes', () => {
+        [1, 2, 3].forEach((opening) => {
+            cy.log(`Opening ${opening}`);
+            familyPlanningForm.selectClientType('New Family Planning Client');
+            familyPlanningForm.selectCounsellingYesOnce();
+            familyPlanningForm.verifyCounselledSectionsStayRendered(5000);
+            familyPlanningForm.selectPurposeForCommodities();
+            familyPlanningForm.verifyCounselledSectionsStayRendered(5000);
+            familyPlanningForm.setNumber('parity', '2');
+            familyPlanningForm.verifyCounselledSectionsStayRendered(3000);
+            cy.get('#parity').should('have.value', '2');
+            if (opening < 3) {
+                familyPlanningForm.reopenForm();
+            }
+        });
+    });
+
     // Temporarily quarantined (LE-610): dispensed options missing in CI run 39611495493; revisit after deployment.
     it.skip('gates method-specific sections by chosen and dispensed method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
