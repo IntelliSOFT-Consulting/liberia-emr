@@ -6,12 +6,15 @@
  * disaggregation; export CSV or Excel. The same bundle serves a facility, which reports on
  * itself, and central, which reports on any county, district or facility, or the nation.
  *
+ * It also holds the open referrals list (LE-667), a home dashboard for the clinical roles that read
+ * referrals. The list is not a report: it reads the live records through modules/liberiaemr.
+ *
  * Why not @openmrs/esm-reports-app: docs/adr/0010-indicator-reporting-mamba-etl.md, decision 8.
  */
 import { defineConfigSchema, getAsyncLifecycle, getSyncLifecycle } from '@openmrs/esm-framework';
 import { configSchema } from './config-schema';
 import { createHomeDashboardLink } from './home-dashboard/home-dashboard-link.component';
-import { EXPORT_PRIVILEGE, REPORTS_DASHBOARD } from './privileges';
+import { EXPORT_PRIVILEGE, OPEN_REFERRALS_DASHBOARD, REFERRAL_PRIVILEGE, REPORTS_DASHBOARD } from './privileges';
 
 const moduleName = '@liberiaemr/esm-liberia-reports-app';
 
@@ -39,6 +42,19 @@ export const reportsDashboardLink = getSyncLifecycle(
     titleKey: 'indicatorReports',
     title: 'Indicator reports',
     privilege: EXPORT_PRIVILEGE,
+  }),
+  options,
+);
+
+export const openReferrals = getAsyncLifecycle(() => import('./open-referrals/open-referrals.component'), options);
+
+export const openReferralsDashboardLink = getSyncLifecycle(
+  // t('openReferrals', 'Open referrals')
+  createHomeDashboardLink({
+    name: OPEN_REFERRALS_DASHBOARD,
+    titleKey: 'openReferrals',
+    title: 'Open referrals',
+    privilege: REFERRAL_PRIVILEGE,
   }),
   options,
 );

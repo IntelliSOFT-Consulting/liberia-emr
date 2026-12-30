@@ -22,3 +22,16 @@ export const REPORTS_DASHBOARD: string = (
     meta: { name: string };
   }
 ).meta.name;
+
+/**
+ * Open referrals (LE-667). The link and the dashboard name the read privilege of the module that owns the
+ * Referral form, General Consultation. A test in modules/liberiaemr fails if the form moves to another
+ * module and routes.json does not. The server decides again for every request.
+ */
+const openReferralsLink = routes.extensions.find(
+  (extension) => extension.name === 'open-referrals-dashboard-link',
+) as { privileges: Array<string>; meta: { name: string } };
+
+export const REFERRAL_PRIVILEGE: string = openReferralsLink.privileges[0];
+
+export const OPEN_REFERRALS_DASHBOARD: string = openReferralsLink.meta.name;
