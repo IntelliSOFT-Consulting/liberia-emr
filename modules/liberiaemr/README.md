@@ -117,6 +117,20 @@ exporter), `recordsWaiting` (captured, not yet sent), `recordsRetrying`, `initia
 sender is not reporting, because it is stopped, is `null` rather than 0. Without the `sync`
 profile the facility's Prometheus does not exist, its name does not resolve, and the answer
 is just `enabled: false`; if it exists but does not answer, `available: false`.
+### Sensitive values (trial)
+Hides the values that content lists as sensitive in REST and FHIR responses, until a permitted user shows them.
+Off by default. The design, what it covers and its limits are in
+[ADR 0016](../../docs/adr/0016-sensitive-values.md); the content side is in the national
+[`globalproperties/README.md`](../../content-packages/content-liberia-national/configuration/backend_configuration/globalproperties/README.md).
+
+| Request to `/ws/rest/v1/liberiaemr/sensitivevalues` | Does |
+|---|---|
+| **GET** `?patient={uuid}` | `enabled`, and when on: `permitted`, `minutes`, `secondsLeft`, `problem` when the rules cannot be used, and `warnings` for a user with Manage Global Properties |
+| **POST** `{"patient": uuid}` | Shows this patient's values in this session; `201`, `403` without View Sensitive Values, `503` when it cannot be audited |
+| **DELETE** | Hides them again |
+
+`SensitiveValueFilter` must stay the first filter in `config.xml`. A resource that holds definitions and no
+patient's values is named in its `NOT_COVERED` list; anything else under `/ws/rest` is covered.
 ### Identity review queue
 Backs the `Possible matches` page (`packages/esm-liberia-sync-status-app`, ADR 0005 band 2):
 pairs of records at central that the National ID rule could not settle, decided by a person.

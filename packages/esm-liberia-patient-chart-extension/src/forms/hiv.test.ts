@@ -55,6 +55,14 @@ describe('HIV Testing in the pinned form engine', () => {
     );
   });
 
+  /** Why a form with hidden answers is covered, and why the server refuses its save (ADR 0016). */
+  it('would remove answers it could not read', () => {
+    const { openedHidden } = probe;
+    assert.deepEqual(openedHidden.visible, ['encounterDate', 'consent']);
+    const voided = openedHidden.encounter.obs.filter((obs: { voided?: boolean }) => obs.voided);
+    assert.deepEqual(voided.map((obs: { uuid: string }) => obs.uuid.replace('obs-rfe-forms-', '')).sort(), ['linkage', ...TEST]);
+  });
+
   it('can be saved before the final result is known', () => {
     assert.deepEqual(testing.pending.errors, {});
     assert.ok(!('test_result' in savedBy(testing.pending)));

@@ -140,7 +140,7 @@ public class ClinicalResponseFilter implements Filter {
 	}
 
 	/** The path the container dispatches on, decoded and normalized. The raw URI may be written differently. */
-	private static String resolved(HttpServletRequest request) {
+	static String resolved(HttpServletRequest request) {
 		String servlet = request.getServletPath();
 		String info = request.getPathInfo();
 		return servlet == null && info == null ? null : (servlet == null ? "" : servlet) + (info == null ? "" : info);
@@ -277,16 +277,16 @@ public class ClinicalResponseFilter implements Filter {
 		return true;
 	}
 
-	private static void write(HttpServletResponse response, byte[] body) throws IOException {
+	static void write(HttpServletResponse response, byte[] body) throws IOException {
 		response.setContentLength(body.length);
 		response.getOutputStream().write(body);
 	}
 
-	private static boolean isGzip(byte[] body) {
+	static boolean isGzip(byte[] body) {
 		return body != null && body.length > 2 && (body[0] & 0xff) == 0x1f && (body[1] & 0xff) == 0x8b;
 	}
 
-	private static byte[] gunzip(byte[] body) {
+	static byte[] gunzip(byte[] body) {
 		try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(body));
 		        ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 			byte[] chunk = new byte[4096];
@@ -299,7 +299,7 @@ public class ClinicalResponseFilter implements Filter {
 		}
 	}
 
-	private static byte[] gzip(byte[] body) {
+	static byte[] gzip(byte[] body) {
 		try (ByteArrayOutputStream out = new ByteArrayOutputStream(); GZIPOutputStream zip = new GZIPOutputStream(out)) {
 			zip.write(body);
 			zip.finish();
@@ -310,7 +310,7 @@ public class ClinicalResponseFilter implements Filter {
 		}
 	}
 
-	private static final class Buffer extends HttpServletResponseWrapper {
+	static final class Buffer extends HttpServletResponseWrapper {
 		private final ByteArrayOutputStream body = new ByteArrayOutputStream();
 		private PrintWriter writer;
 
@@ -321,6 +321,8 @@ public class ClinicalResponseFilter implements Filter {
 			return new ServletOutputStream() {
 				@Override
 				public void write(int b) { body.write(b); }
+				@Override
+				public void write(byte[] bytes, int from, int length) { body.write(bytes, from, length); }
 				public boolean isReady() { return true; }
 				public void setWriteListener(WriteListener writeListener) { }
 			};

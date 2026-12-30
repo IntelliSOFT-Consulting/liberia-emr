@@ -1,5 +1,6 @@
 Uuid,Void/Retire,Privilege name,Description
 ${var.privilege.view-audit-log.uuid},,View Audit Log,Read the audit log. Granted to the ICT Unit only per the MOH ICT SOPs.
+${var.privilege.view-sensitive-values.uuid},,View Sensitive Values,Show the sensitive values of one patient for a few minutes. Held by no role until the MOH and the clinical team name them (ADR 0016).
 ${var.privilege.export-national-report.uuid},,Export National Report,Generate and export MOH national indicator reports
 ${var.privilege.manage-facility-sync.uuid},,Manage Facility Sync,Inspect and retry the facility-to-central sync queue
 ${var.privilege.register-maternal-program.uuid},,Register Maternal Program,"Enrol a patient in ANC, L&D, PNC or Family Planning"
