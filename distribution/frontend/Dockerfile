@@ -147,6 +147,14 @@ RUN node /app/patch-form-engine-schema-identity.cjs
 COPY patch-form-engine-repeat-rows.cjs /app/patch-form-engine-repeat-rows.cjs
 RUN node /app/patch-form-engine-repeat-rows.cjs
 
+# Form engine app 12.3.4 does not calculate the second and later rows of a reopened visit, and
+# often loses them, so an Immunization visit with two vaccines could not be corrected (LE-663).
+# The patch calculates each row, loads the answers once, and corrects how changed and removed
+# rows are saved. Runs after the repeat-rows patch above, whose -liberia3 directory it renames
+# to -liberia4.
+COPY patch-form-engine-reopened-rows.cjs /app/patch-form-engine-reopened-rows.cjs
+RUN node /app/patch-form-engine-reopened-rows.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------
