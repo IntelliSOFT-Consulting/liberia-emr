@@ -7,9 +7,9 @@ tracking records for patches to community code (**Modify + PR**).
 | --- | --- | --- | --- |
 | [`esm-liberia-epartograph-app/`](esm-liberia-epartograph-app/) | `@liberiaemr/esm-liberia-epartograph-app` | `1.0.0-pre.410` | WHO-aligned electronic partograph in the patient chart |
 | [`esm-liberia-login-app/`](esm-liberia-login-app/) | `@liberiaemr/esm-liberia-login-app` | `10.0.0-pre.394` | Replaces core `@openmrs/esm-login-app`; adds forgot/reset password |
-| [`esm-liberia-patient-chart-extension/`](esm-liberia-patient-chart-extension/) | `@liberiaemr/esm-liberia-patient-chart-extension` | `1.0.1-pre.412` | Configurable obs-by-encounter widget (TB Screening today) |
+| [`esm-liberia-patient-chart-extension/`](esm-liberia-patient-chart-extension/) | `@liberiaemr/esm-liberia-patient-chart-extension` | `1.0.1-pre.430` | Configurable obs-by-encounter widget (TB Screening today) |
 | [`esm-liberia-sync-status-app/`](esm-liberia-sync-status-app/) | `@liberiaemr/esm-liberia-sync-status-app` | `1.0.0-pre.330` | National sync status page, shown at central only |
-| [`esm-liberia-reports-app/`](esm-liberia-reports-app/) | `@liberiaemr/esm-liberia-reports-app` | `1.0.0-pre.330` | MOH indicator report runner |
+| [`esm-liberia-reports-app/`](esm-liberia-reports-app/) | `@liberiaemr/esm-liberia-reports-app` | `1.0.0-pre.423` | MOH indicator report runner |
 | [`esm-liberia-audit-log-app/`](esm-liberia-audit-log-app/) | `@liberiaemr/esm-liberia-audit-log-app` | `1.0.0-pre.330` | The ICT Unit's audit log viewer (MOH ICT SOP B3) |
 | [`esm-liberia-remote-search-app/`](esm-liberia-remote-search-app/) | `@liberiaemr/esm-liberia-remote-search-app` | `1.0.0-pre.330` | Finds a patient on the central server and imports them |
 | [`modify-pr/`](modify-pr/) | — | — | Sidecars tracking each patch to a community component and its upstream PR |
