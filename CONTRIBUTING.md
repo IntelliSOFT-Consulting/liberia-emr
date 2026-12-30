@@ -98,7 +98,7 @@ ESM, build it too — CI does:
 ```bash
 (cd modules/liberiaemr && mvn -B clean package)            # backend module
 (cd packages/esm-liberia-<name> && yarn install --frozen-lockfile \
-   && yarn lint && yarn typescript && yarn build)          # each ESM you changed
+   && yarn typescript && yarn test && yarn build)          # each ESM you changed; also yarn lint where eslint is a dependency
 ```
 
 ## Review

@@ -22,11 +22,13 @@ Unit tests sit with the code they test and run in [`ci.yml`](../.github/workflow
 | --- | --- | --- |
 | Maven reactor (`content-packages/`) | `build-test` | `mvn -B clean verify` |
 | [`modules/liberiaemr`](../modules/liberiaemr/) — `api` and `omod` unit tests | `backend-module` | `mvn -B clean package` in `modules/liberiaemr` |
-| `packages/esm-liberia-login-app` | `frontend` | `yarn test` (Vitest) |
-| `packages/esm-liberia-sync-status-app` | `frontend` | `yarn typescript`, `yarn test` (Jest) |
+| `packages/esm-liberia-login-app` | `frontend` | `yarn typescript`, `yarn test` (Vitest) |
+| `packages/esm-liberia-patient-chart-extension` | `frontend` | `yarn typescript`, `yarn test` (Node's test runner) |
+| `packages/esm-liberia-epartograph-app`, `esm-liberia-sync-status-app`, `esm-liberia-reports-app`, `esm-liberia-audit-log-app` | `frontend` | `yarn typescript`, `yarn test` (Jest) |
+| `packages/esm-liberia-remote-search-app` | none; `packages.yml` runs it when `packages/` changes | `yarn typescript`, `yarn test` (Jest) |
 
 `modules/liberiaemr` is not in the root reactor, so `build-test` does not run its tests;
-only `backend-module` does. The e-partograph step in `frontend` is still a TODO echo.
+only `backend-module` does.
 
 ## The two tests every release must pass
 

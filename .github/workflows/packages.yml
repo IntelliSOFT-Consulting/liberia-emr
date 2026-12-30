@@ -61,6 +61,7 @@ jobs:
                   echo "Skipping lint: eslint not configured in package.json"
                 fi
                 yarn typescript
+                yarn test   # both publish jobs need this job, so nothing untested reaches npm
                 yarn build
               )
             fi

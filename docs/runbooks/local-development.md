@@ -188,25 +188,20 @@ not from this checkout. A change here reaches a stack only once `packages.yml` h
 it and the pin is bumped — never `next` (IMPLEMENTATION.md §6).
 
 Each package is standalone: its own `package.json` and Yarn 1 `yarn.lock`, no workspace
-root. The checks CI runs (`packages.yml` on every package; `ci.yml` adds tests for login and
-sync-status) are:
+root. The checks CI runs (`packages.yml` on every package when `packages/` changes; `ci.yml` on
+every PR, for all but the remote search app) are:
 
 ```bash
 cd packages/<package>
 yarn install --frozen-lockfile
-yarn lint          # login-app only — the others have a lint script but no eslint dependency, so CI skips it
+yarn lint          # login, reports and audit log only; the others have no eslint dependency, so CI skips it
 yarn typescript
-yarn test          # login-app (vitest), sync-status-app (jest)
+yarn test          # vitest for login, Node's test runner for the patient chart extension, jest for the others
 yarn build
 ```
 
-All four build this way in `packages.yml` on `main`. The blockers this section used to list
-for the e-partograph (no `translations/`, no components, no build config, no lockfile) are
-closed: the package now has all four, and CI builds it on every merge. `ci.yml`'s
-e-partograph step is still a `TODO` echo, so only `packages.yml` checks it.
-
 For the dev server, the standard O3 loop proxies to the stack you already have running.
-Not re-verified since the blockers closed:
+Not re-verified recently:
 
 ```bash
 cd packages/esm-liberia-epartograph-app

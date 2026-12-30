@@ -74,6 +74,8 @@ paging); `ExternalRecordsStatusView` is the status bar or empty state. Config:
 yarn install
 yarn start        # openmrs develop against the facility dev server
 yarn typescript
+yarn test
+yarn verify       # yarn typescript && yarn test
 yarn build
 ```
 
@@ -81,16 +83,17 @@ yarn build
 `../../distribution/frontend/config/config-national.json`, which does not exist; the file is
 `content-packages/content-liberia-national/configuration/frontend_configuration/config-national.json`.
 
-`yarn test` runs the pure-logic tests with Node's test runner (`node --test`, TypeScript
-stripped), so they need no install. `yarn lint` and `yarn verify` call `eslint` and `turbo`,
-neither of which is a dependency of this package.
+`yarn test` runs the form and logic tests with Node's test runner (`node --test`, TypeScript
+stripped; Node 22.6 or later). `yarn lint` calls `eslint`, which is not a dependency of this
+package.
 
 ## Build and publish
 
-- **CI gate** (`ci.yml`): not built or tested.
-- **`packages.yml`**: `tsc` and build on changes to `packages/**` (no lint — `eslint` is not
+- **CI gate** (`ci.yml`, job `frontend`): `yarn install --frozen-lockfile`,
+  `yarn typescript`, `yarn test`, `yarn build` on every PR.
+- **`packages.yml`**: `tsc`, tests and build on changes to `packages/**` (no lint — `eslint` is not
   a dependency); publishes `1.0.1-pre.<run>` to npm tag `next` on a merge to `main`, and the
   release tag to `latest` on a GitHub release. See
   [`packages/README.md`](../README.md#ci-and-publishing).
-- **Pin**: `spa.frontendModules.@liberiaemr/esm-liberia-patient-chart-extension=1.0.1-pre.53`
+- **Pin**: `spa.frontendModules.@liberiaemr/esm-liberia-patient-chart-extension`
   in `distribution/distro.properties`. Publishing does not change it.
