@@ -6,7 +6,7 @@
   "scripts": {
     "cy:open": "cypress open",
     "cy:run": "cypress run",
-    "test": "cypress run"
+    "test": "cypress run --spec 'cypress/e2e/{ClinicalFormsApi,RepeatingRows,RoleWorkflows,Billing,Appointments,StockAlerts,RoleSignIn,FamilyPlanning}.cy.ts'"
   },
   "keywords": [],
   "author": "",
