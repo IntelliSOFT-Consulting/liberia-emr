@@ -20,3 +20,18 @@ export function clinicalDate(value: string): string {
   if (!year || !month || !day) throw new Error('Invalid timestamp');
   return addDateOffset(`${year}-${month}-${day}`, { value: 0, unit: 'days' });
 }
+
+/**
+ * A date as a form question or the patient record gives it, as text for the readers of clinical dates.
+ * The form engine holds a date question as a Date. That is the calendar day the user sees, so it is read
+ * in the browser's own time zone. Text passes through. Anything else, or a Date that cannot be read, is
+ * '', which no reader accepts.
+ */
+export function formDateText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return '';
+  const year = String(value.getFullYear()).padStart(4, '0');
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}

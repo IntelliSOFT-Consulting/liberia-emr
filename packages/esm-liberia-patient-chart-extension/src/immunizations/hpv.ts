@@ -1,4 +1,4 @@
-import { clinicalDate } from './clinical-date.ts';
+import { clinicalDate, formDateText } from './clinical-date.ts';
 import { encountersOmittingEditingVaccine, type FhirImmunization, type NationalEncounter } from './history.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
 import { historyBelongsToPatient } from './pediatric-pfizer.ts';
@@ -136,8 +136,8 @@ function hpv1WhenHistoryUnavailable(
 export async function evaluateHpvAdministration(input: {
   patientUuid: string;
   gender: unknown;
-  birthDate: string;
-  evaluationDate: string;
+  birthDate: string | Date;
+  evaluationDate: string | Date;
   vaccineConceptUuid: string;
   hpv1ConceptUuid: string;
   hpv2ConceptUuid: string;
@@ -161,8 +161,8 @@ export async function evaluateHpvAdministration(input: {
   let evaluationDate: string;
   let urls: ReturnType<typeof sequenceHistoryUrls>;
   try {
-    birthDate = clinicalDate(input.birthDate);
-    evaluationDate = clinicalDate(input.evaluationDate);
+    birthDate = clinicalDate(formDateText(input.birthDate));
+    evaluationDate = clinicalDate(formDateText(input.evaluationDate));
     urls = sequenceHistoryUrls(patientUuid, input.fhirBaseUrl, input.restBaseUrl);
   } catch {
     return 'unresolved';

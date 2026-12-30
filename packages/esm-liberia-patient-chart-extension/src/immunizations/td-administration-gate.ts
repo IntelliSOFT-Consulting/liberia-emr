@@ -23,8 +23,8 @@ const MODULE_NAME = '@liberiaemr/esm-liberia-patient-chart-extension';
  */
 export function tdAdministrationGate(
   patientId: string,
-  birthDate: string,
-  evaluationDate: string,
+  birthDate: string | Date,
+  evaluationDate: string | Date,
   vaccineConceptUuid: string,
   editingEncounterUuid: string,
   pregnancyStatusConceptUuid: string,
@@ -71,8 +71,8 @@ export function tdAdministrationGate(
 
 async function loadTdGate(
   patientId: string,
-  birthDate: string,
-  evaluationDate: string,
+  birthDate: string | Date,
+  evaluationDate: string | Date,
   vaccineConceptUuid: string,
   editingEncounterUuid: string,
   concepts: ReturnType<typeof tdConceptsFromFormArgs>,
