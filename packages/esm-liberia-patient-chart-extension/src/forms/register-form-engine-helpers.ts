@@ -10,7 +10,29 @@ import { getGlobalStore } from '@openmrs/esm-framework';
  * private registry the running form engine would never see.
  */
 export function registerFormEngineExpressionHelper(name: string, fn: Function) {
-  const store = getGlobalStore('forms-engine-store', {
+  const state = formsEngineState();
+  if (!state.expressionHelpers) {
+    state.expressionHelpers = {};
+  }
+  state.expressionHelpers[name] = fn;
+}
+
+type ControlRegistration = { name: string; load: () => Promise<{ default: unknown }> };
+
+/**
+ * Registers a control for a `rendering` the engine does not have, as `registerControl()` does. An engine
+ * that finds no control for a rendering leaves the question out and still saves the form.
+ */
+export function registerFormEngineControl(name: string, load: ControlRegistration['load']) {
+  const state = formsEngineState();
+  state.controls ??= [];
+  if (!state.controls.some((control) => control.name === name)) {
+    state.controls.push({ name, load });
+  }
+}
+
+function formsEngineState() {
+  return getGlobalStore('forms-engine-store', {
     controls: [],
     postSubmissionActions: [],
     expressionHelpers: {},
@@ -18,10 +40,5 @@ export function registerFormEngineExpressionHelper(name: string, fn: Function) {
     fieldValueAdapters: [],
     dataSources: [],
     formSchemaTransformers: [],
-  });
-  const state = store.getState() as { expressionHelpers?: Record<string, Function> };
-  if (!state.expressionHelpers) {
-    state.expressionHelpers = {};
-  }
-  state.expressionHelpers[name] = fn;
+  }).getState() as { expressionHelpers?: Record<string, Function>; controls?: ControlRegistration[] };
 }
