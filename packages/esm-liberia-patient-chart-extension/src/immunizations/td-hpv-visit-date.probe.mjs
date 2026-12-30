@@ -1,182 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { getGlobalStore } from '@openmrs/esm-framework';
-
-const packages = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../content-packages');
-const engine = '@openmrs/esm-form-engine-lib/dist';
-// Loaded first: the engine's registry and its expression runner import each other.
-const { getRegisteredFieldValueAdapter, getRegisteredValidator } = await import(`${engine}/registry/registry.js`);
-const { DefaultFormSchemaTransformer } = await import(`${engine}/transformers/default-schema-transformer.js`);
-const { ObsAdapter } = await import(`${engine}/adapters/obs-adapter.js`);
-const { EncounterFormProcessor } = await import(`${engine}/processors/encounter/encounter-form-processor.js`);
-const { getMutableSessionProps, prepareEncounter } = await import(`${engine}/processors/encounter/encounter-processor-helper.js`);
-const { validateForm } = await import(`${engine}/provider/form-factory-helper.js`);
-const { handleFieldLogic, validateFieldValue } = await import(`${engine}/components/renderer/field/fieldLogic.js`);
-const { cloneRepeatField } = await import(`${engine}/components/repeat/helpers.js`);
-const { evaluateAsyncExpression, evaluateExpression } = await import(`${engine}/utils/expression-runner.js`);
-
-const helpers = {
-  ...(await import('./already-captured-gate.ts')),
-  ...(await import('./hpv-gate.ts')),
-  ...(await import('./hpv.ts')),
-  ...(await import('./pediatric-pfizer-gate.ts')),
-  ...(await import('./pediatric-pfizer.ts')),
-  ...(await import('./routine-dose-gate.ts')),
-  ...(await import('./same-submission-vaccine.ts')),
-  ...(await import('./td-administration-gate.ts')),
-  ...(await import('./td-pregnancy.ts')),
-  ...(await import('../forms/vitamin-a-supplementation.ts')),
-  loadVitaminAAdministrations: () => Promise.resolve('[]'),
-};
-const workspace = getGlobalStore('workspace2', { openedWindows: [] }).getState();
-helpers.vitaminAEditingEncounterUuid = () => helpers.vitaminAEncounterUuidFromWorkspace(workspace);
-
-// What the form engine really hands to the two gates.
-let seen = [];
-const kind = (value) => (value instanceof Date ? 'Date' : value === null ? 'null' : typeof value);
-for (const [name, dateAt] of [['tdAdministrationGate', 2], ['hpvAdministrationGate', 3]]) {
-  const gate = helpers[name];
-  helpers[name] = (...args) => {
-    seen.push([name, kind(args[dateAt]), kind(args[dateAt - 1])]);
-    return gate(...args);
-  };
-}
-const store = getGlobalStore('forms-engine-store', { expressionHelpers: {} }).getState();
-store.expressionHelpers = { ...store.expressionHelpers, ...helpers };
-
-const vars = new Map();
-for (const pkg of ['content-common', 'content-liberia-national']) {
-  for (const line of readFileSync(join(packages, pkg, 'configuration/variables.properties'), 'utf8').split('\n')) {
-    const at = line.indexOf('=');
-    if (!line.startsWith('#') && at > 0) vars.set(line.slice(0, at).trim(), line.slice(at + 1).trim());
-  }
-}
-const read = (path) =>
-  JSON.parse(readFileSync(join(packages, 'content-liberia-national/configuration', path), 'utf8')
-    .replace(/\$\{(var\.[^}]+)\}/g, (_token, name) => {
-      if (!vars.has(name)) throw new Error(`${path}: unresolved ${name}`);
-      return vars.get(name);
-    }));
-const concept = (name) => vars.get(`var.concept.${name}.uuid`);
-globalThis.__esmConfig = read('frontend_configuration/config-national.json')['@liberiaemr/esm-liberia-patient-chart-extension'];
-const raw = read('backend_configuration/ampathforms/immunization-national.json');
+import { concept, day, kind, openForm, pregnancy, savedVisit } from './immunization-form-engine.mjs';
 
 const VACCINE = {
   td1: concept('national.td'), td2: concept('national.td2'),
   hpv1: concept('national.hpv1'), hpv2: concept('national.hpv2'), jj: concept('national.j-j'),
 };
 const route = concept('national.intradermal');
-const day = (year, month, date, hour = 0, minute = 0) => new Date(year, month - 1, date, hour, minute);
 const laterReturn = day(2099, 1, 5);
-const settle = () => new Promise((done) => setTimeout(done, 15));
+const given = (vaccine, date, uuid = `given-${date}`) => savedVisit(uuid, date, [{ vaccine: VACCINE[vaccine], route }]);
 
-const coded = (uuid, question, answer) => ({ uuid, concept: { uuid: question }, value: { uuid: answer } });
-const pregnancy = (date) => ({
-  uuid: `anc-${date}`,
-  patient: { uuid: 'patient-uuid' },
-  form: { uuid: vars.get('var.form.anc-national.uuid') },
-  encounterDatetime: `${date}T10:00:00.000+0000`,
-  obs: [coded(`trimester-${date}`, concept('ciel.pregnancy-status'), concept('national.2nd-trimester'))],
-});
-const given = (vaccine, date, uuid = `given-${date}`) => ({
-  uuid,
-  patient: { uuid: 'patient-uuid' },
-  form: { uuid: raw.uuid },
-  encounterDatetime: `${date}T10:00:00.000+0000`,
-  encounterProviders: [],
-  orders: [],
-  diagnoses: [],
-  obs: [{
-    uuid: `${uuid}-group`,
-    concept: { uuid: concept('national.vaccine-administration') },
-    formFieldPath: 'rfe-forms-vaccine_administration',
-    groupMembers: [
-      { ...coded(`${uuid}-vaccine`, concept('national.vaccine-name'), VACCINE[vaccine]), formFieldPath: 'rfe-forms-vaccine_name' },
-      { ...coded(`${uuid}-route`, concept('national.route'), route), formFieldPath: 'rfe-forms-route' },
-      {
-        uuid: `${uuid}-return`,
-        concept: { uuid: concept('national.return-date-for-the-next-vaccination') },
-        value: '2099-01-05T00:00:00.000+0000',
-        formFieldPath: 'rfe-forms-return_date',
-      },
-    ],
-  }, {
-    uuid: `${uuid}-caregiver`, concept: { uuid: concept('national.parent-caregiver') }, value: 'Test caregiver', formFieldPath: 'rfe-forms-parent_caregiver',
-  }, {
-    uuid: `${uuid}-phone`, concept: { uuid: concept('national.caregiver-phone-number') }, value: '0770000000', formFieldPath: 'rfe-forms-caregiver_phone_number',
-  }],
-});
-
-const formFieldAdapters = {};
-const formFieldValidators = {};
-for (const type of ['obs', 'obsGroup', 'control', 'encounterDatetime']) formFieldAdapters[type] = await getRegisteredFieldValueAdapter(type);
-for (const type of ['form_field', 'date', 'js_expression', 'default_value']) formFieldValidators[type] = await getRegisteredValidator(type);
-
-/** Opens the real form, gives one vaccine as a user does, and saves. Only the drawing on screen is left out. */
+/** Opens the real form, gives one vaccine as a user does, and saves. */
 async function run({ patient, vaccine, history = [], opened = day(2026, 10, 26, 9, 30), pick, secondRow = false, editing }) {
-  seen = [];
-  ObsAdapter.tearDown();
-  const mode = editing ? 'edit' : 'enter';
-  workspace.openedWindows = [{
-    openedWorkspaces: [{ workspaceName: 'patient-form-entry-workspace', props: { encounterUuid: editing?.uuid ?? '' } }],
-  }];
-  globalThis.__openmrsFetch = (url) => Promise.resolve({
-    data: url.includes('/Immunization') ? { resourceType: 'Bundle', type: 'searchset', total: 0 } : { results: history },
-  });
-
-  const processor = new EncounterFormProcessor(raw);
-  const formJson = processor.prepareFormSchema(DefaultFormSchemaTransformer.transform(structuredClone(raw)));
-  const formFields = formJson.pages.flatMap((page) => page.sections).flatMap((section) => section.questions)
-    .flatMap((field) => [
-      field,
-      ...(field.type === 'obsGroup' ? field.questions.map((child) => ({ ...child, meta: { ...child.meta, groupId: field.id } })) : []),
-    ]);
-  const who = { id: 'patient-uuid', ...patient };
-  const values = {};
-  const context = {
-    patient: who, sessionMode: mode, visit: null, formJson, formFields, formFieldAdapters, formFieldValidators, processor,
-    sessionDate: opened, domainObjectValue: editing ? structuredClone(editing) : null, deletedFields: [],
-    location: { uuid: 'location-uuid' }, currentProvider: { uuid: 'provider-uuid' }, customDependencies: {},
-    methods: { getValues: () => ({ ...values }), setValue: (id, value) => { values[id] = value; }, trigger: () => {} },
-    updateFormField: () => {}, setForm: () => {}, addInvalidField: () => {},
-  };
-  const field = (id) => formFields.find((item) => item.id === id);
-  const hide = () => formFields.forEach((item) => {
-    item.isRequired = item.required === true;
-    item.isHidden = Boolean(item.hide && evaluateExpression(
-      item.hide.hideWhenExpression, { value: item, type: 'field' }, formFields, values, { patient: who, mode },
-    ));
-  });
-  // As FormFieldRenderer does when the user changes a field.
-  const enter = async (id, value) => {
-    values[id] = value;
-    const { errors } = validateFieldValue(field(id), value, formFieldValidators, {
-      formFields, values: { ...values }, expressionContext: { patient: who, mode },
-    });
-    if (!errors.length) formFieldAdapters[field(id).type].transformFieldValue(field(id), value, context);
-    handleFieldLogic(field(id), context);
-    const group = field(field(id).meta.groupId);
-    if (group) group.questions = group.questions.map((child) => (child.id === id ? field(id) : child));
-    await settle();
-  };
-  // As the Repeat component does for "Add Another Vaccine".
-  const addRow = async () => {
-    const clone = cloneRepeatField(field('vaccine_administration'), null, 1);
-    const added = [clone, ...clone.questions];
-    for (const item of added) {
-      const expression = item.questionOptions.calculate?.calculateExpression;
-      if (expression) {
-        evaluateAsyncExpression(expression, { value: item, type: 'field' }, [...formFields, ...added], { ...values }, { mode, patient: who })
-          .then((result) => { if (result) values[item.id] = result; });
-      }
-    }
-    formFields.push(...added);
-    await settle();
-  };
-
-  Object.assign(values, await processor.getInitialValues(context));
-  hide();
+  const { values, seen, enter, addRow, save } = await openForm({ patient, history, opened, editing });
   const atOpen = kind(values.tdEncounterDate);
   if (!editing) {
     if (patient.age <= 18) {
@@ -196,14 +30,7 @@ async function run({ patient, vaccine, history = [], opened = day(2026, 10, 26, 
     // A route refused under the first date is entered again under the new one.
     if (!editing) await enter(`route${secondRow ? '_1' : ''}`, route);
   }
-  hide();
-  const errors = {};
-  const saved = validateForm({
-    ...context,
-    addInvalidField: (item) => { errors[item.id] = item.meta.submission.errors[0].message; },
-  });
-  const session = getMutableSessionProps(context);
-  const encounter = prepareEncounter(context, session.encounterDate, 'role-uuid', 'provider-uuid', 'location-uuid');
+  const { saved, errors, encounter } = save();
   const suffix = secondRow ? '_1' : '';
   return {
     saved,

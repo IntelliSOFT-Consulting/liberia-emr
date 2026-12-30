@@ -122,11 +122,8 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
     });
   });
 
-  // Skipped because the product fails it: when an immunization visit with two vaccines is reopened, the
-  // form often shows only the first (CI run 52698385540: missing in 3 of 4 openings, and in runs
-  // 52682286786 and 52690883573). The second stays in the database. Enable this with the fix; do not
-  // change the test to match.
-  it.skip('Immunization: a blank route stays blank, and changing one vaccine leaves the other alone', () => {
+  // LE-663: the second vaccine was often missing on reopening, and its checks were never made.
+  it('Immunization: a blank route stays blank, and changing one vaccine leaves the other alone', () => {
     let schema: FormSchema;
     let encounter: string;
     let before: Record<string, SavedObs>;
@@ -135,6 +132,9 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
 
     cy.then(() =>
       store(schema, context, [
+        // Required up to the age of 18.
+        obs(schema, 'parent_caregiver', 'Test caregiver'),
+        obs(schema, 'caregiver_phone_number', '0770000000'),
         group(schema, 'vaccine_administration', 0, [obs(schema, 'vaccine_name', answer(schema, 'vaccine_name', 'BCG')), obs(schema, 'return_date', day(20))]),
         group(schema, 'vaccine_administration', 1, [
           obs(schema, 'vaccine_name', answer(schema, 'vaccine_name', 'OPV0'), 1),
