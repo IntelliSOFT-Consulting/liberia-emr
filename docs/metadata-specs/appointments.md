@@ -75,8 +75,8 @@ The app shows missed appointments day by day. A missed list across days with con
 
 `NextContactDateEventListener` in `modules/liberiaemr` books an appointment when an observation of
 CIEL 5096 *Return visit date* is saved (`liberiaemr.nextContactDateConceptUuid`). The forms that
-record it are ANC initial, Family Planning, OPD consultation, Cancer Screening and Nutrition
-Programme Admission. Any later form that records this concept books too.
+record it are ANC initial, Family Planning, OPD consultation, Sick Child Assessment, Cancer
+Screening and Nutrition Programme Admission. Any later form that records this concept books too.
 
 - Service: `liberiaemr.defaultAppointmentServiceUuid`, Outpatient Department, for every form.
   Status `Scheduled`, type `Scheduled`, 30 minutes, 08:00 when the form gives only a date, at the

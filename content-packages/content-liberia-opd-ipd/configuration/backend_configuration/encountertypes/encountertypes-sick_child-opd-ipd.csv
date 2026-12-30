@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.sick-child-assessment.uuid},,Sick Child Assessment,IMCI assessment of a sick child aged 2 months up to 5 years
