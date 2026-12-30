@@ -93,9 +93,11 @@ describe('progress against the lines', () => {
       status: 'alert',
       t0: T0,
       currentDilationCm: 6,
+      dilationReadAt: at(3),
       alertLineDilationAtNow: 7,
       isAssessmentDue: false,
       minutesSinceLastEntry: 10,
+      lastEntryAt: at(3),
     });
   });
 
@@ -135,18 +137,99 @@ describe('update due', () => {
     expect(assess(late(5), 60)).toMatchObject({ status: 'action', isAssessmentDue: true });
   });
 
-  it('compares the lines at the time of the last entry, not at the present time', () => {
+  it('compares the lines at the time of the reading, not at the present time', () => {
     expect(assess(labour, 600)).toMatchObject({ status: 'due', alertLineDilationAtNow: 5 });
   });
+});
 
-  it('looks only at the last entry, so one without dilatation is normal or due', () => {
-    const noDilatation = [
-      encounter(0, { dilation: 4 }),
-      encounter(5, { dilation: 4 }),
-      encounter(5.5, { 'fetal-heart-rate': 140 }),
-    ];
-    expect(assess(noDilatation).status).toBe('normal');
-    expect(assess(noDilatation, 31).status).toBe('due');
+describe('entries without dilatation', () => {
+  const heartRate = (hours: number) => encounter(hours, { 'fetal-heart-rate': 140 });
+  const crossedAlert = [encounter(0, { dilation: 4 }), encounter(3, { dilation: 5 })];
+  const crossedAction = [encounter(0, { dilation: 4 }), encounter(5, { dilation: 4 })];
+  const withinLines = [encounter(0, { dilation: 4 }), encounter(1, { dilation: 6 })];
+
+  it.each([
+    ['alert', crossedAlert, 3],
+    ['action', crossedAction, 5],
+  ])('keep the %s state, due or not, and the time of its reading', (status, labour, readAt) => {
+    const entries = [...labour, heartRate(readAt + 0.5), heartRate(readAt + 1)];
+    expect(assess(entries, 10)).toMatchObject({
+      status,
+      dilationReadAt: at(readAt),
+      isAssessmentDue: false,
+      minutesSinceLastEntry: 10, // from the last entry of any kind
+    });
+    expect(assess(entries, 31)).toMatchObject({ status, dilationReadAt: at(readAt), isAssessmentDue: true });
+  });
+
+  it('are normal, then due, after a reading within the lines', () => {
+    const entries = [...withinLines, heartRate(1.5)];
+    expect(assess(entries, 30).status).toBe('normal');
+    expect(assess(entries, 31).status).toBe('due');
+  });
+
+  it('do not move a reading towards the lines as time passes', () => {
+    // 6 cm would be past the action line at 7 h, but it was read at 1 h.
+    expect(assess([...withinLines, heartRate(7)])).toMatchObject({ status: 'normal', currentDilationCm: 6 });
+    // An alert state does not turn into an action state either.
+    expect(assess([...crossedAlert, heartRate(8)]).status).toBe('alert');
+  });
+
+  it('give way to a new reading', () => {
+    expect(assess([...crossedAction, heartRate(5.5), encounter(6, { dilation: 10 })]).status).toBe('normal');
+    expect(assess([...crossedAlert, heartRate(3.5), encounter(7, { dilation: 6 })]).status).toBe('action');
+  });
+
+  it('do not bring a state back after delivery', () => {
+    expect(assess([...crossedAction, heartRate(5.5)], 60, true).status).toBe('delivered');
+  });
+
+  it('give no state when dilatation was never recorded', () => {
+    expect(assess([heartRate(0), heartRate(1)], 60)).toEqual({ status: 'none', isAssessmentDue: false });
+  });
+
+  it('include one whose dilatation cannot be read as a number', () => {
+    expect(assess([...crossedAction, encounter(5.5, { dilation: '' })]).status).toBe('action');
+  });
+});
+
+describe('corrected and same-time readings', () => {
+  const start = encounter(0, { dilation: 4 });
+
+  it('uses the corrected value of an edited reading', () => {
+    expect(assess([start, encounter(5, { dilation: 5 })]).status).toBe('action');
+    expect(assess([start, encounter(5, { dilation: 9 })]).status).toBe('normal');
+  });
+
+  it('returns to the reading before one that was voided', () => {
+    // The server leaves a voided observation out of its encounter.
+    const labour = [start, encounter(3, { dilation: 5 }), encounter(4, {})];
+    expect(assess(labour)).toMatchObject({ status: 'alert', currentDilationCm: 5, dilationReadAt: at(3) });
+  });
+
+  it('keeps the reading when another entry has the same time, in either order', () => {
+    const reading = encounter(5, { dilation: 4 });
+    const other = encounter(5, { 'fetal-heart-rate': 140 });
+    expect(assess([start, reading, other]).status).toBe('action');
+    expect(assess([start, other, reading]).status).toBe('action');
+  });
+
+  it('uses the lower of two readings at the same time, in either order', () => {
+    const low = encounter(5, { dilation: 5 });
+    const high = encounter(5, { dilation: 9 });
+    expect(assess([start, low, high])).toMatchObject({ status: 'action', currentDilationCm: 5 });
+    expect(assess([start, high, low])).toMatchObject({ status: 'action', currentDilationCm: 5 });
+  });
+
+  it('ignores latent-phase readings, before T0 or at the same time', () => {
+    const latent = encounter(0, { dilation: 3 });
+    const before = encounter(-6, { dilation: 2 });
+    expect(assess([before, start, latent])).toMatchObject({ status: 'normal', t0: T0, currentDilationCm: 4 });
+    expect(assess([before, latent, start])).toMatchObject({ status: 'normal', t0: T0, currentDilationCm: 4 });
+  });
+
+  it('compares a reading below 4 cm taken after T0', () => {
+    expect(assess([start, encounter(1, { dilation: 3 })])).toMatchObject({ status: 'alert', currentDilationCm: 3 });
   });
 });
 

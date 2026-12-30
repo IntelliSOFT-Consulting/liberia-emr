@@ -72,6 +72,18 @@ The CDS alert engine (`usePartographAlerts`) monitors real-time patient progress
 4. **`normal` (Green):** Labour is progressing on or to the left of the Alert Line.
 5. **`delivered` (Success):** Delivery has been documented (Stage 3 or Delivery encounter exists). Active labour is complete, and all intrapartum alerts (`due`, `alert`, `action`) are **automatically suppressed**.
 
+Progress is judged on the **most recent dilatation reading**, at the time it was taken:
+
+- An entry without dilatation (e.g. fetal heart rate only) does not change `action` or `alert`. The
+  warning shows the reading and its time, and clears only with a new reading within the lines or
+  with delivery.
+- `due` counts from the last entry of any kind. `action` and `alert` outrank it.
+- When two readings have the same time, the lower one counts, so a crossed line is not hidden.
+  Readings below `startDilationCm` before T₀, or at the same time, belong to the latent phase.
+- A corrected reading counts with its new value. When a reading is voided, the one before it counts.
+- A dismissed `action` or `alert` warning returns with the next entry while the line is still
+  crossed. It does not return just because time passes.
+
 ### Subsequent Pregnancies & Multi-Labour Lifecycle
 A patient often delivers multiple children across years at the same facility. A historical Stage 3 encounter from an earlier pregnancy must never block alerts for a future pregnancy.
 

@@ -19,14 +19,18 @@ export interface PartographAlertResult {
   status: PartographAlertStatus;
   /** ISO timestamp of T₀ (when dilation first reached alertLine.startDilationCm). */
   t0?: Date;
-  /** Current cervical dilation value (cm) from the latest encounter. */
+  /** The most recent cervical dilation reading (cm). Later entries may not have one. */
   currentDilationCm?: number;
-  /** Dilation on the Alert Line at the current time (cm). */
+  /** When that reading was taken. */
+  dilationReadAt?: Date;
+  /** Dilation on the Alert Line when that reading was taken (cm). */
   alertLineDilationAtNow?: number;
   /** Whether the next assessment interval (30 min) is overdue. */
   isAssessmentDue: boolean;
-  /** Minutes since the last encounter. */
+  /** Minutes since the last encounter, with or without a dilation reading. */
   minutesSinceLastEntry?: number;
+  /** When the last encounter took place. */
+  lastEntryAt?: Date;
 }
 
 /** Assessment interval: 30 minutes during active labour (WHO standard). */
@@ -68,9 +72,10 @@ function actionLineDilation(elapsedMs: number, startDilationCm: number, cmPerHou
  *  0. Checks if delivery has occurred (Stage 3 recorded). If delivered, active labour
  *     is concluded and intrapartum alerts ("Update Due", "Action Line") are suppressed.
  *  1. Finding T₀: the time of the FIRST encounter where dilation ≥ startDilationCm.
- *  2. Reading the LATEST dilation value.
- *  3. Computing where the Alert and Action lines were at the time of the latest assessment.
- *  4. Comparing current dilation against those reference lines.
+ *  2. Finding the most recent dilation reading. An entry without one (e.g. fetal heart rate only)
+ *     says nothing about progress, so a crossed line stays crossed until a new reading or delivery.
+ *  3. Computing where the Alert and Action lines were when that reading was taken.
+ *  4. Comparing the reading against those reference lines.
  *  5. Checking whether the last entry is >30 minutes ago (triggers "Update Due" if within lines).
  */
 export function usePartographAlerts(
@@ -97,56 +102,45 @@ export function usePartographAlerts(
 
     if (!cervicalDilationUuid) return noData;
 
-    // --- 1. Find T₀: first encounter where dilation ≥ startDilationCm ---
+    // --- 1 & 2. Find T₀ (first dilation ≥ startDilationCm) and the most recent reading since ---
     let t0: Date | undefined;
+    let dilationReadAt: Date | undefined;
+    let currentDilationCm: number | undefined;
     for (const enc of encounters) {
-      const obs = findObs(enc, cervicalDilationUuid);
-      const dilation = getNumericObsValue(obs);
-      if (dilation !== null && dilation >= startDilationCm) {
-        t0 = new Date(enc.encounterDatetime);
-        break;
-      }
+      const dilation = getNumericObsValue(findObs(enc, cervicalDilationUuid));
+      if (dilation === null) continue;
+
+      const readAt = new Date(enc.encounterDatetime);
+      // Below the start, a reading before T₀ or at the same time belongs to the latent phase.
+      if (dilation < startDilationCm && (!t0 || readAt.getTime() === t0.getTime())) continue;
+
+      t0 ??= readAt;
+      // The order of readings with the same time is not known: keep the lowest, so that a crossed
+      // line is never hidden.
+      const sameTime = readAt.getTime() === dilationReadAt?.getTime();
+      currentDilationCm = sameTime ? Math.min(currentDilationCm, dilation) : dilation;
+      dilationReadAt = readAt;
     }
 
     // No T₀ yet — labour hasn't entered active phase.
     if (!t0) return noData;
 
-    // --- 2. Get the latest encounter and its dilation value ---
-    const lastEncounter = encounters[encounters.length - 1];
-    const lastObs = findObs(lastEncounter, cervicalDilationUuid);
-    const currentDilationCm = getNumericObsValue(lastObs);
-
     // --- 3. Determine assessment overdue status ---
     const now = new Date();
-    const lastEntryTime = new Date(lastEncounter.encounterDatetime);
-    const minutesSinceLastEntry = (now.getTime() - lastEntryTime.getTime()) / (1000 * 60);
+    const lastEntryAt = new Date(encounters[encounters.length - 1].encounterDatetime);
+    const minutesSinceLastEntry = (now.getTime() - lastEntryAt.getTime()) / (1000 * 60);
     const isAssessmentDue = minutesSinceLastEntry > ASSESSMENT_INTERVAL_MIN;
 
-    // If we have no dilation reading on the last encounter, default to 'due' if overdue.
-    if (currentDilationCm === null) {
-      return {
-        status: isAssessmentDue ? 'due' : 'normal',
-        t0,
-        isAssessmentDue,
-        minutesSinceLastEntry,
-      };
-    }
+    // --- 4. Compute Alert/Action line values at the time of the reading ---
+    const elapsedAtReadingMs = dilationReadAt.getTime() - t0.getTime();
+    const alertAtReading = alertLineDilation(elapsedAtReadingMs, startDilationCm, cmPerHour);
+    const actionAtReading = actionLineDilation(elapsedAtReadingMs, startDilationCm, cmPerHour, actionLineOffsetHours);
 
-    // --- 4. Compute Alert/Action line values at the time of the latest assessment ---
-    const elapsedAtLastAssessmentMs = lastEntryTime.getTime() - t0.getTime();
-    const alertAtLastAssessment = alertLineDilation(elapsedAtLastAssessmentMs, startDilationCm, cmPerHour);
-    const actionAtLastAssessment = actionLineDilation(
-      elapsedAtLastAssessmentMs,
-      startDilationCm,
-      cmPerHour,
-      actionLineOffsetHours,
-    );
-
-    // --- 5. Compare current dilation against the reference lines ---
+    // --- 5. Compare the reading against the reference lines ---
     let status: PartographAlertStatus;
-    if (actionAtLastAssessment > 0 && currentDilationCm <= actionAtLastAssessment) {
+    if (actionAtReading > 0 && currentDilationCm <= actionAtReading) {
       status = 'action'; // Action Line Reached — immediate clinical intervention
-    } else if (currentDilationCm < alertAtLastAssessment) {
+    } else if (currentDilationCm < alertAtReading) {
       status = 'alert'; // Alert Line crossed — labour requires review
     } else if (isAssessmentDue) {
       status = 'due'; // Labour is within lines but next assessment is overdue
@@ -158,9 +152,11 @@ export function usePartographAlerts(
       status,
       t0,
       currentDilationCm,
-      alertLineDilationAtNow: alertAtLastAssessment,
+      dilationReadAt,
+      alertLineDilationAtNow: alertAtReading,
       isAssessmentDue,
       minutesSinceLastEntry,
+      lastEntryAt,
     };
   }, [encounters, config, isDelivered]);
 }

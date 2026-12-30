@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatDatetime } from '@openmrs/esm-framework';
 import { PersistentNotification } from '../../components/persistent-notification';
 import type { PartographAlertResult } from './use-partograph-alerts';
 import type { EPartographConfig } from '../../config-schema';
@@ -30,6 +31,7 @@ const PartographAlertsDisplay: React.FC<PartographAlertsDisplayProps> = ({ alert
   let title = '';
   let subtitle = '';
   let actionLabel = '';
+  let notificationKey: string = alerts.status;
 
   switch (alerts.status) {
     case 'action':
@@ -83,6 +85,25 @@ const PartographAlertsDisplay: React.FC<PartographAlertsDisplayProps> = ({ alert
       break;
   }
 
+  if (alerts.status === 'action' || alerts.status === 'alert') {
+    // The reading can be older than the last entry, so say when it was taken.
+    const reading = t('lastDilatationReading', 'Last dilatation reading: {{dilatation}} cm, {{time}}.', {
+      dilatation: alerts.currentDilationCm,
+      time: formatDatetime(alerts.dilationReadAt, { mode: 'wide' }),
+      interpolation: { escapeValue: false }, // React escapes it
+    });
+    subtitle = `${subtitle} ${reading}`;
+
+    // The line stays crossed until a new reading, so dismissing the warning must not hide it for
+    // that long: it returns with every new entry, and when the reading is corrected.
+    notificationKey = [
+      alerts.status,
+      alerts.dilationReadAt.toISOString(),
+      alerts.currentDilationCm,
+      alerts.lastEntryAt.toISOString(),
+    ].join('|');
+  }
+
   return (
     <PersistentNotification
       kind={kind}
@@ -90,7 +111,7 @@ const PartographAlertsDisplay: React.FC<PartographAlertsDisplayProps> = ({ alert
       subtitle={subtitle}
       actionButtonLabel={onLaunchForm ? actionLabel : ''}
       onActionButtonClick={onLaunchForm ? handleUpdatePartograph : undefined}
-      notificationKey={alerts.status}
+      notificationKey={notificationKey}
     />
   );
 };

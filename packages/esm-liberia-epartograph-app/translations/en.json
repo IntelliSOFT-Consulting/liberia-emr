@@ -38,6 +38,7 @@
   "actionLineReachedSubtitle": "Cervical dilatation has reached the Action Line. Immediate clinical review and a decision on further management are required.",
   "labourProgressRequiresReview": "Labour Progress Requires Review",
   "labourProgressRequiresReviewSubtitle": "Cervical dilatation is progressing more slowly than expected and has moved beyond the Alert Line. Review labour progress and maternal and fetal wellbeing.",
+  "lastDilatationReading": "Last dilatation reading: {{dilatation}} cm, {{time}}.",
   "partographUpdateDue": "Partograph Update Due",
   "partographUpdateDueSubtitle": "The next labour assessment is due. Please record the required maternal and fetal observations in the partograph.",
   "labourProgressNormal": "Labour Progress Normal",
