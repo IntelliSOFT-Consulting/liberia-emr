@@ -101,7 +101,7 @@ edit. No role or privilege changed.
 | --- | --- |
 | Nurse, Physician Assistant, Facility in-charge, Systems Administrator | Read and write |
 | Midwife, Lab Technician, Pharmacist, Registrar, Finance | None |
-| Clinician, Records Officer | Outside the matrix. They do not hold the privilege, so saving is refused |
+| Clinician, Records Officer | Outside the matrix, and not given these forms |
 
 Each role that can use the forms can already read HIV results, on Mother PNC or in the laboratory. No single
 row of the matrix holds all the roles that can, so the narrower choice was made. A counsellor needs one of
