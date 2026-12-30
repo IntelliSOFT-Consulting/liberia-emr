@@ -334,13 +334,10 @@ public class SensitiveValueFilter implements Filter {
 				@Override
 				public int read(byte[] to, int from, int length) { return in.read(to, from, length); }
 
-				@Override
 				public boolean isFinished() { return in.available() == 0; }
 
-				@Override
 				public boolean isReady() { return true; }
 
-				@Override
 				public void setReadListener(ReadListener listener) { }
 			};
 		}
