@@ -30,6 +30,7 @@ Workbook changes observed since the 2026-07-30 read (neither mapping is verified
 
 One table per programme, named `traceability-<programme>.csv` and sharing the columns below.
 [`traceability-mch.csv`](traceability-mch.csv) covers MCH,
+[`traceability-antenatal-schedule.csv`](traceability-antenatal-schedule.csv) the ANC contact schedule and danger signs in the DAK document,
 [`traceability-kmc.csv`](traceability-kmc.csv) kangaroo mother care in the DAK document,
 [`traceability-lab.csv`](traceability-lab.csv) the tests on the laboratory request form,
 [`traceability-nutrition.csv`](traceability-nutrition.csv) the Nutrition tab,
@@ -130,6 +131,6 @@ the DAK is ambiguous.
 | Item | Blocks | Status against the DAK read on 2026-08-06 |
 | --- | --- | --- |
 | WHO partograph alert/action line geometry | `esm-liberia-epartograph-app` implementation | **Absent** — nothing intrapartum in the DAK |
-| ANC contact schedule | ANC follow-up form and lost-to-follow-up interval | Partial — visits enumerated 1st–4th (`LBR.EMR.DE.43`–`.47`), no interval or LTFU definition |
+| ANC contact schedule (weeks are in the DAK document, [LE-664](../metadata-specs/antenatal-schedule.md)) | ANC follow-up form and lost-to-follow-up interval | Partial — visits enumerated 1st–4th (`LBR.EMR.DE.43`–`.47`), no interval or LTFU definition |
 | Permitted programme exit outcomes | Programme outcome concepts | **Absent** — no enrolment or exit model in the DAK |
 | FP method list and continuation definitions | FP workflow and indicators | Method list supplied (`EMR.FP.DE22`–`.31`); New/Continue present (`DE13`/`DE14`) but undefined |

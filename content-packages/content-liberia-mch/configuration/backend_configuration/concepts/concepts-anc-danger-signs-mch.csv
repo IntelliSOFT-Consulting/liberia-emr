@@ -1,0 +1,3 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers,Absolute low,Absolute high,Units,Allow decimals
+${var.concept.mch.anc-severe-pain.uuid},,Severe pain in pregnancy,Severe pain (pregnancy),Antenatal danger sign as named in the DAK. No site is given,Misc,N/A,,,,,
+${var.concept.mch.anc-danger-signs.uuid},,Antenatal danger signs,Antenatal danger signs,Danger signs found at an antenatal contact. Blank means not recorded,Question,Coded,${var.concept.ciel.147232.uuid};${var.concept.ciel.113054.uuid};${var.concept.mch.anc-severe-pain.uuid};${var.concept.ciel.148968.uuid};${var.concept.ciel.1452.uuid};${var.concept.ciel.139081.uuid};${var.concept.ciel.147104.uuid};${var.concept.ciel.141128.uuid};${var.concept.ciel.1107.uuid},,,,
