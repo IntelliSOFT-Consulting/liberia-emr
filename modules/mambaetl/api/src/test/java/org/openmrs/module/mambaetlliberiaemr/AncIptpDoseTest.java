@@ -106,14 +106,16 @@ public class AncIptpDoseTest {
 
 	@Test
 	public void bumpsAncForms_andFreezesThePreviousDerivedUuids() throws IOException {
-		assertEquals("1.3", formVersion("anc-initial.json"));
-		assertEquals("1.2", formVersion("anc-followup.json"));
+		assertEquals("1.4", formVersion("anc-initial.json"));
+		assertEquals("1.3", formVersion("anc-followup.json"));
+		assertEquals(derived("ANC Initial Visit", "1.4"), mchVars.get("var.form.anc-initial.uuid"));
 		assertEquals("889c74c1-e051-3d9e-8275-31cd187ebd11", derived("ANC Initial Visit", "1.3"));
-		assertEquals(derived("ANC Initial Visit", "1.3"), mchVars.get("var.form.anc-initial.uuid"));
+		assertEquals(derived("ANC Initial Visit", "1.3"), mchVars.get("var.form.anc-initial-visit.v1-3.uuid"));
 		assertEquals("30259289-f0ea-3604-b57d-91bfe4e68d5d", derived("ANC Initial Visit", "1.2"));
 		assertEquals(derived("ANC Initial Visit", "1.2"), mchVars.get("var.form.anc-initial-visit.v1-2.uuid"));
 		assertEquals("85866817-17b2-3c4f-b531-b06bddf7728a", derived("ANC Follow-up Visit", "1.2"));
-		assertEquals(derived("ANC Follow-up Visit", "1.2"), mchVars.get("var.form.anc-followup.uuid"));
+		assertEquals(derived("ANC Follow-up Visit", "1.2"), mchVars.get("var.form.anc-follow-up-visit.v1-2.uuid"));
+		assertEquals(derived("ANC Follow-up Visit", "1.3"), mchVars.get("var.form.anc-followup.uuid"));
 		assertEquals("2818c1e9-9e97-3829-8065-1ae43b590736", derived("ANC Follow-up Visit", "1.1"));
 		assertEquals(derived("ANC Follow-up Visit", "1.1"), mchVars.get("var.form.anc-follow-up-visit.v1-1.uuid"));
 		assertTrue(read(form("anc-initial.json")).contains("\"uuid\": \"${var.form.anc-initial.uuid}\""));
@@ -194,6 +196,40 @@ public class AncIptpDoseTest {
 		assertFalse(reports.contains("iptp_dose_number <= 4"));
 		assertFalse(reports.contains("iptp_dose_number < 5"));
 		assertNoOtherIptDoseMapping();
+	}
+
+	/** Follow-up 1.3 moved gestational age to CIEL 1438; 1.0 to 1.2 saved the local concept. */
+	@Test
+	public void gestationalAgeIsReadFromBothFollowupConcepts() throws IOException {
+		String followup = read(form("anc-followup.json"));
+		assertTrue(followup.contains("${var.concept.ciel.gestational-age.uuid}"));
+		assertFalse(followup.contains("${var.concept.national.gestational-age-weeks.uuid}"));
+		String sql = read(repo.resolve(
+		    "modules/mambaetl/api/src/main/mamba/_etl/derived/rmncah/sp_mamba_fact_rmncah_anc_visit.sql"));
+		String filter = sql.substring(sql.indexOf("AND q.uuid IN ("));
+		for (String part : new String[] { sql.substring(0, sql.indexOf("AS gestational_age_weeks,")), filter }) {
+			assertTrue(part.contains("${var.concept.ciel.gestational-age.uuid}"));
+			assertTrue(part.contains("${var.concept.national.gestational-age-weeks.uuid}"));
+		}
+		String encounters = read(repo.resolve("qa/reporting/fixtures/encounters.csv"));
+		String obs = read(repo.resolve("qa/reporting/fixtures/obs.csv"));
+		assertTrue(encounters.contains("${var.encountertype.anc-followup.uuid},anc-followup-v1.2,"));
+		assertTrue(encounters.contains("${var.encountertype.anc-followup.uuid},anc-followup-v1.3,"));
+		assertTrue(obs.contains("C-ANC1-3,${var.concept.national.gestational-age-weeks.uuid},28,"));
+		assertTrue(obs.contains("C-ANC5-1,${var.concept.ciel.gestational-age.uuid},31,"));
+	}
+
+	/** Withdrawn, not retired: no new records, and the saved ones stay in the ANC visit table. */
+	@Test
+	public void theWithdrawnNationalFormIsStillReported() throws IOException {
+		String national = read(repo.resolve(
+		    "content-packages/content-liberia-national/configuration/backend_configuration/ampathforms/anc-national.json"));
+		assertTrue(national.contains("\"version\": \"1.2\""));
+		assertTrue(national.contains("\"published\": false"));
+		assertTrue(national.contains("\"retired\": false"));
+		String sql = read(repo.resolve(
+		    "modules/mambaetl/api/src/main/mamba/_etl/derived/rmncah/sp_mamba_fact_rmncah_anc_visit.sql"));
+		assertTrue(sql.contains("f.uuid IN ('${var.form.anc-national.uuid}', '${var.form.1-anc-form.v1-1.uuid}')"));
 	}
 
 	@Test

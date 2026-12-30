@@ -15,7 +15,7 @@ and the `*-gaps.md` files beside it. The deployment model and location attributi
 | File | Format | What it is |
 | --- | --- | --- |
 | `fixtures/patients.csv` | CSV, one row per patient record | 113 synthetic patient records: 81 at Careysburg and 32 at Barnersville |
-| `fixtures/forms.csv` | CSV | The 16 forms that encounters reference, by `${var.*}` or `form:<name>@<version>`. Superseded versions are created retired if they are missing |
+| `fixtures/forms.csv` | CSV | The 18 forms that encounters reference, by `${var.*}` or `form:<name>@<version>`. Superseded versions are created retired if they are missing |
 | `fixtures/encounters.csv` | CSV | 156 encounters: time, type, form, location, back-dated entry time, voided flags |
 | `fixtures/obs.csv` | CSV | 190 observations: numeric, coded (`${var.*}` or `CIEL:<id>`) or `date:YYYY-MM-DD`, with a result time and an order for lab results |
 | `fixtures/babies.csv` | CSV | 11 babies on Third Stage forms: each is loaded as one *Baby Delivered Details* obs group with its answers |
@@ -61,8 +61,8 @@ located at the facility root.
 | Voided obs and diagnoses | `C-ANC4-2` (a 3rd dose replaced by a 2nd), `C-VITA6-1`, `C-MUAC8-1`, `C-BP7-1`, `C-MAL4-1`, `C-REN5-1`; the diagnoses on `C-DIA6-1` and `C-CAN3-1` |
 | Births | twins, one live and one stillborn (`B-LD1-2`); live twins alike but for weight (`B-LD3-2`), the first entered again on a second form (`B-LD3-3`), and a third baby voided; a form version with no birth outcome (`B-LD2-2`); breastfeeding not answered (`C-LD5-2`) and answered No for a stillbirth (`C-LD2-3`); a stillbirth just after Q2 (`C-LD3-2`) |
 | One patient at both facilities | person X is `C-X` and `B-X`: same name, birthdate, sex and National ID `QA-NID-0001` |
-| Old and new form versions | ANC Initial Visit v1.1 (`C-ANC2-1`, retired) and v1.3 (current MCH initial encounters); ANC Follow-up Visit v1.2 (current MCH follow-up encounters); 3. Family Planning v1.0 (national, `C-FP2-1`) and v2.2 |
-| Both ANC form families | MCH ANC Initial/Follow-up, and the national `1. ANC Form` (`C-ANC3`, `B-ANC2`) |
+| Old and new form versions | ANC Initial Visit v1.1 (`C-ANC2-1`), v1.3 (`C-ANC5-0`, `C-ANC6-0`) and v1.4 (current); ANC Follow-up Visit v1.2, with the local gestational age concept (`C-ANC1-2`, `C-ANC1-3`), and v1.3, with CIEL 1438 (current); 3. Family Planning v1.0 (national, `C-FP2-1`) and v2.2 |
+| Both ANC form families | MCH ANC Initial/Follow-up, and the withdrawn national `1. ANC Form` (`C-ANC3`, `B-ANC2`) |
 | Forms on the shared Consultation encounter type | `1. ANC Form`, `3. Family Planning` v1.0, Immunization, OPD Consultation Form (`B-BP2-1`) |
 | Events at period boundaries | 31 March at 23:59:59 (`C-ANC2-2`, `C-MAL5` result, `B-PNC2-1`); 1 April at 00:00:00 (`C-ANC3-1`); 30 June at 23:59:59 (`C-ANC3-2`, `B-DIA3-1`); 1 July at 00:00:00 (`C-LD3-1`); an episode that spans the Q1/Q2 boundary (`C-DIA5`) |
 | Death with no encounter | `C-DTH1`–`C-DTH4` and `B-DTH1`: the death is on `person` only, and location comes from the last visit. The other causes of death are on patients of other cases, after their last visit (`C-MAL1`, `C-BP1`, …) |
@@ -99,7 +99,7 @@ Two resolutions to know about:
   layer's separate *Family Planning* type, which no form uses. Until LE-343 the MCH type shared
   that key with a second value (rmncah-nutrition gap 10), and the chain resolved it to MCH's.
 - **Forms with no variable** are referenced by `form:`: `3. Family Planning` v1.0, the
-  retired `ANC Initial Visit` v1.1 and v1.2, the retired `ANC Follow-up Visit` v1.1, and the retired `Immunization` v1.1. Every `var.form.*` holds the runtime uuid Initializer
+  retired `ANC Initial Visit` v1.1 to v1.3, the retired `ANC Follow-up Visit` v1.1 and v1.2, and the retired `Immunization` v1.1. Every `var.form.*` holds the runtime uuid Initializer
   derives from the form's name and version (gap 11, fixed by LE-344), and `validate-content.sh`
   checks it, so a form that has a variable is referenced by it.
 

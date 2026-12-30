@@ -10,8 +10,8 @@ is recorded against the existing concepts, using the variables — never a bare 
 
 | Form | Variable | Encounter type | Status |
 | --- | --- | --- | --- |
-| ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.3; v1.2 frozen as `var.form.anc-initial-visit.v1-2.uuid`) |
-| ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.2; v1.1 frozen as `var.form.anc-follow-up-visit.v1-1.uuid`) |
+| ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.4; v1.0 to v1.3 frozen as `var.form.anc-initial-visit.v1-*.uuid`) |
+| ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.3; v1.0 to v1.2 frozen as `var.form.anc-follow-up-visit.v1-*.uuid`) |
 | Delivery Summary | `${var.form.delivery-summary.uuid}` | Delivery | not written |
 | Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.1; v1.0 frozen as `var.form.mother-pnc.v1-0.uuid`) |
 | Newborn PNC | `${var.form.newborn-pnc.uuid}` | Postnatal Visit | released (`newborn-pnc.json`, v1.1; v1.0 frozen as `var.form.newborn-pnc.v1-0.uuid`). Recorded on the newborn's own chart |
@@ -79,6 +79,12 @@ Extending the selectable IPT dose answers from exact 1st–4th to exact 1st–8t
 the answer set, so ANC Initial Visit moved from 1.2 to 1.3 and ANC Follow-up Visit from
 1.1 to 1.2. The previous form UUIDs stay declared. The 1st–4th answer concept UUIDs did
 not change, and the national `1. ANC Form` (1st / 2nd / 3rd+) is not part of this change.
+
+ANC Initial Visit 1.4 adds the TT1–TT5 dates and lowers the highest blood pressure to what the
+concepts accept. ANC Follow-up Visit 1.3 does the same, adds the required return date, and saves
+gestational age, fundal height and fetal heart tone under the concepts Initial uses. Records saved
+on earlier versions are not converted; readers take both concepts
+([mch.md](../../../../../docs/metadata-specs/mch.md), *Converged ANC concepts*).
 
 ## Before writing any of these
 

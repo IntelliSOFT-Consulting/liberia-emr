@@ -49,6 +49,9 @@ export function translateFrom(_module, _key, fallback) {
 export function openmrsFetch(url) {
   return globalThis.__openmrsFetch ? globalThis.__openmrsFetch(url) : Promise.resolve({});
 }
+export function getConfig() {
+  return Promise.resolve(globalThis.__esmConfig ?? {});
+}
 export function useConfig() {
   return {};
 }

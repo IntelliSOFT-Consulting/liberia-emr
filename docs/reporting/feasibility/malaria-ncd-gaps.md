@@ -83,12 +83,12 @@ Each gap is written so it can become a content ticket.
   (Systolic/Diastolic)* `17b1204b-…`/`a7367960-…` duplicate CIEL 5085/5086 and are used by all
   three ANC forms. Map them `SAME-AS` CIEL, or migrate the forms. Until then NCD-007 must union
   both pairs.
-- **mch: unify gestational age.** ANC Initial uses CIEL 1438; ANC Follow-up uses local
-  `00663865-9680-476c-9033-60bd55e15970`. MAL-003 needs both.
+- **mch: unify gestational age. Done (LE-346)**: ANC Follow-up v1.3 uses CIEL 1438, as ANC Initial.
+  Versions 1.0 to 1.2 saved local `00663865-9680-476c-9033-60bd55e15970`, so MAL-003 still needs both.
 - **mch / national: settle one IPTp value set.** The MCH forms use `edf4344a-…` with exact
   1st–8th answers. The national *1. ANC Form* uses `7d6e6ee9-…` with 1st/2nd/3rd+ and saves
-  under the **Consultation** encounter type. Both are live concepts. Pick one, or document the
-  union.
+  under the **Consultation** encounter type. The national form is withdrawn (LE-346); its saved
+  records still need the union.
 - **OCL: fix the LIB/mch mappings (existing issue).** LIB/mch 1.0.11 still has 0 mappings.
   None of the malaria lab concepts depend on it: 1643, 32 and 161246–8 come from refapp
   BasicLabTests, with answers. But 117399 *Hypertension*, 111103 *CVA*, 887, 790 and 1006 are

@@ -95,9 +95,10 @@ class RemoteHistoryAssembler {
 
 		Set<String> ancEncounterTypeUuids = Collections.emptySet();
 
-		String gestationalAgeConceptUuid;
+		/** The current concept and the one that earlier form versions saved. */
+		Set<String> gestationalAgeConceptUuids = Collections.emptySet();
 
-		String nextContactConceptUuid;
+		Set<String> nextContactConceptUuids = Collections.emptySet();
 
 		String vaccineConceptUuid;
 
@@ -364,8 +365,8 @@ class RemoteHistoryAssembler {
 		List<ObjectNode> out = new ArrayList<ObjectNode>();
 		for (Obs obs : encounter.getAllObs(false)) {
 			String concept = obs.getConcept() == null ? null : obs.getConcept().getUuid();
-			boolean gestationalAge = concept != null && concept.equals(scope.gestationalAgeConceptUuid);
-			boolean nextContact = concept != null && concept.equals(scope.nextContactConceptUuid);
+			boolean gestationalAge = concept != null && scope.gestationalAgeConceptUuids.contains(concept);
+			boolean nextContact = concept != null && scope.nextContactConceptUuids.contains(concept);
 			if (!gestationalAge && !nextContact) {
 				continue;
 			}

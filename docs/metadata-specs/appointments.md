@@ -89,6 +89,7 @@ Screening and Nutrition Programme Admission. Any later form that records this co
 - **Merging two records keeps the next visit.** It is booked again for the record that is kept,
   because the module does not show appointments of the merged-away one.
 - A date before today books nothing: the form was entered late.
+- ANC Follow-up Visit records it too since v1.3 (LE-346), and books the same way as ANC initial.
 
 Known limits:
 

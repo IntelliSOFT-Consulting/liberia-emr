@@ -63,6 +63,10 @@ public class RemoteHistoryAssemblerTest {
 
 	private static final String GA = "concept-ga";
 
+	private static final String OLD_GA = "concept-ga-old";
+
+	private static final String OLD_NEXT = "concept-next-anc-old";
+
 	private static final String NEXT = "concept-next-anc";
 
 	private static final String VACCINE = "concept-vaccine";
@@ -100,8 +104,8 @@ public class RemoteHistoryAssemblerTest {
 		scope = new RemoteHistoryAssembler.Scope();
 		scope.programmeUuids = new HashSet<String>(Collections.singletonList(ANC));
 		scope.ancEncounterTypeUuids = new HashSet<String>(Collections.singletonList(ANC_INITIAL));
-		scope.gestationalAgeConceptUuid = GA;
-		scope.nextContactConceptUuid = NEXT;
+		scope.gestationalAgeConceptUuids = new HashSet<String>(Arrays.asList(GA, OLD_GA));
+		scope.nextContactConceptUuids = new HashSet<String>(Arrays.asList(NEXT, OLD_NEXT));
 		scope.vaccineConceptUuid = VACCINE;
 		scope.vaccinationDateConceptUuid = VACCINE_DATE;
 		scope.immunizationSequenceConceptUuid = SEQUENCE;
@@ -351,6 +355,35 @@ public class RemoteHistoryAssemblerTest {
 		assertEquals("consultation", resource.path("type").get(0).path("text").asText());
 		assertTrue(resource.path("period").has("start"));
 		assertFalse("an encounter index carries no observations", types(assemble(null, record)).contains("Observation"));
+	}
+
+	@Test
+	public void anEarlierFormVersionGivesTheSameAncSummary() {
+		for (String[] concepts : new String[][] { { GA, NEXT }, { OLD_GA, OLD_NEXT } }) {
+			RemoteHistoryAssembler.Record record = new RemoteHistoryAssembler.Record(patient);
+			Encounter anc = encounter("anc-1", ANC_INITIAL, careysburg, NOW);
+			Obs ga = new Obs();
+			ga.setConcept(concept(concepts[0], "Gestational age"));
+			ga.setValueNumeric(24.0);
+			anc.addObs(ga);
+			Obs next = new Obs();
+			next.setConcept(concept(concepts[1], "Next visit"));
+			next.setValueDatetime(new Date(NOW.getTime() + 28L * 86400000L));
+			anc.addObs(next);
+			record.encounters.add(anc);
+
+			int weeks = 0;
+			int dates = 0;
+			for (JsonNode source : assemble(null, record).path("sources")) {
+				for (JsonNode entry : source.path("bundle").path("entry")) {
+					JsonNode resource = entry.path("resource");
+					weeks += resource.path("valueQuantity").path("value").asDouble() == 24.0 ? 1 : 0;
+					dates += resource.has("valueDateTime") ? 1 : 0;
+				}
+			}
+			assertEquals(concepts[0], 1, weeks);
+			assertEquals(concepts[1], 1, dates);
+		}
 	}
 
 	@Test
