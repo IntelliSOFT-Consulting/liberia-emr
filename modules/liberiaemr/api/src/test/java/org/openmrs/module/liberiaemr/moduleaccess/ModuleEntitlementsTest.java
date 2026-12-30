@@ -370,6 +370,26 @@ public class ModuleEntitlementsTest {
 		assertTrue(grants("Finance", rows, new HashSet<String>()).contains("Get Concepts"));
 	}
 
+	/**
+	 * The antenatal forms are offered to a woman enrolled in the ANC programme, so a role that records antenatal
+	 * visits must be able to see the enrolment (LE-662). These two do not enrol.
+	 */
+	@Test public void rolesThatRecordAntenatalVisitsSeeProgrammesWithoutEnrolling() throws Exception {
+		Map<String, String[]> rows = roles();
+		for (String role : new String[] { "Physician Assistant", "Facility in-charge" }) {
+			Set<String> privileges = grants(role, rows, new HashSet<String>());
+			assertEquals(role, Access.WRITE, ModuleAccess.ANC.access(privileges));
+			assertTrue(role, privileges.containsAll(Arrays.asList("Get Programs", "Get Patient Programs")));
+			for (String write : Arrays.asList("Add Patient Programs", "Edit Patient Programs", "Delete Patient Programs")) {
+				assertFalse(role + " " + write, privileges.contains(write));
+			}
+		}
+		for (String role : new String[] { "Registrar", "Lab Technician", "Pharmacist", "Finance", "Systems Administrator",
+		        "Records Officer" }) {
+			assertFalse(role, grants(role, rows, new HashSet<String>()).contains("Get Patient Programs"));
+		}
+	}
+
 	/** Clinical roles see whether a patient has paid. They must not bill, and get no billing module access. */
 	@Test public void clinicalRolesSeeTheBillStatusOnly() throws Exception {
 		Map<String, String[]> rows = roles();

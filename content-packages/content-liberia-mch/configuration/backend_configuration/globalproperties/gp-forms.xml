@@ -7,8 +7,8 @@
     </globalProperty>
     <globalProperty>
       <property>liberiaemr.forms.programEpisodeRules</property>
-      <value>[{"program":"${var.program.anc.uuid}","initialForms":["${var.form.anc-initial.uuid}"],"followUpForms":["${var.form.anc-followup.uuid}"]},{"program":"${var.program.nutrition.uuid}","initialForms":["${var.form.nutrition-admission.uuid}"],"followUpForms":["${var.form.nutrition-followup.uuid}"]}]</value>
-      <description>Programme forms gated by enrolment episode: initial until recorded, then follow-up</description>
+      <value>[{"program":"${var.program.anc.uuid}","initialForms":["${var.form.anc-initial.uuid}"],"followUpForms":["${var.form.anc-followup.uuid}"]},{"program":"${var.program.nutrition.uuid}","privilege":"Edit Patient Programs","initialForms":["${var.form.nutrition-admission.uuid}"],"followUpForms":["${var.form.nutrition-followup.uuid}"]}]</value>
+      <description>Programme forms gated by enrolment episode: initial until recorded, then follow-up. A rule may name a privilege needed to be offered its forms</description>
     </globalProperty>
   </globalProperties>
 </config>

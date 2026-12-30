@@ -57,6 +57,9 @@ Historical doses from either source count.
   are `ancTtConceptUuids`, keyed by the canonical TD dose. The observation
   value is the administration date. The encounter datetime is not.
 
+The visit date on the form reaches the save checks as a JavaScript `Date`, not text.
+The Td and HPV checks read it with `formDateText` as the day shown in the browser (LE-661).
+
 Timestamps are converted to the `Africa/Monrovia` calendar date. The same
 canonical dose on the same date, from both sources or from TT and TD, counts
 once. Two dates for one dose are unresolved for that series. A missing or invalid

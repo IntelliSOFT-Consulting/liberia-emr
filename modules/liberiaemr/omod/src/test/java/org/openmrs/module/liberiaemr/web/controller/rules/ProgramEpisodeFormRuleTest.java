@@ -34,9 +34,16 @@ public class ProgramEpisodeFormRuleTest {
     private static final String RULES = "[{\"program\":\"" + ANC_PROGRAM + "\",\"initialForms\":[\"" + ANC_INITIAL
             + "\"],\"followUpForms\":[\"" + ANC_FOLLOWUP + "\"]}]";
 
+    private static final String RULES_WITH_PRIVILEGE = RULES.replace("\"initialForms\"",
+            "\"privilege\":\"Edit Patient Programs\",\"initialForms\"");
+
     private PatientProgram enrolment;
 
     private boolean initialRecorded;
+
+    private String rules;
+
+    private boolean mayEditProgrammes;
 
     private ProgramEpisodeFormRule rule;
 
@@ -46,11 +53,19 @@ public class ProgramEpisodeFormRuleTest {
     public void setup() {
         enrolment = null;
         initialRecorded = false;
+        rules = RULES;
+        mayEditProgrammes = false;
         rule = new ProgramEpisodeFormRule() {
 
             @Override
             protected List<EpisodeRule> getRules() {
-                return parseRules(RULES);
+                return parseRules(rules);
+            }
+
+            @Override
+            protected boolean hasPrivilege(String privilege) {
+                assertEquals("Edit Patient Programs", privilege);
+                return mayEditProgrammes;
             }
 
             @Override
@@ -94,6 +109,19 @@ public class ProgramEpisodeFormRuleTest {
         enrol();
         initialRecorded = true;
         assertFalse(rule.shouldShowForm(form(ANC_INITIAL), patient));
+        assertTrue(rule.shouldShowForm(form(ANC_FOLLOWUP), patient));
+    }
+
+    @Test
+    public void ruleWithPrivilege_offersItsFormsOnlyToAHolder() {
+        enrol();
+        rules = RULES_WITH_PRIVILEGE;
+        assertFalse(rule.shouldShowForm(form(ANC_INITIAL), patient));
+        assertFalse(rule.shouldShowForm(form(ANC_FOLLOWUP), patient));
+        assertTrue(rule.shouldShowForm(form("6b1e0f2a-0000-4000-8000-000000000001"), patient));
+        mayEditProgrammes = true;
+        assertTrue(rule.shouldShowForm(form(ANC_INITIAL), patient));
+        initialRecorded = true;
         assertTrue(rule.shouldShowForm(form(ANC_FOLLOWUP), patient));
     }
 

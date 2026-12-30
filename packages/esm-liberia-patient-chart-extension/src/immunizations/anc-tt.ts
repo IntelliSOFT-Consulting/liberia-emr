@@ -13,7 +13,7 @@
  * blocks only a provable conflict with existing history, or a history that
  * cannot be read at all, never clinical timing.
  */
-import { clinicalDate } from './clinical-date.ts';
+import { clinicalDate, formDateText } from './clinical-date.ts';
 import { CONFLICTING_DATES_ISSUE, consolidateHistory, type FhirImmunization, type NationalEncounter } from './history.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 import { ruleById, sequenceRules } from './sequence-rules.ts';
@@ -25,13 +25,8 @@ export type TtGateCode = 'allowed' | 'history-conflict' | 'unresolved';
  * Read the same day here. An unreadable Date stays unreadable, so the gate does not allow it.
  */
 export function ttCalendarDate(value: unknown): string {
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return 'invalid';
-    const month = String(value.getMonth() + 1).padStart(2, '0');
-    const day = String(value.getDate()).padStart(2, '0');
-    return `${value.getFullYear()}-${month}-${day}`;
-  }
-  return typeof value === 'string' ? value.trim() : '';
+  if (value instanceof Date) return formDateText(value) || 'invalid';
+  return formDateText(value).trim();
 }
 
 export const TT_HISTORY_UNAVAILABLE =

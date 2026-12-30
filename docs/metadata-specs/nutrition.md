@@ -85,13 +85,15 @@ question. A child who returns after an exit is enrolled again and gets a new adm
 ⚠ The approved module matrix has no nutrition row. Both forms belong to **General Consultation**,
 where malnourished children are assessed today. The forms are not on the female-only list.
 
-The forms also need *Get*, *Add* and *Edit Patient Programs*. In practice:
+The forms also need *Get*, *Add* and *Edit Patient Programs*. Saving one changes the enrolment, so the
+form list offers them only to a user who holds *Edit Patient Programs*. In practice:
 
 | Role | Can use the forms |
 | --- | --- |
 | Nurse | Yes |
 | Clinician | Yes. The matrix does not apply to this role |
-| Physician Assistant, Facility in-charge, Systems Administrator | No. They write General Consultation but hold no programme privileges |
+| Physician Assistant, Facility in-charge | No. They write General Consultation and can see programmes, but not change an enrolment |
+| Systems Administrator | No. Writes General Consultation but holds no programme privileges |
 | Midwife and the other matrix roles | No |
 
 ## 5. What the indicators still need
