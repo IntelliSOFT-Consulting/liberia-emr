@@ -43,15 +43,16 @@ describe('Appointments', () => {
    * save has answered. So this reads until the patient's appointments are on exactly these days, for
    * up to 30 seconds. A lost move, or a second appointment, never matches and fails.
    */
-  const expectDays = (days: Array<string>, what: string, deadline = Date.now() + 30000): Cypress.Chainable<unknown> =>
+  const expectDays = (days: Array<string>, what: string, deadline = Date.now() + 30000): void => {
     mine().then((rows) => {
       const found = rows.map((row) => new Date(row.startDateTime).toISOString().slice(0, 10)).sort();
       if (!Cypress._.isEqual(found, days) && Date.now() < deadline) {
-        return cy.wait(500).then(() => expectDays(days, what, deadline));
+        cy.wait(500).then(() => expectDays(days, what, deadline));
+        return;
       }
       expect(found, what).to.deep.eq(days);
-      return cy.wrap(found);
     });
+  };
 
   it('books each clinic service', () => {
     NAMES.forEach((name, index) => {
