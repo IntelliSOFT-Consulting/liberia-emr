@@ -36,6 +36,20 @@
       }
     },
     {
+      "name": "liberia-growth-chart",
+      "component": "growthChart",
+      "slot": "patient-chart-vitals-biometrics-dashboard-slot",
+      "privileges": [
+        "Get Observations"
+      ],
+      "order": 3,
+      "online": true,
+      "offline": false,
+      "meta": {
+        "fullWidth": true
+      }
+    },
+    {
       "name": "liberia-immunization-history",
       "component": "liberiaImmunizationHistory",
       "slot": "patient-chart-immunizations-dashboard-slot",

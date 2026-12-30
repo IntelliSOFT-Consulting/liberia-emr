@@ -18,7 +18,7 @@ are planned consumers (`src/index.ts`).
 | --- | --- | --- |
 | `liberia-obs-widget` | `patient-chart-summary-dashboard-slot` | full width, online only |
 
-Its position on the summary is set by the slot's `order` in `config-national.json`. Data
+`liberia-growth-chart` is described [below](#growth-chart-le-665). The position of the first on the summary is set by the slot's `order` in `config-national.json`. Data
 comes from `/ws/rest/v1/encounter` for the patient.
 
 ## Configuration
@@ -39,6 +39,23 @@ name, not under the package name.
 
 Only one instance is configured today: the schema has a single key, so a second programme
 cannot yet be added without a code change.
+
+## Growth chart (LE-665)
+
+`src/growth-chart/` draws the growth of a child under 5 on the WHO Child Growth Standards (2006), from
+measurements the forms already save. `liberia-growth-chart` is in
+`patient-chart-vitals-biometrics-dashboard-slot`, below the vitals and biometrics widgets, with their
+access condition. The rules, their sources and the open questions are in
+[`docs/metadata-specs/growth-chart.md`](../../docs/metadata-specs/growth-chart.md). Config:
+`growthChart.*ConceptUuid`; an empty concept leaves that measurement out.
+
+## Licence
+
+The WHO growth standard tables in [`who-growth-standards/`](who-growth-standards/NOTICE.md) are GPL-3;
+the rest is MPL-2.0 with Healthcare Disclaimer. `package.json` names both. Keep code out of that folder.
+`rspack.config.js` builds each table as a file of its own (`dist/who-growth-standards.*.js`) and copies
+the licence and notice beside them. A licence review is recorded as open in
+[`HANDOVER.md`](../../HANDOVER.md#licence).
 
 ## External records (LE-386)
 
@@ -84,7 +101,7 @@ yarn build
 `content-packages/content-liberia-national/configuration/frontend_configuration/config-national.json`.
 
 `yarn test` runs the form and logic tests with Node's test runner (`node --test`, TypeScript
-stripped; Node 22.6 or later). `yarn lint` calls `eslint`, which is not a dependency of this
+stripped; Node 22.15 or later). `yarn lint` calls `eslint`, which is not a dependency of this
 package.
 
 ## Build and publish

@@ -10,24 +10,22 @@
  * height (H, 65–120 cm). The form does not record whether the child lay or
  * stood, so there is no 0.7 cm adjustment. Out of range returns null.
  */
-import table from './who-wflh-lms.json' with { type: 'json' };
+import table from '../../who-growth-standards/weight-for-length-height.json' with { type: 'json' };
+import { roundHalfAwayFromZero, zScore, type Lms } from './who-zscore.ts';
 
 type WhoLmsRow = [string, string, number, number, number, number];
 
+/** 'L' is the recumbent length table, 'H' the standing height table. */
+export type WhoMeasure = 'L' | 'H';
+
 const MAX_AGE_DAYS = 1856;
-const LENGTH_CUTOFF_DAYS = 731;
+export const LENGTH_CUTOFF_DAYS = 731;
+/** The heights each table covers, in cm. */
+export const WHO_MEASURE_RANGE: Record<WhoMeasure, [number, number]> = { L: [45, 110], H: [65, 120] };
 
 const lms = new Map<string, [number, number, number]>();
 for (const [measure, sex, cm, l, m, s] of table as WhoLmsRow[]) {
   lms.set(`${measure}|${sex}|${Number(cm).toFixed(1)}`, [l, m, s]);
-}
-
-/** MariaDB ROUND(x, places): half away from zero. */
-function roundHalfAwayFromZero(value: number, places: number): number {
-  const factor = 10 ** places;
-  const scaled = value * factor;
-  const sign = scaled < 0 ? -1 : 1;
-  return (sign * Math.round(Math.abs(scaled))) / factor;
 }
 
 interface CalendarDate {
@@ -106,6 +104,37 @@ function lookup(measure: string, sex: string, cm: number): [number, number, numb
   return lms.get(`${measure}|${sex}|${cm.toFixed(1)}`);
 }
 
+/** L, M and S of a length or height, interpolated between the 0.1 cm rows. Null outside the table. */
+export function weightForLengthHeightLms(measure: WhoMeasure, sex: string, heightCm: number): Lms | null {
+  const height = roundHalfAwayFromZero(heightCm, 1);
+  const [min, max] = WHO_MEASURE_RANGE[measure];
+  if (!(height >= min && height <= max)) {
+    return null;
+  }
+  const lenheiLow = Math.floor(roundHalfAwayFromZero(height * 10, 6)) / 10;
+  const lenheiDiff = (height - lenheiLow) / 0.1;
+  const low = lookup(measure, sex, lenheiLow);
+  if (!low) {
+    return null;
+  }
+  const high = lookup(measure, sex, lenheiLow + 0.1) ?? low;
+  return {
+    l: low[0] + lenheiDiff * (high[0] - low[0]),
+    m: low[1] + lenheiDiff * (high[1] - low[1]),
+    s: low[2] + lenheiDiff * (high[2] - low[2]),
+  };
+}
+
+export function weightForLengthHeightZ(
+  measure: WhoMeasure,
+  sex: string,
+  weightKg: number,
+  heightCm: number,
+): number | null {
+  const lms = weightForLengthHeightLms(measure, sex, heightCm);
+  return lms && zScore(roundHalfAwayFromZero(weightKg, 2), lms, true);
+}
+
 /** Form-engine helper for the transient Triage W/Z display. */
 export function calcLiberiaWhz(
   weightInput: unknown,
@@ -132,48 +161,5 @@ export function calcLiberiaWhz(
     return null;
   }
 
-  const weight = roundHalfAwayFromZero(weightRaw, 2);
-  const height = roundHalfAwayFromZero(heightRaw, 1);
-  if (weight <= 0) {
-    return null;
-  }
-
-  let measure: 'L' | 'H' | null = null;
-  if (ageDays < LENGTH_CUTOFF_DAYS && height >= 45 && height <= 110) {
-    measure = 'L';
-  } else if (ageDays >= LENGTH_CUTOFF_DAYS && height >= 65 && height <= 120) {
-    measure = 'H';
-  }
-  if (!measure) {
-    return null;
-  }
-
-  const lenheiLow = Math.floor(roundHalfAwayFromZero(height * 10, 6)) / 10;
-  const lenheiDiff = (height - lenheiLow) / 0.1;
-  const low = lookup(measure, sex, lenheiLow);
-  if (!low) {
-    return null;
-  }
-  const high = lookup(measure, sex, lenheiLow + 0.1) ?? low;
-  const l = low[0] + lenheiDiff * (high[0] - low[0]);
-  const m = low[1] + lenheiDiff * (high[1] - low[1]);
-  const s = low[2] + lenheiDiff * (high[2] - low[2]);
-  if (l === 0 || s === 0 || m === 0) {
-    return null;
-  }
-
-  let z = (Math.pow(weight / m, l) - 1) / (s * l);
-  if (z > 3) {
-    const sd3 = m * Math.pow(1 + l * s * 3, 1 / l);
-    const sd2 = m * Math.pow(1 + l * s * 2, 1 / l);
-    z = 3 + (weight - sd3) / (sd3 - sd2);
-  } else if (z < -3) {
-    const sd3 = m * Math.pow(1 + l * s * -3, 1 / l);
-    const sd2 = m * Math.pow(1 + l * s * -2, 1 / l);
-    z = -3 + (weight - sd3) / (sd2 - sd3);
-  }
-  if (!Number.isFinite(z)) {
-    return null;
-  }
-  return roundHalfAwayFromZero(z, 2);
+  return weightForLengthHeightZ(ageDays < LENGTH_CUTOFF_DAYS ? 'L' : 'H', sex, weightRaw, heightRaw);
 }

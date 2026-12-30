@@ -607,6 +607,9 @@
           },
           "biometrics-details-widget": {
             "Display conditions": { "privileges": ["Get Observations"] }
+          },
+          "liberia-growth-chart": {
+            "Display conditions": { "privileges": ["Get Observations"] }
           }
         }
       },
@@ -753,7 +756,18 @@
     "Configured doses with no sequence rule are recognized and do not block other series.",
     "ancTtConceptUuids maps canonical TD dose IDs to ANC Date-of-TT concepts. TD1 uses the unsuffixed TD concept."
   ],
+  "_comment_growth_chart": [
+    "Concepts of the growth chart for children under 5 (docs/metadata-specs/growth-chart.md).",
+    "Head circumference is set in config-opd.json, whose package declares that concept."
+  ],
   "@liberiaemr/esm-liberia-patient-chart-extension": {
+    "growthChart": {
+      "weightConceptUuid": "${var.concept.ciel.weight-kg.uuid}",
+      "heightConceptUuid": "${var.concept.ciel.5090.uuid}",
+      "birthWeightConceptUuid": "${var.concept.ciel.5916.uuid}",
+      "oedemaConceptUuid": "${var.concept.nutrition.oedema-grade.uuid}",
+      "noOedemaConceptUuid": "${var.concept.ciel.1107.uuid}"
+    },
     "routineImmunizations": {
       "nationalFormUuids": [
         "${var.form.immunization.v1-0.uuid}",

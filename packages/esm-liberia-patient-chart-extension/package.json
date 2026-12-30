@@ -1,11 +1,19 @@
 {
   "name": "@liberiaemr/esm-liberia-patient-chart-extension",
   "version": "1.0.1",
-  "license": "MPL-2.0",
+  "license": "MPL-2.0 AND GPL-3.0-only",
   "description": "Generic configurable obs-by-encounter widget for LiberiaEMR patient chart",
   "browser": "dist/liberiaemr-esm-liberia-patient-chart-extension.js",
   "main": "src/index.ts",
   "source": true,
+  "files": [
+    "dist",
+    "src",
+    "translations",
+    "who-growth-standards",
+    "rspack.config.js",
+    "tsconfig.json"
+  ],
   "scripts": {
     "start": "openmrs develop --backend https://liberiaemrfacilitydev.intellisoftkenya.com",
     "start:local": "openmrs develop --backend http://localhost:8085 --port 8082 --config-file ../../distribution/frontend/config/config-national.json",
@@ -14,7 +22,7 @@
     "analyze": "rspack --mode=production --env analyze=true",
     "lint": "eslint src --ext ts,tsx",
     "typescript": "tsc",
-    "test": "node --experimental-strip-types --experimental-default-type=module --test src/forms/*.test.ts src/liberia-obs-widget/keep-history-encounter.test.ts src/liberia-obs-widget/module-entry.test.ts src/liberia-obs-widget/rbs-history.test.ts src/liberia-obs-widget/rbs-unit-selector.test.ts src/vitals/random-blood-sugar.test.ts src/patient-flags/patient-flags-key.test.ts src/immunizations/*.test.ts src/external-records/format-as-of.test.ts src/external-records/external-records.test.ts src/external-records/external-records-sections.test.ts src/restricted-summary/permission.test.ts",
+    "test": "node --experimental-strip-types --experimental-default-type=module --test src/forms/*.test.ts src/liberia-obs-widget/keep-history-encounter.test.ts src/liberia-obs-widget/module-entry.test.ts src/liberia-obs-widget/rbs-history.test.ts src/liberia-obs-widget/rbs-unit-selector.test.ts src/vitals/random-blood-sugar.test.ts src/patient-flags/patient-flags-key.test.ts src/immunizations/*.test.ts src/growth-chart/*.test.ts src/external-records/format-as-of.test.ts src/external-records/external-records.test.ts src/external-records/external-records-sections.test.ts src/restricted-summary/permission.test.ts",
     "verify": "yarn typescript && yarn test",
     "extract-translations": "i18next 'src/**/*.component.tsx'"
   },

@@ -90,9 +90,20 @@ and the dev deploy's `DEV_*`).
 
 ## Licence
 
-Mozilla Public License 2.0 with Healthcare Disclaimer, consistent with OpenMRS. Custom
-components in `packages/` and `modules/` carry the same licence so the MOH inherits a
-single, coherent position rather than a mix requiring legal review.
+The WHO growth standard tables are GPL-3; the rest is Mozilla Public License 2.0 with Healthcare
+Disclaimer, consistent with OpenMRS, including the custom components in `packages/` and `modules/`.
+
+The WHO tables are data files, kept apart from the code. They are in two places, each with its
+source, changes and the licence text:
+
+- [`packages/esm-liberia-patient-chart-extension/who-growth-standards/`](packages/esm-liberia-patient-chart-extension/who-growth-standards/NOTICE.md),
+  for the growth chart and the weight-for-length/height score at triage
+- [`modules/mambaetl/`](modules/mambaetl/api/src/main/resources/META-INF/who-growth-standards/NOTICE.md),
+  for the nutrition indicators
+
+A licence review is recorded as open. It is to be done before a facility release and covers the two
+licences in one published package, the licence named in that package's metadata, and distribution to
+the MOH.
 
 ## Handover readiness
 

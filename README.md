@@ -148,5 +148,6 @@ Start at [docs/runbooks/go-live.md](docs/runbooks/go-live.md) for the full gate 
 
 ## Licence
 
-Mozilla Public License 2.0 with Healthcare Disclaimer (OpenMRS). See
-[HANDOVER.md](HANDOVER.md) for the MOH IP position.
+WHO growth standard tables are GPL-3; the rest is Mozilla Public License 2.0 with Healthcare
+Disclaimer (OpenMRS). A licence review is recorded as open. See [HANDOVER.md](HANDOVER.md#licence)
+for the MOH IP position.
