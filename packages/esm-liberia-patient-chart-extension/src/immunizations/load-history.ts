@@ -1,12 +1,12 @@
 import type { FhirImmunization, NationalEncounter } from './history';
 
-type Page = {
+export type Page = {
   resourceType?: string;
   type?: string;
   total?: number;
-  entry?: Array<{ resource: FhirImmunization }>;
+  entry?: Array<{ resource: unknown }>;
   link?: Array<{ relation: string; url: string }>;
-  results?: NationalEncounter[];
+  results?: unknown[];
   links?: Array<{ rel: string; uri: string }>;
 };
 
@@ -19,51 +19,58 @@ function apiPath(url: URL) {
 }
 
 /**
- * Pagination is mandatory: a first page is not evidence that a later dose is absent.
+ * Every page of a list, or an error: a first page is not evidence that a later record is absent.
  * URLs must be context-relative; server-built next links are re-rooted onto the same
  * API path, so pages are only ever fetched from this OpenMRS instance.
  */
+export async function allPages<T>(
+  initialUrl: string, fhir: boolean, fetchPage: (url: string) => Promise<Page>,
+): Promise<T[]> {
+  const records: unknown[] = [];
+  const seen = new Set<string>();
+  const scope = apiPath(new URL(initialUrl, local));
+  // FHIR continuation links (`?_getpages=`) sit at the FHIR root, not the resource path.
+  const allowed = fhir ? [scope, scope.slice(0, scope.lastIndexOf('/'))] : [scope];
+  let url: string | undefined = initialUrl;
+  let expectedTotal: number | undefined;
+  while (url) {
+    if (seen.has(url)) throw new Error('Repeated history pagination link');
+    seen.add(url);
+    const page = await fetchPage(url);
+    if (fhir) {
+      if (page.resourceType !== 'Bundle' || page.type !== 'searchset' ||
+        (page.entry !== undefined && !Array.isArray(page.entry))) throw new Error('Invalid Immunization history response');
+      if (expectedTotal === undefined) expectedTotal = page.total;
+      records.push(...(page.entry ?? []).map((entry) => entry.resource));
+    } else {
+      if (!Array.isArray(page.results)) throw new Error('Invalid national history response');
+      records.push(...page.results);
+    }
+    const next = fhir ? page.link?.filter((link) => link.relation === 'next').map((link) => link.url)
+      : page.links?.filter((link) => link.rel === 'next').map((link) => link.uri);
+    if (next && (next.length > 1 || next.some((link) => !link))) throw new Error('Ambiguous next history page');
+    const href = next?.[0];
+    if (!href) url = undefined;
+    else {
+      const resolved = new URL(href, new URL(url, local));
+      const path = apiPath(resolved);
+      if (!allowed.includes(path)) throw new Error('Invalid history pagination link');
+      url = `${path}${resolved.search}`;
+    }
+  }
+  if (fhir && expectedTotal !== undefined && records.length !== expectedTotal) throw new Error('Incomplete Immunization history');
+  return records as T[];
+}
+
+/** Pagination is mandatory: a first page is not evidence that a later dose is absent. */
 export async function loadHistory(
   fhirUrl: string, encounterUrl: string, fetchPage: (url: string) => Promise<Page>,
 ) {
-  async function allPages(initialUrl: string, fhir: boolean) {
-    const records: Array<FhirImmunization | NationalEncounter> = [];
-    const seen = new Set<string>();
-    const scope = apiPath(new URL(initialUrl, local));
-    // FHIR continuation links (`?_getpages=`) sit at the FHIR root, not the resource path.
-    const allowed = fhir ? [scope, scope.slice(0, scope.lastIndexOf('/'))] : [scope];
-    let url: string | undefined = initialUrl;
-    let expectedTotal: number | undefined;
-    while (url) {
-      if (seen.has(url)) throw new Error('Repeated history pagination link');
-      seen.add(url);
-      const page = await fetchPage(url);
-      if (fhir) {
-        if (page.resourceType !== 'Bundle' || page.type !== 'searchset' ||
-          (page.entry !== undefined && !Array.isArray(page.entry))) throw new Error('Invalid Immunization history response');
-        if (expectedTotal === undefined) expectedTotal = page.total;
-        records.push(...(page.entry ?? []).map((entry) => entry.resource));
-      } else {
-        if (!Array.isArray(page.results)) throw new Error('Invalid national history response');
-        records.push(...page.results);
-      }
-      const next = fhir ? page.link?.filter((link) => link.relation === 'next').map((link) => link.url)
-        : page.links?.filter((link) => link.rel === 'next').map((link) => link.uri);
-      if (next && (next.length > 1 || next.some((link) => !link))) throw new Error('Ambiguous next history page');
-      const href = next?.[0];
-      if (!href) url = undefined;
-      else {
-        const resolved = new URL(href, new URL(url, local));
-        const path = apiPath(resolved);
-        if (!allowed.includes(path)) throw new Error('Invalid history pagination link');
-        url = `${path}${resolved.search}`;
-      }
-    }
-    if (fhir && expectedTotal !== undefined && records.length !== expectedTotal) throw new Error('Incomplete Immunization history');
-    return records;
-  }
-  const [fhir, encounters] = await Promise.all([allPages(fhirUrl, true), allPages(encounterUrl, false)]);
-  return { fhir: fhir as FhirImmunization[], encounters: encounters as NationalEncounter[] };
+  const [fhir, encounters] = await Promise.all([
+    allPages<FhirImmunization>(fhirUrl, true, fetchPage),
+    allPages<NationalEncounter>(encounterUrl, false, fetchPage),
+  ]);
+  return { fhir, encounters };
 }
 
 /**

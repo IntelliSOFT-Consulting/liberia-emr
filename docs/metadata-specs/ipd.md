@@ -9,13 +9,14 @@ part is in [opd.md](opd.md).
 
 ## 1. Forms
 
-All three are version 1.0 and appear under *Inpatient* in Clinical forms.
+All three appear under *Inpatient* in Clinical forms. The Discharge Summary is version 1.1 (LE-668); its
+version 1.0 is frozen as `form.discharge-summary.v1-0`. The other two are version 1.0.
 
 | Form | Variable | Records |
 | --- | --- | --- |
 | Inpatient Admission Form | `form.inpatient-admission` | Reason (required), admitting and other diagnoses, history, examination, allergies, initial plan |
 | Ward Round Note | `form.ward-round-note` | Subjective, objective, assessment, plan; fluid intake and output in mL with the hours covered; nursing note |
-| Discharge Summary | `form.discharge-summary` | Discharge type (required), final and other diagnoses, procedures, condition at discharge, home-care instructions, follow-up date |
+| Discharge Summary | `form.discharge-summary` | Discharge type (required), final and other diagnoses, procedures, results and medicines of the admission (§1.1), condition at discharge, medicines to continue at home, home-care instructions, follow-up date |
 
 - The Ward Round Note serves doctors and nurses. Every question is optional, but an empty note
   cannot be saved.
@@ -25,7 +26,7 @@ All three are version 1.0 and appear under *Inpatient* in Clinical forms.
 
 | Discharge type | Also asks or shows |
 | --- | --- |
-| Home, Against medical advice | Condition, medicines reminder, home-care instructions, follow-up date |
+| Home, Against medical advice | Condition, medicines reminder, medicines to continue at home, home-care instructions, follow-up date |
 | Transferred to another facility | Facility (required), condition |
 | Absconded | Nothing more |
 | Died | A reminder to use *Mark patient deceased*, where the date and cause of death are entered |
@@ -33,6 +34,62 @@ All three are version 1.0 and appear under *Inpatient* in Clinical forms.
 - A follow-up date is CIEL 5096, so saving it books an Outpatient Department appointment
   (`liberiaemr.nextContactDateConceptUuid`). If the discharge type is later corrected to *Died*, the
   appointment stays: cancel it by hand.
+
+### 1.1 Results and medicines from the chart (LE-668)
+
+The DAK document (EMR.G) asks for a summary drafted from the chart, which the clinician confirms. Three
+text questions of the Discharge Summary show a list from the chart above the text box:
+
+| Question | Lists |
+| --- | --- |
+| Laboratory results of this admission | Name, value, unit, date and the server's flag. Also tests ordered in the visit that have no result |
+| Medicines prescribed during this admission | Medicine, dose and instructions as ordered, start, and *Active*, *STOPPED*, *ENDED* or *Not started* with the date; what the pharmacy recorded |
+| Medicines to continue at home | Only prescriptions that are active or not yet started. Shown for *Home* and *Against medical advice* |
+
+**The clinician decides.** Nothing is ticked and nothing is written until the user ticks lines and presses
+*Add the ticked lines to the text below*. Lines go below the text already there, which can always be
+edited. The form saves only the text. Opening a saved summary never changes it. No rule sorts medicines
+into ward and home, and writing a medicine here does not order it.
+
+**The period.** It starts at the latest *Admission* on the Wards page in the visit. If the user cannot see
+one, it starts at the Inpatient Admission Form. If there is neither, the form says that the admission date
+is not known and lists from the start of the visit. With no visit, it lists nothing and says so. It ends
+now, at the end of the visit, or at the date of the summary being edited.
+
+- Items from earlier in the visit, and items from after the ward discharge, are listed and marked in words
+  that are saved with the line.
+- Results from before the visit, and medicines that ended before it, are left out. A medicine started
+  before the visit and still running is listed as *Started before this admission*.
+- When a summary is edited, items after its date are counted, not listed. The state of a medicine is
+  always that of today, so one stopped since then reads as stopped.
+
+**What the lists cannot show.**
+
+- Results are those of tests that were ordered in the EMR. A test recorded only on a form, such as a
+  malaria RDT on the OPD form, is not listed.
+- A flag is shown only when the server holds one. No flag does not mean normal, and the form says so.
+- Medicines are prescriptions. The EMR has no record of doses given on the ward (§6).
+- *Dispensed* appears only when the prescription is complete. A part dispense does not show.
+
+**When something is missing.**
+
+| Case | The form shows |
+| --- | --- |
+| A request or any page of a list fails | Nothing from that list, and that this does not mean there are none. The text box works and the form saves |
+| The user may not read the module, or the server refuses | *Not available to you*, never *none* |
+| The user lacks the module privilege but the server returns some items | The items, and that the list can be incomplete |
+
+| Role that writes this form | Results | Medicines |
+| --- | --- | --- |
+| Physician Assistant, Facility in-charge, Systems Administrator | Yes | Yes |
+| Nurse | Not available to you (no Laboratory access) | Yes |
+
+Physician Assistants and Facility in-charges cannot read ward admissions, so for them the period starts at
+the Inpatient Admission Form or the visit.
+
+**Release order.** The lists are in `esm-liberia-patient-chart-extension` (`src/discharge-chart/`). Until
+`distro.properties` pins a version that has them, the three questions do not appear and the rest of the
+form works and saves as version 1.0 did.
 
 ## 2. Concepts
 
@@ -44,6 +101,7 @@ All three are version 1.0 and appear under *Inpatient* in Clinical forms.
 | Subjective, Objective | `concept.ciel.subjective-note`, `concept.ciel.objective-note` | CIEL 167954, 167955 |
 | Follow-up date | `concept.ciel.followup-date` | CIEL 5096 |
 | Discharge type: Died | `concept.ciel.disposition-died` | CIEL 159 |
+| Results during admission, medicines during admission, medicines to continue at home | `concept.ipd.admission-results`, `concept.ipd.admission-medicines`, `concept.ipd.home-medicines` | Local, `concepts-discharge-chart-opd-ipd.csv` |
 | Everything else | `concept.ipd.*` | Local, `concepts-inpatient-opd-ipd.csv` |
 
 ⚠ Terminology owner: the `concept.ipd.*` concepts have no CIEL mapping. The
@@ -106,7 +164,21 @@ matrix has no inpatient module.
 4. Is a summary of the hospital stay needed on the Discharge Summary?
 5. Should nurses have a separate form?
 
+About results and medicines on the Discharge Summary (LE-668):
+
+6. Nurses can write the summary but not read laboratory results. Should they see them here, or should a
+   clinician complete that part?
+7. Which roles should read the Discharge Summary, now that it can hold results and medicines?
+8. Must some results never be copied into the summary, HIV results for example?
+9. Should tests with no result at discharge be listed, as they are now, and who follows them up?
+10. Is it right to list results and medicines from earlier in the same visit, marked, such as those from
+    the emergency or outpatient room?
+11. Must the medicines to continue at home be filled in before the summary can be saved? It is optional
+    now.
+12. Should point-of-care tests recorded on forms be listed as well?
+13. When a medicine is stopped after the summary was saved, should anyone be told to correct the summary?
+
 ## 6. Not included
 
-Medication administration charting, nursing care plans, bed assignment roles, ward requests (§3),
+A printed summary, medication administration charting, nursing care plans, bed assignment roles, ward requests (§3),
 and inpatient indicators.

@@ -103,8 +103,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-1", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-2", "consultation");
 		form(ModuleAccess.GENERAL_CONSULTATION, "opd-consultation-form.v2-3", "consultation");
-		// The inpatient forms (LE-29), all saved on Inpatient Note.
-		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary" }) {
+		// The inpatient forms (LE-29), all saved on Inpatient Note. Discharge Summary 1.0 stays owned after the 1.1 bump (LE-668).
+		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary", "discharge-summary.v1-0" }) {
 			forms.put(uuid("form." + form), new FormRule(ModuleAccess.GENERAL_CONSULTATION, uuid("encountertypes.inpatient-note")));
 		}
 		form(ModuleAccess.ANC, "anc-initial", "anc-initial");
