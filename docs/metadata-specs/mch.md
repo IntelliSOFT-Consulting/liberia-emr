@@ -837,7 +837,8 @@ Updated against the DAK read on 2026-08-06 — see
 7. Indicator definitions.
 8. WHO alert/action line geometry. **Not in the DAK.** Either the DAK gains a partograph
    section or it is recorded that WHO SMART Guidelines govern the partograph instead — that
-   decision is now the blocker, not the lookup.
+   decision is now the blocker, not the lookup. The same source should confirm which of two
+   dilatation readings with the same time counts; the e-partograph uses the lower one.
 9. Decide and record the remaining `pending` DAK elements. This is the bulk of the remaining
    MCH metadata work and none of it is represented in the sections above.
 10. Two DAK mappings are wrong at source (`LBR.LD.DE.81`, `EMR.FP.DE10`) and two pairs of
