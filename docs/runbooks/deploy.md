@@ -49,6 +49,9 @@ tested. A published version is never changed: for a fix, publish the next number
 publishes Careysburg's images and central's, which must run the same version. No other site can
 be published this way, because builds of `main` carry Careysburg's content.
 
+Until `release.yml` has published its first release, also set `FIRST_RELEASE_FROM` in
+`release.yml` to the new version, so that release is tested as an upgrade from it.
+
 **This is not a full release.** The upgrade test in the preconditions above has not run for such
 a version. Use it for a first install. Before moving a facility that holds patient data to a
 newer version, rehearse the upgrade on a copy of its database.

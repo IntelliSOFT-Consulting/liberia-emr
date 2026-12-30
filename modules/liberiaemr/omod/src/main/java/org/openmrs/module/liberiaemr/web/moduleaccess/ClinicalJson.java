@@ -10,8 +10,17 @@
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -27,6 +36,21 @@ public final class ClinicalJson {
 
 		boolean keep(String kind, String uuid, String formUuid, String typeUuid);
 	}
+
+	/** The encounter type's view privilege, answered for every uuid in a payload at once. */
+	public interface ViewRule {
+
+		/** True or false for a uuid that names an encounter, observation, or diagnosis. Absent for any other. */
+		Map<String, Boolean> viewable(Set<String> uuids);
+	}
+
+	/** Fields whose objects belong to an encounter. One without a uuid is decided from the record around it. */
+	private static final Set<String> ENCOUNTER_RECORDS = new HashSet<>(Arrays.asList("encounters", "encounter", "obs",
+	        "groupMembers", "diagnoses", "visitNotes"));
+
+	/** Fields that lead from one encounter's records to something that can hold another encounter. */
+	private static final Set<String> OTHER_ENCOUNTERS = new HashSet<>(Arrays.asList("visit", "order", "orders",
+	        "encounters"));
 
 	private static final Log log = LogFactory.getLog(ClinicalJson.class);
 
@@ -99,6 +123,139 @@ public final class ClinicalJson {
 		}
 	}
 
+	/**
+	 * Leaves out each encounter, observation, or diagnosis whose encounter type names a view privilege the
+	 * caller does not hold. The body is returned as it is when there is none.
+	 *
+	 * @param refusedTypes the encounter types the caller may not view
+	 * @param decided true when a service has already decided the records at the top of the payload
+	 */
+	public static byte[] filterViews(byte[] body, Set<String> refusedTypes, ViewRule rule, boolean decided) {
+		if (body == null || body.length == 0) { return body; }
+		try {
+			JsonNode root = MAPPER.readTree(body);
+			if (root == null) { return body; }
+			Set<String> uuids = new HashSet<>();
+			collect(root, uuids);
+			ViewWalk walk = new ViewWalk(refusedTypes, uuids.isEmpty() ? Collections.<String, Boolean> emptyMap()
+			        : rule.viewable(uuids));
+			JsonNode kept = walk.walk(root, null, decided);
+			if (!walk.changed) { return body; }
+			return MAPPER.writeValueAsBytes(kept == null ? MAPPER.createObjectNode() : kept);
+		}
+		catch (Exception e) {
+			// A document such as a PDF is not a representation of records. Its own service call was decided.
+			if (e instanceof JsonProcessingException && !structured(body)) { return body; }
+			log.warn("Encounter view filter failed closed", e);
+			return empty(body);
+		}
+	}
+
+	private static boolean structured(byte[] body) {
+		for (byte b : body) {
+			if (b == ' ' || b == '\t' || b == '\r' || b == '\n') { continue; }
+			// The first byte of a UTF-8 or UTF-16 byte order mark counts as text.
+			return b == '{' || b == '[' || b == '<' || (b & 0xff) >= 0xef;
+		}
+		return false;
+	}
+
+	private static void collect(JsonNode node, Set<String> uuids) {
+		if (node.isObject()) {
+			for (String uuid : identities(node)) { uuids.add(uuid); }
+			String reference = referenced(node);
+			if (reference != null) { uuids.add(reference); }
+		}
+		for (JsonNode child : node) { collect(child, uuids); }
+	}
+
+	/** The uuids that say which record this object is. emrapi writes an encounter's as encounterUuid. */
+	private static List<String> identities(JsonNode node) {
+		List<String> found = new ArrayList<>();
+		for (String field : new String[] { "uuid", "encounterUuid", node.has("resourceType") ? "id" : "uuid" }) {
+			String uuid = text(node, field);
+			if (uuid != null && !found.contains(uuid)) { found.add(uuid); }
+		}
+		return found;
+	}
+
+	/** The id in a FHIR reference such as {@code Encounter/uuid}. */
+	private static String referenced(JsonNode node) {
+		String reference = text(node, "reference");
+		if (reference == null) { return null; }
+		int history = reference.indexOf("/_history");
+		String target = history < 0 ? reference : reference.substring(0, history);
+		String id = target.substring(Math.max(target.lastIndexOf('/'), target.lastIndexOf(':')) + 1);
+		return id.isEmpty() ? null : id;
+	}
+
+	private static final class ViewWalk {
+		private final Set<String> refusedTypes;
+		private final Map<String, Boolean> viewable;
+		private boolean changed;
+
+		ViewWalk(Set<String> refusedTypes, Map<String, Boolean> viewable) {
+			this.refusedTypes = refusedTypes;
+			this.viewable = viewable;
+		}
+
+		private boolean refused(String uuid) { return uuid != null && Boolean.FALSE.equals(viewable.get(uuid)); }
+
+		/** {@code decided}: a record around this one is viewable, and this one belongs to the same encounter. */
+		JsonNode walk(JsonNode node, String field, boolean decided) {
+			if (node.isArray()) {
+				ArrayNode copy = MAPPER.createArrayNode();
+				for (JsonNode child : node) {
+					JsonNode walked = walk(child, field, decided);
+					if (walked != null) { copy.add(walked); }
+				}
+				return copy;
+			}
+			if (!node.isObject()) { return node; }
+			boolean known = false;
+			for (String uuid : identities(node)) {
+				if (refused(uuid)) { return leaveOut(); }
+				known |= viewable.containsKey(uuid);
+			}
+			if (refused(referenced(node))) { return leaveOut(); }
+			// A report repeats its results, so it goes with the encounter it reports on.
+			// FHIR R3 names that encounter as the context.
+			if ("DiagnosticReport".equals(text(node, "resourceType"))
+			        && (refused(referenced(node.path("encounter"))) || refused(referenced(node.path("context"))))) {
+				return leaveOut();
+			}
+			if (!known && ENCOUNTER_RECORDS.contains(field) && text(node, "uuid") == null && !node.has("reference")) {
+				String type = field.startsWith("encounter") ? text(node.get("encounterType"), "uuid") : null;
+				if (type == null ? !decided || "encounters".equals(field) : refusedTypes.contains(type)) { return leaveOut(); }
+				known = true;
+			}
+			ObjectNode copy = MAPPER.createObjectNode();
+			Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+			while (fields.hasNext()) {
+				Map.Entry<String, JsonNode> entry = fields.next();
+				String name = entry.getKey();
+				JsonNode walked = walk(entry.getValue(), name, (decided || known) && !OTHER_ENCOUNTERS.contains(name));
+				// A bundle entry is only its resource, so it goes with it.
+				if (walked == null && "resource".equals(name) && "entry".equals(field)) { return null; }
+				if (walked != null) { copy.set(name, walked); }
+			}
+			if ("Bundle".equals(text(node, "resourceType"))) { recount(node, copy); }
+			return copy;
+		}
+
+		private JsonNode leaveOut() {
+			changed = true;
+			return null;
+		}
+
+		/** The total of a bundle counts what the bundle offers. */
+		private void recount(JsonNode before, ObjectNode after) {
+			if (!before.path("total").isNumber() || !before.has("entry")) { return; }
+			int left = before.get("entry").size() - after.path("entry").size();
+			if (left > 0) { after.put("total", Math.max(0, before.get("total").asInt() - left)); }
+		}
+	}
+
 	private static boolean drop(ObjectNode node, String field, Keeper keeper) {
 		String uuid = text(node, "uuid");
 		String form = text(node.get("form"), "uuid");
@@ -143,7 +300,7 @@ public final class ClinicalJson {
 		        || text.contains("\"Observation\"") || text.contains("\"Immunization\"") || text.contains("\"Encounter\"");
 	}
 
-	private static byte[] empty(byte[] body) {
+	static byte[] empty(byte[] body) {
 		String text = new String(body, StandardCharsets.UTF_8);
 		String empty = text.contains("\"Bundle\"") ? "{\"resourceType\":\"Bundle\",\"entry\":[]}" : "{\"results\":[]}";
 		return empty.getBytes(StandardCharsets.UTF_8);

@@ -162,6 +162,10 @@ jobs:
 
       - name: Package change check tests
         run: ./scripts/validate/tests/package-changed.test.sh
+      # Which release an upgrade starts from, and the upgrade scripts' own checks, with a
+      # stand-in for Docker. release.yml runs only on a release, so a mistake shows here first.
+      - name: Upgrade test version selection and script checks
+        run: ./scripts/validate/tests/upgrade-from.test.sh
       - name: Refuse demo content in a production distribution
         run: ./scripts/validate/no-demo-in-release.sh
       # LE-399: shipped content is append-only. Fails a change that removes or re-UUIDs anything
@@ -1144,8 +1148,8 @@ jobs:
       # liberiaemrfacilitydev.intellisoftkenya.com or any other shared/production host, only
       # to the disposable stack just started. admin/Admin123 is the demo stack's own
       # well-known training account (docs/runbooks/demo-stack.md), not a facility credential.
-      # RUN_LIVE_REGISTRATION is deliberately left unset: the normal CI run must not create
-      # real patient records, and the gated test stays skipped (qa/e2e/README.md Rules).
+      # The specs register synthetic patients in it on every run, which is safe only because the
+      # stack is thrown away: never point this job at a shared or long-lived host.
       # Runs when the MFL API tests failed too, so one run shows both results.
       - name: Cypress
         if: ${{ !cancelled() && (success() || steps.mfl-api.outcome == 'failure') }}

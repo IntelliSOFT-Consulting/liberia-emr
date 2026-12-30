@@ -2,7 +2,8 @@
 # Upgrade test: an existing database with patient data -> the release under test -> the
 # metadata still loads and the data is still valid.
 #
-#   qa/upgrade/run-upgrade.sh --to <version> [--from-image <registry>/liberia-emr-backend:<tag>]
+#   qa/upgrade/run-upgrade.sh --to <version> [--site <site>]
+#                             [--from-image <registry>/liberia-emr-backend[-<site>]:<tag>]
 #                             [--project-name upgrade-test]
 #
 # THE critical gate. A clean install runs against an empty database where nothing can
@@ -17,6 +18,11 @@
 # publishes liberia-emr-backend:<sha> for every green commit, and this walks main's
 # first-parent history back to the nearest one that exists. That is what the dev servers run,
 # and what any database built from main carries.
+# release.yml passes --from-image: the previous release (scripts/release/upgrade-from.sh).
+#
+# What it upgrades TO: $REGISTRY/liberia-emr-backend:<--to>, or with --site that site's own image,
+# liberia-emr-backend-<site>, which is the only kind a release publishes. The two versions must
+# differ.
 #
 # Steps:
 #   1. run-clean-install.sh at the FROM image, keeping the stack up
@@ -44,6 +50,7 @@ ENV_FILE="$ROOT/qa/upgrade/clean-install.env"   # written by run-clean-install.s
 WORK="$ROOT/qa/upgrade/.upgrade-work"          # inside the repo: Docker Desktop does not share /tmp
 TO=""
 TO_REGISTRY="${REGISTRY:-intellisoftdev}"
+TO_SITE=""
 FROM_IMAGE=""
 FROM_REPO="${FROM_REPO:-intellisoftdev/liberia-emr-backend}"
 PROJECT_NAME="upgrade-test"
@@ -52,12 +59,16 @@ UPGRADE_TIMEOUT="${UPGRADE_TIMEOUT:-3600}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --to)           TO="$2"; shift 2 ;;
+    --site)         TO_SITE="$2"; shift 2 ;;
     --from-image)   FROM_IMAGE="$2"; shift 2 ;;
     --project-name) PROJECT_NAME="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 [[ -n "$TO" ]] || { echo "--to <version> is required (the image under test)" >&2; exit 2; }
+TO_IMAGE="$TO_REGISTRY/liberia-emr-backend${TO_SITE:+-$TO_SITE}:$TO"
+# Compose prefers the shell's values to the env file's, and FROM and TO need different ones.
+unset REGISTRY LIBERIAEMR_SITE LIBERIAEMR_VERSION
 
 dc() { docker compose -f "$COMPOSE" --env-file "$ENV_FILE" -p "$PROJECT_NAME" "$@"; }
 # shellcheck disable=SC2016  # the container expands its own MARIADB_ROOT_PASSWORD
@@ -68,7 +79,6 @@ cleanup() {
   rm -f "$ENV_FILE"
   rm -rf "$ROOT/qa/upgrade/.ci-certs" "$WORK"
 }
-trap cleanup EXIT
 
 # --- 0. What to upgrade from -----------------------------------------------------------------
 if [[ -z "$FROM_IMAGE" ]]; then
@@ -90,11 +100,20 @@ if [[ -z "$FROM_IMAGE" ]]; then
 fi
 from_repo="${FROM_IMAGE%:*}"
 from_tag="${FROM_IMAGE##*:}"
-[[ "$from_repo" == */liberia-emr-backend ]] \
-  || { echo "--from-image must name <registry>/liberia-emr-backend:<tag>, got $FROM_IMAGE" >&2; exit 2; }
-from_registry="${from_repo%/liberia-emr-backend}"
-echo "upgrade test: $FROM_IMAGE -> $TO_REGISTRY/liberia-emr-backend:$TO"
-docker image inspect "$FROM_IMAGE" >/dev/null 2>&1 || docker pull -q "$FROM_IMAGE" >/dev/null
+[[ "$from_repo" =~ ^(.+)/liberia-emr-backend(-([a-z][a-z0-9-]*))?$ ]] \
+  || { echo "--from-image must name <registry>/liberia-emr-backend[-<site>]:<tag>, got $FROM_IMAGE" >&2; exit 2; }
+from_registry="${BASH_REMATCH[1]}"
+from_site="${BASH_REMATCH[3]:-}"
+[[ "$from_tag" != "$TO" ]] \
+  || { echo "refusing: --from-image and --to are both $TO, so nothing would be upgraded" >&2; exit 2; }
+echo "upgrade test: $FROM_IMAGE -> $TO_IMAGE"
+# Only now: a refusal above must not tear down a stack another run left up.
+trap cleanup EXIT
+docker image inspect "$FROM_IMAGE" >/dev/null 2>&1 || docker pull -q "$FROM_IMAGE" >/dev/null || {
+  echo "FAIL: cannot pull $FROM_IMAGE, the version to upgrade from." >&2
+  echo "  If it is a release tag whose release was never published, delete that git tag and run again." >&2
+  exit 1
+}
 # main's images are built on amd64 runners. On an arm64 machine they run emulated and a clean
 # install takes hours; build FROM locally at the same main commit and pass --from-image.
 case "$(uname -m)" in arm64|aarch64) host_arch=arm64 ;; x86_64) host_arch=amd64 ;; *) host_arch="$(uname -m)" ;; esac
@@ -107,7 +126,7 @@ fi
 
 # --- 1. The database to upgrade --------------------------------------------------------------
 echo "== 1. installing the FROM release on an empty database =="
-if ! REGISTRY="$from_registry" "$ROOT/qa/upgrade/run-clean-install.sh" \
+if ! REGISTRY="$from_registry" LIBERIAEMR_SITE="$from_site" "$ROOT/qa/upgrade/run-clean-install.sh" \
        --version "$from_tag" --no-frontend --keep-stack --project-name "$PROJECT_NAME"; then
   echo "FAIL: the FROM image ($FROM_IMAGE) did not install cleanly, so there is nothing to upgrade." >&2
   echo "  That is a fault in the baseline, not necessarily in this change; its own CI run says more." >&2
@@ -155,9 +174,9 @@ sql "$SNAPSHOT_SQL" > "$WORK/before.txt"
 echo "== 3. snapshot: $(grep -c . "$WORK/before.txt") rows; $(grep '^count' "$WORK/before.txt" | awk '{printf "%s %s, ", $3, $2}' | sed 's/, $//')"
 
 # --- 4. Upgrade in place ---------------------------------------------------------------------
-echo "== 4. recreating the backend at $TO_REGISTRY/liberia-emr-backend:$TO on the same database =="
+echo "== 4. recreating the backend at $TO_IMAGE on the same database =="
 sed -i.bak -e "s|^REGISTRY=.*|REGISTRY=$TO_REGISTRY|" -e "s|^LIBERIAEMR_VERSION=.*|LIBERIAEMR_VERSION=$TO|" \
-  -e "s|^OMRS_CREATE_TABLES=.*|OMRS_CREATE_TABLES=false|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+  -e "s|^LIBERIAEMR_SITE=.*|LIBERIAEMR_SITE=$TO_SITE|" -e "s|^OMRS_CREATE_TABLES=.*|OMRS_CREATE_TABLES=false|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
 dc up -d --no-deps --force-recreate backend
 
 # The recreated container's log covers this boot only, which is why it is read here rather than
@@ -223,4 +242,4 @@ if (( fail )); then
   exit 1
 fi
 echo
-echo "upgrade passed: $FROM_IMAGE -> $TO_REGISTRY/liberia-emr-backend:$TO"
+echo "upgrade passed: $FROM_IMAGE -> $TO_IMAGE"

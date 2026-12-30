@@ -9,7 +9,8 @@ roles, including by inheritance: Registrar, Nurse, Physician Assistant, Lab
 Technician, Pharmacist, Midwife, Finance, Systems Administrator, Facility
 in-charge. Clinician, Records Officer, and Privilege Level: Full keep ordinary
 OpenMRS checks unless they also hold one of those roles. A generic privilege
-from another role does not bypass a matrix role.
+from another role does not bypass a matrix role. One rule applies to every user:
+the encounter type's view privilege, described below.
 
 ## Why OpenMRS privileges are not enough
 
@@ -125,6 +126,31 @@ management reads the assignment on update. They are not kept after the save.
 
 The forms launcher hides a protected form the user cannot write. That listing
 performs no clinical write.
+
+## The view privilege of an encounter type
+
+An encounter type may name a view privilege (`View privilege` in the encounter type CSV). The module
+applies the encounter type's view privilege consistently, for every role and in addition to the module
+decision:
+
+* `EncounterViewPrivilege` decides an encounter, its observations and group members, and its diagnoses.
+  `ModuleAccessGuard` uses it for the encounter, observation, and diagnosis reads, and
+  `ClinicalResponseFilter` for REST and FHIR payloads, including visits, the emrapi resources, orders,
+  and queue entries that name an encounter.
+* A type that names no view privilege is not affected. When the caller holds every privilege that the
+  types name, the response is returned byte for byte.
+* The privilege is checked with `Context.hasPrivilege`, so super users, daemon threads, and a proxy for
+  that privilege pass. Nothing is cached between calls: a change to a type applies to the next read.
+* Reads that core makes inside another service call, such as while it saves an encounter, are left whole.
+  Who may save is still decided by the type's edit privilege and the module.
+* An order is decided on its own module. The encounter it names follows this rule.
+* A nested record without a uuid is decided from the record around it, and dropped when that is not
+  enough. An XML or damaged document is emptied, as for a matrix role.
+* The total of a FHIR bundle is reduced by the entries left out.
+
+A list of observations costs one more query for each 500 encounters, not one for each observation.
+
+To limit an encounter type, name the privilege in its CSV row. No code changes.
 
 ## What each module uses
 

@@ -41,5 +41,5 @@ surfaces UUID collisions, changed concept datatypes, retired metadata still refe
 patient data, and altered workflow semantics — the exact failures that hurt most, because
 they land on a database that already has patients in it.
 
-See [`upgrade/`](upgrade/). Only the clean install is implemented; `run-upgrade.sh` is
-still a stub.
+See [`upgrade/`](upgrade/). Both are implemented and run in CI, where the upgrade starts from
+`main`. The release pipeline's upgrade from the previous release is wired but has not run yet.

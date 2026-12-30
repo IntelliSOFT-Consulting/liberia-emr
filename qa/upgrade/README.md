@@ -5,7 +5,7 @@
 Every release must pass both:
 
 1. **Clean install** — empty database → Initializer loads all metadata → O3 launches.
-2. **Upgrade** — restore the previous release's database → run the new release →
+2. **Upgrade** — a database on the previous release, with patients → run the new release →
    migrations run → Initializer updates metadata → **existing patient data stays valid**.
 
 ## Why a clean install is not enough
@@ -29,7 +29,8 @@ place they get caught before a facility does.
 | Script | |
 | --- | --- |
 | `run-clean-install.sh [--version x.y.z] [--no-frontend] [--project-name name]` | Empty DB → up → assert Initializer finished and applied its metadata with no error and no unresolved `${var.*}` → start the frontend and gateway and assert they serve |
-| `run-upgrade.sh --to <version> [--from-image <registry>/liberia-emr-backend:<tag>] [--project-name P]` | Install the FROM image on an empty DB → write synthetic patient data → recreate the backend at `--to` on the same DB → assert. FROM defaults to the newest backend image published from `main` at or before where this tree merges into `main` |
+| `run-upgrade.sh --to <version> [--site <site>] [--from-image <registry>/liberia-emr-backend[-<site>]:<tag>] [--project-name P]` | Install the FROM image on an empty DB → write synthetic patient data → recreate the backend at `--to` on the same DB → assert. FROM defaults to the newest backend image published from `main` at or before where this tree merges into `main`. `--site` upgrades to that site's own image, `liberia-emr-backend-<site>`, the only kind a release publishes. The same version on both sides is refused |
+| [`scripts/release/upgrade-from.sh`](../../scripts/release/upgrade-from.sh) | Prints the image a release must be upgraded from (see [Upgrading from a release](#upgrading-from-a-release)) |
 | `seed-upgrade-data.py` | The synthetic patient data `run-upgrade.sh` writes over REST, from a throwaway container on the stack's network |
 | `fixtures/` | Reserved for previous-release database dumps; none exists (see Status) |
 
@@ -42,9 +43,10 @@ same `--version`, or the stack tries to pull a tag that may not be published.
 - the backend reports started within `CLEAN_INSTALL_TIMEOUT` seconds (default 5400), and
   Initializer does not log a failure to apply the configuration while it waits
 - Initializer finishes within 60 minutes: no OCL import still running, order frequencies loaded
-- order frequencies, location tag maps and programmes are each non-empty, and at least one
-  of the Program/Workflow/State concept classes exists (one count across the three, not
-  each separately)
+- order frequencies, location tag maps and programmes are each non-empty
+- the Program, Workflow and State concept classes each exist under the UUID that
+  `content-common`'s `variables.properties` declares; the failure names each missing class, and
+  says so when a class of that name exists under another UUID
 - `initializer.log` contains no `ERROR`; on failure the whole log is saved to
   `qa/upgrade/initializer-failure.log`
 - no `${var.` placeholder in the backend or Initializer logs
@@ -96,7 +98,7 @@ The fixture is regenerated at each release and tagged with the release it repres
 `run-clean-install.sh` is implemented and runs in CI as above.
 
 `run-upgrade.sh` is implemented (LE-400) and runs in CI in the `upgrade-from-main` job, on the
-same trigger as the clean install. It upgrades **from `main`**, not from a release:
+same trigger as the clean install. There it upgrades **from `main`**, not from a release:
 
 - For a pull request, FROM is the `main` side of the merge commit: what merging does to a
   database built from current `main`. On a push to `main`, it is the previous `main` commit.
@@ -120,11 +122,39 @@ emulated, so the FROM install takes hours; the script warns. Build FROM natively
 the same main commit in a worktree (`scripts/build/build-distribution.sh --version <tag>
 --no-frontend --no-sync`), and pass `--from-image intellisoftdev/liberia-emr-backend:<tag>`.
 
-**Not done: upgrading from a release.** No distribution release exists yet: `release.yml` has
-never run, its `upgrade-test` stage still calls this script without arguments, and
-`RELEASE_TESTS_READY` still blocks publishing. The `liberiaemr-1.0.0` tag is a Maven release of
-the content packages, not a distribution release, and it can no longer be built: it pins
-`tasks-omod 2.1.0` and `labonfhir 1.2.0`, which the OpenMRS Maven repository has dropped
-(LE-380). The `:1.0.0` images on the registries predate that tag. Once a real release is
-published, its upgrade stage should pass `--from-image` naming the previous release's backend,
-and a fixture with its own synthetic data can replace the fresh install.
+`scripts/validate/tests/upgrade-from.test.sh` checks the version selection and both scripts'
+handling of their inputs without Docker, on every pull request.
+
+## Upgrading from a release
+
+`release.yml` upgrades from the **previous release** to the **release candidate**. Its `guard` job
+runs `scripts/release/upgrade-from.sh`, and `upgrade-test` passes the answer as `--from-image`,
+with `--to <version>-rc.<run id>` and `--site`, the first facility site in `RELEASE_SITES`.
+
+- **Previous release:** the highest `x.y.z` git tag strictly lower than the version being
+  released. The version's own tag never counts, nor do prerelease tags (`1.1.0-rc.1`) or the
+  module's `liberiaemr-*` tags. A patch to an older line upgrades from that line.
+- **First release:** there is no lower tag, so it upgrades from `FIRST_RELEASE_FROM` in
+  `release.yml`. That is the version published for facilities on Docker Hub by
+  `publish-version.yml`, which makes no git tag: `1.0.1` today. If a newer one is published
+  before the first release, change it there. The first release must have a higher number.
+- **A release tag that was never published** has no image, so the next release cannot upgrade
+  from it and stops, saying so. Delete that tag and run again.
+
+The `liberiaemr-1.0.0` tag is a Maven release of the content packages, not a distribution
+release, and it can no longer be built: it pins `tasks-omod 2.1.0` and `labonfhir 1.2.0`, which
+the OpenMRS Maven repository has dropped (LE-380). The `:1.0.0` images on the registries predate
+that tag.
+
+The previous release is installed fresh and seeded with synthetic data. A fixture (above) could
+replace that later.
+
+### Before a release can publish
+
+`release.yml` has never run. `RELEASE_TESTS_READY` stays `false`, and `publish` refuses, until:
+
+- `full-stack-tests` really starts the candidate images and runs the API and Cypress tests
+  against them. Today it only prints a TODO.
+- `upgrade-test` has passed once against real candidates.
+- someone decides whether the other release images need the upgrade test too. It covers one
+  facility site's backend, not the other facility sites' or central's.
