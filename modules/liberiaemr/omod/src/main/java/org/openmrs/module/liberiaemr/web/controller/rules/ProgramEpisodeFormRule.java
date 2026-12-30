@@ -39,7 +39,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /**
  * Programme-episode form gating (LE-607). For each configured programme, its initial and
  * follow-up forms are offered only to a patient with an active enrolment: the initial form
- * until one is recorded in the episode, the follow-up forms after.
+ * until one is recorded in the episode, the follow-up forms after. A rule may name a privilege: its
+ * forms are then offered only to a user who holds it, for forms whose save changes the enrolment.
  */
 @Component
 public class ProgramEpisodeFormRule implements FormVisibilityRule {
@@ -61,6 +62,9 @@ public class ProgramEpisodeFormRule implements FormVisibilityRule {
             if (!initial && !rule.followUpForms.contains(formUuid)) {
                 continue;
             }
+            if (!rule.privilege.isEmpty() && !hasPrivilege(rule.privilege)) {
+                return false;
+            }
             PatientProgram episode = findActiveEnrolment(patient, rule.programUuid);
             if (episode == null) {
                 return false;
@@ -69,6 +73,10 @@ public class ProgramEpisodeFormRule implements FormVisibilityRule {
             return initial != initialRecorded;
         }
         return true;
+    }
+
+    protected boolean hasPrivilege(String privilege) {
+        return Context.hasPrivilege(privilege);
     }
 
     protected List<EpisodeRule> getRules() {
@@ -130,7 +138,8 @@ public class ProgramEpisodeFormRule implements FormVisibilityRule {
                     log.warn("{}: skipping a rule with no program or initialForms", GP_PROGRAM_EPISODE_RULES);
                     continue;
                 }
-                rules.add(new EpisodeRule(program, initial, uuids(node.path("followUpForms"))));
+                rules.add(new EpisodeRule(program, initial, uuids(node.path("followUpForms")),
+                        node.path("privilege").asText("").trim()));
             }
             return rules;
         } catch (Exception e) {
@@ -157,10 +166,14 @@ public class ProgramEpisodeFormRule implements FormVisibilityRule {
 
         final Set<String> followUpForms;
 
-        EpisodeRule(String programUuid, Set<String> initialForms, Set<String> followUpForms) {
+        /** Blank when the rule names none. */
+        final String privilege;
+
+        EpisodeRule(String programUuid, Set<String> initialForms, Set<String> followUpForms, String privilege) {
             this.programUuid = programUuid;
             this.initialForms = initialForms;
             this.followUpForms = followUpForms;
+            this.privilege = privilege;
         }
     }
 }

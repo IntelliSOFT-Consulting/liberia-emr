@@ -28,7 +28,9 @@ Its JSON array contains a `program` UUID, an `initialForms` UUID array and a
 existing `${var.program.anc.uuid}`, `${var.form.anc-initial.uuid}` and
 `${var.form.anc-followup.uuid}` variables, resolved when content is built.
 The Nutrition Treatment programme has a second entry. A user without *Get Patient Programs* is not
-offered the forms of either programme.
+offered the forms of either programme. An entry may also name a `privilege`: its forms are then offered
+only to a user who holds it. Nutrition Treatment names *Edit Patient Programs*, because saving those
+forms changes the enrolment.
 Gender restrictions remain separately configured by `liberiaemr.forms.femaleOnlyUuids`;
 episode eligibility does not grant module access or remove gender restrictions.
 

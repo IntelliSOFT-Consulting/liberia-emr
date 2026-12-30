@@ -74,7 +74,7 @@ bookings can go to it, use CIEL 5096 in a new form version. See also Q89.
   the form, not in the programme.
 - These exits already exist in other programmes. No NCD-specific exit is added.
 - Enrolment is done on the Programs page. The form does **not** depend on it: Physician Assistants, who
-  run these visits, hold no programme privileges.
+  run these visits, can see programmes but not enrol.
 - *Died* does not mark the patient as deceased. Use *Mark patient deceased* as well.
 
 ## 3. Concepts
