@@ -11,9 +11,8 @@ A production dump in a CI runner is a PHI breach. Fixtures are built from the
 Fixtures are to be published as release artefacts instead, alongside the images they
 correspond to.
 
-⚠ Nothing publishes or fetches them yet, and none exists. `run-upgrade.sh` reads
-`qa/upgrade/fixtures/<from>.sql.gz` from the working tree, and `release.yml` downloads
-nothing into it first.
+⚠ None exists, and nothing publishes, fetches or reads them yet. `run-upgrade.sh` installs the
+previous version fresh and writes its own synthetic patients instead.
 
 ## Coverage
 
