@@ -5,7 +5,7 @@
 --
 -- Contacts:
 --   * MCH family: every encounter of type ANC Initial Visit or ANC Follow-up Visit, whatever
---     the form version (ANC Initial v1.0 to v1.4 and ANC Follow-up v1.0 to v1.3 all count).
+--     the form version (ANC Initial v1.0 to v1.5 and ANC Follow-up v1.0 to v1.4 all count).
 --     Initial v1.3 and Follow-up v1.2 add exact 5th–8th IPT answers; 1st–4th UUIDs are unchanged.
 --   * National family: `1. ANC Form` on the shared Consultation type. The form is withdrawn, but
 --     its saved contacts still count, so keep this part. Matched on

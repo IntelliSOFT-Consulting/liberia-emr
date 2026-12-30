@@ -10,6 +10,8 @@ export type Page = {
   links?: Array<{ rel: string; uri: string }>;
 };
 
+type FetchPage = (url: string) => Promise<Page>;
+
 const local = 'http://openmrs.local';
 
 /** Path from the API root ("/ws/..."), dropping the server's host and context path. */
@@ -64,13 +66,18 @@ export async function allPages<T>(
 
 /** Pagination is mandatory: a first page is not evidence that a later dose is absent. */
 export async function loadHistory(
-  fhirUrl: string, encounterUrl: string, fetchPage: (url: string) => Promise<Page>,
+  fhirUrl: string, encounterUrl: string, fetchPage: FetchPage,
 ) {
   const [fhir, encounters] = await Promise.all([
     allPages<FhirImmunization>(fhirUrl, true, fetchPage),
-    allPages<NationalEncounter>(encounterUrl, false, fetchPage),
+    loadEncounters(encounterUrl, fetchPage),
   ]);
   return { fhir, encounters };
+}
+
+/** Every page of an encounter list, for readers that do not need the FHIR Immunization history. */
+export async function loadEncounters(encounterUrl: string, fetchPage: FetchPage) {
+  return allPages<NationalEncounter>(encounterUrl, false, fetchPage);
 }
 
 /**

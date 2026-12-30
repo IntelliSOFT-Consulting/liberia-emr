@@ -334,6 +334,7 @@ chart, so a report on v1.0 must not assume the patient is the baby.
 | Other findings / Routine drugs / Treatment remarks | Existing national text (drugs/remarks supplemental only) |
 | Return date (`DE.30`) | CIEL 5096 Return visit date (`var.concept.ciel.return-visit-date.uuid`). Required on ANC Initial and, since v1.3, ANC Follow-up, after Treatment remarks; must be on or after the form's encounter date (hidden `encounterDatetime` field `encounterDate`, not `today()`); same-day valid. Saving it books the next visit ([appointments.md](appointments.md) §4). The withdrawn national form saved a local scheduled-date concept, which books nothing. |
 | Tetanus dates (`DE.55`–`DE.59`) | National Date of TT1 to Date of TT5, on Initial and Follow-up. See *Tetanus dates* below |
+| Danger signs, contact schedule | Since Initial v1.5 and Follow-up v1.4: [antenatal-schedule.md](antenatal-schedule.md) |
 | Trimester | CIEL 5272 Pregnancy status with the existing national trimester answers |
 | Woman receiving IPT / LLIN received at ANC | Existing **national coded Yes/No** questions, answered by CIEL 1065 / 1066 — **never** a local Boolean |
 | Presentation | Local MCH value set — do **not** use national Vertex-only Presentation |
@@ -950,8 +951,9 @@ Updated against the DAK read on 2026-08-06 — see
     - May the system count the ANC visit number (`DE.43`) instead of asking staff? Should contacts
       elsewhere count?
     - Is the haemoglobin colour scale (`DE.25`) still used?
-    **ANC follow-ups, not built:** the schedule of eight contacts, a danger signs checklist, the
-    expected date of delivery and gestational age by calculation, and high-risk flags.
+    **ANC follow-ups:** the schedule of eight contacts and the danger signs checklist are in
+    [antenatal-schedule.md](antenatal-schedule.md) (LE-664). Not built: the expected date of delivery
+    and high-risk flags.
 24. **Upper bounds for the ANC obstetric counts are unspecified.** Gravida on
     `anc-initial.json` is a whole-number field (`min: 1`, `step: 1`,
     `disallowDecimals: true`) because Gravida includes the current pregnancy and

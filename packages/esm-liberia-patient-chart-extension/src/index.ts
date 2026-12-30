@@ -8,7 +8,7 @@
  *
  * First consumer: TB Screening (content-liberia-national).
  * Also hosts globally loaded form-engine expression helpers (current-pregnancy
- * ANC numeric lookup for L&D Gravida/Parity prefill, Td pregnancy eligibility,
+ * ANC numeric lookup for L&D Gravida/Parity prefill, the ANC contact schedule, Td pregnancy eligibility,
  * Pediatric Pfizer age, interval and duplicate checks, HPV sex, age,
  * sequence and duplicate checks, the cross-visit already-captured vaccine
  * check, the transient WHO
@@ -24,6 +24,7 @@ import { configSchema } from './config-schema';
 import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-config-schema';
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
+import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { admissionChartContext } from './discharge-chart/admission-chart-context';
 import { registerFormEngineControl, registerFormEngineExpressionHelper } from './forms/register-form-engine-helpers';
 import { calcLiberiaWhz, isMuacRequired } from './forms/who-whz';
@@ -68,6 +69,7 @@ export function startupApp() {
     externalRecords: externalRecordsConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
+  registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
   // Discharge Summary (LE-668): results and medicines of the admission.
   registerFormEngineExpressionHelper('admissionChartContext', admissionChartContext);
   registerFormEngineControl('liberia-admission-chart', () => import('./discharge-chart/admission-chart.component'));

@@ -1,9 +1,11 @@
 key,form,encounter_type,if_missing,purpose
-anc-initial-v1.4,${var.form.anc-initial.uuid},${var.encountertype.anc-initial.uuid},fail,current MCH ANC Initial Visit (exact IPT doses 1st-8th and TT1-TT5 dates)
+anc-initial-v1.5,${var.form.anc-initial.uuid},${var.encountertype.anc-initial.uuid},fail,current MCH ANC Initial Visit; adds danger signs. The reported questions are those of 1.4
+anc-initial-v1.4,form:ANC Initial Visit@1.4,${var.encountertype.anc-initial.uuid},create-retired,previous MCH ANC Initial Visit (exact IPT doses 1st-8th and TT1-TT5 dates)
 anc-initial-v1.3,form:ANC Initial Visit@1.3,${var.encountertype.anc-initial.uuid},create-retired,previous MCH ANC Initial Visit; no TT dates
 anc-initial-v1.2,form:ANC Initial Visit@1.2,${var.encountertype.anc-initial.uuid},create-retired,previous MCH ANC Initial Visit; retired when the IPT answers grew from 1st-4th to 1st-8th. Same 1st-4th answer UUIDs
 anc-initial-v1.1,form:ANC Initial Visit@1.1,${var.encountertype.anc-initial.uuid},create-retired,old version of the same form; exists on upgraded databases only so the loader creates it retired (old/new form version edge case)
-anc-followup-v1.3,${var.form.anc-followup.uuid},${var.encountertype.anc-followup.uuid},fail,current MCH ANC Follow-up Visit; gestational age on CIEL 1438
+anc-followup-v1.4,${var.form.anc-followup.uuid},${var.encountertype.anc-followup.uuid},fail,current MCH ANC Follow-up Visit; adds danger signs. Gestational age on CIEL 1438
+anc-followup-v1.3,form:ANC Follow-up Visit@1.3,${var.encountertype.anc-followup.uuid},create-retired,previous MCH ANC Follow-up Visit; gestational age on CIEL 1438
 anc-followup-v1.2,form:ANC Follow-up Visit@1.2,${var.encountertype.anc-followup.uuid},create-retired,previous MCH ANC Follow-up Visit; gestational age on the local concept. Both must count
 anc-followup-v1.1,form:ANC Follow-up Visit@1.1,${var.encountertype.anc-followup.uuid},create-retired,previous MCH ANC Follow-up Visit; retired when the IPT answers grew from 1st-4th to 1st-8th. Same 1st-4th answer UUIDs
 anc-national-v1.1,${var.form.anc-national.uuid},${var.encountertype.consultation.uuid},fail,national ANC form family; withdrawn but still reported; saves under the shared Consultation encounter type
