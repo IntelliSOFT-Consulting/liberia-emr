@@ -96,10 +96,10 @@ only ever added, never renamed or dropped.
 | `encounter_datetime` | DATETIME | the contact's time; compare periods against it |
 | `location_id`, `facility_location_id` | INT | attribution |
 | `encounter_type_uuid`, `form_uuid` | CHAR(38) | where the contact came from |
-| `anc_form_family` | `'mch'` / `'national'` | ANC Initial or Follow-up, or `1. ANC Form` |
+| `anc_form_family` | `'mch'` / `'national'` | ANC Initial or Follow-up, or `1. ANC Form` (withdrawn; saved records still count) |
 | `is_first_anc_contact` | 0/1 | an ANC Initial Visit, or national ANC visit number = 1st (MAL-002 denominator) |
 | `anc_visit_number` | 1–4 or NULL | the national form's ANC visit number |
-| `gestational_age_weeks` | DECIMAL or NULL | CIEL 1438, or the local follow-up concept |
+| `gestational_age_weeks` | DECIMAL or NULL | CIEL 1438, or the local concept that ANC Follow-up v1.0 to v1.2 saved |
 | `trimester` | 1–3 or NULL | Pregnancy trimester (CIEL 5272) |
 | `is_third_trimester` | 0/1 | `trimester = 3` or `gestational_age_weeks >= 28` (MAL-003 denominator) |
 | `iptp_dose_number` | 1–8 or NULL | the highest IPTp dose given at the contact. MCH answers map 1st–8th to 1–8. The national question's 3rd answer means "3rd or later" and is stored as 3. `TINYINT` holds 8 |

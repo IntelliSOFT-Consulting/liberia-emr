@@ -218,8 +218,12 @@ public class RemoteHistoryService {
 		    ContentUuids.get("var.program.family-planning.uuid")));
 		scope.ancEncounterTypeUuids = new HashSet<String>(Arrays.asList(
 		    ContentUuids.get("var.encountertype.anc-initial.uuid"), ContentUuids.get("var.encountertype.anc-followup.uuid")));
-		scope.gestationalAgeConceptUuid = ContentUuids.get("var.concept.national.gestational-age-weeks.uuid");
-		scope.nextContactConceptUuid = ContentUuids.get("var.concept.national.scheduled-date-for-next-anc-visit.uuid");
+		scope.gestationalAgeConceptUuids = new HashSet<String>(
+		        Arrays.asList(ContentUuids.get("var.concept.ciel.gestational-age.uuid"),
+		            ContentUuids.get("var.concept.national.gestational-age-weeks.uuid")));
+		scope.nextContactConceptUuids = new HashSet<String>(
+		        Arrays.asList(ContentUuids.get("var.concept.ciel.return-visit-date.uuid"),
+		            ContentUuids.get("var.concept.national.scheduled-date-for-next-anc-visit.uuid")));
 		scope.vaccineConceptUuid = ContentUuids.get("var.concept.ciel.immunizations.uuid");
 		scope.vaccinationDateConceptUuid = ContentUuids.get("var.concept.ciel.vaccination-date.uuid");
 		scope.immunizationSequenceConceptUuid = ContentUuids.get("var.concept.ciel.immunization-sequence-number.uuid");

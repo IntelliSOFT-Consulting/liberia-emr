@@ -103,10 +103,16 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.ANC, "anc-followup", "anc-followup");
 		form(ModuleAccess.ANC, "anc-national", "consultation");
 		// Earlier ANC versions stay owned. scripts/validate/form-access.sh fails when a version is missing here.
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-0", "anc-initial");
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-1", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-2", "anc-initial");
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-3", "anc-initial");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-0", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-1", "anc-followup");
+		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-2", "anc-followup");
 		form(ModuleAccess.ANC, "1-anc-form.v1-1", "consultation");
+		form(ModuleAccess.ANC, "anc-form.v1-0", "consultation");
+		form(ModuleAccess.ANC, "anc-form.v1-1", "consultation");
 		form(ModuleAccess.PNC, "pnc-visit", "mch-pnc");
 		form(ModuleAccess.PNC, "newborn-pnc", "mch-pnc");
 		// Both PNC forms 1.0 stay owned after the 1.1 bump (LE-341).

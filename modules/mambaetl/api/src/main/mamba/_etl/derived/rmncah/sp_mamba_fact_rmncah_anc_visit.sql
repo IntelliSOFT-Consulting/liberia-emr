@@ -5,9 +5,10 @@
 --
 -- Contacts:
 --   * MCH family: every encounter of type ANC Initial Visit or ANC Follow-up Visit, whatever
---     the form version (ANC Initial v1.1, v1.2 and v1.3, and ANC Follow-up v1.1 and v1.2,
---     all count). v1.3 / v1.2 only add exact 5th–8th IPT answers; 1st–4th UUIDs are unchanged.
---   * National family: `1. ANC Form` on the shared Consultation type, matched on
+--     the form version (ANC Initial v1.0 to v1.4 and ANC Follow-up v1.0 to v1.3 all count).
+--     Initial v1.3 and Follow-up v1.2 add exact 5th–8th IPT answers; 1st–4th UUIDs are unchanged.
+--   * National family: `1. ANC Form` on the shared Consultation type. The form is withdrawn, but
+--     its saved contacts still count, so keep this part. Matched on
 --     ${var.form.anc-national.uuid} (current, v1.2) or ${var.form.1-anc-form.v1-1.uuid}
 --     (frozen v1.1), the runtime uuids Initializer derives from the form's name and version.
 --     A later version bump needs its own frozen token added here too, same as Immunization.
@@ -17,7 +18,7 @@
 --   is_first_anc_contact    1 when the contact is an ANC Initial Visit, or the national form's
 --                           ANC visit number is 1st (MAL-002 denominator)
 --   anc_visit_number        1-4, from the national `ANC visit number` answer
---   gestational_age_weeks   CIEL 1438 (ANC Initial, national form) or the local follow-up concept
+--   gestational_age_weeks   CIEL 1438, or the local concept that ANC Follow-up v1.0 to v1.2 saved
 --   trimester               1-3, from Pregnancy trimester (CIEL 5272)
 --   is_third_trimester      1 when trimester = 3 or gestational_age_weeks >= 28 (MAL-003)
 --   iptp_dose_number        the highest IPTp dose given at the contact: 1-8 from the MCH question

@@ -1000,7 +1000,7 @@ for vf in sorted(glob.glob(f"{pkg_dir}/*/configuration/variables.properties")):
 
 problems = []
 derived = {}                                      # derived uuid -> form label
-form_names = set()
+form_names = {"ANC Form"}                         # and names no form has now: this one became 1. ANC Form
 for jf in sorted(glob.glob(f"{pkg_dir}/*/configuration/backend_configuration/ampathforms/*.json")):
     try:
         d = json.load(open(jf, encoding="utf-8"))

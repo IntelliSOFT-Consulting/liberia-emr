@@ -77,6 +77,19 @@
     "thirdStageFormUuid": "${var.form.third-stage-of-labor-and-delivery.uuid}",
     "ancInitialEncounterTypeUuid": "${var.encountertype.anc-initial.uuid}",
     "ancInitialFormUuid": "${var.form.anc-initial.uuid}",
-    "ancNationalFormName": "1. ANC Form"
+    "ancNationalFormName": "1. ANC Form",
+    "_comment_anc_forms": [
+      "ANC forms whose TT1-TT5 dates count as tetanus doses. This list replaces the one in",
+      "config-national.json, so it repeats the two national entries. When an MCH ANC form gets a",
+      "new version, add the old one here as a frozen variable."
+    ],
+    "routineImmunizations": {
+      "ancFormUuids": [
+        "${var.form.1-anc-form.v1-1.uuid}",
+        "${var.form.anc-national.uuid}",
+        "${var.form.anc-initial.uuid}",
+        "${var.form.anc-followup.uuid}"
+      ]
+    }
   }
 }

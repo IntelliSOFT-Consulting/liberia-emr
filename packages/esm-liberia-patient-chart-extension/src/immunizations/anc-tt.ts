@@ -16,9 +16,66 @@
 import { clinicalDate } from './clinical-date.ts';
 import { CONFLICTING_DATES_ISSUE, consolidateHistory, type FhirImmunization, type NationalEncounter } from './history.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
-import { ruleById } from './sequence-rules.ts';
+import { ruleById, sequenceRules } from './sequence-rules.ts';
 
 export type TtGateCode = 'allowed' | 'history-conflict' | 'unresolved';
+
+/**
+ * A date question holds a Date at local midnight, and the form saves its local calendar day.
+ * Read the same day here. An unreadable Date stays unreadable, so the gate does not allow it.
+ */
+export function ttCalendarDate(value: unknown): string {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return 'invalid';
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${value.getFullYear()}-${month}-${day}`;
+  }
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export const TT_HISTORY_UNAVAILABLE =
+  'Earlier tetanus doses could not be checked. Try again before you enter a date.';
+
+export const TT_HISTORY_DISAGREES =
+  'Some tetanus records have different dates or cannot be read. Check them before you enter a date.';
+
+/**
+ * What the ANC forms show above the TT dates: one line for each dose already on file, from either
+ * the ANC or the Immunization records, so that a dose is not entered again unnoticed. Empty when
+ * there is none. The encounter being edited is left out: its dates are in the form.
+ */
+export function recordedTetanusText(input: {
+  patientUuid: string;
+  editingEncounterUuid?: string;
+  fhir: readonly FhirImmunization[];
+  encounters: readonly NationalEncounter[];
+  config: SequenceIdentityConfig;
+}): string {
+  const editing = input.editingEncounterUuid?.trim() ?? '';
+  const history = consolidateHistory({
+    patientUuid: input.patientUuid,
+    fhir: input.fhir,
+    encounters: editing ? input.encounters.filter((encounter) => encounter?.uuid !== editing) : input.encounters,
+    config: input.config,
+  });
+  const lines: string[] = [];
+  for (const rule of sequenceRules.filter((item) => item.series === 'tetanus')) {
+    const concept = input.config.vaccineConceptUuids?.[rule.id]?.trim();
+    const dose = history.doses.find((item) =>
+      item.vaccineConceptUuid === concept && item.sequenceNumber === rule.sequenceNumber);
+    if (dose) lines.push(`TT${rule.sequenceNumber}: ${displayDate(dose.administeredDate)}`);
+  }
+  if (history.issues.some((issue) => !issue.series || issue.series === 'tetanus')) {
+    lines.push(TT_HISTORY_DISAGREES);
+  }
+  return lines.join('\n');
+}
+
+function displayDate(date: string): string {
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${date}T00:00:00.000Z`));
+}
 
 export function decideTtGate(input: {
   patientUuid?: string;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { decideTtGate } from './anc-tt.ts';
+import { decideTtGate, recordedTetanusText, ttCalendarDate, TT_HISTORY_DISAGREES } from './anc-tt.ts';
 import type { FhirImmunization, NationalEncounter } from './history.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 
@@ -169,5 +169,69 @@ describe('ANC Date-of-TT save gate', () => {
       obs: [{ uuid: 'bad-obs', concept: { uuid: tt('TD4') }, value: 'not-a-date' }],
     };
     assert.equal(gate({ canonicalDoseId: 'TD4', ttDate: '2024-02-01', encounters: [badDate] }), 'unresolved');
+  });
+});
+
+describe('MCH ANC forms in the tetanus sequence', () => {
+  const mchConfig = JSON.parse(readFileSync(new URL(
+    '../../../../content-packages/content-liberia-mch/configuration/frontend_configuration/config-mch.json',
+    import.meta.url,
+  ), 'utf8'))[moduleName].routineImmunizations;
+  const mchProperties = new Map([...properties, ...propertiesOf(readFileSync(new URL(
+    '../../../../content-packages/content-liberia-mch/configuration/variables.properties',
+    import.meta.url,
+  ), 'utf8'))]);
+  // Config layers merge objects and replace arrays.
+  const facility: SequenceIdentityConfig = {
+    ...national, ...(resolveTokens(mchConfig, mchProperties) as Partial<SequenceIdentityConfig>),
+  };
+  const onForm = (variable: string, doseId: 'TD1' | 'TD2' | 'TD3', date: string, uuid = variable): NationalEncounter => ({
+    uuid, patient: { uuid: patientUuid }, form: { uuid: mchProperties.get(variable) },
+    encounterDatetime: '2026-12-01T09:00:00.000Z',
+    obs: [{ uuid: `${uuid}-obs`, concept: { uuid: tt(doseId) }, value: `${date}T00:00:00.000+0000` }],
+  });
+  const text = (encounters: readonly NationalEncounter[], fhir: readonly FhirImmunization[] = [], editingEncounterUuid = '') =>
+    recordedTetanusText({ patientUuid, encounters, fhir, editingEncounterUuid, config: facility });
+
+  it('keeps every national entry and adds the two MCH forms, all as variables', () => {
+    const nationalList = frontendConfig[moduleName].routineImmunizations.ancFormUuids;
+    assert.deepEqual(mchConfig.ancFormUuids, [
+      ...nationalList, '${var.form.anc-initial.uuid}', '${var.form.anc-followup.uuid}',
+    ]);
+    assert.deepEqual(Object.keys(mchConfig), ['ancFormUuids']);
+  });
+
+  it('counts a date from any ANC form, and shows a dose once when two records agree', () => {
+    assert.equal(text([
+      onForm('var.form.anc-national.uuid', 'TD1', '2024-03-05'),
+      onForm('var.form.anc-initial.uuid', 'TD2', '2024-04-09'),
+      onForm('var.form.anc-followup.uuid', 'TD3', '2024-11-20'),
+      tdEncounter(td('TD2'), '2024-04-09T10:00:00.000Z'),
+    ]), 'TT1: 5 Mar 2024\nTT2: 9 Apr 2024\nTT3: 20 Nov 2024');
+  });
+
+  it('refuses a different date for a dose saved on another MCH form', () => {
+    const encounters = [onForm('var.form.anc-initial.uuid', 'TD1', '2024-03-05')];
+    const decide = (ttDate: string) => decideTtGate({
+      patientUuid, canonicalDoseId: 'TD1', ttDate, encounters, config: facility,
+    });
+    assert.equal(decide('2024-03-06'), 'history-conflict');
+    assert.equal(decide('2024-03-05'), 'allowed');
+  });
+
+  it('shows nothing without history, leaves out the encounter being edited, and says when records disagree', () => {
+    const initial = onForm('var.form.anc-initial.uuid', 'TD1', '2024-03-05', 'editing');
+    assert.equal(text([]), '');
+    assert.equal(text([initial], [], 'editing'), '');
+    assert.equal(text([initial], [fhirDose(td('TD1'), '2024-03-07', 'fhir-td1')]), TT_HISTORY_DISAGREES);
+  });
+
+  it('reads the date question as the local calendar day it saves', () => {
+    assert.equal(ttCalendarDate(new Date(2024, 2, 5)), '2024-03-05');
+    assert.equal(ttCalendarDate('2024-03-05'), '2024-03-05');
+    assert.equal(ttCalendarDate(null), '');
+    assert.equal(decideTtGate({
+      patientUuid, canonicalDoseId: 'TD1', ttDate: ttCalendarDate(new Date(NaN)), encounters: [], config: facility,
+    }), 'unresolved');
   });
 });

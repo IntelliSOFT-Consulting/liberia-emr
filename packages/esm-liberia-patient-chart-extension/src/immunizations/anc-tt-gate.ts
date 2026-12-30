@@ -1,5 +1,5 @@
 import { fhirBaseUrl, getConfig, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { decideTtGate, type TtGateCode } from './anc-tt.ts';
+import { decideTtGate, recordedTetanusText, TT_HISTORY_UNAVAILABLE, ttCalendarDate, type TtGateCode } from './anc-tt.ts';
 import { historyBelongsToPatient } from './pediatric-pfizer.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
@@ -7,7 +7,7 @@ import type { SequenceIdentityConfig } from './routine-config.ts';
 const MODULE_NAME = '@liberiaemr/esm-liberia-patient-chart-extension';
 
 /**
- * Form-engine expression helper for the ANC form's Date-of-TT1..TT5 questions.
+ * Form-engine expression helper for the ANC forms' Date-of-TT1..TT5 questions.
  * Always returns a Promise so a calculateExpression can chain `.then(code => code)`.
  * An empty date resolves to `allowed` without reading the chart: there is nothing
  * to reconcile yet. `canonicalDoseId` is a literal `'TD1'`..`'TD5'` supplied by the
@@ -17,16 +17,17 @@ const MODULE_NAME = '@liberiaemr/esm-liberia-patient-chart-extension';
 export function ttAdministrationGate(
   patientUuid: string,
   canonicalDoseId: string,
-  ttDate: string,
+  ttDate: string | Date | null | undefined,
   editingEncounterUuid: string,
 ): Promise<TtGateCode> {
-  if (!ttDate?.trim()) {
+  const date = ttCalendarDate(ttDate);
+  if (!date) {
     return Promise.resolve('allowed');
   }
   if (!patientUuid?.trim()) {
     return Promise.resolve('unresolved');
   }
-  return loadTtGate(patientUuid, canonicalDoseId, ttDate, editingEncounterUuid);
+  return loadTtGate(patientUuid, canonicalDoseId, date, editingEncounterUuid);
 }
 
 async function loadTtGate(
@@ -36,14 +37,7 @@ async function loadTtGate(
   editingEncounterUuid: string,
 ): Promise<TtGateCode> {
   try {
-    const urls = sequenceHistoryUrls(patientUuid, fhirBaseUrl, restBaseUrl);
-    const [config, loaded] = await Promise.all([
-      getConfig<{ routineImmunizations: SequenceIdentityConfig }>(MODULE_NAME),
-      loadHistory(urls.fhirUrl, urls.encounterUrl, async (url) => (await openmrsFetch(url)).data),
-    ]);
-    if (!historyBelongsToPatient(patientUuid, loaded.fhir, loaded.encounters)) {
-      return 'unresolved';
-    }
+    const { config, loaded } = await loadTetanusHistory(patientUuid);
     return decideTtGate({
       patientUuid,
       canonicalDoseId,
@@ -51,10 +45,39 @@ async function loadTtGate(
       editingEncounterUuid,
       fhir: loaded.fhir,
       encounters: loaded.encounters,
-      config: config.routineImmunizations,
+      config,
     });
   } catch (error) {
     console.error('Failed to evaluate ANC Date-of-TT eligibility', error);
     return 'unresolved';
   }
+}
+
+/** Form-engine expression helper: the tetanus doses already on file, as text for a read-only field. */
+export async function recordedTetanusDoses(patientUuid: string, editingEncounterUuid: string): Promise<string> {
+  try {
+    const { config, loaded } = await loadTetanusHistory(patientUuid);
+    return recordedTetanusText({
+      patientUuid,
+      editingEncounterUuid,
+      fhir: loaded.fhir,
+      encounters: loaded.encounters,
+      config,
+    });
+  } catch (error) {
+    console.error('Failed to load recorded tetanus doses', error);
+    return TT_HISTORY_UNAVAILABLE;
+  }
+}
+
+async function loadTetanusHistory(patientUuid: string) {
+  const urls = sequenceHistoryUrls(patientUuid, fhirBaseUrl, restBaseUrl);
+  const [config, loaded] = await Promise.all([
+    getConfig<{ routineImmunizations: SequenceIdentityConfig }>(MODULE_NAME),
+    loadHistory(urls.fhirUrl, urls.encounterUrl, async (url) => (await openmrsFetch(url)).data),
+  ]);
+  if (!historyBelongsToPatient(patientUuid, loaded.fhir, loaded.encounters)) {
+    throw new Error('History belongs to another patient');
+  }
+  return { config: config.routineImmunizations, loaded };
 }

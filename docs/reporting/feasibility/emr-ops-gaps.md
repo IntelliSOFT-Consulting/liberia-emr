@@ -150,7 +150,7 @@ and version, so bumping `version` creates a new form. Concept variables are the
 | Encounter type / form | CMDS concepts (unconditional) | Basis |
 | --- | --- | --- |
 | ANC Initial Visit / anc-initial | ciel.gravida, ciel.parity, ciel.lmp, national.blood-pressure-systolic, national.blood-pressure-diastolic, ciel.weight-kg, ciel.gestational-age, ciel.pregnancy-status, national.woman-receiving-ipt, ciel.return-visit-date | form `required` flags, minus conditional abnormality descriptions and the health-card date |
-| ANC Follow-up Visit / anc-followup | national.blood-pressure-systolic, national.blood-pressure-diastolic, ciel.weight-kg, national.gestational-age-weeks, ciel.pregnancy-status, national.woman-receiving-ipt | form `required` flags, minus conditional ones |
+| ANC Follow-up Visit / anc-followup | national.blood-pressure-systolic, national.blood-pressure-diastolic, ciel.weight-kg, ciel.gestational-age (national.gestational-age-weeks before v1.3), ciel.pregnancy-status, national.woman-receiving-ipt, ciel.return-visit-date (from v1.3) | form `required` flags, minus conditional ones |
 | Labor & Delivery / first_and_second_stage… | national.delivery-method, ciel.systolic-bp, ciel.diastolic-bp | **proposal**: the form has no required fields |
 | Labor & Delivery / third_stage… | national.time-at-which-the-baby-was-delivered, national.sex, ciel.birth-weight (v1.3; ciel.weight-kg before), national.total-apgar-score, national.blood-loss-amount, national.placenta-status | **proposal**: the form has no required fields |
 | Postnatal Visit / pnc-visit (mother) | national.place-of-delivery, pnc.complications, national.general-health-status | **proposal**: the form has no required fields |

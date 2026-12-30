@@ -61,6 +61,12 @@ a dose happened, not deciding to give one now. It therefore:
 matches on both ANC form UUIDs for the same reason: matching only the current variable would have
 silently dropped historical v1.1 encounters from reporting the moment the form version changed.
 
+**LE-346:** the national form is withdrawn, and ANC Initial Visit 1.4 and ANC Follow-up Visit 1.3 ask
+the same dates with the same gate. The gate now takes the date as the form engine passes it, a
+JavaScript `Date`, as well as text. `recordedTetanusDoses(patient.id, vitaminAEditingEncounterUuid())`
+gives the text of the read-only *Tetanus doses already recorded* field on both forms. See
+[mch.md](../metadata-specs/mch.md), *Tetanus dates*.
+
 ## History display
 
 `administeredTimeline` (history.ts) is a new, purely-additive reader for display: it merges

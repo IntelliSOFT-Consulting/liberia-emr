@@ -51,7 +51,9 @@ Historical doses from either source count.
   form has no administration-date observation, so the encounter datetime is
   the clinical date. Other observations, including the return date, are not
   administrations, so sequencing does not carry the return-date concept UUID.
-- ANC encounters whose form UUID is in `ancFormUuids`. Date of TT1–TT5 concepts
+- ANC encounters whose form UUID is in `ancFormUuids`: the national form in
+  `config-national.json`, and in `config-mch.json` also ANC Initial Visit and ANC
+  Follow-up Visit, since LE-346. Date of TT1–TT5 concepts
   are `ancTtConceptUuids`, keyed by the canonical TD dose. The observation
   value is the administration date. The encounter datetime is not.
 

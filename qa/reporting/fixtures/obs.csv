@@ -7,7 +7,7 @@ C-ANC1-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-tr
 C-ANC1-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
 C-ANC1-3,${var.concept.national.gestational-age-weeks.uuid},28,,,,3rd trimester by gestational age only
 C-ANC1-3,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.3rd-ipt-dose.uuid},,,,
-C-ANC1-4,${var.concept.national.gestational-age-weeks.uuid},33,,,,
+C-ANC1-4,${var.concept.ciel.gestational-age.uuid},33,,,,
 C-ANC1-4,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC1-4,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.4th-ipt-dose.uuid},,,,
 C-ANC1-4,${var.concept.national.blood-pressure-systolic.uuid},150,,,,local ANC BP concept (NCD-007)
@@ -15,7 +15,7 @@ C-ANC1-4,${var.concept.national.blood-pressure-diastolic.uuid},95,,,,local ANC B
 C-ANC2-1,${var.concept.ciel.gestational-age.uuid},30,,,,
 C-ANC2-1,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC2-1,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
-C-ANC2-2,${var.concept.national.gestational-age-weeks.uuid},38,,,,
+C-ANC2-2,${var.concept.ciel.gestational-age.uuid},38,,,,
 C-ANC2-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC2-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.3rd-ipt-dose.uuid},,,,
 C-ANC3-1,${var.concept.national.anc-visit-number.uuid},${var.concept.national.1st.uuid},,,,national first ANC visit (MAL-002 denominator)
@@ -27,21 +27,21 @@ C-ANC3-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-tr
 C-ANC3-2,${var.concept.national.ipt-dose-administered.uuid},${var.concept.national.3rd-ipt-dose.uuid},,,,national 3rd IPT dose+
 C-ANC4-1,${var.concept.ciel.gestational-age.uuid},27,,,1,voided with its encounter
 C-ANC4-1,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-trimester.uuid},,,1,voided with its encounter
-C-ANC4-2,${var.concept.national.gestational-age-weeks.uuid},29,,,,
+C-ANC4-2,${var.concept.ciel.gestational-age.uuid},29,,,,
 C-ANC4-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC4-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.3rd-ipt-dose.uuid},,,1,entered in error
 C-ANC4-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,correction
 C-ANC5-0,${var.concept.ciel.gestational-age.uuid},12,,,,
 C-ANC5-0,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.1st-trimester.uuid},,,,
 C-ANC5-0,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.5th-ipt-dose.uuid},,,,5th dose before both reporting periods; does not change in-period MAL-002 or MAL-003
-C-ANC5-1,${var.concept.national.gestational-age-weeks.uuid},31,,,,
+C-ANC5-1,${var.concept.ciel.gestational-age.uuid},31,,,,
 C-ANC5-1,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC5-1,${var.concept.national.woman-receiving-ipt.uuid},${var.concept.ciel.no.uuid},,,,
 C-ANC5-1,${var.concept.mch.iptp-deferral-reason.uuid},${var.concept.mch.iptp-deferred-malaria-treatment.uuid},,,,
 C-ANC6-0,${var.concept.ciel.gestational-age.uuid},10,,,,
 C-ANC6-0,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.1st-trimester.uuid},,,,
 C-ANC6-0,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.8th-ipt-dose.uuid},,,,8th dose before both reporting periods; does not change in-period MAL-002 or MAL-003
-C-ANC6-1,${var.concept.national.gestational-age-weeks.uuid},27,,,,one week short of the 3rd trimester; no trimester answer
+C-ANC6-1,${var.concept.ciel.gestational-age.uuid},27,,,,one week short of the 3rd trimester; no trimester answer
 C-ANC6-1,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
 C-X-2,${var.concept.ciel.gestational-age.uuid},20,,,,
 C-X-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-trimester.uuid},,,,
@@ -162,7 +162,7 @@ B-DTH1-1,${var.concept.ciel.weight.uuid},66,,,,
 B-X-1,${var.concept.ciel.gestational-age.uuid},26,,,,
 B-X-1,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-trimester.uuid},,,,
 B-X-1,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
-B-X-2,${var.concept.national.gestational-age-weeks.uuid},31,,,,
+B-X-2,${var.concept.ciel.gestational-age.uuid},31,,,,
 B-X-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 B-X-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.3rd-ipt-dose.uuid},,,,
 B-ANC2-1,${var.concept.national.anc-visit-number.uuid},${var.concept.national.1st.uuid},,,,

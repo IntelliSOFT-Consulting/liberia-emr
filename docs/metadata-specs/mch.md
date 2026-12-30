@@ -328,11 +328,12 @@ chart, so a report on v1.0 must not assume the patient is the baby.
 | Physical exam abnormality descriptions (ANC Initial) | One local MCH Text question per finding (`var.concept.mch.<finding>-abnormality-description.uuid`), placed directly under that finding, shown and required only while it is Abnormal, `maxLength` 2000. No DAK source: the DAK has only the generic `DE.17` Explain abnormalities, which ANC Initial no longer captures. The generic national concept is unchanged and still used by ANC Follow-up. |
 | Heart / Lungs / Breasts / Nipples / Abdomen / Extremities / Pelvic examination / Explain abnormalities | Existing national questions + CIEL Normal / Abnormal. Abdomen uses the Liberia coded Question, not CIEL 1808 (an Anatomy concept with N/A datatype); its fully specified name is `Abdomen examination`, since CIEL 1808 already holds `Abdomen` in locale `en` and a duplicate fully specified name is rejected. |
 | Colour (HGT) (`DE.25`) | National Text — prenatal/HGT only; do not use for physical-exam Colour |
-| SBP / DBP | National Blood Pressure (Systolic / Diastolic), bounded 50–260 and 30–180 |
+| SBP / DBP | National Blood Pressure (Systolic / Diastolic). Highest value 250 and 150 on both MCH forms, the concepts' own limits, above which the server refuses the record. Lowest value 50 and 30 on Initial, 0 on Follow-up |
 | Weight | CIEL 5089 Weight (kg), ANC Initial form range **20–300** kg. CIEL 5089 `ConceptNumeric.hi_absolute` remains **250**. Liberia adds an always-matching Weight ConceptReferenceRange (`criteria` `true`, absolute 0–300) in `weightreferenceranges-national.csv`; ObsValidator therefore uses the CRR as the effective backend persistence range. Narrower form-level limits in other workflows remain unchanged. |
-| Gestational age / Fundal height / Fetal heart tone | CIEL 1438 / 1439 / 1440. Both ANC forms use these; the national local equivalents are superseded (see *Converged ANC concepts* below) |
+| Gestational age / Fundal height / Fetal heart tone | CIEL 1438 / 1439 / 1440. All ANC forms use these, Follow-up since v1.3; the national local equivalents are superseded (see *Converged ANC concepts* below) |
 | Other findings / Routine drugs / Treatment remarks | Existing national text (drugs/remarks supplemental only) |
-| Return date (`DE.30`) | CIEL 5096 Return visit date (`var.concept.ciel.return-visit-date.uuid`). ANC Initial required date after Treatment remarks; must be on or after the form's encounter date (hidden `encounterDatetime` field `encounterDate`, not `today()`); same-day valid. Not on ANC Follow-up. National ANC Form still uses the local scheduled-date concept. |
+| Return date (`DE.30`) | CIEL 5096 Return visit date (`var.concept.ciel.return-visit-date.uuid`). Required on ANC Initial and, since v1.3, ANC Follow-up, after Treatment remarks; must be on or after the form's encounter date (hidden `encounterDatetime` field `encounterDate`, not `today()`); same-day valid. Saving it books the next visit ([appointments.md](appointments.md) §4). The withdrawn national form saved a local scheduled-date concept, which books nothing. |
+| Tetanus dates (`DE.55`–`DE.59`) | National Date of TT1 to Date of TT5, on Initial and Follow-up. See *Tetanus dates* below |
 | Trimester | CIEL 5272 Pregnancy status with the existing national trimester answers |
 | Woman receiving IPT / LLIN received at ANC | Existing **national coded Yes/No** questions, answered by CIEL 1065 / 1066 — **never** a local Boolean |
 | Presentation | Local MCH value set — do **not** use national Vertex-only Presentation |
@@ -367,36 +368,24 @@ The shared CIEL aliases are declared in
 content-liberia-national must build without content-liberia-mch, because mch depends on
 national and never the reverse.
 
-⚠ **The convergence above covers "ANC Form" and "ANC Initial Visit" only. "ANC Follow-up
-Visit" is NOT converged and is unresolved technical-clinical debt.** `anc-followup.json` was
-restored byte-for-byte from its authoritative pre-deletion version
-(`44c22b41f7c8fa7b3b7b5b6ee482953ac069f0bc`); it predates this convergence and was deleted
-before it was applied, so it never received it. For three elements it still writes the
-superseded national concepts:
+**"ANC Follow-up Visit" joined the same series in v1.3 (LE-346).** Versions 1.0 to 1.2 saved three
+elements under the superseded national concepts:
 
-| DAK element | "ANC Form" + "ANC Initial Visit" | **"ANC Follow-up Visit"** |
+| DAK element | Every ANC form now | ANC Follow-up v1.0 to v1.2 |
 | --- | --- | --- |
 | `DE.22` Gestational age | `var.concept.ciel.gestational-age.uuid` | `var.concept.national.gestational-age-weeks.uuid` |
 | `DE.23` Fundal height | `var.concept.ciel.fundal-height.uuid` | `var.concept.national.fundal-height-cm.uuid` |
 | `DE.26` Fetal heart tone | `var.concept.ciel.fetal-heart-rate.uuid` | `var.concept.national.fetal-heart-tone-fht.uuid` |
 
-Consequence: gestational age, fundal height and fetal heart tone **do not currently form a
-single concept series across Initial + Follow-up**. Any flowsheet, trend or indicator over
-these three elements must read both concepts, or it will see only part of a pregnancy.
-Fundal height and gestational age have no compensating logic anywhere.
+Saved records are not converted, so anything that reads these elements must read both concepts,
+permanently. What reads them today:
 
-ANC danger-sign behaviour is **not** broken by this: the `Abnormal Fetal Heart Tone (ANC)`
-flag in `flags-mch.csv` already matches
-`IN ('${var.concept.ciel.fetal-heart-rate.uuid}', '${var.concept.national.fetal-heart-tone-fht.uuid}')`,
-and the BP and presentation flags are likewise written across both concept variants.
-
-Resolution is **deliberately deferred, not accepted as permanent.** Remapping the form now
-would be a semantic/data-model change rather than the validation-only QA work it was restored
-under, and would leave observations already recorded against the national concepts split
-regardless. Closing it requires: (1) deciding the canonical CIEL mappings for Follow-up;
-(2) assessing observations already stored under the national concepts; (3) determining
-migration and reporting compatibility; and (4) applying the appropriate form version/update
-semantics under [IMPLEMENTATION.md §9](../../IMPLEMENTATION.md). Tracked as open item 23.
+| Reader | Reads |
+| --- | --- |
+| ANC visit table, `mamba_fact_rmncah_anc_visit` (MAL-003) | Both gestational age concepts. One row per encounter, so a visit counts once |
+| *Abnormal Fetal Heart Tone (ANC)* flag, `flags-mch.csv` | Both heart rate concepts |
+| History shown to another facility, `RemoteHistoryService` | Both gestational age concepts, and both next-visit concepts (CIEL 5096 and the national scheduled date) |
+| Fundal height | Nothing reads it yet |
 
 ⚠ **Still divergent — needs a clinical value-set decision, not a code change.**
 
@@ -405,7 +394,7 @@ semantics under [IMPLEMENTATION.md §9](../../IMPLEMENTATION.md). Tracked as ope
   Converging means adding the four missing answers to the *national* question — additive and
   permitted under §9 — but it is a national value-set change that needs clinical sign-off,
   and CIEL 160090 remains the real target once it lands in the collection.
-- `DE.48` **IPT dose administered** (live sheet `LBR.EMR.DE.49`). "ANC Form" offers 1st / 2nd / **3rd+**; "ANC Initial
+- `DE.48` **IPT dose administered** (live sheet `LBR.EMR.DE.49`). "ANC Form" (withdrawn) offers 1st / 2nd / **3rd+**; "ANC Initial
   Visit" and "ANC Follow-up Visit" offer exact 1st through 8th. These cannot merge until someone decides what
   happens to the national `3rd IPT dose+` answer — it cannot be reused for an exact later dose, and
   offering both alongside each other would be incoherent at the point of care. 5th–8th have no live
@@ -422,6 +411,30 @@ of this change the distribution is `1.0.0-SNAPSHOT` with no release tag, so ther
 no such obs; confirm against the pilot database before retiring. `anc-national.json` is
 bumped to version `1.1` so any existing encounters stay bound to the schema they were
 entered under.
+
+### Tetanus dates (LE-346)
+
+TT1–TT5 were asked only on the national `1. ANC Form`. Both MCH forms now ask them, with the same
+concepts, messages and check.
+
+- **On both forms.** Initial is where doses given before the EMR are copied from the card. A woman
+  may bring her card later, or have a dose between visits, so Follow-up asks too. All five are
+  optional, as in the DAK.
+- **Recording is not giving.** No pregnancy status, order or interval is checked, so old doses can be
+  entered. Giving a dose stays on the Immunization form, which checks these.
+- **One dose, one date.** TT*n* and Td*n* are the same dose
+  ([td-pregnancy-eligibility.md](../architecture/td-pregnancy-eligibility.md)). A date that differs from the one on file, on
+  any ANC form or in Immunization, is refused, and so is any date when the history cannot be read.
+  A wrong date is corrected on the record that holds it.
+- **Earlier doses are shown, not copied.** *Tetanus doses already recorded* lists the dates on file
+  above the questions. They are not filled in, because that would save the same dose again at every
+  visit. The same date entered again still counts as one dose.
+- **Added:** a date in the future is refused. The national form does not check this.
+
+The list of forms whose dates count is `routineImmunizations.ancFormUuids`. `config-mch.json`
+replaces the list in `config-national.json`, so it repeats the national entries. A new version of an
+MCH ANC form needs its old version added there as a frozen variable. The list of recorded doses needs
+the chart extension from the same release; an older one shows no list.
 
 ### ANC fetal presentation and IPT model
 
@@ -693,6 +706,22 @@ point of the note:
   its preserved v1.0 schema.
 - This PR performs **no patient-data migration**. Existing FP observations are untouched.
 
+### Legacy national ANC form withdrawn
+
+The national `1. ANC Form` v1.2 (`content-liberia-national/.../ampathforms/anc-national.json`) is
+`published=false` and `retired=false`, as `2. PNC` below. ANC Initial Visit and ANC Follow-up Visit
+replace it (LE-346).
+
+- The version is unchanged, so the form keeps its identity. Saved records keep their form, can be
+  opened and corrected with it, and stay under the ANC access rules.
+- Its records keep counting in the ANC visit table, in the tetanus sequence and as the fallback for
+  the Gravida prefill (`ancNationalFormName`). Keep all three.
+- Nothing is converted. *3rd IPT dose+* cannot be turned into an exact dose.
+- A woman whose first contact is on this form is offered ANC Initial Visit next, because the
+  programme rule looks for an Initial encounter.
+- *ANC visit number* (`DE.43`) and *Colour (HGT)* (`DE.25`) were asked only here. The visit number can
+  be counted from the visits, if the MOH agrees; see the open items.
+
 ### Legacy national PNC form superseded
 
 The national `2. PNC` v1.0 schema
@@ -910,16 +939,18 @@ Updated against the DAK read on 2026-08-06 — see
     PNC fundal height (`EMR.PND.DE27`) should also move to CIEL 1439. They stay declared
     until that analysis is done. `national.fundal-height-cm` is still live in
     `pnc-national.json`.
-23. **"ANC Follow-up Visit" is not converged onto the CIEL ANC terms — UNRESOLVED.**
-    `anc-followup.json` still writes `national.gestational-age-weeks`,
-    `national.fundal-height-cm` and `national.fetal-heart-tone-fht` where "ANC Form" and "ANC
-    Initial Visit" write CIEL 1438 / 1439 / 1440, so DE.22, DE.23 and DE.26 do not form one
-    concept series across Initial + Follow-up. Danger-sign FHT is unaffected — its flag reads
-    both concepts. Deferred deliberately: closing it needs the canonical CIEL mappings for
-    Follow-up decided, existing obs under the national concepts assessed, migration/reporting
-    compatibility determined, and form version/update semantics applied under §9. Until then
-    any flowsheet or indicator on these three elements must read both concepts. See
-    *Converged ANC concepts*; related to item 22.
+23. **"ANC Follow-up Visit" convergence — done in v1.3 (LE-346).** It now writes CIEL 1438 / 1439 /
+    1440. Records from v1.0 to v1.2 keep the national concepts, so readers must take both. See
+    *Converged ANC concepts*; retiring the national concepts stays with item 22.
+    **ANC questions still open:**
+    - Is the return date required at every follow-up contact, also at term or after a referral?
+    - What are the highest blood pressures to accept? The concepts stop at 250 and 150, and no form
+      can record more.
+    - May the system count the ANC visit number (`DE.43`) instead of asking staff? Should contacts
+      elsewhere count?
+    - Is the haemoglobin colour scale (`DE.25`) still used?
+    **ANC follow-ups, not built:** the schedule of eight contacts, a danger signs checklist, the
+    expected date of delivery and gestational age by calculation, and high-risk flags.
 24. **Upper bounds for the ANC obstetric counts are unspecified.** Gravida on
     `anc-initial.json` is a whole-number field (`min: 1`, `step: 1`,
     `disallowDecimals: true`) because Gravida includes the current pregnancy and

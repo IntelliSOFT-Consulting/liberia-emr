@@ -303,8 +303,9 @@ That is neither "three or more" nor "two doses both given within the third trime
 The dose comes from the ANC forms: on the *ANC Initial Visit* and *ANC Follow-up Visit* forms,
 *IPTp Dose Administered at ANC* (1st through 8th); on the national *1. ANC Form*,
 *IPT dose administered* (1st, 2nd, 3rd+). The trimester is *Pregnancy trimester* (CIEL 5272).
-The gestational age is CIEL 1438 on the Initial Visit form and a local *Gestational age
-(Weeks)* question on the Follow-up form. Two cautions:
+The gestational age is CIEL 1438; the Follow-up form saved a local *Gestational age (Weeks)*
+question before v1.3, and both are read. The national form is withdrawn, but its saved records
+count. Two cautions:
 
 - the dose is a number the clinician selects ("this is the 2nd dose"), not a count of SP given;
 - the national form's *3rd+* answer cannot tell a 3rd dose from a later one. MCH 5th–8th are

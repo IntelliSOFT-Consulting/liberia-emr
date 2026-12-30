@@ -36,7 +36,7 @@ import {
   vitaminASharedReturnValue,
 } from './forms/vitamin-a-supplementation';
 import { alreadyCapturedVaccineGate } from './immunizations/already-captured-gate';
-import { ttAdministrationGate } from './immunizations/anc-tt-gate';
+import { recordedTetanusDoses, ttAdministrationGate } from './immunizations/anc-tt-gate';
 import { hpvAdministrationGate } from './immunizations/hpv-gate';
 import { hpvDoseId, hpvStatusLabel, isHpvDose } from './immunizations/hpv';
 import { pediatricPfizerAdministrationGate } from './immunizations/pediatric-pfizer-gate';
@@ -77,6 +77,7 @@ export function startupApp() {
   registerFormEngineExpressionHelper('routineNextDoseDate', routineNextDoseDate);
   registerFormEngineExpressionHelper('alreadyCapturedVaccineGate', alreadyCapturedVaccineGate);
   registerFormEngineExpressionHelper('ttAdministrationGate', ttAdministrationGate);
+  registerFormEngineExpressionHelper('recordedTetanusDoses', recordedTetanusDoses);
   registerFormEngineExpressionHelper('pediatricPfizerAdministrationGate', pediatricPfizerAdministrationGate);
   registerFormEngineExpressionHelper('isPediatricPfizerDose', isPediatricPfizerDose);
   registerFormEngineExpressionHelper('pediatricPfizerDoseId', pediatricPfizerDoseId);
