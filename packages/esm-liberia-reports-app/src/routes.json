@@ -39,6 +39,28 @@
       "privileges": ["Export National Report"],
       "online": true,
       "offline": false
+    },
+    {
+      "name": "open-referrals-dashboard-link",
+      "component": "openReferralsDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "privileges": ["Manage General Consultation"],
+      "order": 3,
+      "meta": {
+        "name": "open-referrals",
+        "slot": "open-referrals-dashboard-slot",
+        "title": "Open referrals"
+      },
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "open-referrals-dashboard",
+      "component": "openReferrals",
+      "slot": "open-referrals-dashboard-slot",
+      "privileges": ["Manage General Consultation"],
+      "online": true,
+      "offline": false
     }
   ]
 }

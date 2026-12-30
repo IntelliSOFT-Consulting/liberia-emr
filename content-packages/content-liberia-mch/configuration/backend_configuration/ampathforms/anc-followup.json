@@ -5,6 +5,92 @@
       "label": "Follow-up ANC Assessment",
       "sections": [
         {
+          "label": "Danger signs",
+          "isExpanded": true,
+          "questions": [
+            {
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.mch.anc-danger-signs.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.147232.uuid}",
+                    "label": "Vaginal bleeding"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.113054.uuid}",
+                    "label": "Convulsions"
+                  },
+                  {
+                    "concept": "${var.concept.mch.anc-severe-pain.uuid}",
+                    "label": "Severe pain"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.148968.uuid}",
+                    "label": "Fluid leaking (waters)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1452.uuid}",
+                    "label": "No fetal movement"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.139081.uuid}",
+                    "label": "Severe headache"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.147104.uuid}",
+                    "label": "Blurred vision"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.141128.uuid}",
+                    "label": "Epigastric pain"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "id": "ancDangerSigns",
+              "label": "Danger signs at this visit (select all that apply)",
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue?.includes('${var.concept.ciel.1107.uuid}') && myValue.length > 1",
+                  "message": "Choose either None or the signs, not both."
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "id": "ancDangerSignsMissing",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "hide": {
+                "hideWhenExpression": "!isEmpty(ancDangerSigns)"
+              },
+              "value": [
+                "Danger signs are not recorded yet. Choose **None** if you checked and found none."
+              ]
+            },
+            {
+              "type": "markdown",
+              "id": "ancDangerSignsFound",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "hide": {
+                "hideWhenExpression": "isEmpty(ancDangerSigns) || (ancDangerSigns.length === 1 && ancDangerSigns.includes('${var.concept.ciel.1107.uuid}'))"
+              },
+              "value": [
+                "**A danger sign needs urgent care and referral.** Record it on the Emergency Assessment and Referral forms as well. If you cannot open them, ask a colleague who can."
+              ]
+            }
+          ]
+        },
+        {
           "label": "Physical Examination",
           "isExpanded": true,
           "questions": [
@@ -387,6 +473,29 @@
               "id": "pregnancyTrimester",
               "label": "Pregnancy trimester",
               "required": true
+            }
+          ]
+        },
+        {
+          "label": "ANC contact schedule",
+          "isExpanded": true,
+          "questions": [
+            {
+              "type": "control",
+              "id": "ancSchedule",
+              "label": "ANC contacts and next contact due",
+              "readonly": true,
+              "questionOptions": {
+                "rendering": "textarea",
+                "rows": 12,
+                "isTransient": true,
+                "calculate": {
+                  "calculateExpression": "ancContactSchedule && (mode === 'enter' || mode === 'edit') ? ancContactSchedule(patient.id, encounterDate, gestationalAge, '', vitaminAEditingEncounterUuid(), '${var.encountertype.anc-followup.uuid}', '${var.concept.ciel.gestational-age.uuid}', '${var.concept.national.gestational-age-weeks.uuid}', '${var.concept.ciel.lmp.uuid}', '${var.concept.national.last-menstrual-period-lmp.uuid}').then(text => text) : ''"
+                }
+              },
+              "hide": {
+                "hideWhenExpression": "isEmpty(myValue)"
+              }
             }
           ]
         },
@@ -879,8 +988,8 @@
   "encounter": "ANC Follow-up Visit",
   "referencedForms": [],
   "uuid": "${var.form.anc-followup.uuid}",
-  "description": "Captures clinical information for a pregnant woman’s follow-up antenatal care visit, including physical examination, maternal and fetal assessment, preventive interventions, tetanus doses, treatment notes, and the return date.",
-  "version": "1.3",
+  "description": "Captures clinical information for a pregnant woman’s follow-up antenatal care visit, including physical examination, maternal and fetal assessment, danger signs, the contact schedule, preventive interventions, tetanus doses, treatment notes, and the return date.",
+  "version": "1.4",
   "published": true,
   "retired": false
 }

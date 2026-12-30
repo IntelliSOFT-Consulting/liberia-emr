@@ -193,10 +193,12 @@ describe('MCH ANC forms in the tetanus sequence', () => {
   const text = (encounters: readonly NationalEncounter[], fhir: readonly FhirImmunization[] = [], editingEncounterUuid = '') =>
     recordedTetanusText({ patientUuid, encounters, fhir, editingEncounterUuid, config: facility });
 
-  it('keeps every national entry and adds the two MCH forms, all as variables', () => {
+  it('keeps every national entry and adds every MCH version that asks TT dates, all as variables', () => {
     const nationalList = frontendConfig[moduleName].routineImmunizations.ancFormUuids;
     assert.deepEqual(mchConfig.ancFormUuids, [
-      ...nationalList, '${var.form.anc-initial.uuid}', '${var.form.anc-followup.uuid}',
+      ...nationalList,
+      '${var.form.anc-initial-visit.v1-4.uuid}', '${var.form.anc-initial.uuid}',
+      '${var.form.anc-follow-up-visit.v1-3.uuid}', '${var.form.anc-followup.uuid}',
     ]);
     assert.deepEqual(Object.keys(mchConfig), ['ancFormUuids']);
   });

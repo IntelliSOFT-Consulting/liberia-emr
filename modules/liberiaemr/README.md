@@ -81,6 +81,27 @@ mvn -f modules/liberiaemr/pom.xml \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
+### Open referrals
+**GET** `/ws/rest/v1/liberiaemr/openreferrals`
+
+One row for each open referral at this facility
+([referral.md](../../docs/metadata-specs/referral.md) section 3), read from the live tables.
+
+| Parameter | Meaning |
+|---|---|
+| `sort` | `daysOpen` (default) or `urgency`. Equal urgency is ordered longest open first |
+| `direction` | `desc` (default: longest open, or emergency, first) or `asc` |
+| `startIndex`, `limit` | The page. `limit` is 20 by default and at most 100 |
+
+The answer holds `available`, `totalCount`, `startIndex`, `limit` and `results[]`: `encounterUuid`,
+`patientUuid`, `name`, `identifier`, `deceased`, `referralDate`, `daysOpen`, `urgency` (`EMERGENCY`,
+`ROUTINE` or null) and `destination`. No clinical text is sent.
+
+- `403`: the caller could not open a referral in the chart.
+- `503`: `liberiaemr.facility.locationUuid` is not set or names no location. The indicator reports use the
+  same setting.
+- At central: `available: false` and nothing else.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

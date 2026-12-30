@@ -24,8 +24,8 @@ const { initial, followup, national } = probe.definitions;
 
 describe('ANC forms', () => {
   it('uses new versions of the two MCH forms and withdraws the national one', () => {
-    assert.deepEqual([initial.version, initial.uuid], ['1.4', probe.ids['form.anc-initial']]);
-    assert.deepEqual([followup.version, followup.uuid], ['1.3', probe.ids['form.anc-followup']]);
+    assert.deepEqual([initial.version, initial.uuid], ['1.5', probe.ids['form.anc-initial']]);
+    assert.deepEqual([followup.version, followup.uuid], ['1.4', probe.ids['form.anc-followup']]);
     assert.ok(initial.published && followup.published);
     // Same version, so saved records keep their form. Not retired: Initializer cannot create a retired form.
     assert.deepEqual([national.version, national.published, national.retired], ['1.2', false, false]);

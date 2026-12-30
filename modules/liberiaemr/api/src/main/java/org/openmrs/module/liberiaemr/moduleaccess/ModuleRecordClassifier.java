@@ -89,6 +89,9 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.GENERAL_CONSULTATION, "hiv-testing", "hiv-care-visit");
 		form(ModuleAccess.GENERAL_CONSULTATION, "hiv-testing", "hiv-testing");
 		form(ModuleAccess.GENERAL_CONSULTATION, "hiv-care-visit", "hiv-care-visit");
+		// The approved matrix has no sexual and reproductive health row (LE-666). Midwives stay out until the MOH decides.
+		type(ModuleAccess.GENERAL_CONSULTATION, "srh-visit");
+		form(ModuleAccess.GENERAL_CONSULTATION, "srh-visit", "srh-visit");
 		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
 		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "emergency-assessment");
@@ -115,9 +118,11 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-1", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-2", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-3", "anc-initial");
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-4", "anc-initial");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-0", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-1", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-2", "anc-followup");
+		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-3", "anc-followup");
 		form(ModuleAccess.ANC, "1-anc-form.v1-1", "consultation");
 		form(ModuleAccess.ANC, "anc-form.v1-0", "consultation");
 		form(ModuleAccess.ANC, "anc-form.v1-1", "consultation");
