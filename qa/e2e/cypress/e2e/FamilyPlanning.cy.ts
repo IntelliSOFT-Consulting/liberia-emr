@@ -76,8 +76,26 @@ describe('Family Planning form', () => {
         familyPlanningForm.verifyEmptyPurposeOfVisitBlocksSave();
     });
 
-    // Temporarily quarantined (LE-610): dispensed options missing in CI run 39611495493; revisit after deployment.
-    it.skip('gates method-specific sections by chosen and dispensed method', () => {
+    // LE-596: the page object's retry would hide the defect, so this uses none of it. The visit is
+    // reopened three times because the sections used to vanish only on some of them.
+    it('keeps Obstetric Profile and Method Record open while Counselling Done stays Yes', () => {
+        [1, 2, 3].forEach((opening) => {
+            cy.log(`Opening ${opening}`);
+            familyPlanningForm.selectClientType('New Family Planning Client');
+            familyPlanningForm.selectCounsellingYesOnce();
+            familyPlanningForm.verifyCounselledSectionsStayRendered(5000);
+            familyPlanningForm.selectPurposeForCommodities();
+            familyPlanningForm.verifyCounselledSectionsStayRendered(5000);
+            familyPlanningForm.setNumber('parity', '2');
+            familyPlanningForm.verifyCounselledSectionsStayRendered(3000);
+            cy.get('#parity').should('have.value', '2');
+            if (opening < 3) {
+                familyPlanningForm.reopenForm();
+            }
+        });
+    });
+
+    it('gates method-specific sections by chosen and dispensed method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyLamIsNotADispensedOption();
@@ -85,15 +103,13 @@ describe('Family Planning form', () => {
         familyPlanningForm.verifyDispensedImplantOpensImplantSections();
     });
 
-    // Temporarily quarantined: dropdown detaches during click in CI run 39038512933 (LE-568).
-    it.skip('reveals the implant and Pregnancy sections when implants are dispensed with no chosen method', () => {
+    it('reveals the implant and Pregnancy sections when implants are dispensed with no chosen method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyImplantGatesWithoutChosenMethod();
     });
 
-    // Temporarily quarantined: parity detaches during typing in CI run 42183318787; re-enable after stabilizing the interaction.
-    it.skip('submits a fully completed implant visit and persists every answered field', () => {
+    it('submits a fully completed implant visit and persists every answered field', () => {
         familyPlanningForm.completeAndSubmitImplantVisit();
     });
 });

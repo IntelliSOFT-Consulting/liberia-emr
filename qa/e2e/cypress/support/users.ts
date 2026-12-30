@@ -70,3 +70,13 @@ export const loginAs = (user: Auth, cacheKey: string) =>
     page.verifyLoginPageLoaded();
     page.login(user.username, user.password);
   });
+
+/** Gives this user a provider record of their own, which ordering, dispensing and billing need. */
+export const makeProvider = (user: Auth): Cypress.Chainable<string> =>
+  asAdmin('GET', `${REST}/user?q=${encodeURIComponent(user.username)}&v=custom:(uuid,username,person:(uuid))`).then(({ body }) => {
+    const match = body.results.find((row: { username: string }) => row.username === user.username);
+    expect(match, `user ${user.username}`).to.exist;
+    return asAdmin('POST', `${REST}/provider`, { person: match.person.uuid, identifier: user.username }).then(
+      ({ body: provider }) => provider.uuid as string,
+    );
+  });
