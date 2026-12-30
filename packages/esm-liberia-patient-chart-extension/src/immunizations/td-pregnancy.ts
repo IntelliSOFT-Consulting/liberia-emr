@@ -14,6 +14,7 @@
  * be recorded as a FHIR Immunization resource as well as a national/ANC
  * encounter, and both must count as the same administration.
  */
+import { formDateText } from './clinical-date.ts';
 import { addDateOffset, type Offset } from './eligibility.ts';
 import { CONFLICTING_DATES_ISSUE, encountersOmittingEditingVaccine, type FhirImmunization } from './history.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
@@ -256,8 +257,8 @@ function sequenceStatusToGateCode(result: SequenceResult): TdGateCode {
  */
 export function decideTdGate(input: {
   patientId?: string;
-  birthDate?: string;
-  evaluationDate?: string;
+  birthDate?: string | Date;
+  evaluationDate?: string | Date;
   vaccineConceptUuid?: string;
   editingEncounterUuid?: string;
   concepts: TdConcepts;
@@ -275,8 +276,8 @@ export function decideTdGate(input: {
   if (!input.historyComplete || !patientId || !conceptsReady(input.concepts)) {
     return 'unresolved';
   }
-  const birthDate = monroviaCalendarDate(input.birthDate);
-  const evaluationDate = monroviaCalendarDate(input.evaluationDate);
+  const birthDate = monroviaCalendarDate(formDateText(input.birthDate));
+  const evaluationDate = monroviaCalendarDate(formDateText(input.evaluationDate));
   const evaluationTime = evaluationDate ? endOfMonroviaDay(evaluationDate) : null;
   if (!birthDate || !evaluationDate || evaluationTime === null) {
     return 'unresolved';

@@ -18,8 +18,8 @@ const MODULE_NAME = '@liberiaemr/esm-liberia-patient-chart-extension';
 export function hpvAdministrationGate(
   patientUuid: string,
   gender: unknown,
-  birthDate: string,
-  evaluationDate: string,
+  birthDate: string | Date,
+  evaluationDate: string | Date,
   vaccineConceptUuid: string,
   editingEncounterUuid: string,
   hpv1ConceptUuid: string,
@@ -40,8 +40,8 @@ export function hpvAdministrationGate(
 async function loadHpvGate(
   patientUuid: string,
   gender: unknown,
-  birthDate: string,
-  evaluationDate: string,
+  birthDate: string | Date,
+  evaluationDate: string | Date,
   vaccineConceptUuid: string,
   editingEncounterUuid: string,
   hpv1ConceptUuid: string,
