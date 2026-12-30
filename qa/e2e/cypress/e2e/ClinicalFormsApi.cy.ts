@@ -69,7 +69,7 @@ const valueFor = (item: Question): unknown => {
   const concept = concepts[item.questionOptions.concept!];
   switch (concept.datatype.display) {
     case 'Numeric': return numberFor(item, concept);
-    case 'Coded': return item.questionOptions.answers![0].concept;
+    case 'Coded': return (item.questionOptions.answers?.length ? item.questionOptions.answers[0].concept : concept.answers[0].uuid);
     case 'Boolean': return true;
     case 'Date': return day();
     case 'Datetime': return now(-60);
@@ -160,22 +160,29 @@ describe('Clinical forms on the server', () => {
         it(`refuses the ${refused}`, () => {
           const schema = schemas[name];
           recorded(schema).forEach((item) => loadConcept(item.questionOptions.concept!));
-          cy.then(() =>
-            saveAs(userFor(refused), schema, patients[patient]!, everyAnswer(schema)).then(({ status }) => {
-              expect(status, 'refused').to.be.within(400, 403);
-            }),
-          );
+          const stored = () =>
+            asAdmin('GET', `${REST}/encounter?patient=${patients[patient]!.patient}&v=custom:(uuid)&limit=100`).its('body.results.length');
+          cy.then(stored).then((before) => {
+            saveAs(userFor(refused), schema, patients[patient]!, everyAnswer(schema)).then(({ status, body }) => {
+              expect(status, 'refused').to.be.at.least(400);
+              expect(JSON.stringify(body.error), 'refused for lack of access, not for bad data').to.match(/Module access denied|Privileges? required/);
+            });
+            stored().should('eq', before);
+          });
         });
       }
     });
   });
 
   it('offers each danger sign once on Newborn PNC, with low body temperature and one bleeding answer (LE-651)', () => {
-    const labels = question(schemas['Newborn PNC'], 'newbornPostnatalComplications').questionOptions.answers!.map(({ label }) => label);
-    const list = question(schemas['Newborn PNC'], 'newbornPostnatalComplications').questionOptions.answers!;
-    expect(new Set(list.map(({ concept }) => concept)).size, 'distinct answers').to.eq(list.length);
-    expect(labels.filter((label) => /low body temperature/i.test(label)), 'low body temperature').to.have.length(1);
-    expect(labels.filter((label) => /stump|umbilic/i.test(label) && /bleed/i.test(label)), 'bleeding from the stump').to.have.length(1);
+    // The form lists no answers of its own: it offers the answers of the concept.
+    const signs = question(schemas['Newborn PNC'], 'newbornPostnatalComplications').questionOptions.concept;
+    asAdmin('GET', `${REST}/concept/${signs}?v=custom:(answers:(uuid,display))`).then(({ body }) => {
+      const labels = (body.answers as Array<{ display: string }>).map(({ display }) => display);
+      expect(new Set(labels.map((label) => label.toLowerCase())).size, labels.join(' | ')).to.eq(labels.length);
+      expect(labels.filter((label) => /low body temperature/i.test(label)), 'low body temperature').to.have.length(1);
+      expect(labels.filter((label) => /stump|umbilic|cord/i.test(label) && /bleed/i.test(label)), 'bleeding from the stump').to.have.length(1);
+    });
   });
 
   it('offers Newborn PNC on a male newborn and no female-only form (LE-342)', () => {
@@ -260,7 +267,7 @@ describe('Clinical forms on the server', () => {
       asAdmin('GET', `${REST}/concept/${body.results[0].value}?v=custom:(uuid,answers:(uuid,display))`).then(({ body: cause }) => {
         const names = cause.answers.map((row: { display: string }) => row.display).join(' | ');
         expect(cause.answers.length, names).to.be.at.least(24);
-        [/maternal/i, /neonatal/i, /malnutrition/i, /malaria/i, /stroke|cerebrovascular/i, /diabetes/i, /respiratory/i, /cervi/i, /breast/i]
+        [/maternal/i, /neonatal/i, /malnutrition/i, /malaria/i, /stroke|cerebrovascular/i, /diabetes/i, /chronic obstructive pulmonary|chronic lung/i, /cervi/i, /breast/i]
           .forEach((pattern) => expect(names).to.match(pattern));
       });
     });

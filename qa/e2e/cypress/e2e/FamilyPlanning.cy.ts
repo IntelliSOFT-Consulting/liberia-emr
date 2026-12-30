@@ -95,8 +95,7 @@ describe('Family Planning form', () => {
         });
     });
 
-    // Temporarily quarantined (LE-610): dispensed options missing in CI run 39611495493; revisit after deployment.
-    it.skip('gates method-specific sections by chosen and dispensed method', () => {
+    it('gates method-specific sections by chosen and dispensed method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyLamIsNotADispensedOption();
@@ -104,15 +103,13 @@ describe('Family Planning form', () => {
         familyPlanningForm.verifyDispensedImplantOpensImplantSections();
     });
 
-    // Temporarily quarantined: dropdown detaches during click in CI run 39038512933 (LE-568).
-    it.skip('reveals the implant and Pregnancy sections when implants are dispensed with no chosen method', () => {
+    it('reveals the implant and Pregnancy sections when implants are dispensed with no chosen method', () => {
         familyPlanningForm.selectClientType('New Family Planning Client');
         familyPlanningForm.selectCounsellingDone('Yes');
         familyPlanningForm.verifyImplantGatesWithoutChosenMethod();
     });
 
-    // Temporarily quarantined: parity detaches during typing in CI run 42183318787; re-enable after stabilizing the interaction.
-    it.skip('submits a fully completed implant visit and persists every answered field', () => {
+    it('submits a fully completed implant visit and persists every answered field', () => {
         familyPlanningForm.completeAndSubmitImplantVisit();
     });
 });

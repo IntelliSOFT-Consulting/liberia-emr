@@ -38,8 +38,12 @@ const reopen = (patient: string) => {
   loginWithSession();
   cy.visit(`/openmrs/spa/patient/${patient}/chart/visits`);
   cy.contains('button[role="tab"]', /all encounters/i, { timeout: 60000 }).click();
-  cy.get('button[aria-label="Encounter table actions menu"]', { timeout: 30000 }).first().click();
-  cy.contains('button', /edit this encounter/i, { timeout: 15000 }).click();
+  // The row's own menu shows on hover only; the expanded row has the same Edit button.
+  cy.get('[role="tabpanel"]:not([hidden])', { timeout: 30000 }).should(($panel) => {
+    expect($panel.find('tbody .cds--table-expand__button').length, `an encounter row in: ${$panel.text().slice(0, 400)}`).to.be.greaterThan(0);
+  });
+  cy.get('[role="tabpanel"]:not([hidden]) tbody .cds--table-expand__button').first().click();
+  cy.contains('[role="tabpanel"]:not([hidden]) button', /edit this encounter/i, { timeout: 15000 }).click();
 };
 
 const save = (encounter: string) => {
@@ -64,7 +68,7 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
       const baby = (row: number, sex: string, weight: number, length?: number) =>
         group(schema, 'baby', row, [
           obs(schema, 'birth_outcome', pick('birth_outcome', 'Live birth'), row),
-          obs(schema, 'time_at_which_baby_delivered', now(-3600), row),
+          obs(schema, 'time_at_which_baby_delivered', '08:30:00', row),
           obs(schema, 'sex', pick('sex', sex), row),
           obs(schema, 'birth_weight', weight, row),
           ...(length === undefined ? [] : [obs(schema, 'length', length, row)]),
@@ -75,7 +79,7 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
         ]);
       store(schema, context, [
         obs(schema, 'active_management', pick('active_management', 'Yes')),
-        obs(schema, 'placenta_delivery_time', now(-3000)),
+        obs(schema, 'placenta_delivery_time', '08:50:00'),
         obs(schema, 'placenta_status', pick('placenta_status', 'Complete')),
         obs(schema, 'blood_loss_amount', question(schema, 'blood_loss_amount').questionOptions.answers![0].concept),
         baby(0, 'Male', 3),

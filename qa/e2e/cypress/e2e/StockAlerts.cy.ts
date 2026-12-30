@@ -45,8 +45,10 @@ describe('Stock alerts', () => {
       api(manager, 'POST', `${STOCK}/stockitempackaginguom`, { factor: 1, packagingUomUuid: ids.tablet, stockItemUuid: ids.item })
         .then(({ body }) => { ids.packaging = body.uuid; }),
     );
-    cy.then(() => asAdmin('GET', `${STOCK}/party?v=default&limit=100`)).then(({ body }) => {
-      ids.party = body.results.find((row: { locationUuid: string }) => row.locationUuid === ids.pharmacy).uuid;
+    cy.then(() => asAdmin('GET', `${STOCK}/party?v=default&limit=2000`)).then(({ body }) => {
+      const party = body.results.find((row: { locationUuid: string }) => row.locationUuid === ids.pharmacy);
+      expect(party, `the pharmacy among ${body.results.length} parties, such as ${JSON.stringify(body.results[0])}`).to.exist;
+      ids.party = party.uuid;
     });
     cy.then(() =>
       api(manager, 'POST', `${STOCK}/stockoperation`, {

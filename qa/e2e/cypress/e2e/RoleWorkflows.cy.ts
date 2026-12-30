@@ -37,11 +37,18 @@ describe('Facility work as the real roles', () => {
   after(() => voidPatient(woman?.patient));
 
   const orderEncounter = (role: string, order: Record<string, unknown>, failOnStatusCode = false) =>
-    api(userFor(role), 'POST', `${REST}/encounter?v=custom:(uuid,orders:(uuid,orderNumber))`, {
+    api(userFor(role), 'POST', `${REST}/encounter`, {
       patient: woman.patient, visit: woman.visit, location: woman.location, encounterType: meta.orderEncounter,
       encounterDatetime: now(-20),
       orders: [{ patient: woman.patient, careSetting: meta.outpatient, orderer: providers[role], action: 'NEW', urgency: 'ROUTINE', ...order }],
     }, failOnStatusCode);
+
+  /** A role without Get Orders gets no orders back from its own save, so the admin names it. */
+  const savedOrder = (encounter: string): Cypress.Chainable<string> =>
+    asAdmin('GET', `${REST}/encounter/${encounter}?v=custom:(orders:(uuid))`).then(({ body }) => {
+      expect(body.orders, 'one order stored').to.have.length(1);
+      return body.orders[0].uuid as string;
+    });
 
   const ciel = (code: number) =>
     asAdmin('GET', `${REST}/concept?references=CIEL:${code}&v=custom:(uuid,display)`).then(({ body }) => {
@@ -96,7 +103,7 @@ describe('Facility work as the real roles', () => {
       ciel(21).then((haemoglobin) => {
         orderEncounter(role, { type: 'testorder', concept: haemoglobin }).then(({ status, body }) => {
           expect(status, JSON.stringify(body.error?.message ?? '')).to.eq(201);
-          const order = body.orders[0].uuid as string;
+          savedOrder(body.uuid).then((order) => {
           const queue = `${REST}/order?patient=${woman.patient}&careSetting=${meta.outpatient}&v=custom:(uuid,action,fulfillerStatus,concept:(uuid))`;
           api(technician, 'GET', queue).then(({ body: listed }) => {
             const waiting = listed.results.find((row: { uuid: string }) => row.uuid === order);
@@ -124,6 +131,7 @@ describe('Facility work as the real roles', () => {
             const values = (seen.body.entry ?? []).map((row: { resource: { valueQuantity?: { value: number } } }) => row.resource.valueQuantity?.value);
             expect(values, `the ${role} sees the result`).to.include(11.4);
           });
+          });
         });
       });
     });
@@ -135,7 +143,7 @@ describe('Facility work as the real roles', () => {
     });
   });
 
-  it('dispenses a prescription in two parts, pauses one for out of stock, and refuses other roles (LE-31, LE-645)', () => {
+  it('dispenses a prescription in two parts and refuses other roles (LE-31, LE-645)', () => {
     const pharmacist = userFor('Pharmacist');
     asAdmin('GET', `${REST}/orderentryconfig`).then(({ body: config }) => {
       asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,display,concept:(uuid))&limit=5`).then(({ body: drugs }) => {
@@ -147,7 +155,7 @@ describe('Facility work as the real roles', () => {
           frequency: config.orderFrequencies[0].uuid, quantity: 10, quantityUnits: config.drugDispensingUnits[0].uuid, numRefills: 0,
         }).then(({ status, body }) => {
           expect(status, JSON.stringify(body.error?.message ?? '')).to.eq(201);
-          const order = body.orders[0].uuid as string;
+          savedOrder(body.uuid).then((order) => {
           const request = `MedicationRequest/${order}`;
           api(pharmacist, 'GET', `${FHIR}/${request}`).then(({ body: prescription }) => {
             const dispense = (extra: Record<string, unknown>) => ({
@@ -174,6 +182,7 @@ describe('Facility work as the real roles', () => {
               const given = (bundle.entry ?? []).map((row: { resource: { quantity: { value: number } } }) => row.resource.quantity.value);
               expect(given.sort(), 'both parts, and nothing from the refused role').to.deep.eq([4, 6]);
             });
+          });
           });
         });
       });
