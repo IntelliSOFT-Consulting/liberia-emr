@@ -1,0 +1,4 @@
+Uuid,Void/Retire,Data class,Data type,Fully specified name:en,Description:en
+${var.concept.ipd.admission-results.uuid},,Question,Text,Results During Admission,Laboratory results of the inpatient stay that the clinician chose for the discharge summary.
+${var.concept.ipd.admission-medicines.uuid},,Question,Text,Medicines During Admission,Medicines prescribed during the inpatient stay that the clinician chose for the discharge summary.
+${var.concept.ipd.home-medicines.uuid},,Question,Text,Medicines to Continue at Home,Medicines the clinician wants the patient to go on taking after discharge.

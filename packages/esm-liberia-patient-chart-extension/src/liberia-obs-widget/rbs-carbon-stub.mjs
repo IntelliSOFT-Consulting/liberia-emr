@@ -12,6 +12,7 @@ function host(name) {
       readOnly: Object.prototype.hasOwnProperty.call(props, 'readOnly') ? props.readOnly : null,
       onClick: typeof props.onClick === 'function' ? props.onClick : null,
       onChange: typeof props.onChange === 'function' ? props.onChange : null,
+      title: typeof props.title === 'string' ? props.title : null,
     };
     (globalThis.__rbsUi ??= []).push(record);
     return React.createElement('div', { 'data-carbon': name }, props.legendText, props.children);

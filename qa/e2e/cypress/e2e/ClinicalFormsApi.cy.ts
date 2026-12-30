@@ -24,7 +24,7 @@ const FORMS: Array<FormCase> = [
   { ticket: 'LE-352', name: 'Cervical and Breast Cancer Screening', version: '1.0', patient: 'woman', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
   { ticket: 'LE-29', name: 'Inpatient Admission Form', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-29', name: 'Ward Round Note', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
-  { ticket: 'LE-29', name: 'Discharge Summary', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
+  { ticket: 'LE-29, LE-668', name: 'Discharge Summary', version: '1.1', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-646', name: 'NCD Visit', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-647', name: 'Emergency Assessment', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-648', name: 'Referral', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },

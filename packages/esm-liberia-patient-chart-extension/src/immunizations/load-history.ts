@@ -1,12 +1,12 @@
 import type { FhirImmunization, NationalEncounter } from './history';
 
-type Page = {
+export type Page = {
   resourceType?: string;
   type?: string;
   total?: number;
-  entry?: Array<{ resource: FhirImmunization }>;
+  entry?: Array<{ resource: unknown }>;
   link?: Array<{ relation: string; url: string }>;
-  results?: NationalEncounter[];
+  results?: unknown[];
   links?: Array<{ rel: string; uri: string }>;
 };
 
@@ -21,22 +21,14 @@ function apiPath(url: URL) {
 }
 
 /**
- * Pagination is mandatory: a first page is not evidence that a later dose is absent.
+ * Every page of a list, or an error: a first page is not evidence that a later record is absent.
  * URLs must be context-relative; server-built next links are re-rooted onto the same
  * API path, so pages are only ever fetched from this OpenMRS instance.
  */
-export async function loadHistory(fhirUrl: string, encounterUrl: string, fetchPage: FetchPage) {
-  const [fhir, encounters] = await Promise.all([allPages(fhirUrl, true, fetchPage), loadEncounters(encounterUrl, fetchPage)]);
-  return { fhir: fhir as FhirImmunization[], encounters };
-}
-
-/** Every page of an encounter list, for readers that do not need the FHIR Immunization history. */
-export async function loadEncounters(encounterUrl: string, fetchPage: FetchPage) {
-  return (await allPages(encounterUrl, false, fetchPage)) as NationalEncounter[];
-}
-
-async function allPages(initialUrl: string, fhir: boolean, fetchPage: FetchPage) {
-  const records: Array<FhirImmunization | NationalEncounter> = [];
+export async function allPages<T>(
+  initialUrl: string, fhir: boolean, fetchPage: (url: string) => Promise<Page>,
+): Promise<T[]> {
+  const records: unknown[] = [];
   const seen = new Set<string>();
   const scope = apiPath(new URL(initialUrl, local));
   // FHIR continuation links (`?_getpages=`) sit at the FHIR root, not the resource path.
@@ -69,7 +61,23 @@ async function allPages(initialUrl: string, fhir: boolean, fetchPage: FetchPage)
     }
   }
   if (fhir && expectedTotal !== undefined && records.length !== expectedTotal) throw new Error('Incomplete Immunization history');
-  return records;
+  return records as T[];
+}
+
+/** Pagination is mandatory: a first page is not evidence that a later dose is absent. */
+export async function loadHistory(
+  fhirUrl: string, encounterUrl: string, fetchPage: FetchPage,
+) {
+  const [fhir, encounters] = await Promise.all([
+    allPages<FhirImmunization>(fhirUrl, true, fetchPage),
+    loadEncounters(encounterUrl, fetchPage),
+  ]);
+  return { fhir, encounters };
+}
+
+/** Every page of an encounter list, for readers that do not need the FHIR Immunization history. */
+export async function loadEncounters(encounterUrl: string, fetchPage: FetchPage) {
+  return allPages<NationalEncounter>(encounterUrl, false, fetchPage);
 }
 
 /**

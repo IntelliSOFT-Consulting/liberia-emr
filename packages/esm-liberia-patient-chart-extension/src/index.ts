@@ -13,7 +13,9 @@
  * sequence and duplicate checks, the cross-visit already-captured vaccine
  * check, the transient WHO
  * weight-for-length/height display, the MUAC completed-month check, and
- * Vitamin A supplementation age, history and return-date checks).
+ * Vitamin A supplementation age, history and return-date checks), and the
+ * form-engine control that lists the results and medicines of an admission on
+ * the Discharge Summary.
  * Planned consumers: Partograph obs summary, ANC summary.
  */
 import { getAsyncLifecycle, defineConfigSchema } from '@openmrs/esm-framework';
@@ -24,7 +26,8 @@ import { externalRecordsConfigSchema } from './external-records/external-records
 import { growthConfigSchema } from './growth-chart/growth-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
 import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
-import { registerFormEngineExpressionHelper } from './forms/register-form-engine-helpers';
+import { admissionChartContext } from './discharge-chart/admission-chart-context';
+import { registerFormEngineControl, registerFormEngineExpressionHelper } from './forms/register-form-engine-helpers';
 import { calcLiberiaWhz, isMuacRequired } from './forms/who-whz';
 import { loadVitaminAAdministrations } from './forms/vitamin-a-history';
 import { vitaminAEditingEncounterUuid } from './forms/vitamin-a-session';
@@ -69,6 +72,9 @@ export function startupApp() {
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
   registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
+  // Discharge Summary (LE-668): results and medicines of the admission.
+  registerFormEngineExpressionHelper('admissionChartContext', admissionChartContext);
+  registerFormEngineControl('liberia-admission-chart', () => import('./discharge-chart/admission-chart.component'));
   registerFormEngineExpressionHelper('calcLiberiaWhz', calcLiberiaWhz);
   registerFormEngineExpressionHelper('isMuacRequired', isMuacRequired);
   registerFormEngineExpressionHelper('tdAdministrationGate', tdAdministrationGate);

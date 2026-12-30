@@ -85,6 +85,18 @@ paging); `ExternalRecordsStatusView` is the status bar or empty state. Config:
 `externalRecords.dashboardSections` (order of the dashboard, default all), `dashboardIcon` and
 `pageSize` (default 5).
 
+## Results and medicines on the Discharge Summary (LE-668)
+
+`src/discharge-chart/` is a control for the form engine, registered at startup under the rendering
+`liberia-admission-chart`. It is a text answer with a list from the chart above it; the user ticks lines and
+adds them to the text. What it lists and why is in
+[`docs/metadata-specs/ipd.md`](../../docs/metadata-specs/ipd.md) §1.1.
+
+A question that uses it needs two things: `questionOptions.chart`, with the `source` (`results`, `medicines` or
+`homeMedicines`) and the UUIDs that identify an admission; and
+`"readonly": "admissionChartContext(node, patient, visit, mode)"`, because the engine does not give a custom
+control the patient, visit or mode. An engine that does not find the control leaves the question out.
+
 ## Development
 
 ```bash
