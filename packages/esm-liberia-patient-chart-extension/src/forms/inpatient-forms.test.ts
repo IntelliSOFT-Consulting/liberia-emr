@@ -73,8 +73,8 @@ describe('Ward Round Note', () => {
 });
 
 describe('Discharge Summary', () => {
-  const always = ['dischargeNotice', 'dischargeType', 'finalDiagnosis', 'otherFinalDiagnosis', 'proceduresPerformed'];
-  const goingHome = ['conditionAtDischarge', 'medicinesNotice', 'homeCareInstructions', 'followupDate'];
+  const always = ['dischargeNotice', 'dischargeType', 'finalDiagnosis', 'otherFinalDiagnosis', 'proceduresPerformed', 'admissionResults', 'admissionMedicines'];
+  const goingHome = ['conditionAtDischarge', 'medicinesNotice', 'homeMedicines', 'homeCareInstructions', 'followupDate'];
   const cases: Array<[string, string[]]> = [
     ['blank', []],
     ['home', goingHome],

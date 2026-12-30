@@ -97,7 +97,8 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void inpatientFormsAreGeneralConsultationOnInpatientNoteOnly() {
-		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary" }) {
+		for (String form : new String[] { "inpatient-admission", "ward-round-note", "discharge-summary",
+		        "discharge-summary.v1-0" }) {
 			assertEquals(form, ModuleAccess.GENERAL_CONSULTATION,
 			    classifier.assessStoredEncounter(encounter(form, "encountertypes.inpatient-note")).module);
 			assertTrue(form, classifier.assessStoredEncounter(encounter(form, "encountertype.consultation")).ambiguous);

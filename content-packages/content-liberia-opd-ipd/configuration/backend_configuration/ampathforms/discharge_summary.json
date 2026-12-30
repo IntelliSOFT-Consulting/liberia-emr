@@ -1,7 +1,7 @@
 {
   "name": "Discharge Summary",
   "uuid": "${var.form.discharge-summary.uuid}",
-  "version": "1.0",
+  "version": "1.1",
   "published": true,
   "retired": false,
   "encounter": "Inpatient Note",
@@ -138,6 +138,42 @@
               }
             },
             {
+              "id": "admissionResults",
+              "label": "Laboratory results of this admission",
+              "type": "obs",
+              "readonly": "admissionChartContext(node, patient, visit, mode)",
+              "questionOptions": {
+                "rendering": "liberia-admission-chart",
+                "concept": "${var.concept.ipd.admission-results.uuid}",
+                "rows": 5,
+                "chart": {
+                  "source": "results",
+                  "formUuid": "${var.form.discharge-summary.uuid}",
+                  "admissionFormUuid": "${var.form.inpatient-admission.uuid}",
+                  "admissionEncounterTypeUuid": "${var.encountertypes.admission.uuid}",
+                  "dischargeEncounterTypeUuid": "${var.encountertypes.discharge.uuid}"
+                }
+              }
+            },
+            {
+              "id": "admissionMedicines",
+              "label": "Medicines prescribed during this admission",
+              "type": "obs",
+              "readonly": "admissionChartContext(node, patient, visit, mode)",
+              "questionOptions": {
+                "rendering": "liberia-admission-chart",
+                "concept": "${var.concept.ipd.admission-medicines.uuid}",
+                "rows": 5,
+                "chart": {
+                  "source": "medicines",
+                  "formUuid": "${var.form.discharge-summary.uuid}",
+                  "admissionFormUuid": "${var.form.inpatient-admission.uuid}",
+                  "admissionEncounterTypeUuid": "${var.encountertypes.admission.uuid}",
+                  "dischargeEncounterTypeUuid": "${var.encountertypes.discharge.uuid}"
+                }
+              }
+            },
+            {
               "id": "conditionAtDischarge",
               "label": "Condition at discharge",
               "type": "obs",
@@ -185,8 +221,29 @@
                 "rendering": "markdown"
               },
               "value": [
-                "Order the medicines to take home under **Medications**. Do not list them here."
+                "Order the medicines to take home under **Medications**. Writing a medicine on this form does not order it."
               ],
+              "hide": {
+                "hideWhenExpression": "isEmpty(dischargeType) || (dischargeType !== '${var.concept.ipd.discharge-home.uuid}' && dischargeType !== '${var.concept.ipd.discharge-ama.uuid}')"
+              }
+            },
+            {
+              "id": "homeMedicines",
+              "label": "Medicines to continue at home",
+              "type": "obs",
+              "readonly": "admissionChartContext(node, patient, visit, mode)",
+              "questionOptions": {
+                "rendering": "liberia-admission-chart",
+                "concept": "${var.concept.ipd.home-medicines.uuid}",
+                "rows": 5,
+                "chart": {
+                  "source": "homeMedicines",
+                  "formUuid": "${var.form.discharge-summary.uuid}",
+                  "admissionFormUuid": "${var.form.inpatient-admission.uuid}",
+                  "admissionEncounterTypeUuid": "${var.encountertypes.admission.uuid}",
+                  "dischargeEncounterTypeUuid": "${var.encountertypes.discharge.uuid}"
+                }
+              },
               "hide": {
                 "hideWhenExpression": "isEmpty(dischargeType) || (dischargeType !== '${var.concept.ipd.discharge-home.uuid}' && dischargeType !== '${var.concept.ipd.discharge-ama.uuid}')"
               }
