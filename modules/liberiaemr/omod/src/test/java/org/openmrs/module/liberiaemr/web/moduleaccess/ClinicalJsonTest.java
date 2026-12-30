@@ -271,4 +271,77 @@ public class ClinicalJsonTest {
 		String body = "{\"results\":[{\"uuid\":\"t\",\"display\":\"Consultation\",\"retired\":false}]}";
 		assertTrue(ClinicalJson.filter(body, (kind, uuid, form, type) -> false).contains("Consultation"));
 	}
+
+	// The encounter type's view privilege. "lim*" belongs to a type the caller may not view, "open*" to one they may.
+	private static String views(String body, boolean decided) {
+		return new String(ClinicalJson.filterViews(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+		    Collections.singleton("refused-type"), uuids -> {
+			    java.util.Map<String, Boolean> viewable = new java.util.HashMap<>();
+			    for (String uuid : uuids) {
+				    if (uuid.startsWith("lim-") || uuid.startsWith("open-")) { viewable.put(uuid, uuid.startsWith("open-")); }
+			    }
+			    return viewable;
+		    }, decided), java.nio.charset.StandardCharsets.UTF_8);
+	}
+
+	@Test public void viewPrivilegeAppliesToEachRecordOfAVisit() {
+		String kept = "{\"uuid\":\"open-e\",\"display\":\"Open\",\"obs\":[{\"uuid\":\"open-o\",\"groupMembers\":[{\"value\":4}]}]}";
+		String visit = "{\"uuid\":\"v\",\"encounters\":[%s" + kept + "]}";
+		String limited = "{\"uuid\":\"lim-e\",\"display\":\"Limited\"},";
+		assertEquals(String.format(visit, ""), views(String.format(visit, limited), false));
+		assertEquals("{\"visitNotes\":[],\"diagnoses\":[{\"uuid\":\"open-d\"}]}", views(
+		    "{\"visitNotes\":[{\"uuid\":\"lim-o\"}],\"diagnoses\":[{\"uuid\":\"lim-d\"},{\"uuid\":\"open-d\"}]}", false));
+		assertEquals("[]", views("[{\"encounterUuid\":\"lim-e\",\"observations\":[{\"value\":4}]}]", false));
+	}
+
+	@Test public void viewPrivilegeLeavesOutTheEncounterOfAnOrderAndKeepsTheOrder() {
+		assertEquals("{\"uuid\":\"ord\",\"display\":\"Test\"}",
+		    views("{\"uuid\":\"ord\",\"encounter\":{\"uuid\":\"lim-e\",\"display\":\"Limited\"},\"display\":\"Test\"}", false));
+	}
+
+	@Test public void viewPrivilegeReturnsTheSameBodyWhenNothingIsLeftOut() {
+		String body = "{ \"results\" : [ {\"uuid\":\"open-e\", \"form\":{\"uuid\":\"f\",\"encounterType\":{\"uuid\":\"refused-type\"}}} ] }";
+		assertEquals(body, views(body, false));
+		assertEquals("", views("", false));
+	}
+
+	@Test public void viewPrivilegeDecidesARecordWithoutAUuidFromWhatSurroundsIt() {
+		assertEquals("{\"encounters\":[]}", views("{\"encounters\":[{\"display\":\"Limited\"}]}", true));
+		assertEquals("{\"encounters\":[{\"encounterType\":{\"uuid\":\"open-type\"}}]}", views(
+		    "{\"encounters\":[{\"encounterType\":{\"uuid\":\"refused-type\"}},{\"encounterType\":{\"uuid\":\"open-type\"}}]}", false));
+		String results = "{\"results\":[{\"obs\":[{\"value\":4}],\"encounter\":{\"display\":\"Open\"}}]}";
+		assertEquals(results, views(results, true));
+		assertEquals("{\"results\":[{\"obs\":[]}]}", views(results, false));
+		assertEquals("{\"uuid\":\"open-o\",\"order\":{\"uuid\":\"ord\"}}",
+		    views("{\"uuid\":\"open-o\",\"order\":{\"uuid\":\"ord\",\"encounter\":{\"display\":\"Limited\"}}}", true));
+	}
+
+	@Test public void viewPrivilegeAppliesToAFhirBundleItsReferencesAndItsTotal() {
+		String body = "{\"resourceType\":\"Bundle\",\"total\":%d,\"entry\":[%s{\"fullUrl\":\"o\",\"resource\":"
+		        + "{\"resourceType\":\"Observation\",\"id\":\"open-o\",\"encounter\":{\"reference\":\"Encounter/open-e\"}}},"
+		        + "{\"fullUrl\":\"m\",\"resource\":{\"resourceType\":\"MedicationRequest\",\"id\":\"ord\"%s}}]}";
+		String limited = "{\"fullUrl\":\"x\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"lim-o\"}},"
+		        + "{\"fullUrl\":\"r\",\"resource\":{\"resourceType\":\"DiagnosticReport\",\"id\":\"rep\",\"encounter\":"
+		        + "{\"reference\":\"Encounter/lim-e/_history/1\"}}},";
+		assertEquals(String.format(body, 2, "", ""), views(
+		    String.format(body, 4, limited, ",\"encounter\":{\"reference\":\"Encounter/lim-e\"}"), false));
+	}
+
+	@Test public void viewPrivilegeFailsClosedOnWhatItCannotRead() {
+		assertEquals("{\"results\":[]}", views("<visit><encounters/></visit>", false));
+		assertEquals("{\"results\":[]}", views("{\"encounters\":[{\"uuid\":", false));
+		assertEquals("%PDF-1.4 content", views("%PDF-1.4 content", false));
+		assertEquals("{\"results\":[]}", new String(ClinicalJson.filterViews("{\"uuid\":\"open-e\"}".getBytes(),
+		    Collections.singleton("refused-type"), uuids -> { throw new IllegalStateException("lookup failed"); }, false)));
+	}
+
+	@Test public void resourcesThatNameAnEncounterAreRecognized() {
+		for (String path : new String[] { "order", "order/uuid", "ordergroup", "medicationdispense", "queue-entry",
+		        "queue/uuid/entry", "emrapi/patient/uuid/visit", "emrapi/encounter/uuid", "emrapi/inpatient/request" }) {
+			assertTrue(path, ClinicalResponseFilter.namesEncounter("/openmrs/ws/rest/v1/" + path));
+		}
+		for (String path : new String[] { "ordertype", "orderset", "obstree", "obs/uuid/value", "attachment/uuid/bytes", "patient" }) {
+			assertFalse(path, ClinicalResponseFilter.namesEncounter("/openmrs/ws/rest/v1/" + path));
+		}
+	}
 }

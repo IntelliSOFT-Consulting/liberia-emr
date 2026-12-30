@@ -1,0 +1,1100 @@
+{
+  "name": "Sick Child Assessment",
+  "uuid": "${var.form.sick-child-assessment.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Sick Child Assessment",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "description": "IMCI assessment of a sick child aged 2 months up to 5 years. The provider chooses each classification. Does not order medicines or send a referral.",
+  "pages": [
+    {
+      "label": "Sick Child Assessment",
+      "sections": [
+        {
+          "label": "Visit",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Visit date",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "id": "visit_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Only the visit date is required. Weight, height and temperature are recorded at Triage or under **Vitals** and are not asked again here."
+              ]
+            },
+            {
+              "id": "young_infant_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This child is younger than 2 months. This form does not cover the young infant assessment.**",
+                "The signs and classifications for young infants are different, so no classification is offered here. Do not delay care. Record what you find, the treatment, the follow-up and the referral here or on the OPD Consultation Form. If the age is wrong, correct the date of birth."
+              ],
+              "hide": {
+                "hideWhenExpression": "!(dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2)"
+              }
+            },
+            {
+              "id": "older_child_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This child is 5 years or older. The classifications on this form are for children under 5 years**, so they are not offered.",
+                "Do not delay care. Use the OPD Consultation Form. Anything recorded here can still be saved. If the age is wrong, correct the date of birth."
+              ],
+              "hide": {
+                "hideWhenExpression": "!(dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60)"
+              }
+            }
+          ]
+        },
+        {
+          "label": "General danger signs",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "General danger signs (select all that apply)",
+              "id": "danger_signs",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.sick-child.danger-signs.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.not-able-to-drink.uuid}",
+                    "label": "Not able to drink or breastfeed"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.vomits-everything.uuid}",
+                    "label": "Vomits everything"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.113054.uuid}",
+                    "label": "Convulsions in this illness"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.lethargic-unconscious.uuid}",
+                    "label": "Lethargic or unconscious"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue?.includes('${var.concept.ciel.1107.uuid}') && myValue.length > 1",
+                  "message": "Choose either None or the signs, not both."
+                }
+              ]
+            },
+            {
+              "id": "danger_signs_missing",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "General danger signs are not recorded yet. Choose **None** if you checked and found none."
+              ],
+              "hide": {
+                "hideWhenExpression": "!isEmpty(danger_signs)"
+              }
+            },
+            {
+              "id": "danger_signs_found",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**A general danger sign needs emergency care and referral.** Use the Emergency Assessment and Referral forms as well."
+              ],
+              "hide": {
+                "hideWhenExpression": "isEmpty(danger_signs) || (danger_signs.length === 1 && danger_signs.includes('${var.concept.ciel.1107.uuid}'))"
+              }
+            },
+            {
+              "label": "Classification: danger signs",
+              "id": "danger_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.sick-child.danger-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.class-very-severe-disease.uuid}",
+                    "label": "Very severe disease"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Cough or difficult breathing",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Cough?",
+              "id": "cough",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ros-cough.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Difficult breathing?",
+              "id": "difficult_breathing",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ros-dyspnoea.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "For how many days?",
+              "id": "cough_days",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.sick-child.cough-days.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue % 1 !== 0)",
+                  "message": "Enter whole days."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "(cough === '${var.concept.ciel.no.uuid}' && difficult_breathing === '${var.concept.ciel.no.uuid}')"
+              }
+            },
+            {
+              "label": "Respiratory rate (breaths/min)",
+              "id": "respiratory_rate",
+              "type": "obs",
+              "questionInfo": "Count while the child is calm. The form does not say whether the rate is fast.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.rr.uuid}",
+                "min": "0",
+                "max": "99",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 99)",
+                  "message": "Respiratory rate must be between 0 and 99 breaths/min."
+                }
+              ]
+            },
+            {
+              "label": "Chest indrawing?",
+              "id": "chest_indrawing",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.chest-indrawing.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "(cough === '${var.concept.ciel.no.uuid}' && difficult_breathing === '${var.concept.ciel.no.uuid}')"
+              }
+            },
+            {
+              "label": "Stridor when the child is calm?",
+              "id": "stridor",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.stridor.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "(cough === '${var.concept.ciel.no.uuid}' && difficult_breathing === '${var.concept.ciel.no.uuid}')"
+              }
+            },
+            {
+              "label": "Classification: cough or difficult breathing",
+              "id": "cough_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.cough-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.class-severe-pneumonia.uuid}",
+                    "label": "Severe pneumonia or very severe disease"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.114100.uuid}",
+                    "label": "Pneumonia"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-cough-or-cold.uuid}",
+                    "label": "Cough or cold"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "(cough === '${var.concept.ciel.no.uuid}' && difficult_breathing === '${var.concept.ciel.no.uuid}') || ((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Diarrhoea and dehydration",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Diarrhoea?",
+              "id": "diarrhoea",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ros-diarrhoea.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "For how many days?",
+              "id": "diarrhoea_days",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.sick-child.diarrhoea-days.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue % 1 !== 0)",
+                  "message": "Enter whole days."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "diarrhoea === '${var.concept.ciel.no.uuid}'"
+              }
+            },
+            {
+              "label": "Blood in the stool?",
+              "id": "blood_in_stool",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.blood-in-stool.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "diarrhoea === '${var.concept.ciel.no.uuid}'"
+              }
+            },
+            {
+              "label": "Dehydration signs (select all that apply)",
+              "id": "dehydration_signs",
+              "type": "obs",
+              "questionInfo": "Record lethargic, unconscious or not able to drink under General danger signs.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.sick-child.dehydration-signs.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.restless-irritable.uuid}",
+                    "label": "Restless or irritable"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.sunken-eyes.uuid}",
+                    "label": "Sunken eyes"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.drinks-eagerly.uuid}",
+                    "label": "Drinks eagerly, thirsty"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue?.includes('${var.concept.ciel.1107.uuid}') && myValue.length > 1",
+                  "message": "Choose either None or the signs, not both."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "diarrhoea === '${var.concept.ciel.no.uuid}'"
+              }
+            },
+            {
+              "label": "Skin pinch goes back",
+              "id": "skin_pinch",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.skin-pinch.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1115.uuid}",
+                    "label": "Normally"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.skin-pinch-slow.uuid}",
+                    "label": "Slowly"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.skin-pinch-very-slow.uuid}",
+                    "label": "Very slowly"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "diarrhoea === '${var.concept.ciel.no.uuid}'"
+              }
+            },
+            {
+              "label": "Classification: dehydration",
+              "id": "dehydration_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.dehydration-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.emergency.severe-dehydration.uuid}",
+                    "label": "Severe dehydration"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-some-dehydration.uuid}",
+                    "label": "Some dehydration"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-no-dehydration.uuid}",
+                    "label": "No dehydration"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "diarrhoea === '${var.concept.ciel.no.uuid}' || ((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            },
+            {
+              "label": "Classification: persistent diarrhoea and dysentery",
+              "id": "diarrhoea_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.sick-child.diarrhoea-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.class-severe-persistent-diarrhoea.uuid}",
+                    "label": "Severe persistent diarrhoea"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-persistent-diarrhoea.uuid}",
+                    "label": "Persistent diarrhoea"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.152.uuid}",
+                    "label": "Dysentery"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "diarrhoea === '${var.concept.ciel.no.uuid}' || ((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Fever",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Fever or chills reported?",
+              "id": "fever",
+              "type": "obs",
+              "questionInfo": "The temperature is under Vitals.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ros-fever.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "For how many days?",
+              "id": "fever_days",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.sick-child.fever-days.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue % 1 !== 0)",
+                  "message": "Enter whole days."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "fever === '${var.concept.ciel.no.uuid}'"
+              }
+            },
+            {
+              "label": "Malaria rapid test (RDT) result, if done here",
+              "id": "malariaRdt",
+              "type": "obs",
+              "questionInfo": "Leave blank if the result is already recorded at Triage or on the OPD Consultation Form, if no test was done, or if the laboratory does the test.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.ciel.1643.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Indeterminate"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Classification: fever",
+              "id": "fever_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.fever-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.class-very-severe-febrile-disease.uuid}",
+                    "label": "Very severe febrile disease"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.116128.uuid}",
+                    "label": "Malaria"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-fever-no-malaria.uuid}",
+                    "label": "Fever: no malaria"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            },
+            {
+              "label": "Classification: measles",
+              "id": "measles_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.measles-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.sick-child.class-severe-complicated-measles.uuid}",
+                    "label": "Severe complicated measles"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-measles-eye-mouth.uuid}",
+                    "label": "Measles with eye or mouth complications"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.134561.uuid}",
+                    "label": "Measles"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Ear problem",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Ear pain or discharge (select all that apply)",
+              "id": "ear_signs",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.sick-child.ear-signs.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.141584.uuid}",
+                    "label": "Ear pain"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.873.uuid}",
+                    "label": "Ear discharge"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue?.includes('${var.concept.ciel.1107.uuid}') && myValue.length > 1",
+                  "message": "Choose either None or the signs, not both."
+                }
+              ]
+            },
+            {
+              "label": "For how many days?",
+              "id": "ear_days",
+              "type": "obs",
+              "questionInfo": "If there is discharge, enter the days of discharge.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.sick-child.ear-days.uuid}",
+                "min": "0",
+                "step": 1,
+                "disallowDecimals": true
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue % 1 !== 0)",
+                  "message": "Enter whole days."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "ear_signs?.includes('${var.concept.ciel.1107.uuid}')"
+              }
+            },
+            {
+              "label": "Classification: ear problem",
+              "id": "ear_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.ear-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.134614.uuid}",
+                    "label": "Mastoiditis"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-acute-ear-infection.uuid}",
+                    "label": "Acute ear infection"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-chronic-ear-infection.uuid}",
+                    "label": "Chronic ear infection"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-no-ear-infection.uuid}",
+                    "label": "No ear infection"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "ear_signs?.includes('${var.concept.ciel.1107.uuid}') || ((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Nutrition, growth and anaemia",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Swelling of both feet (bilateral pitting oedema)",
+              "id": "oedema_grade",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.nutrition.oedema-grade.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.1107.uuid}",
+                    "label": "None"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1498.uuid}",
+                    "label": "+ (mild)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1499.uuid}",
+                    "label": "++ (moderate)"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1500.uuid}",
+                    "label": "+++ (severe)"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "MUAC (cm)",
+              "id": "muac",
+              "type": "obs",
+              "questionInfo": "Leave blank if it was measured at Triage today.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.muac.uuid}",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 5 || myValue > 35)",
+                  "message": "MUAC must be between 5 and 35 cm. Enter centimetres: 115 mm is 11.5 cm."
+                }
+              ]
+            },
+            {
+              "label": "Appetite test, if done",
+              "id": "appetite_test",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.nutrition.appetite-test.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.nutrition.appetite-good.uuid}",
+                    "label": "Good"
+                  },
+                  {
+                    "concept": "${var.concept.nutrition.appetite-moderate.uuid}",
+                    "label": "Moderate"
+                  },
+                  {
+                    "concept": "${var.concept.nutrition.appetite-poor.uuid}",
+                    "label": "Poor"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1118.uuid}",
+                    "label": "Not done"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Head circumference (cm), up to 24 months",
+              "id": "head_circumference",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.sick-child.head-circumference.uuid}",
+                "min": "0",
+                "step": 0.1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && myValue <= 0",
+                  "message": "Head circumference must be more than 0 cm."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') > 24 && isEmpty(myValue)"
+              }
+            },
+            {
+              "label": "Classification: nutrition",
+              "id": "nutrition_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.nutrition-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.162330.uuid}",
+                    "label": "Complicated severe acute malnutrition"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.162331.uuid}",
+                    "label": "Uncomplicated severe acute malnutrition"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.163303.uuid}",
+                    "label": "Moderate acute malnutrition"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-no-acute-malnutrition.uuid}",
+                    "label": "No acute malnutrition"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            },
+            {
+              "label": "Classification: anaemia",
+              "id": "anaemia_classification",
+              "type": "obs",
+              "questionInfo": "Chosen by the provider. The form does not suggest one.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.anaemia-classification.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.162044.uuid}",
+                    "label": "Severe anaemia"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.121629.uuid}",
+                    "label": "Anaemia"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.class-no-anaemia.uuid}",
+                    "label": "No anaemia"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "((dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') < 2 || dayjs(encounterDate).diff(dayjs(patient.birthDate || null), 'month') >= 60) && isEmpty(myValue))"
+              }
+            },
+            {
+              "id": "nutrition_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "To start treatment for acute malnutrition, enrol the child on the Programs page and use the Nutrition Admission form."
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Other findings",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Other findings",
+              "id": "other_findings",
+              "type": "obs",
+              "questionInfo": "Any sign this form does not ask about.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.ciel.general-exam-findings.uuid}",
+                "rows": 3
+              }
+            }
+          ]
+        },
+        {
+          "label": "Treatment given",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "treatment_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This records what was given. It does not order, dispense or charge for a medicine.** Order medicines as usual."
+              ]
+            },
+            {
+              "label": "Treatment given today (select all that apply)",
+              "id": "treatment_given",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.sick-child.treatment-given.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.item-98764756.uuid}",
+                    "label": "Oral rehydration solution (ORS)"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.treatment-zinc.uuid}",
+                    "label": "Zinc"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.treatment-antibiotic.uuid}",
+                    "label": "Antibiotic"
+                  },
+                  {
+                    "concept": "${var.concept.sick-child.treatment-antimalarial.uuid}",
+                    "label": "Antimalarial"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.70116.uuid}",
+                    "label": "Paracetamol"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Details of the treatment given",
+              "id": "treatment_details",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.sick-child.treatment-details.uuid}",
+                "rows": 3
+              }
+            },
+            {
+              "label": "Deworming medicine given",
+              "id": "deworming_medicine",
+              "type": "obs",
+              "questionInfo": "Leave blank if none was given.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.deworming-medicine.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.70439.uuid}",
+                    "label": "Albendazole"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.79413.uuid}",
+                    "label": "Mebendazole"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(deworming_date)",
+                  "message": "Choose the deworming medicine, because a date is entered."
+                }
+              ]
+            },
+            {
+              "label": "Date of deworming",
+              "id": "deworming_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.sick-child.deworming-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "isEmpty(myValue) && !isEmpty(deworming_medicine)",
+                  "message": "Enter the date, because a deworming medicine is chosen."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Advice, follow-up and referral",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Advice given to the caretaker",
+              "id": "advice",
+              "type": "obs",
+              "questionInfo": "For example feeding, fluids, and when to return at once.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.advice-non-pharmacological.uuid}",
+                "rows": 3
+              }
+            },
+            {
+              "label": "Follow-up date",
+              "id": "followup_date",
+              "type": "obs",
+              "questionInfo": "This books an appointment with the Outpatient Department. Leave blank if the date is already on the OPD Consultation Form.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ciel.followup-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "true"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "Follow-up date cannot be before the visit date."
+                }
+              ]
+            },
+            {
+              "label": "Refer the child to another facility?",
+              "id": "referral_needed",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.sick-child.referral-needed.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "referral_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This form does not send a referral.** To refer the child, save this form and fill in the **Referral** form. No other answer is needed first."
+              ]
+            },
+            {
+              "id": "diagnosis_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "A classification is not a diagnosis. Record the diagnosis on the OPD Consultation Form, which is what reports read."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

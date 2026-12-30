@@ -424,6 +424,12 @@
         ]
       },
       {
+        "name": "Child Health",
+        "forms": [
+          "Sick Child Assessment"
+        ]
+      },
+      {
         "name": "Triage",
         "forms": [
           "Triage Form",

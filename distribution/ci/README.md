@@ -72,12 +72,13 @@ dev server. `release.yml` sets `REGISTRY=ghcr.io/intellisoft-consulting`.
 
 ## What in `release.yml` is still a stub
 
-`full-stack-tests` and `deploy-staging` only echo a TODO today, and `upgrade-test` runs
-`qa/upgrade/run-upgrade.sh`, which is itself a stub (`qa/upgrade/README.md`). `guard` does real
-work, including the duplicate image-reference check (LE-360). The per-site `build` matrix builds
+`full-stack-tests` and `deploy-staging` only echo a TODO today. `upgrade-test` runs
+`qa/upgrade/run-upgrade.sh` from the previous release to the candidate, but has not run yet
+(`qa/upgrade/README.md`). `guard` does real work, including the duplicate image-reference check
+(LE-360) and choosing the release to upgrade from. The per-site `build` matrix builds
 and pushes each site's images as `-rc.<run>` candidates. `publish` would promote them to
-`x.y.z`, but it refuses while `RELEASE_TESTS_READY` is `false`, because nothing has tested them
-yet. `approve-production`
+`x.y.z`, but it refuses while `RELEASE_TESTS_READY` is `false`, because the full-stack
+stage does not test them yet. `approve-production`
 waits on the `production` environment's approval, then points at
 [docs/runbooks/deploy.md](../../docs/runbooks/deploy.md); production deploys are manual.
 
