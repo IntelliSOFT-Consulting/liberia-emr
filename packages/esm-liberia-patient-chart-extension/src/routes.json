@@ -115,6 +115,20 @@
       }
     },
     {
+      "name": "liberia-sensitive-control",
+      "component": "sensitiveControl",
+      "slot": "patient-banner-tags-slot",
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "liberia-sensitive-form-gate",
+      "component": "sensitiveFormGate",
+      "slot": "form-widget-slot",
+      "online": true,
+      "offline": false
+    },
+    {
       "name": "liberia-restricted-summary",
       "component": "restrictedSummary",
       "slot": "patient-chart-summary-dashboard-slot",

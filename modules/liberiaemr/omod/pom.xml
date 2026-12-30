@@ -12,6 +12,16 @@
 	<description>Omod submodule for LiberiaEMR</description>
 
 	<dependencies>
+		<!--
+			First, so that it is found before the servlet API 2.4 that another dependency brings. The
+			server runs 4.0, and Spring's servlet filters call methods that 2.4 does not have.
+		-->
+		<dependency>
+			<groupId>javax.servlet</groupId>
+			<artifactId>javax.servlet-api</artifactId>
+			<version>4.0.1</version>
+			<scope>provided</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.openmrs.module</groupId>
 			<artifactId>patientflags-api</artifactId>
@@ -58,12 +68,6 @@
 			<groupId>org.openmrs.module</groupId>
 			<artifactId>webservices.rest-omod-common</artifactId>
 			<version>${webservicesRestVersion}</version>
-			<scope>provided</scope>
-		</dependency>
-		<dependency>
-			<groupId>javax.servlet</groupId>
-			<artifactId>javax.servlet-api</artifactId>
-			<version>4.0.1</version>
 			<scope>provided</scope>
 		</dependency>
 		<!--

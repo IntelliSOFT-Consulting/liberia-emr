@@ -1,3 +1,5 @@
+import { holdsHiddenValue } from '../sensitive-values/sensitive-values.ts';
+
 type Bundle = {
   resourceType?: string;
   entry?: Array<{ resource?: { id?: string; resourceType?: string } }>;
@@ -32,6 +34,8 @@ export async function loadObservations(firstUrl: string, fetchPage: (url: string
     if (seen.has(url)) throw new Error('Repeated page of observations');
     seen.add(url);
     const page: Bundle = await fetchPage(url);
+    // A hidden measurement must not look like one that was never taken.
+    if (holdsHiddenValue(page)) throw new Error('The measurements hold hidden sensitive values');
     if (page?.resourceType !== 'Bundle') throw new Error('Unexpected answer to the observation search');
     for (const { resource } of page.entry ?? []) {
       if (resource?.resourceType === 'Observation') found.set(resource.id ?? `unnamed-${unnamed++}`, resource);

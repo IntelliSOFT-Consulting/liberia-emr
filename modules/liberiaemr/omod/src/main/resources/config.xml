@@ -18,6 +18,15 @@
 	
 	<require_version>2.6.9</require_version>
 
+	<!-- First, so that it is outside the others: it hides values in what they let through (ADR 0016). -->
+	<filter>
+		<filter-name>sensitiveValueFilter</filter-name>
+		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.SensitiveValueFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>sensitiveValueFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
 	<filter>
 		<filter-name>clinicalResponseFilter</filter-name>
 		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.ClinicalResponseFilter</filter-class>
@@ -274,6 +283,26 @@
 			Facility (LE-384, ADR 0013): how old, in hours, an imported patient's cached history from
 			central may be before opening their chart refreshes it. Offline, the cache is served
 			whatever its age, and the chart shows that age.
+		</description>
+	</globalProperty>
+
+	<!--
+		Sensitive values (ADR 0016). Settings of an administrator, declared here and never shipped in a
+		content package: Initializer would write the package's value over the administrator's.
+	-->
+	<globalProperty>
+		<property>liberiaemr.sensitiveValues.enabled</property>
+		<defaultValue></defaultValue>
+		<description>
+			Whether sensitive values are hidden until a permitted user shows them: true or false. Leave blank
+			to follow the content packages. A change applies at once.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sensitiveValues.revealMinutes</property>
+		<defaultValue>5</defaultValue>
+		<description>
+			How many minutes a patient's sensitive values stay visible after a user shows them, from 1 to 60.
 		</description>
 	</globalProperty>
 

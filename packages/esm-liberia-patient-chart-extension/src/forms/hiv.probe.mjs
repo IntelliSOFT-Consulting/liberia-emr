@@ -196,6 +196,11 @@ process.stdout.write(
       positive,
     }),
     linked,
+    // Opened while its answers are hidden (ADR 0016), and saved with nothing changed.
+    openedHidden: await run('testing', {}, {
+      ...saved(linked.encounter),
+      obs: saved(linked.encounter).obs.map((obs) => ({ ...obs, value: { uuid: 'hidden-sensitive-value', display: 'Hidden: sensitive' } })),
+    }),
     withdrawn: await run('testing', { consent: c('ciel.no') }, saved(linked.encounter)),
     care: await results('care', {
       blank: {},

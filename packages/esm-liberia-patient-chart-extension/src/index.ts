@@ -176,5 +176,9 @@ export const routineImmunizationSchedule = getAsyncLifecycle(
   options,
 );
 
+// Sensitive values (ADR 0016): the control in the patient banner, and the cover over a form with hidden answers.
+export const sensitiveControl = getAsyncLifecycle(() => import('./sensitive-values/sensitive-control.extension'), options);
+export const sensitiveFormGate = getAsyncLifecycle(() => import('./sensitive-values/sensitive-form-gate.extension'), options);
+
 /** No-access cards for upstream summary widgets a privilege denial would otherwise render as ErrorState. */
 export const restrictedSummary = getAsyncLifecycle(() => import('./restricted-summary/restricted-summary.component'), options);
