@@ -90,7 +90,7 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
             .map((id) => obs(schema, id, 2, row)),
         ]);
       store(schema, context, [
-        obs(schema, 'active_management', pick('active_management', 'Yes')),
+        obs(schema, 'active_management', pick('active_management', 'No')),
         obs(schema, 'placenta_delivery_time', '08:50'),
         obs(schema, 'placenta_status', pick('placenta_status', 'Complete')),
         obs(schema, 'blood_loss_amount', question(schema, 'blood_loss_amount').questionOptions.answers![0].concept),
@@ -126,14 +126,14 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
     let schema: FormSchema;
     let encounter: string;
     let before: Record<string, SavedObs>;
-    patientWithVisit('F', day(-100)).then((created) => { context = created; });
+    patientWithVisit('F', day(-3)).then((created) => { context = created; });
     formSchema(IMMUNIZATION).then((loaded) => { schema = loaded; });
 
     cy.then(() =>
       store(schema, context, [
         group(schema, 'vaccine_administration', 0, [obs(schema, 'vaccine_name', answer(schema, 'vaccine_name', 'BCG')), obs(schema, 'return_date', day(20))]),
         group(schema, 'vaccine_administration', 1, [
-          obs(schema, 'vaccine_name', answer(schema, 'vaccine_name', 'OPV1'), 1),
+          obs(schema, 'vaccine_name', answer(schema, 'vaccine_name', 'OPV0'), 1),
           obs(schema, 'route', answer(schema, 'route', 'Oral'), 1),
           obs(schema, 'return_date', day(28), 1),
         ]),
@@ -142,6 +142,7 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
     cy.then(() => savedObs(encounter)).then((rows) => { before = byPath(rows); });
 
     cy.then(() => reopen(context.patient));
+    field('vaccine_name').should('contain.text', 'BCG');
     field('route_1').scrollIntoView().should('contain.text', 'Oral');
     cy.get('#route').should('not.contain.text', 'Oral');
     cy.get('#route').scrollIntoView().find('button[role="combobox"]').click();
