@@ -125,6 +125,15 @@ public class ModuleRecordClassifierTest {
 		assertTrue(classifier.assessStoredEncounter(encounter("hiv-testing", "encountertype.hiv-care-visit")).ambiguous);
 	}
 
+	@Test public void srhVisitIsGeneralConsultationOnItsOwnTypeOnly() {
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter("srh-visit", "encountertype.srh-visit")).module);
+		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.srh-visit")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("srh-visit", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("srh-visit", "encountertype.vitals")).ambiguous);
+	}
+
 	@Test public void frozenAncVersionsStayAnc() {
 		String[][] frozen = { { "anc-initial-visit.v1-0", "anc-initial" }, { "anc-initial-visit.v1-1", "anc-initial" },
 		        { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-initial-visit.v1-3", "anc-initial" },
