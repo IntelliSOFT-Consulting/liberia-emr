@@ -67,8 +67,11 @@ prescription, for FHIR (used by the page) and REST:
 - A value that is left out is not a change, so pause and close work. Voided dispenses do not count.
 - The text instructions are not compared, because the page lets the pharmacist write in them. So for a
   **free-text prescription** the dose in the text can still be edited while dispensing.
-- Records saved earlier are read as before. When one is corrected, a value that is not changed, or a quantity
-  that is not raised, is accepted even if it differs from the prescription.
+- Records saved earlier are read as before. When one is corrected, what stays as it was stored
+  is accepted even if it differs from the prescription. Medicine, dose, unit and frequency count together:
+  all as stored, or all as prescribed. A quantity that is not raised is accepted for the same medicine and unit.
+- Dispenses of one prescription are decided one after the other, so two at once cannot pass the limit. If the
+  server has no free connection for 10 seconds, it answers *The server is busy. Try again.*
 
 ## Substitution: interim rule
 

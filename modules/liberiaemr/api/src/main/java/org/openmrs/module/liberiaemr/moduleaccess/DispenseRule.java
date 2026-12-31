@@ -10,11 +10,17 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.StatelessSession;
+import org.hibernate.query.NativeQuery;
 import org.openmrs.Concept;
 import org.openmrs.ConceptMap;
 import org.openmrs.ConceptMapType;
@@ -34,112 +40,179 @@ import org.springframework.validation.Errors;
  *
  * <p>A value that the dispense leaves out is not a change: pause and close send no dose or quantity. The text
  * instructions are not compared, because the page lets the pharmacist write in them. When an earlier dispense is
- * corrected, a value that stays as it was stored, or a quantity that is not raised, is accepted too.
+ * corrected, what stays as it was stored, or a quantity that is not raised, is accepted too. Values that mean
+ * something only together (medicine, dose, unit, and frequency) are never taken partly from each.
  */
 final class DispenseRule {
 	private static final double ROUNDING = 1e-6;
+	private static final String OF_ORDER = "select medication_dispense_id from medication_dispense where drug_order_id = :id";
+	private static final Semaphore SECOND_CONNECTION = new Semaphore(1, true);
+	/** Not final for the tests. */
+	static int secondsToWait = 10;
 
 	private DispenseRule() { }
 
 	static void require(MedicationDispense given) {
 		DrugOrder ordered = given.getDrugOrder();
 		if (ordered == null) { throw refusal(given, "A dispense names the prescription it is for."); }
+		lock(ordered);
 		MedicationDispense stored = stored(given, ordered);
+		boolean storedMedicine = stored != null && Objects.equals(given.getDrug(), stored.getDrug())
+		        && same(given.getConcept(), stored.getConcept());
+		boolean storedDirections = storedMedicine && sameDose(given.getDose(), stored.getDose())
+		        && same(given.getDoseUnits(), stored.getDoseUnits())
+		        && same(concept(given.getFrequency()), concept(stored.getFrequency()));
+		boolean storedQuantity = storedMedicine && given.getQuantity() != null && stored.getQuantity() != null
+		        && same(given.getQuantityUnits(), stored.getQuantityUnits())
+		        && given.getQuantity() <= stored.getQuantity() + ROUNDING;
 		List<String> changed = new ArrayList<>();
-		// A prescription may name a medicine without a product. Medicines are compared exactly, never by a shared code.
-		if (!sameMedicine(given, ordered.getDrug(), ordered.getConcept())
-		        && (stored == null || !sameMedicine(given, stored.getDrug(), stored.getConcept()))) {
-			changed.add("medicine");
+		if (!storedDirections) {
+			// A prescription may name a medicine without a product. Medicines are compared exactly, never by a shared code.
+			if (!Objects.equals(given.getDrug(), ordered.getDrug())
+			        || (given.getConcept() != null && !given.getConcept().equals(ordered.getConcept()))) {
+				changed.add("medicine");
+			}
+			if (given.getDose() != null && !sameDose(given.getDose(), ordered.getDose())) { changed.add("dose"); }
+			if (differs(given.getDoseUnits(), ordered.getDoseUnits())) { changed.add("dose unit"); }
+			if (differs(concept(given.getFrequency()), concept(ordered.getFrequency()))) { changed.add("frequency"); }
 		}
-		if (!sameDose(given, ordered.getDose()) && (stored == null || !sameDose(given, stored.getDose()))) { changed.add("dose"); }
-		check(changed, "dose unit", given.getDoseUnits(), ordered.getDoseUnits(), stored == null ? null : stored.getDoseUnits());
-		check(changed, "route", given.getRoute(), ordered.getRoute(), stored == null ? null : stored.getRoute());
-		check(changed, "frequency", concept(given.getFrequency()), concept(ordered.getFrequency()),
-		    stored == null ? null : concept(stored.getFrequency()));
-		check(changed, "dispensing unit", given.getQuantityUnits(), ordered.getQuantityUnits(),
-		    stored == null ? null : stored.getQuantityUnits());
+		if (differs(given.getRoute(), ordered.getRoute()) && (stored == null || differs(given.getRoute(), stored.getRoute()))) {
+			changed.add("route");
+		}
+		if (!storedQuantity && differs(given.getQuantityUnits(), ordered.getQuantityUnits())) { changed.add("dispensing unit"); }
 		if (!changed.isEmpty()) {
 			throw refusal(given, "Not the same as the prescription: " + String.join(", ", changed)
 			        + ". A change needs a new prescription.");
 		}
-		requireQuantity(given, ordered, stored);
+		requireQuantity(given, ordered, storedQuantity);
 	}
 
 	/** The page counts in the same way: quantity ordered, once more for each refill, less all that was dispensed. */
-	private static void requireQuantity(MedicationDispense given, DrugOrder ordered, MedicationDispense stored) {
+	private static void requireQuantity(MedicationDispense given, DrugOrder ordered, boolean notRaised) {
 		if (given.getQuantity() == null) { return; }
 		if (given.getQuantity() < 0) { throw refusal(given, "The quantity dispensed cannot be below zero."); }
-		if (ordered.getQuantity() == null) { return; }
-		if (stored != null && stored.getQuantity() != null && given.getQuantity() <= stored.getQuantity() + ROUNDING) { return; }
+		if (ordered.getQuantity() == null || notRaised) { return; }
 		int refills = ordered.getNumRefills() == null ? 0 : ordered.getNumRefills();
 		double left = ordered.getQuantity() * (1 + refills) - dispensedBefore(given, ordered);
 		if (given.getQuantity() > left + ROUNDING) { throw refusal(given, "More than is left on the prescription."); }
 	}
 
+	/** Until the save is done, no other dispense of this prescription is decided. Comes before every other read here. */
+	private static void lock(DrugOrder ordered) {
+		if (ordered.getOrderId() != null) {
+			query("select order_id from orders where order_id = :id for update").setParameter("id", ordered.getOrderId()).list();
+		}
+	}
+
 	/**
-	 * What the database holds now for this dispense of this prescription, or null. The columns are selected one by
-	 * one, because the entity in the session already has the caller's edit. That edit is not flushed.
+	 * What the database holds now for this dispense of this prescription, or null. The columns are read, because the
+	 * entity in the session already has the caller's edit, which is not flushed.
 	 */
 	private static MedicationDispense stored(MedicationDispense given, DrugOrder ordered) {
-		Object[] row = (Object[]) session().createQuery("select d.quantity, d.dose, drug, concept, doseUnits, route, frequency,"
-		                + " quantityUnits from MedicationDispense d left join d.drug drug left join d.concept concept"
-		                + " left join d.doseUnits doseUnits left join d.route route left join d.frequency frequency"
-		                + " left join d.quantityUnits quantityUnits"
-		                + " where d.uuid = :given and d.drugOrder.uuid = :order and d.voided = false")
-		        .setParameter("given", given.getUuid()).setParameter("order", ordered.getUuid())
-		        .setFlushMode(FlushMode.MANUAL).uniqueResult();
-		if (row == null) { return null; }
+		Object[] row = given.getId() == null ? null : row(given.getId());
+		if (row == null || deleted(row) || !Objects.equals(integer(row[9]), ordered.getOrderId())) { return null; }
 		MedicationDispense stored = new MedicationDispense();
-		stored.setQuantity((Double) row[0]);
-		stored.setDose((Double) row[1]);
-		stored.setDrug((Drug) row[2]);
-		stored.setConcept((Concept) row[3]);
-		stored.setDoseUnits((Concept) row[4]);
-		stored.setRoute((Concept) row[5]);
-		stored.setFrequency((OrderFrequency) row[6]);
-		stored.setQuantityUnits((Concept) row[7]);
+		stored.setQuantity(number(row[0]));
+		stored.setDose(number(row[2]));
+		stored.setDrug(entity(Drug.class, row[3]));
+		stored.setConcept(entity(Concept.class, row[4]));
+		stored.setDoseUnits(entity(Concept.class, row[5]));
+		stored.setRoute(entity(Concept.class, row[6]));
+		stored.setFrequency(entity(OrderFrequency.class, row[7]));
+		stored.setQuantityUnits(entity(Concept.class, row[8]));
 		return stored;
+	}
+
+	/**
+	 * The other dispenses of this prescription. The transaction may have started before another save was committed, and
+	 * then does not find that row in MariaDB, so the ids are also read in a session of their own. The session of the
+	 * caller adds the rows that it has not committed.
+	 */
+	private static double dispensedBefore(MedicationDispense given, DrugOrder ordered) {
+		if (ordered.getOrderId() == null) { return 0; }
+		Set<Integer> ids = new HashSet<>(ids(query(OF_ORDER), ordered));
+		ids.addAll(committed(given, ordered));
+		ids.remove(given.getId());
+		double sum = 0;
+		for (Integer id : ids) {
+			Object[] row = row(id);
+			if (row != null && !deleted(row) && row[0] != null && Objects.equals(integer(row[9]), ordered.getOrderId())) {
+				sum += number(row[0]);
+			}
+		}
+		return sum;
+	}
+
+	/**
+	 * This takes a second connection, and the pool lets a caller wait for one without end. If every connection were held
+	 * by a dispense that waits here, none would be given back. So one at a time waits for the pool, and the others give up.
+	 */
+	private static List<Integer> committed(MedicationDispense given, DrugOrder ordered) {
+		boolean mine = false;
+		try {
+			mine = SECOND_CONNECTION.tryAcquire(secondsToWait, TimeUnit.SECONDS);
+			if (!mine) { throw refusal(given, "The server is busy. Try again."); }
+			try (StatelessSession other = Context.getRegisteredComponents(SessionFactory.class).get(0).openStatelessSession()) {
+				other.beginTransaction();
+				try { return ids(other.createNativeQuery(OF_ORDER), ordered); }
+				finally { other.getTransaction().rollback(); }
+			}
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw refusal(given, "The server is busy. Try again.");
+		}
+		finally {
+			if (mine) { SECOND_CONNECTION.release(); }
+		}
+	}
+
+	private static List<Integer> ids(NativeQuery<?> query, DrugOrder ordered) {
+		List<Integer> ids = new ArrayList<>();
+		for (Object id : query.setParameter("id", ordered.getOrderId()).list()) { ids.add(integer(id)); }
+		return ids;
+	}
+
+	/**
+	 * The row as it is now, not as it was when the transaction started. One row is locked by its primary key: a
+	 * lock on a range would also stop new rows of other prescriptions, and two of those can block each other.
+	 */
+	private static Object[] row(Integer id) {
+		List<?> rows = query("select quantity, voided, dose, drug_id, concept, dose_units, route, frequency, quantity_units,"
+		        + " drug_order_id from medication_dispense where medication_dispense_id = :id for update").setParameter("id", id).list();
+		return rows.isEmpty() ? null : (Object[]) rows.get(0);
+	}
+
+	private static NativeQuery<?> query(String sql) {
+		return session().createNativeQuery(sql).setHibernateFlushMode(FlushMode.MANUAL);
 	}
 
 	private static Session session() {
 		return Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
 	}
 
-	private static boolean sameMedicine(MedicationDispense given, Drug drug, Concept concept) {
-		return Objects.equals(given.getDrug(), drug) && (given.getConcept() == null || given.getConcept().equals(concept));
+	private static boolean deleted(Object[] row) {
+		return row[1] instanceof Number ? ((Number) row[1]).intValue() != 0 : Boolean.TRUE.equals(row[1]);
 	}
 
-	private static boolean sameDose(MedicationDispense given, Double dose) {
-		return given.getDose() == null || (dose != null && Math.abs(given.getDose() - dose) <= ROUNDING);
+	private static Integer integer(Object value) { return value == null ? null : ((Number) value).intValue(); }
+
+	private static Double number(Object value) { return value == null ? null : ((Number) value).doubleValue(); }
+
+	private static <T> T entity(Class<T> type, Object id) { return id == null ? null : session().get(type, integer(id)); }
+
+	private static boolean sameDose(Double given, Double other) {
+		return given == null || other == null ? given == other : Math.abs(given - other) <= ROUNDING;
 	}
 
-	private static void check(List<String> changed, String what, Concept given, Concept ordered, Concept stored) {
-		if (differs(given, ordered) && differs(given, stored)) { changed.add(what); }
-	}
+	/** For a stored value: leaving it out is a change too. */
+	private static boolean same(Concept given, Concept stored) { return given == null ? stored == null : !differs(given, stored); }
 
 	/** REST answers 400 and lists the errors object, so the reason has to be in it as well as in the message. */
 	private static ValidationException refusal(MedicationDispense given, String reason) {
 		Errors errors = new BindException(given, "dispense");
 		errors.reject("liberiaemr.dispense.notAsPrescribed", reason);
 		return new ValidationException(reason, errors);
-	}
-
-	/**
-	 * The prescription is locked until the save is done, so that two saves at once cannot both take what is left. The
-	 * rows are read with a lock too: a plain read in MariaDB would not see a save that has just finished. H2 cannot
-	 * lock a sum, so they are added here.
-	 */
-	private static double dispensedBefore(MedicationDispense given, DrugOrder ordered) {
-		session().createNativeQuery("select order_id from orders where uuid = :ordered for update")
-		        .setParameter("ordered", ordered.getUuid()).setHibernateFlushMode(FlushMode.MANUAL).list();
-		double sum = 0;
-		for (Object quantity : session().createNativeQuery("select quantity from medication_dispense"
-		                + " where drug_order_id = :ordered and voided = :voided and uuid <> :given for update")
-		        .setParameter("ordered", ordered.getOrderId()).setParameter("voided", false)
-		        .setParameter("given", given.getUuid()).setHibernateFlushMode(FlushMode.MANUAL).list()) {
-			if (quantity != null) { sum += ((Number) quantity).doubleValue(); }
-		}
-		return sum;
 	}
 
 	private static Concept concept(OrderFrequency frequency) { return frequency == null ? null : frequency.getConcept(); }

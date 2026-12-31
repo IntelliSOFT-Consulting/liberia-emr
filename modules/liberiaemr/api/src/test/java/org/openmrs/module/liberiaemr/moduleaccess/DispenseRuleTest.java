@@ -108,7 +108,83 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 		assertNotNull(save(paused()).getId());
 	}
 
-	@Test public void anEarlierDispenseCanBeCorrectedStepByStep() throws Exception {
+	@Test public void anEarlierDispenseCanBeCorrected() throws Exception {
+		MedicationDispense earlier = earlier();
+		as("Pharmacist");
+		earlier.setQuantity(20.0);
+		assertNotNull(save(earlier));
+		earlier.setQuantity(21.0);
+		assertNotPrescribed("dispensing unit", earlier);
+		earlier.setQuantity(20.0);
+		earlier.setRoute(ordered.getRoute());
+		assertNotNull(save(earlier));
+		earlier.setDrug(ordered.getDrug());
+		earlier.setConcept(ordered.getConcept());
+		earlier.setDose(ordered.getDose());
+		earlier.setDoseUnits(ordered.getDoseUnits());
+		earlier.setFrequency(ordered.getFrequency());
+		earlier.setQuantityUnits(ordered.getQuantityUnits());
+		assertRefused("More than is left on the prescription.", earlier);
+		earlier.setQuantity(11.0);
+		assertNotNull(save(earlier));
+		// Back again is a change. The edit is not yet in the database.
+		earlier.setDose(500.0);
+		assertNotPrescribed("dose", earlier);
+	}
+
+	/** 500 of one unit is not 500 of another, and neither the stored nor the prescribed dose. */
+	@Test public void aCorrectionDoesNotMixTheStoredAndThePrescribedDirections() throws Exception {
+		MedicationDispense earlier = earlier();
+		as("Pharmacist");
+		assertMix(earlier, "medicine, dose, frequency", d -> d.setDoseUnits(ordered.getDoseUnits()));
+		assertMix(earlier, "medicine, dose, frequency", d -> d.setDoseUnits(null));
+		assertMix(earlier, "medicine, dose unit, frequency", d -> d.setDose(ordered.getDose()));
+		assertMix(earlier, "medicine, dose, dose unit", d -> d.setFrequency(ordered.getFrequency()));
+		assertMix(earlier, "dose, dose unit, frequency, dispensing unit", d -> {
+			d.setDrug(ordered.getDrug());
+			d.setConcept(ordered.getConcept());
+		});
+	}
+
+	@Test public void aQuantityIsNotHigherOnlyInTheStoredUnit() throws Exception {
+		MedicationDispense earlier = asOrdered(50.0);
+		earlier.setQuantityUnits(Context.getConceptService().getConcept(5497));
+		save(earlier);
+		as("Pharmacist");
+		earlier.setQuantityUnits(ordered.getQuantityUnits());
+		assertRefused("More than is left on the prescription.", earlier);
+		earlier.setQuantityUnits(null);
+		assertRefused("More than is left on the prescription.", earlier);
+		earlier.setQuantityUnits(Context.getConceptService().getConcept(5497));
+		earlier.setQuantity(49.0);
+		assertNotNull(save(earlier));
+	}
+
+	@Test public void movedToAnotherPrescriptionItIsANewDispense() throws Exception {
+		MedicationDispense earlier = earlier();
+		as("Pharmacist");
+		earlier.setDrugOrder((DrugOrder) Context.getOrderService().getOrder(111));
+		assertNotPrescribed("medicine, dose, dose unit, frequency, route, dispensing unit", earlier);
+	}
+
+	/** Every dispense of the page needs a second connection for a moment. A full pool must not stop them for good. */
+	@Test public void aDispenseGivesUpWhenNoConnectionIsLeft() throws Exception {
+		java.lang.reflect.Field field = DispenseRule.class.getDeclaredField("SECOND_CONNECTION");
+		field.setAccessible(true);
+		java.util.concurrent.Semaphore turn = (java.util.concurrent.Semaphore) field.get(null);
+		as("Pharmacist");
+		int before = DispenseRule.secondsToWait;
+		DispenseRule.secondsToWait = 0;
+		turn.acquire();
+		try { assertRefused("The server is busy. Try again.", asOrdered(1.0)); }
+		finally {
+			turn.release();
+			DispenseRule.secondsToWait = before;
+		}
+		assertNotNull(save(asOrdered(1.0)).getId());
+	}
+
+	private MedicationDispense earlier() {
 		Concept other = Context.getConceptService().getConcept(5497);
 		MedicationDispense earlier = asOrdered(50.0);
 		earlier.setDrug(Context.getConceptService().getDrug(2));
@@ -118,26 +194,27 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 		earlier.setRoute(other);
 		earlier.setFrequency(Context.getOrderService().getOrderFrequency(2));
 		earlier.setQuantityUnits(other);
-		save(earlier);
-		as("Pharmacist");
-		earlier.setQuantity(20.0);
-		assertNotNull(save(earlier));
-		earlier.setDose(ordered.getDose());
-		assertNotNull(save(earlier));
-		// Away from the prescription again, or up, is a change. The edit is not yet in the database.
-		earlier.setDose(500.0);
-		assertRefused("Not the same as the prescription: dose. A change needs a new prescription.", earlier);
-		earlier.setDose(ordered.getDose());
-		earlier.setQuantity(21.0);
-		assertRefused("More than is left on the prescription.", earlier);
-		earlier.setQuantity(20.0);
-		earlier.setDrug(ordered.getDrug());
-		earlier.setConcept(ordered.getConcept());
-		assertNotNull(save(earlier));
-		// Moved to another prescription it is a new dispense.
-		earlier.setDrugOrder((DrugOrder) Context.getOrderService().getOrder(111));
-		assertRefused("Not the same as the prescription: dose unit, route, frequency, dispensing unit."
-		        + " A change needs a new prescription.", earlier);
+		return save(earlier);
+	}
+
+	private void assertMix(MedicationDispense earlier, String what, Consumer<MedicationDispense> change) {
+		MedicationDispense edited = asOrdered(earlier.getQuantity());
+		edited.setId(earlier.getId());
+		edited.setUuid(earlier.getUuid());
+		edited.setDrug(earlier.getDrug());
+		edited.setConcept(earlier.getConcept());
+		edited.setDose(earlier.getDose());
+		edited.setDoseUnits(earlier.getDoseUnits());
+		edited.setRoute(earlier.getRoute());
+		edited.setFrequency(earlier.getFrequency());
+		edited.setQuantityUnits(earlier.getQuantityUnits());
+		DispenseRule.require(edited);
+		change.accept(edited);
+		assertNotPrescribed(what, edited);
+	}
+
+	private void assertNotPrescribed(String what, MedicationDispense given) {
+		assertRefused("Not the same as the prescription: " + what + ". A change needs a new prescription.", given);
 	}
 
 	/** The page sends the text instructions as edited, and "as needed" as false for every prescription. */
@@ -196,7 +273,7 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 	private void assertChange(String what, Consumer<MedicationDispense> change) {
 		MedicationDispense given = asOrdered(1.0);
 		change.accept(given);
-		assertRefused("Not the same as the prescription: " + what + ". A change needs a new prescription.", given);
+		assertNotPrescribed(what, given);
 	}
 
 	private void assertRefused(String reason, MedicationDispense given) {
