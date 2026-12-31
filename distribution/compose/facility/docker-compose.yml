@@ -229,6 +229,26 @@ services:
       - ${TLS_CERT_DIR}:/etc/nginx/certs:ro
     networks: [liberiaemr]
 
+  # Checks every minute, from outside OpenMRS, that the liberiaemr module and its filters are
+  # running (distribution/monitoring/module-check.sh, docs/runbooks/module-check.md). When they
+  # are not, this container is unhealthy, its log says so, and Prometheus raises an alert where the sync
+  # profile runs it.
+  # Nothing may depend on it, and it never restarts anything: care goes on. It uses the gateway
+  # image because every stack already has it.
+  module-check:
+    image: ${REGISTRY}/liberia-emr-gateway:${LIBERIAEMR_VERSION}
+    restart: unless-stopped
+    user: nginx
+    entrypoint: ["/bin/sh", "/etc/liberiaemr-monitoring/module-check.sh"]
+    volumes:
+      - ../../monitoring:/etc/liberiaemr-monitoring:ro
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/etc/liberiaemr-monitoring/module-check.sh", "--status"]
+      interval: 30s
+      timeout: 5s
+      retries: 1
+    networks: [liberiaemr]
+
   # Unidirectional facility -> central push: the dbsync sender (distribution/sync/).
   # Waits for a healthy backend because it reads the platform version over REST at
   # start-up. Contract and guarantees: integration/eip/routes/README.md.

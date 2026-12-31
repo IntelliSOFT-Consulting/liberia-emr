@@ -21,3 +21,8 @@ scrape_configs:
   - job_name: sync-capture
     static_configs:
       - targets: ["sync-capture:9102"]
+
+  # Whether the liberiaemr module and its filters are running (module-check.sh).
+  - job_name: module-check
+    static_configs:
+      - targets: ["module-check:9104"]
