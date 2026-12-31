@@ -151,30 +151,37 @@ describe('Immunization visits in the chart', () => {
     reopen();
     // The server does not promise the order of the rows, so read which vaccine each one holds.
     const saved = ['OPV1', 'Penta 1', 'Pneumo 1'];
-    const shown: Array<string> = [];
+    const shown: Record<string, string> = {};
+    const rowIds = '.cds--dropdown[id^="vaccine_name"]';
+    let kept: Array<string> = [];
+    let removed = '';
     ['', '_1', '_2'].forEach((suffix) =>
       field(`vaccine_name${suffix}`).should(($row) => expect(saved.filter((name) => $row.text().includes(name)), $row.text()).to.have.length(1))
-        .then(($row) => { shown.push(saved.find((name) => $row.text().includes(name))!); }));
-    cy.then(() => expect([...shown].sort(), 'each vaccine once').to.deep.eq(saved));
+        .then(($row) => { shown[`vaccine_name${suffix}`] = saved.find((name) => $row.text().includes(name))!; }));
+    cy.then(() => expect(Object.values(shown).sort(), 'each vaccine once').to.deep.eq(saved));
     // A danger button also holds the word "danger" for screen readers.
     cy.get('button').filter((_, element) => /Remove$/.test(element.textContent?.trim() ?? '')).should('have.length', 2).last().scrollIntoView().click();
-    cy.get('#vaccine_name_2').should('not.exist');
+    // The rows need not be drawn in the order of their numbers, so see which one went.
+    cy.get(rowIds).should(($rows) => expect([...$rows].map(({ id }) => id), 'two rows left').to.have.length(2)).then(($rows) => {
+      kept = [...$rows].map(({ id }) => shown[id]);
+      removed = saved.find((name) => !kept.includes(name))!;
+    });
     cy.contains('button', 'Add Another Vaccine').scrollIntoView().click();
     // The new row takes a number that no saved row has had, and starts empty.
     cy.get('#vaccine_name_3', { timeout: 15000 }).should(($row) => saved.forEach((name) => expect($row.text()).not.to.contain(name)));
     vaccine('Rota 1', '_3', 'Oral');
     saveForm().then((uuid) => expect(uuid).to.eq(encounter));
 
-    cy.then(() => vaccines(encounter)).then((stored) => expect(stored).to.deep.eq(named(shown[0], shown[1], 'Rota 1')));
+    cy.then(() => vaccines(encounter)).then((stored) => expect(stored).to.deep.eq(named(...kept, 'Rota 1')));
     cy.then(() => savedObs(encounter)).then((rows) => {
       const after = rows.map(({ uuid }) => uuid);
       const groupOf = (name: string) =>
         before.find((item) => item.groupMembers?.some((member) => valueOf(member) === answer(schema, 'vaccine_name', name)))!.groupMembers!;
-      [shown[0], shown[1]].forEach((name) => {
+      kept.forEach((name) => {
         expect(groupOf(name)).to.have.length(3);
         groupOf(name).forEach(({ uuid }) => expect(after, `${name} keeps the records first saved`).to.include(uuid));
       });
-      groupOf(shown[2]).forEach(({ uuid }) => expect(after, `${shown[2]} is gone`).not.to.include(uuid));
+      groupOf(removed).forEach(({ uuid }) => expect(after, `${removed} is gone`).not.to.include(uuid));
       const routes = rows.filter((item) => item.concept.uuid === question(schema, 'route').questionOptions.concept);
       expect(routes, 'one route for each vaccine').to.have.length(3);
     });
