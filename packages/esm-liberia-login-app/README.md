@@ -54,6 +54,19 @@ user is signed in, and after the configured human-idle period it calls `performL
 (`DELETE /ws/rest/v1/session`) and returns to the login page. Fetch and XHR do not reset
 it. Activity in any tab updates one `localStorage` timestamp, `liberiaemr.lastHumanActivityAt`.
 A successful sign-in updates it too, so a timestamp left by an earlier session does not end the new one.
+Signing out in one tab removes it, and the other tabs then sign out too.
+
+### A fresh page after signing out
+
+The page is loaded again after signing out, so the app starts fresh (`src/fresh-page`). The login page
+does this for every way of signing out: the Logout button, the idle timeout, a session that ended on the
+server, and another tab. It keeps the address, its query and the history state.
+
+- It asks the server first. If the server does not answer, or the same user is still signed in, the page stays.
+- If somebody has already started to type, the page stays too, and the next page after the sign-in is loaded in full.
+- A page that was just loaded remembers no user, so it does not load itself again.
+- A page that the browser kept in memory and brings back (its Back button) is checked in the same way.
+- With an `oauth2` or `custom` provider the login page does nothing extra: the provider's page is loaded in full.
 
 ## Configuration
 
