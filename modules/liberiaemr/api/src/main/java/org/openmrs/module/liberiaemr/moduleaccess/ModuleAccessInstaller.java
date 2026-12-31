@@ -66,6 +66,7 @@ public final class ModuleAccessInstaller {
 		adviseFhirSearches();
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
+		OwnAlerts.install();
 		installed = true;
 	}
 

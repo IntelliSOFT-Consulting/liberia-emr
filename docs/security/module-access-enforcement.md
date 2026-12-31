@@ -96,6 +96,15 @@ problem-list Condition is not a module record and is not decided here. On the
 diagnosis resources, the emrapi patient visit list, and any other REST resource
 whose representation can reach an encounter, only the nested diagnoses are decided.
 
+### Alerts
+
+A user reads their own OpenMRS alerts, and a user with Manage Alerts reads all of them. `OwnAlerts` advises the
+reads of AlertService for every user, matrix role or not, so lists, totals, and pages hold the user's own alerts,
+and any other alert is answered as one that does not exist. `OwnAlertResource` and `OwnAlertRecipientResource`
+replace the two REST resources to show a user themself as the recipient. Scheduled jobs read all alerts. Creating,
+changing, and deleting need Manage Alerts, as OpenMRS has it. REST has no way to mark an alert as read; the older
+screens do that for the user's own alert.
+
 ### Roles that open forms
 
 Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get
