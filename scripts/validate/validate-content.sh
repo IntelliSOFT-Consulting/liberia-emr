@@ -1310,8 +1310,12 @@ for f in "$ROOT"/distribution/sync/*.template "$ROOT"/distribution/sync/*.proper
   if grep -iE '^[[:space:]]*eip\.watchedTables[[:space:]]*=' "$f" | grep -iqE 'liberiaemr_remote_history'; then
     err "${f#$ROOT/}: eip.watchedTables names a liberiaemr_remote_history table; the remote history cache must never sync"
   fi
+  # ADR 0017: a server's SMS send record is its own. At another server it would look like a message sent there.
+  if grep -iE '^[[:space:]]*eip\.watchedTables[[:space:]]*=' "$f" | grep -iqE 'liberiaemr_sms'; then
+    err "${f#$ROOT/}: eip.watchedTables names the SMS send record, which must not sync"
+  fi
 done
-ok "no liberiaemr_remote_history table in eip.watchedTables"
+ok "no liberiaemr_remote_history or liberiaemr_sms table in eip.watchedTables"
 
 section "pulse absolute ceiling (LE-615)"
 # Fourth Stage accepts pulse 250. OpenMRS 2.8.8 ObsValidator.validateAbsoluteRanges rejects a
@@ -1551,6 +1555,9 @@ for f in sorted(glob.glob(f"{pkg_dir}/*/configuration/backend_configuration/glob
             found[name].append((f, value))
         if name in reminders:
             reminders[name].append(value)
+        if name.startswith("liberiaemr.sms."):
+            problems.append(f"{name} is an administrator's setting (ADR 0017); a content package would undo it at each start: "
+                            f"{os.path.relpath(f, pkg_dir)}")
         if name == "liberiaemr.defaultAppointmentServiceUuid":
             default_service = value
 

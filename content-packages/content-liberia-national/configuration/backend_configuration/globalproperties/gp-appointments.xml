@@ -8,7 +8,8 @@
     came are counted as absent. Never turn it on alone.
   - SchedulerMarksComplete: at midnight, marks past Checked in appointments Completed.
   - sms.*: need Bahmni's communication module, which this distribution does not include, and the
-    module checks no consent. The SMS gateway is open question Q20.
+    module checks no consent. They stay off also with our own gateway (ADR 0017), which does not
+    use them.
 -->
 <config>
     <globalProperties>

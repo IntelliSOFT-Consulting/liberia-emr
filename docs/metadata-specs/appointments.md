@@ -4,7 +4,8 @@ Implements DAK process EMR.K, Appointment Scheduling, with the pinned community 
 appointments module 2.1.0 (Bahmni) and `@openmrs/esm-appointments-app` 11.1.0. Statements about
 them below were read from their source at those versions.
 
-> Status: booking and all attendance states work. **SMS reminders are not sent**: see §5.
+> Status: booking and all attendance states work. **SMS reminders are not sent**: the
+> gateway and the rules for them exist, the gateway is off, and nothing uses it for clients. See §5.
 
 ## 1. Steps and states
 
@@ -102,10 +103,15 @@ Known limits:
   Planning form the date is a repeat pregnancy test, not a method review
   ([mch.md](mch.md), open item 24), so form and service do not map one to one.
 
-## 5. SMS reminders: the rules are built, sending is not
+## 5. SMS reminders: the gateway and the rules exist, sending does not
 
-**No message is sent.** What is built is the question to the client, the decision whether a reminder may
-go, and its text. The task that sends, and the gateway (Q20), are separate work.
+**No message goes to a client.** Three parts are needed:
+
+| Part | State |
+| --- | --- |
+| Gateway: sends an SMS through a provider that a setting chooses | Built and **off**. Only an administrator's test message uses it. [ADR 0017](../adr/0017-sms-gateway.md), [runbook](../runbooks/sms-gateway.md) |
+| Rules: the client's answer, the decision whether a reminder may go, and its text | Built, interim. §5.1 to §5.4 |
+| Scheduled task that finds the appointments and calls the other two | Not built. §5.5 |
 
 ### 5.1 Interim rules
 
@@ -178,7 +184,8 @@ which form made it. Forms would have to book their own service first (question 3
 ReminderDecision decision = decisions.decide(appointment.getPatient(), appointment);
 if (decision.isAllowed()) {
     String text = reminderText.forAppointment(appointment); // throws when it cannot be written safely
-    // give decision.getPhoneNumber(), text and the consent to the gateway
+    gateway.send(new SmsRequest(SmsPurpose.APPOINTMENT_REMINDER, "reminder:" + appointment.getUuid() + ":" + date,
+        decision.getPhoneNumber(), text, SmsConsent.given()));
 }
 ```
 
@@ -186,15 +193,19 @@ if (decision.isAllowed()) {
 - After a merge of two records with different answers, the merged one says No or Not asked, never Yes
   ([registration.md](registration.md), section 3). The caller has nothing to do for this.
 - Count the reasons. Never log one next to a client or an appointment: `REFUSED` is the client's answer.
-- One reminder for each appointment and date.
+- One reminder for each appointment and date: the gateway sends at most one message for a key.
+- Still to decide: which server sends. Appointments are not synced, so central does not have them today. The
+  options are in the ADR.
+- Still to decide: the hours in which messages may go out. Orange's terms for Liberia allow none from 22:00 to
+  06:00.
 
 ### 5.6 Why not the module's own reminders
 
 The appointments module has a reminder task and two switches (`sms.enableAppointmentReminderSMSAlert`,
-`sms.enableAppointmentBookingSMSAlert`). Both stay off. It needs Bahmni's *communication* module, which is
-not in this distribution. It checks no consent, its standard text holds the client's name, identifier and
-service, it reads the number from an attribute we do not have, it stops at the first client without a number,
-and it writes dates in the zone `sms.timezone`, by default `IST`.
+`sms.enableAppointmentBookingSMSAlert`). Both stay off, and neither uses our gateway. It needs Bahmni's
+*communication* module, which is not in this distribution. It checks no consent, its standard text holds the
+client's name, identifier and service, it reads the number from an attribute we do not have, it stops at the
+first client without a number, and it writes dates in the zone `sms.timezone`, by default `IST`.
 
 Until reminders are sent, the date is written on the client's card, as EMR.K describes. The acceptance test
 "a reminder fires on a test number" stays open.

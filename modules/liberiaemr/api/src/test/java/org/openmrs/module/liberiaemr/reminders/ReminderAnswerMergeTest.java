@@ -209,8 +209,8 @@ public class ReminderAnswerMergeTest extends BaseModuleContextSensitiveTest {
 	private static void type(String variable, String format) {
 		PersonAttributeType type = new PersonAttributeType();
 		type.setUuid(ContentUuids.get(variable));
-		type.setName("Test " + variable);
-		type.setDescription(type.getName());
+		type.setName("Test " + type.getUuid());
+		type.setDescription(variable);
 		type.setFormat(format);
 		Context.getPersonService().savePersonAttributeType(type);
 	}

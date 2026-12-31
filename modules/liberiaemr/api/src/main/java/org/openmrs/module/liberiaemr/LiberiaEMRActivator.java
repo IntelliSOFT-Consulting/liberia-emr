@@ -21,6 +21,7 @@ import org.openmrs.module.liberiaemr.lab.LabOnFhirTasks;
 import org.openmrs.module.liberiaemr.mfl.MflSchedule;
 import org.openmrs.module.liberiaemr.mfl.MflSettings;
 import org.openmrs.module.liberiaemr.mfl.MflSyncService;
+import org.openmrs.module.liberiaemr.sms.SmsGatewayService;
 
 /**
  * This class contains the logic that is run every time this module is either started or shutdown
@@ -87,6 +88,7 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 		}
 		scheduleIdentityTask();
 		scheduleMflTask();
+		closeInterruptedSms();
 		LabOnFhirTasks.apply();
 		ProgramAutoCloseTask.schedule();
 	}
@@ -118,6 +120,16 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 		MflSchedule.apply(Context.getAdministrationService().getGlobalProperty(MflSettings.GP_SCHEDULE_TIME));
 		mflSchedule = new MflSchedule(daemonToken);
 		Context.getAdministrationService().addGlobalPropertyListener(mflSchedule);
+	}
+
+	/** A message that a stopped server was sending may have gone out: it is marked, never sent again. */
+	private void closeInterruptedSms() {
+		try {
+			Context.getRegisteredComponent("liberiaemr.SmsGatewayService", SmsGatewayService.class).markInterrupted();
+		}
+		catch (Exception e) {
+			log.error("Failed to mark the SMS that a stopped server was sending", e);
+		}
 	}
 
 	/**

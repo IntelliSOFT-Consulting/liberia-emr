@@ -18,6 +18,7 @@ fails it.
 | [module-check.md](module-check.md) | Act on the alert that the `liberiaemr` module or its filters are not running — ⚠ not yet rehearsed |
 | [gateway-addresses.md](gateway-addresses.md) | The addresses that the gateway passes on, administration without the older pages, and what to do when an address is missing — ⚠ sections 3 and 4 not yet rehearsed |
 | [mfl-sync.md](mfl-sync.md) | Provision the MFL account, run the first facility-list sync at central, read runs, rotate credentials — ⚠ not yet rehearsed against the live MFL |
+| [sms-gateway.md](sms-gateway.md) | Choose an SMS provider, set up its account, send a test message, switch it off, add a provider without code — ⚠ not yet rehearsed |
 | [jira-automation.md](jira-automation.md) | Jira Automation rules that move LE issues from branch, PR and dev deploy |
 | [dak-to-iniz.md](dak-to-iniz.md) | Turn a DAK data dictionary row into loaded metadata — ⚠ not yet rehearsed |
 | [release-module.md](release-module.md) | Cut and publish a `liberiaemr` module version to Repsy |
@@ -25,12 +26,13 @@ fails it.
 | [reporting-etl-existing-database.md](reporting-etl-existing-database.md) | Turn on the reporting ETL on a database created before it — ⚠ not yet rehearsed |
 
 Every runbook must have been **rehearsed** before go-live. An untested restore procedure is
-a document, not a capability. Nine procedures here have not been executed end to end, and each
+a document, not a capability. Ten procedures here have not been executed end to end, and each
 says so at the top: `dak-to-iniz.md`, because the DAK itself is not in this repository;
 `audit-log.md`, run on a local throwaway demo stack and by CI's E2E suite but not on a live
 facility, at central, or against a production-sized log;
 the enrolment, rotation, upgrade and account sections of `sync-operations.md`, which wait for
 MOH-issued material; `mfl-sync.md`, which CI exercises only against a stub MFL;
+`sms-gateway.md`, tested only against stand-ins of the providers;
 `module-check.md`, whose check runs in CI but whose steps have not been tried on a server;
 `gateway-addresses.md`, whose list is tested in CI but whose steps have not been tried on a server;
 `binlog-credentials.md`, whose SQL was rehearsed on a throwaway database but not with a live

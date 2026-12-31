@@ -23,6 +23,7 @@ Format: Context → Decision → Consequences → Status.
 | [0013](0013-remote-patient-import.md) | Remote patient import: a local read-only history outside sync, and a shared patient record | Accepted |
 | [0014](0014-sync-over-https-path.md) | Facility to central sync over HTTPS on 443, through a path on the central gateway | Accepted |
 | [0016](0016-sensitive-values.md) | Sensitive values: hidden by the server until a permitted user shows them | Accepted for the approach, pending a trial |
+| [0017](0017-sms-gateway.md) | SMS gateway: our own small one, with the provider chosen by a setting | **Proposed** |
 
 0004 is open and blocks go-live: it is a contractual security control with no platform
 implementation. The number is reserved and has no file until the decision is written; the
@@ -74,6 +75,9 @@ are unchanged. Accepted on 7 October 2026, once the dev pair synced through the 
 0016 hides values that content lists as sensitive, behind a switch that is off nationally (LE-669). The product
 owner accepted the approach on 30 December 2026, pending the results of a trial. It adds to access control and
 does not replace it. The list, and the roles that may show the values, are for the clinical team and the MOH.
+
+0017 gives the `liberiaemr` module a way to send an SMS through a provider chosen by a setting (LE-16). It is off,
+and it sends nothing to patients: reminders and their consent rules are separate. Which server sends them is open.
 
 Background for 0005, 0007, 0008, 0013 and 0014: [Sync & EIP architecture](../architecture/sync-eip.md), the
 [module evaluation](../architecture/sync-module-evaluation.md) and
