@@ -188,7 +188,8 @@ export function consolidateHistory(input: {
     const dose = dates[0] ? pending.get(`${doseId}|${dates[0].date}`)?.dose : undefined;
     if (!dose) continue;
     if (dates.length > 1) {
-      fail(dates[0].ids[0], CONFLICTING_DATES_ISSUE, dose.series);
+      // Every record is named: each is a known dose of this series, so none of them blocks another series.
+      for (const recordId of dates.flatMap((item) => item.ids)) fail(recordId, CONFLICTING_DATES_ISSUE, dose.series);
       continue;
     }
     doses.push({
@@ -617,7 +618,7 @@ function codedAnswer(observation: NationalObs): string {
   return '';
 }
 
-function flattenObs(observations: readonly NationalObs[]): NationalObs[] {
+export function flattenObs(observations: readonly NationalObs[]): NationalObs[] {
   const flat: NationalObs[] = [];
   const visit = (items: readonly NationalObs[]) => {
     for (const observation of items) {

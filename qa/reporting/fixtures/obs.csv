@@ -7,11 +7,13 @@ C-ANC1-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-tr
 C-ANC1-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
 C-ANC1-3,${var.concept.national.gestational-age-weeks.uuid},28,,,,3rd trimester by gestational age only
 C-ANC1-3,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.3rd-ipt-dose.uuid},,,,
+C-ANC1-3,${var.concept.national.blood-pressure-systolic.uuid},118,,,,local ANC BP concept; an earlier reading of the same woman (NCD-007)
+C-ANC1-3,${var.concept.national.blood-pressure-diastolic.uuid},76,,,,local ANC BP concept; an earlier reading of the same woman (NCD-007)
 C-ANC1-4,${var.concept.ciel.gestational-age.uuid},33,,,,
 C-ANC1-4,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC1-4,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.4th-ipt-dose.uuid},,,,
-C-ANC1-4,${var.concept.national.blood-pressure-systolic.uuid},150,,,,local ANC BP concept (NCD-007)
-C-ANC1-4,${var.concept.national.blood-pressure-diastolic.uuid},95,,,,local ANC BP concept (NCD-007)
+C-ANC1-4,${var.concept.ciel.systolic-bp.uuid},150,,,,CIEL BP on the current ANC form; the latest reading in Q2 (NCD-007)
+C-ANC1-4,${var.concept.ciel.diastolic-bp.uuid},95,,,,CIEL BP on the current ANC form; the latest reading in Q2 (NCD-007)
 C-ANC2-1,${var.concept.ciel.gestational-age.uuid},30,,,,
 C-ANC2-1,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.3rd-trimester.uuid},,,,
 C-ANC2-1,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
@@ -43,6 +45,8 @@ C-ANC6-0,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.1st-tr
 C-ANC6-0,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.8th-ipt-dose.uuid},,,,8th dose before both reporting periods; does not change in-period MAL-002 or MAL-003
 C-ANC6-1,${var.concept.ciel.gestational-age.uuid},27,,,,one week short of the 3rd trimester; no trimester answer
 C-ANC6-1,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.2nd-ipt-dose.uuid},,,,
+C-ANC6-1,${var.concept.national.blood-pressure-systolic.uuid},122,,,,only on the local ANC BP concept (NCD-007)
+C-ANC6-1,${var.concept.national.blood-pressure-diastolic.uuid},78,,,,only on the local ANC BP concept (NCD-007)
 C-X-2,${var.concept.ciel.gestational-age.uuid},20,,,,
 C-X-2,${var.concept.ciel.pregnancy-status.uuid},${var.concept.national.2nd-trimester.uuid},,,,
 C-X-2,${var.concept.mch.ipt-dose-administered.uuid},${var.concept.mch.1st-ipt-dose.uuid},,,,

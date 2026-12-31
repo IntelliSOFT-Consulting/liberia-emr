@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import org.junit.Before;
@@ -45,6 +46,7 @@ import org.openmrs.module.liberiaemr.audit.AuditLogWriter;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.sensitive.SensitiveSettings;
 import org.openmrs.module.liberiaemr.web.moduleaccess.ClinicalResponseFilter;
+import org.openmrs.module.liberiaemr.web.moduleaccess.NoStoreFilter;
 import org.openmrs.module.liberiaemr.web.moduleaccess.SensitiveValueFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
@@ -103,17 +105,22 @@ public class SensitiveValuesTest extends BaseModuleContextSensitiveTest {
 
 	// --- off --------------------------------------------------------------------------------------
 
-	@Test public void offNothingChanges() throws Exception {
+	/** The same bytes. The headers say the same as for any other REST or FHIR response: not kept, no validator. */
+	@Test public void offTheBodyDoesNotChange() throws Exception {
 		as("Nurse");
 		byte[] body = ("{ \"encounters\" : [" + json(first) + "], \"n\": 1.50 }").getBytes(StandardCharsets.UTF_8);
 		for (String choice : new String[] { "", "false" }) {
 			set(SensitiveSettings.ENABLED, choice);
 			for (String path : new String[] { VISIT, ENCOUNTER + first.getUuid(), FHIR, "/ws/rest/v1/session" }) {
 				MockHttpServletResponse plain = send("GET", path, null, body, new ShallowEtagHeaderFilter());
-				MockHttpServletResponse filtered = send("GET", path, null, body, new SensitiveValueFilter(), new ShallowEtagHeaderFilter());
+				MockHttpServletResponse filtered = send("GET", path, null, body, new NoStoreFilter(), new SensitiveValueFilter(),
+				    new ShallowEtagHeaderFilter());
 				assertArrayEquals(path, plain.getContentAsByteArray(), filtered.getContentAsByteArray());
-				assertEquals(path, plain.getHeaderNames(), filtered.getHeaderNames());
-				assertEquals(path, plain.getHeader("ETag"), filtered.getHeader("ETag"));
+				Set<String> headers = new HashSet<>(plain.getHeaderNames());
+				assertTrue(path, headers.remove("ETag"));
+				headers.add("Cache-Control");
+				assertEquals(path, headers, new HashSet<>(filtered.getHeaderNames()));
+				assertEquals(path, "no-store", filtered.getHeader("Cache-Control"));
 			}
 		}
 	}

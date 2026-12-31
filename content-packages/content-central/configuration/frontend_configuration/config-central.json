@@ -45,13 +45,14 @@
   "_comment_home_dashboards": [
     "LE-404. With service-queues gone, /home opens a role's defaultDashboardPerRole entry, else the",
     "first dashboard in this order: sync status, then sync conflicts, then the rest.",
-    "LE-667. Each facility keeps its own open referrals list; the server does not serve it here."
+    "LE-667, LE-671. Each facility keeps its own lists of open referrals and overdue antenatal contacts;",
+    "the server does not serve them here."
   ],
   "@openmrs/esm-home-app": {
     "extensionSlots": {
       "homepage-dashboard-slot": {
         "order": ["sync-status-dashboard-link", "sync-conflicts-dashboard-link"],
-        "remove": ["open-referrals-dashboard-link"]
+        "remove": ["open-referrals-dashboard-link", "overdue-antenatal-dashboard-link"]
       }
     }
   },

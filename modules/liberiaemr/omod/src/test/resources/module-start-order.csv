@@ -1,0 +1,39 @@
+# The modules the distribution runs (distribution/distro.properties), except this one: what each requires and is aware
+# of, and its filters, from the config.xml of the pinned version. Only names of modules that we run are listed.
+# FilterOrderTest starts them with the classes of OpenMRS.
+id,package,requires,aware of,filters
+addresshierarchy,org.openmrs.module.addresshierarchy,,org.openmrs.module.legacyui,
+appointments,org.bahmni.module.appointments,org.openmrs.module.webservices.rest org.bahmni.module.teleconsultation,,
+attachments,org.openmrs.module.attachments,org.openmrs.module.webservices.rest,,
+auditlog,org.openmrs.module.auditlog,,org.openmrs.module.legacyui,
+authentication,org.openmrs.module.authentication,,org.openmrs.module.fhir2 org.openmrs.module.webservices.rest,authenticationFilter@/*;forcePasswordChangeFilter@/*
+bedmanagement,org.openmrs.module.bedmanagement,org.openmrs.module.webservices.rest,,
+billing,org.openmrs.module.billing,org.openmrs.module.webservices.rest org.openmrs.module.stockmanagement org.openmrs.module.fhir2 org.openmrs.event,org.openmrs.module.idgen,cashierLogoutFilter@/logout;cashierLogoutFilter@/appui/header/logout.action
+calculation,org.openmrs.calculation,,org.openmrs.module.legacyui,
+cohort,org.openmrs.module.cohort,org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+emrapi,org.openmrs.module.emrapi,org.openmrs.module.metadatamapping org.openmrs.event org.openmrs.module.webservices.rest,org.openmrs.module.legacyui org.openmrs.module.reporting,
+event,org.openmrs.event,,,
+fhir2,org.openmrs.module.fhir2,,,fhir2AuthenticationFilter@/ws/fhir2+/ws/fhir2/*+/ms/fhir2Servlet+/ms/fhir2Servlet/*+/ms/fhir2R3Servlet/*;fhir2ForwardingFilter@/ws/fhir2+/ws/fhir2/*
+htmlformentry,org.openmrs.module.htmlformentry,,org.bahmni.module.appointments org.openmrs.module.legacyui org.openmrs.module.metadatamapping,
+htmlwidgets,org.openmrs.module.htmlwidgets,,org.openmrs.module.legacyui,
+idgen,org.openmrs.module.idgen,org.openmrs.module.webservices.rest,,
+initializer,org.openmrs.module.initializer,,org.bahmni.module.appointments org.openmrs.module.addresshierarchy org.openmrs.module.billing org.openmrs.module.cohort org.openmrs.module.emrapi org.openmrs.module.fhir2 org.openmrs.module.htmlformentry org.openmrs.module.idgen org.openmrs.module.legacyui org.openmrs.module.metadatamapping org.openmrs.module.openconceptlab org.openmrs.module.patientflags org.openmrs.module.queue org.openmrs.module.tasks,
+labonfhir,org.openmrs.module.labonfhir,org.openmrs.event org.openmrs.module.fhir2 org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+legacyui,org.openmrs.module.legacyui,,,dwrAuthorizationFilter@/dwr/*;dwrAuthorizationFilter@/ms/call/plaincall/*;dwrAuthorizationFilter@/ms/legacyui/dwr-invoker/*;dwrFilter@/dwr/*;dwrFilter@/ms/call/plaincall/*;XSSFilter@/*
+liberiaemrreports,org.openmrs.module.liberiaemrreports,org.openmrs.module.reporting org.openmrs.module.reportingrest,org.openmrs.module.mambaetlliberiaemr,
+mamba-etl-liberiaemr,org.openmrs.module.mambaetlliberiaemr,,org.openmrs.module.webservices.rest,
+metadatamapping,org.openmrs.module.metadatamapping,org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+o3forms,org.openmrs.module.o3forms,org.openmrs.module.webservices.rest,,
+openconceptlab,org.openmrs.module.openconceptlab,org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+ordertemplates,org.openmrs.module.ordertemplates,org.openmrs.module.webservices.rest,,
+patientdocuments,org.openmrs.module.patientdocuments,org.openmrs.module.reporting org.openmrs.module.initializer org.openmrs.module.o3forms,,
+patientflags,org.openmrs.module.patientflags,org.openmrs.module.webservices.rest,org.openmrs.module.fhir2 org.openmrs.module.legacyui,
+queue,org.openmrs.module.queue,org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+reporting,org.openmrs.module.reporting,org.openmrs.module.serialization.xstream org.openmrs.module.htmlwidgets org.openmrs.calculation,org.openmrs.module.legacyui,
+reportingrest,org.openmrs.module.reportingrest,org.openmrs.module.serialization.xstream org.openmrs.module.reporting org.openmrs.module.webservices.rest,,
+serialization.xstream,org.openmrs.module.serialization.xstream,,,
+spa,org.openmrs.module.spa,,,spaEtagFilter@/spa/*;spaCompressionFilter@/spa/*;spaFilter@/spa/*
+stockmanagement,org.openmrs.module.stockmanagement,org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+tasks,org.openmrs.module.tasks,org.openmrs.module.fhir2 org.openmrs.module.webservices.rest,org.openmrs.module.legacyui,
+teleconsultation,org.bahmni.module.teleconsultation,org.openmrs.module.webservices.rest,,
+webservices.rest,org.openmrs.module.webservices.rest,,org.openmrs.module.legacyui,shallowEtagHeaderFilter@/ws/rest/*;REST Web Service Content-Type@/ws/rest/*;REST Web Service Authorization@/ws/rest/*;compressionFilter@/ws/rest/*

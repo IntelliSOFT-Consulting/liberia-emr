@@ -53,6 +53,8 @@ Go-live cannot proceed while any of these is open.
       so raise it for the backfill)
 
 ### Operations
+- [ ] The module check reports `OK` on every server, and an administrator has received a test alert
+      from each ([module-check.md](module-check.md))
 - [ ] Backup running, off-site, and a restore rehearsed
 - [ ] Disaster recovery rehearsed
 - [ ] MOH ICT Unit trained on all four runbooks

@@ -16,7 +16,8 @@
  */
 import { formDateText } from './clinical-date.ts';
 import { addDateOffset, type Offset } from './eligibility.ts';
-import { CONFLICTING_DATES_ISSUE, encountersOmittingEditingVaccine, type FhirImmunization } from './history.ts';
+import { CONFLICTING_DATES_ISSUE, encountersOmittingEditingVaccine, type FhirImmunization, type NationalEncounter } from './history.ts';
+import { onlyConflictingDates, SAVED_ROW, vaccineSavedInVisit } from './saved-row.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 import { evaluateSequence, type SequenceResult } from './sequence.ts';
 import { previousDeliveryTimeBefore, type EpisodeEncounter, type EpisodeObs, type LabourEpisodeConfig } from '../forms/labour-episode.ts';
@@ -28,6 +29,7 @@ export type TdGateCode =
   | 'unknown-pregnancy'
   | 'history-conflict'
   | 'already-given'
+  | typeof SAVED_ROW
   | 'too-soon'
   | 'unresolved';
 
@@ -313,7 +315,16 @@ export function decideTdGate(input: {
       encounters,
       config: input.config,
     });
-    return sequenceStatusToGateCode(result);
+    if (result.canAdminister || (result.status === 'UNRESOLVED' && !onlyConflictingDates(result.issues))) {
+      return sequenceStatusToGateCode(result);
+    }
+    return vaccineSavedInVisit({
+      encounters: input.encounters as readonly NationalEncounter[],
+      editingEncounterUuid: input.editingEncounterUuid,
+      vaccineQuestionUuid: input.concepts.vaccineNameConceptUuid,
+      vaccineConceptUuid: input.vaccineConceptUuid,
+      evaluationDate: input.evaluationDate,
+    }) ? SAVED_ROW : sequenceStatusToGateCode(result);
   } catch {
     return 'unresolved';
   }

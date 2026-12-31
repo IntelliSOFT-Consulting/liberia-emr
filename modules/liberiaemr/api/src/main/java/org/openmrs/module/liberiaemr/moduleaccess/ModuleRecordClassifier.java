@@ -64,6 +64,9 @@ public final class ModuleRecordClassifier {
 		excludedTypes.add(uuid("encountertype.vitals"));
 		type(ModuleAccess.TB_SCREENING, "tb-screening");
 		type(ModuleAccess.ANC, "anc", "anc-initial", "anc-followup");
+		// One attempt to reach a woman who missed an antenatal contact (LE-671): the antenatal row, as her visits.
+		type(ModuleAccess.ANC, "anc-followup-attempt");
+		form(ModuleAccess.ANC, "anc-followup-attempt", "anc-followup-attempt");
 		type(ModuleAccess.PNC, "pnc", "mch-pnc");
 		// The approved matrix has no cancer screening row. Family Planning is the module both nurses and
 		// midwives write (LE-352); a row of its own needs MOH approval.
@@ -119,10 +122,12 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-2", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-3", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-4", "anc-initial");
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-5", "anc-initial");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-0", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-1", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-2", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-3", "anc-followup");
+		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-4", "anc-followup");
 		form(ModuleAccess.ANC, "1-anc-form.v1-1", "consultation");
 		form(ModuleAccess.ANC, "anc-form.v1-0", "consultation");
 		form(ModuleAccess.ANC, "anc-form.v1-1", "consultation");
@@ -143,8 +148,8 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning-national", "consultation");
 		form(ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening");
 		form(ModuleAccess.IMMUNIZATION, "immunization", "consultation");
-		// Immunization 1.0 to 1.15 stay owned.
-		for (int minor = 0; minor <= 15; minor++) {
+		// Immunization 1.0 to 1.16 stay owned.
+		for (int minor = 0; minor <= 16; minor++) {
 			form(ModuleAccess.IMMUNIZATION, "immunization.v1-" + minor, "consultation");
 		}
 		form(ModuleAccess.IMMUNIZATION, "aefi", "consultation");

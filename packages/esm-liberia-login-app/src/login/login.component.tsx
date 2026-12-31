@@ -16,6 +16,7 @@ import {
 import { type ConfigSchema } from '../config-schema';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
+import { reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
 import { recordHumanActivity } from '../session-idle/idle-timeout';
 import styles from './login.scss';
 
@@ -47,6 +48,7 @@ const Login: React.FC = () => {
   const [showPasswordField, setShowPasswordField] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const usernameInputRef = useRef<HTMLInputElement>(null);
+  const formInUse = useRef(false);
 
   useEffect(() => {
     if (!user) {
@@ -57,6 +59,15 @@ const Login: React.FC = () => {
       }
     }
   }, [username, navigate, location, user, loginProvider]);
+
+  // Every way of signing out ends here, except with an external provider, which loads its own page.
+  // Once somebody types, the page stays: handleSubmit then loads the next page in full.
+  const isBasicLogin = !loginProvider || loginProvider.type === 'basic';
+  useEffect(() => {
+    if (isBasicLogin && isLoginEnabled) {
+      void reloadIfUserLeft(() => !formInUse.current);
+    }
+  }, [isBasicLogin, isLoginEnabled]);
 
   useEffect(() => {
     if (showPasswordOnSeparateScreen) {
@@ -103,6 +114,7 @@ const Login: React.FC = () => {
     async (evt: React.FormEvent<HTMLFormElement>) => {
       evt.preventDefault();
       evt.stopPropagation();
+      formInUse.current = true;
 
       // If credentials were autofilled, input onChange might not have been called
       const currentUsername = usernameInputRef.current?.value?.trim() || username;
@@ -128,6 +140,8 @@ const Login: React.FC = () => {
           // Signing in is human activity. A timestamp left by an earlier session in this browser
           // (tab closed without logging out) would otherwise end the new session at once.
           recordHumanActivity(Date.now());
+          const isAnotherUser = wasUsedByAnother(session.user?.uuid);
+          rememberDocumentUser(session.user?.uuid);
           if (session.sessionLocation) {
             let to = loginLinks?.loginSuccess || '/home';
             if (location?.state?.referrer) {
@@ -138,7 +152,13 @@ const Login: React.FC = () => {
               }
             }
 
-            openmrsNavigate({ to });
+            if (isAnotherUser) {
+              window.location.replace(interpolateUrl(to));
+            } else {
+              openmrsNavigate({ to });
+            }
+          } else if (isAnotherUser) {
+            window.location.replace(interpolateUrl('${openmrsSpaBase}/login/location'));
           } else {
             navigate('/login/location');
           }
@@ -180,7 +200,7 @@ const Login: React.FC = () => {
     ],
   );
 
-  if (!loginProvider || loginProvider.type === 'basic') {
+  if (isBasicLogin) {
     return (
       <div className={containerClassName} style={containerStyle} data-testid="login-container">
         {announcements.length > 0 && (
@@ -211,7 +231,7 @@ const Login: React.FC = () => {
           <div className={styles.center}>
             <Logo t={t} />
           </div>
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} onKeyDown={() => (formInUse.current = true)}>
             <div className={styles.inputGroup}>
               <TextInput
                 id="username"

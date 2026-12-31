@@ -1,0 +1,5 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers,_version:1,_order:1920
+${var.concept.mch.infant-feeding-exclusive.uuid},,Infant Feeding - Exclusive Breastfeeding,Exclusive breastfeeding,The infant receives breast milk only,Misc,N/A,,,
+${var.concept.mch.infant-feeding-partial.uuid},,Infant Feeding - Partial Breastfeeding,Partial breastfeeding,The infant receives breast milk and other food or drink,Misc,N/A,,,
+${var.concept.mch.infant-feeding-none.uuid},,Infant Feeding - Not Breastfed,Not breastfed,The infant receives no breast milk,Misc,N/A,,,
+${var.concept.mch.infant-feeding.uuid},,Infant Feeding Status,Infant feeding,How this infant is fed at the time of the contact,Question,Coded,${var.concept.mch.infant-feeding-exclusive.uuid};${var.concept.mch.infant-feeding-partial.uuid};${var.concept.mch.infant-feeding-none.uuid},,

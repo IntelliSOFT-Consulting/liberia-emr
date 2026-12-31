@@ -78,7 +78,7 @@ Limits:
 - Whoever adds feedback is added to the encounter as a second provider. Each answer keeps its own
   author and date.
 - The person adding feedback can also change the referral itself. OpenMRS keeps the earlier answer.
-- There is no list of open referrals across clients. Staff must open each chart.
+- Open referrals across clients are listed on the home page (section 3). Feedback is still added in the chart.
 
 ## 3. Open referrals list
 
@@ -136,17 +136,53 @@ adding the OPD outcome would count the same client twice.
 
 ## 5. Printed letter
 
-**Not included.** The `patientdocuments` module already shipped can print a saved form as a PDF from the
-encounter list (*Print this encounter*). Two things are missing:
+LE-673. The **Visits** page of the chart has a card, *Print a saved document*: the client's saved referrals and
+discharge summaries ([ipd.md](ipd.md) §1.2), each with a **Print** button. The layout is a **draft**, and every
+page says so. It is in `packages/esm-liberia-patient-chart-extension/src/print-letters/`.
 
-1. No role holds `App: Print encounter forms`. Granting it is an access decision, and it covers every
-   form, not only this one.
-2. The national print settings hold only the logo. The client's name, identifier, facility and date are
-   off until they are switched on in `jsonkeyvalues/patientdocuments-national.json`.
+### Why this way
 
-That is the smallest option. The page would still show the empty feedback section, and would name the
-person who printed it but not the referring provider. It has no space for a signature. A proper letter
-needs a custom stylesheet or a small module change.
+| Option | Result |
+| --- | --- |
+| *Print this encounter* of the shipped `patientdocuments` module, with a style sheet of our own | No. Its data has no diagnoses, sex, age or provider, so no style sheet can add them. It is not covered by the hiding of sensitive values ([ADR 0016](../adr/0016-sensitive-values.md)). It needs `App: Print encounter forms`, which no role holds and which covers every form. One style sheet serves all forms |
+| Print settings of the chart apps | No. They print vitals, orders and medicines. The form engine does not print |
+| A report | No. Reports are aggregates only (ADR 0010) |
+| The client card | It is a `patientdocuments` sticker, printed from a hidden frame. The letter is printed from such a frame too |
+| **A page in our chart extension, printed by the browser** | **Chosen.** No new privilege, server code or dependency. Which forms and questions is configuration |
+
+### Rules
+
+- **Only what is saved.** The button reads the record from the server again, as this user may see it. Text typed
+  in an open form is never printed. The server's list decides who gets a button: a user who may not view the
+  encounter type sees none.
+- **Labels, order and answers come from the form version the record was saved with**, so earlier versions print
+  too. An answer the form does not ask for is printed as well.
+- **Hidden values.** The letter prints *Hidden: sensitive* and a line that some values are hidden and must not be
+  read as absent. Refusing to print was the other choice: it would hold up an emergency referral, and a
+  handwritten slip would not say that something is missing. While a user is showing sensitive values, nothing is
+  printed, because paper stays after the values are hidden again. The MOH has not decided whether paper may show
+  them (ADR 0016, question 8).
+- **Something could not be loaded.** Form, diagnoses, provider or facility: the page says *This document is not
+  complete* and what is missing. Record, client, or whether values are being shown: nothing is printed.
+- **On every page:** client name, identifier, draft notice, who printed it and when, and *Page X of Y*. Page
+  numbers need Chrome or Edge 131 or later. In another browser the page says that it has none.
+- *Republic of Liberia, Ministry of Health* is on the printed client card and invoice today, in the seal. The
+  letter has the words, not the seal, until the layout is approved.
+
+| Question | When blank |
+| --- | --- |
+| Date, urgency, receiving facility, reason, clinical summary, treatment given; sex, date of birth, age, provider | *Not recorded* |
+| Direction, contact person, contact phone, transport | Left out |
+| Feedback from the receiving facility | Never printed. If answered, the letter names the questions |
+
+The facility is the first location at or above the record's own that is tagged *Health Facility*. The provider is
+the one first saved with the record. Anyone who added feedback is named below.
+
+Settings are in `printLetters` of `config-national.json`. A new form version must be added to `formUuids`; a test
+checks it.
+
+**Not recorded in the audit log.** The log has a way to write such an event, but only from code on the server, so
+this needs a new endpoint. The browser also cannot tell whether the user printed or cancelled. See question 14.
 
 ## 6. Concepts
 
@@ -183,7 +219,7 @@ For the MOH:
 
 1. Who may write and read referrals (as Q56 to Q58 and Q111 ask for other forms)? **Midwives cannot
    today.** Should referral have its own row in the matrix?
-2. Which roles may print, and what must the letter show?
+2. Is the printed letter right: contents, order, wording, the seal, and who signs? See also 13 to 16.
 3. Should facilities hold the Master Facility List, so that the receiving facility can be chosen?
 
 For the clinical team and facilities:
@@ -198,6 +234,13 @@ For the clinical team and facilities:
 10. Must the diagnosis on referral be coded? It goes in the clinical summary today.
 11. Is a referral number needed? Registration asks for one on arrival, but the DAK does not list one.
 12. Should a referral of a client who has died stay on the open list until it is closed, as it does now?
+
+About the printed letter, for the MOH:
+
+13. May everyone who can view a referral or a discharge summary print it, as now?
+14. Must each print be logged? If so, what happens when it cannot be logged?
+15. Should the letter have a slip for the receiving facility to fill in and return?
+16. Is a letter with hidden values acceptable, and may a permitted user print the values?
 
 ## 9. Not covered
 

@@ -157,7 +157,8 @@ To limit an encounter type, name the privilege in its CSV row. No code changes.
 SQL does not pass through the services, so a list that needs one query asks `EncounterListAccess` first
 which forms of the encounter type the caller may read, and puts them in the query. The answer comes from
 `ModuleAccessGuard` and the type's view privilege, so a role is never named again. A user outside the
-matrix needs Get Encounters and Get Observations. The open referrals list (LE-667) uses it.
+matrix needs Get Encounters and Get Observations. The open referrals list (LE-667) and the overdue
+antenatal contacts list (LE-671) use it.
 
 ## What each module uses
 

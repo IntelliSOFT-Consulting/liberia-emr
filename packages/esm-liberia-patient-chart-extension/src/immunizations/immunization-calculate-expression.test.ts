@@ -13,6 +13,7 @@ import {
 import { isPediatricPfizerDose } from './pediatric-pfizer.ts';
 import { routeRequired, sameSubmissionVaccineDuplicate, vaccineNameRequired } from './same-submission-vaccine.ts';
 import { routineDoseNotYetDue, routineDoseOutsideWindow, routineNextDoseDate } from './routine-dose-gate.ts';
+import { savedVaccineCleared } from './saved-row.ts';
 import { decideTdGate, isTdVaccine, tdConceptsFromFormArgs, type TdGateCode } from './td-pregnancy.ts';
 
 /**
@@ -150,6 +151,7 @@ function runtime(values: Record<string, unknown>) {
     isPediatricPfizerDose,
     tdAdministrationGate,
     vitaminAEditingEncounterUuid: () => EDITING_ENCOUNTER,
+    savedVaccineCleared,
     vitaminARouteValue,
     vitaminASharedReturnValue,
     vitaminARouteRejected,
@@ -186,7 +188,7 @@ async function selectVaccine(vaccineName: string) {
 describe('LE-604 vaccine selection calculate expressions', () => {
   it('rejects the pre-fix encounter guard with ReferenceError: encounter is not defined', async () => {
     const shipped = calculate('td_gate');
-    assert.equal(form.version, '1.16');
+    assert.equal(form.version, '1.17');
     assert.match(shipped, /vitaminAEditingEncounterUuid\(\)/);
     assert.doesNotMatch(shipped, /typeof encounter|encounter\.uuid/);
     await assert.rejects(
@@ -236,6 +238,10 @@ describe('LE-604 vaccine selection calculate expressions', () => {
       'vitaminARouteRejected',
       'vitaminAEditingEncounterUuid',
       'loadVitaminAAdministrations',
+      'doseRecordedTwice',
+      'savedVaccineCleared',
+      'vaccineRowChanged',
+      'vaccineRowOrDateChanged',
     ]) {
       const matches = indexSource.match(new RegExp(`registerFormEngineExpressionHelper\\('${name}'`, 'g')) ?? [];
       assert.equal(matches.length, 1, name);

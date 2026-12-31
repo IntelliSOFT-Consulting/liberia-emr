@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react';
 import { openmrsFetch, restBaseUrl, useConfig, useSession } from '@openmrs/esm-framework';
 import { clearHistory } from '@openmrs/esm-framework/src/internal';
 import { type ConfigSchema } from '../config-schema';
+import { reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
 import { completeLogout, navigateAfterLogout } from '../redirect-logout/logout.resource';
 import {
   HUMAN_ACTIVITY_STORAGE_KEY,
-  clearHumanActivity,
   readHumanActivity,
   recordHumanActivity,
   resolveIdleTimeoutMinutes,
@@ -51,6 +51,20 @@ const SessionIdle: React.FC = () => {
   const providerType = config?.provider?.type;
   const loginUrl = config?.provider?.loginUrl;
   const authenticated = Boolean(session?.authenticated);
+  const userUuid = session?.user?.uuid;
+
+  useEffect(() => {
+    // Not cleared when the user goes: the login page needs to know that somebody was here.
+    if (!userUuid) {
+      return;
+    }
+    if (wasUsedByAnother(userUuid)) {
+      // Somebody else signed in from another tab.
+      window.location.reload();
+      return;
+    }
+    rememberDocumentUser(userUuid);
+  }, [userUuid]);
 
   useEffect(() => {
     if (!authenticated || !providerType) {
@@ -66,19 +80,15 @@ const SessionIdle: React.FC = () => {
       }
       loggingOut.current = true;
       clearHistory();
-      void completeLogout(provider)
-        .then(() => {
-          clearHumanActivity();
-        })
-        .catch((error: unknown) => {
-          if (peerAlreadyLoggedOut) {
-            console.error('Idle logout failed after another tab ended the session:', error);
-            navigateAfterLogout(provider);
-            return;
-          }
-          loggingOut.current = false;
-          console.error('Idle logout failed:', error);
-        });
+      void completeLogout(provider).catch((error: unknown) => {
+        if (peerAlreadyLoggedOut) {
+          console.error('Idle logout failed after another tab ended the session:', error);
+          navigateAfterLogout(provider);
+          return;
+        }
+        loggingOut.current = false;
+        console.error('Idle logout failed:', error);
+      });
     };
 
     /**
@@ -170,7 +180,12 @@ const SessionIdle: React.FC = () => {
         return;
       }
       if (event.newValue == null) {
-        expire(true);
+        // A suspended tab gets this event late. If somebody has signed in since, their session stays.
+        if (readHumanActivity().status === 'ok') {
+          void reloadIfUserLeft();
+        } else {
+          expire(true);
+        }
         return;
       }
       check();

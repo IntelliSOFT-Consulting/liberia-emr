@@ -22,9 +22,8 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.audit.AuditLogWriter;
 import org.openmrs.module.liberiaemr.sensitive.SensitiveRecords;
 import org.openmrs.module.liberiaemr.sensitive.SensitiveSettings;
+import org.openmrs.module.liberiaemr.web.moduleaccess.FilterOrder;
 import org.openmrs.module.liberiaemr.web.moduleaccess.SensitiveReveals;
-import org.openmrs.module.web.WebModuleUtil;
-import org.openmrs.module.web.filter.ModuleFilterMapping;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -106,24 +105,12 @@ public class SensitiveValuesController {
 		return new ResponseEntity<>(Collections.<String, Object> singletonMap("secondsLeft", 0L), HttpStatus.OK);
 	}
 
-	/** For an administrator: rules that protect nothing, and a server that would send FHIR past the filter. */
+	/** For an administrator: rules that protect nothing, and filters that did not start in their order. */
 	private static List<String> warnings(SensitiveSettings settings) {
 		List<String> warnings = new ArrayList<>();
 		for (String unknown : SensitiveRecords.unknown(settings.rules())) { warnings.add("Not on this server: " + unknown); }
-		String before = before(WebModuleUtil.getFilterMappings());
-		if (before != null) { warnings.add("The module filter '" + before + "' runs before the one that hides values"); }
+		if (FilterOrder.note() != null) { warnings.add(FilterOrder.note()); }
 		return warnings;
-	}
-
-	/** The first filter of another module that runs before ours and that serves records, or null. */
-	static String before(Iterable<ModuleFilterMapping> mappings) {
-		for (ModuleFilterMapping mapping : mappings) {
-			if ("sensitiveValueFilter".equals(mapping.getFilterName())) { return null; }
-			for (String pattern : mapping.getUrlPatterns()) {
-				if (pattern.contains("fhir2") || pattern.contains("/ws/")) { return mapping.getFilterName(); }
-			}
-		}
-		return null;
 	}
 
 	private static long seconds(long millis) { return (millis + 999) / 1000; }

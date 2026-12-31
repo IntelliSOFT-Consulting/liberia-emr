@@ -745,6 +745,7 @@
       "${var.form.immunization.v1-13.uuid}",
       "${var.form.immunization.v1-14.uuid}",
       "${var.form.immunization.v1-15.uuid}",
+      "${var.form.immunization.v1-16.uuid}",
       "${var.form.immunization.uuid}"
     ],
     "showAddButton": true
@@ -756,7 +757,7 @@
     "nationalFormUuids and ancFormUuids are arrays. Frontend config replaces an array wholesale,",
     "so a site that sets either key must list every form version it still wants counted.",
     "var.form.immunization.uuid stays the current form. The v1-* variables are frozen historical identities.",
-    "v1.16 is current. v1.15 stays in this list so encounters saved on it still count.",
+    "v1.17 is current. v1.16 stays in this list so encounters saved on it still count.",
     "The current variable is also in the list so the next version bump stays visible until it is frozen.",
     "fhirDoseMappings stays empty until a deployment supplies verified generic vaccine codings.",
     "Configured doses with no sequence rule are recognized and do not block other series.",
@@ -773,6 +774,23 @@
       "birthWeightConceptUuid": "${var.concept.ciel.5916.uuid}",
       "oedemaConceptUuid": "${var.concept.nutrition.oedema-grade.uuid}",
       "noOedemaConceptUuid": "${var.concept.ciel.1107.uuid}"
+    },
+    "printLetters": {
+      "healthFacilityTagUuid": "${var.locationtag.health-facility.uuid}",
+      "referral": {
+        "encounterTypeUuid": "${var.encountertype.referral.uuid}",
+        "formUuids": ["${var.form.referral.uuid}"],
+        "keyQuestions": ["urgency", "receiving_facility", "referral_reason", "clinical_summary", "treatment_given"],
+        "leaveOut": [
+          "referral_accepted",
+          "arrival_date",
+          "receiver_name",
+          "receiver_position",
+          "services_provided",
+          "referral_outcome",
+          "closed_date"
+        ]
+      }
     },
     "routineImmunizations": {
       "nationalFormUuids": [
@@ -792,6 +810,7 @@
         "${var.form.immunization.v1-13.uuid}",
         "${var.form.immunization.v1-14.uuid}",
         "${var.form.immunization.v1-15.uuid}",
+        "${var.form.immunization.v1-16.uuid}",
         "${var.form.immunization.uuid}"
       ],
       "vaccineQuestionUuid": "${var.concept.national.vaccine-name.uuid}",

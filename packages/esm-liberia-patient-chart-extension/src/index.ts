@@ -24,6 +24,7 @@ import { configSchema } from './config-schema';
 import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-config-schema';
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
 import { growthConfigSchema } from './growth-chart/growth-config';
+import { printLettersConfigSchema } from './print-letters/print-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
 import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { admissionChartContext } from './discharge-chart/admission-chart-context';
@@ -40,12 +41,13 @@ import {
   vitaminARouteValue,
   vitaminASharedReturnValue,
 } from './forms/vitamin-a-supplementation';
-import { alreadyCapturedVaccineGate } from './immunizations/already-captured-gate';
+import { alreadyCapturedVaccineGate, doseRecordedTwice } from './immunizations/already-captured-gate';
 import { recordedTetanusDoses, ttAdministrationGate } from './immunizations/anc-tt-gate';
 import { hpvAdministrationGate } from './immunizations/hpv-gate';
 import { hpvDoseId, hpvStatusLabel, isHpvDose } from './immunizations/hpv';
 import { pediatricPfizerAdministrationGate } from './immunizations/pediatric-pfizer-gate';
 import { isPediatricPfizerDose, pediatricPfizerDoseId, pediatricPfizerStatusLabel } from './immunizations/pediatric-pfizer';
+import { savedVaccineCleared, vaccineRowChanged, vaccineRowOrDateChanged } from './immunizations/saved-row';
 import { tdAdministrationGate } from './immunizations/td-administration-gate';
 import { routineDoseNotYetDue, routineDoseOutsideWindow, routineNextDoseDate } from './immunizations/routine-dose-gate';
 import { routeRequired, sameSubmissionVaccineDuplicate, vaccineNameRequired } from './immunizations/same-submission-vaccine';
@@ -69,6 +71,7 @@ export function startupApp() {
     routineImmunizations: routineConfigSchema,
     externalRecords: externalRecordsConfigSchema,
     growthChart: growthConfigSchema,
+    printLetters: printLettersConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
   registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
@@ -86,6 +89,10 @@ export function startupApp() {
   registerFormEngineExpressionHelper('routineDoseNotYetDue', routineDoseNotYetDue);
   registerFormEngineExpressionHelper('routineNextDoseDate', routineNextDoseDate);
   registerFormEngineExpressionHelper('alreadyCapturedVaccineGate', alreadyCapturedVaccineGate);
+  registerFormEngineExpressionHelper('doseRecordedTwice', doseRecordedTwice);
+  registerFormEngineExpressionHelper('savedVaccineCleared', savedVaccineCleared);
+  registerFormEngineExpressionHelper('vaccineRowChanged', vaccineRowChanged);
+  registerFormEngineExpressionHelper('vaccineRowOrDateChanged', vaccineRowOrDateChanged);
   registerFormEngineExpressionHelper('ttAdministrationGate', ttAdministrationGate);
   registerFormEngineExpressionHelper('recordedTetanusDoses', recordedTetanusDoses);
   registerFormEngineExpressionHelper('pediatricPfizerAdministrationGate', pediatricPfizerAdministrationGate);
@@ -170,6 +177,9 @@ export const externalRecordsDashboard = getAsyncLifecycle(
 
 /** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
 export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
+
+/** Prints a saved referral or discharge summary (LE-673), on the Visits page. */
+export const printLetters = getAsyncLifecycle(() => import('./print-letters/print-letters.extension'), options);
 
 export const routineImmunizationSchedule = getAsyncLifecycle(
   () => import('./immunizations/routine-schedule.extension'),

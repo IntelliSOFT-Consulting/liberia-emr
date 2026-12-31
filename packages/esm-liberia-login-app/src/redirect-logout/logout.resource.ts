@@ -7,6 +7,7 @@ import {
   restBaseUrl,
   setUserLanguage,
 } from '@openmrs/esm-framework';
+import { clearHumanActivity } from '../session-idle/idle-timeout';
 
 export interface LogoutProvider {
   type: string;
@@ -42,6 +43,10 @@ export async function performLogout() {
   await openmrsFetch(`${restBaseUrl}/session`, {
     method: 'DELETE',
   });
+
+  // Tells the other tabs that the session has ended. This comes first, because the login page may
+  // load the page again before the rest is done.
+  clearHumanActivity();
 
   // clear the SWR cache on logout, do not revalidate
   // taken from the SWR docs

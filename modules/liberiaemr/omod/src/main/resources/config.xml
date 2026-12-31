@@ -18,7 +18,19 @@
 	
 	<require_version>2.6.9</require_version>
 
-	<!-- First, so that it is outside the others: it hides values in what they let through (ADR 0016). -->
+	<!--
+		The order of these filters is fixed, and all of them are outside those of webservices.rest and
+		fhir2 (ADR 0016). noStoreFilter stays first: it covers what the others send, and checks the order.
+	-->
+	<filter>
+		<filter-name>noStoreFilter</filter-name>
+		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.NoStoreFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>noStoreFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
+	<!-- Outside the ones below: it hides values in what they let through (ADR 0016). -->
 	<filter>
 		<filter-name>sensitiveValueFilter</filter-name>
 		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.SensitiveValueFilter</filter-class>
@@ -89,6 +101,10 @@
 		billing: aware of, never required. ModuleAccessInstaller lets a role with View Cashier Metadata
 		read cash points. It finds billing's CashPointService by name, and a module cannot see the
 		classes of one it does not declare, so without this the step was skipped without a warning.
+
+		fhir2: aware of, never required. The filters of the module that starts last are outside, and ours
+		have to be outside those of fhir2 (ADR 0016). webservices.rest is required, above, which gives the
+		same order.
 	-->
 	<aware_of_modules>
 		<aware_of_module>org.openmrs.module.legacyui</aware_of_module>
@@ -96,6 +112,7 @@
 		<aware_of_module>org.openmrs.module.labonfhir</aware_of_module>
 		<aware_of_module>org.openmrs.module.patientflags</aware_of_module>
 		<aware_of_module>org.openmrs.module.billing</aware_of_module>
+		<aware_of_module>org.openmrs.module.fhir2</aware_of_module>
 	</aware_of_modules>
 
 	<!-- Required Global Properties -->

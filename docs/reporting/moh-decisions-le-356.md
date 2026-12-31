@@ -554,7 +554,7 @@ To answer, write **OK** in the last column, or the priority you want instead.
 | RMNCAH-022 | SGBV VCT (Voluntary Counseling and Testing) rate | Needs new data capture | No | Needs an SGBV form | |
 | RMNCAH-026 | Percentage of all deliveries in facility that are Cesarean sections | Feasible now | Yes | Built; caesareans done without the delivery form are missed | |
 | RMNCAH-029 | SGBV emergency contraceptive rate | Needs new data capture | No | Needs an SGBV form and emergency contraception in the medicine list | |
-| NUT-003 | Percentage of children aged (0 - 5 months) exclusively breast fed | Needs new data capture | No | Needs an infant-feeding question at child visits | |
+| NUT-003 | Percentage of children aged (0 - 5 months) exclusively breast fed | Needs new data capture | No | Infant-feeding question added to Newborn PNC and Immunization; not counted yet | |
 | NUT-007 | Proportion of Children (6 - 59 months) with Severe Acute Malnutrition who are treated and cured | Needs new data capture | No | Needs a nutrition (CMAM) programme (definition pending: decision 2) | |
 | NUT-009 | Number of Children aged (6-59 months) who weight for height is &lt;-2 zscore to &gt;=-3zscore | Feasible now | Yes | Built; quarterly count (definition pending: decision 3) | |
 | NUT-010 | Number of children Aged (6 - 59 months) who Died of Severe Acute Malnutrition | Needs new data capture | No | Needs a nutrition (CMAM) programme or a SAM cause of death | |

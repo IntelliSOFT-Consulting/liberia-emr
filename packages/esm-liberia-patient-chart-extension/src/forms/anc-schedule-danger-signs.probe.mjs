@@ -188,8 +188,8 @@ const bleeding = c('ciel.147232');
 const pain = c('mch.anc-severe-pain');
 // Everything a saved follow-up needs to open again.
 const saved = (weeks, more = {}) => ({
-  systolicBloodPressure: ['national.blood-pressure-systolic', 118],
-  diastolicBloodPressure: ['national.blood-pressure-diastolic', 76],
+  systolicBloodPressure: ['ciel.systolic-bp', 118],
+  diastolicBloodPressure: ['ciel.diastolic-bp', 76],
   weight: ['ciel.weight-kg', 62],
   gestationalAge: ['ciel.gestational-age', weeks],
   pregnancyTrimester: ['ciel.pregnancy-status', { uuid: c('national.2nd-trimester') }],
