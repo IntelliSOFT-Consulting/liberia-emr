@@ -102,6 +102,25 @@ The answer holds `available`, `totalCount`, `startIndex`, `limit` and `results[]
   same setting.
 - At central: `available: false` and nothing else.
 
+### Overdue antenatal contacts
+**GET** `/ws/rest/v1/liberiaemr/overdueantenatal`
+
+One row for each woman at this facility whose next antenatal contact is overdue
+([antenatal-followup.md](../../docs/metadata-specs/antenatal-followup.md) section 2), read from the live tables.
+
+| Parameter | Meaning |
+|---|---|
+| `direction` | `desc` (default: longest overdue first) or `asc` |
+| `startIndex`, `limit` | The page. `limit` is 20 by default and at most 100 |
+
+The answer holds `available`, `totalCount`, `withoutDate` (open pregnancies with no return date), `attemptForm`
+(`uuid` and `name`, or null when the form is not on this server), `startIndex`, `limit` and `results[]`:
+`patientUuid`, `name`, `identifier`, `phone` (null without `Get People`), `dueDate`, `daysOverdue`,
+`lastContactDate`, `attempts` and `lastAttempt` (`date`, `method`, `reached`, `result`). No clinical text is sent.
+
+`403`, `503` and central: as for the open referrals. `403` means that the caller could not open the antenatal
+contacts or the follow-up attempts in the chart.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

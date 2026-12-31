@@ -78,7 +78,7 @@ Limits:
 - Whoever adds feedback is added to the encounter as a second provider. Each answer keeps its own
   author and date.
 - The person adding feedback can also change the referral itself. OpenMRS keeps the earlier answer.
-- There is no list of open referrals across clients. Staff must open each chart.
+- Open referrals across clients are listed on the home page (section 3). Feedback is still added in the chart.
 
 ## 3. Open referrals list
 

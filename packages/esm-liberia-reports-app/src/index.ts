@@ -7,14 +7,22 @@
  * itself, and central, which reports on any county, district or facility, or the nation.
  *
  * It also holds the open referrals list (LE-667), a home dashboard for the clinical roles that read
- * referrals. The list is not a report: it reads the live records through modules/liberiaemr.
+ * referrals, and the overdue antenatal contacts list (LE-671) for those who read antenatal records. The
+ * lists are not reports: they read the live records through modules/liberiaemr.
  *
  * Why not @openmrs/esm-reports-app: docs/adr/0010-indicator-reporting-mamba-etl.md, decision 8.
  */
 import { defineConfigSchema, getAsyncLifecycle, getSyncLifecycle } from '@openmrs/esm-framework';
 import { configSchema } from './config-schema';
 import { createHomeDashboardLink } from './home-dashboard/home-dashboard-link.component';
-import { EXPORT_PRIVILEGE, OPEN_REFERRALS_DASHBOARD, REFERRAL_PRIVILEGE, REPORTS_DASHBOARD } from './privileges';
+import {
+  ANTENATAL_PRIVILEGE,
+  EXPORT_PRIVILEGE,
+  OPEN_REFERRALS_DASHBOARD,
+  OVERDUE_ANTENATAL_DASHBOARD,
+  REFERRAL_PRIVILEGE,
+  REPORTS_DASHBOARD,
+} from './privileges';
 
 const moduleName = '@liberiaemr/esm-liberia-reports-app';
 
@@ -55,6 +63,22 @@ export const openReferralsDashboardLink = getSyncLifecycle(
     titleKey: 'openReferrals',
     title: 'Open referrals',
     privilege: REFERRAL_PRIVILEGE,
+  }),
+  options,
+);
+
+export const overdueAntenatal = getAsyncLifecycle(
+  () => import('./overdue-antenatal/overdue-antenatal.component'),
+  options,
+);
+
+export const overdueAntenatalDashboardLink = getSyncLifecycle(
+  // t('overdueAntenatal', 'Overdue antenatal contacts')
+  createHomeDashboardLink({
+    name: OVERDUE_ANTENATAL_DASHBOARD,
+    titleKey: 'overdueAntenatal',
+    title: 'Overdue antenatal contacts',
+    privilege: ANTENATAL_PRIVILEGE,
   }),
   options,
 );

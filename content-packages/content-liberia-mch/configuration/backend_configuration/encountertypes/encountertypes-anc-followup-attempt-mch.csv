@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description,View privilege,Edit privilege
+${var.encountertype.anc-followup-attempt.uuid},,Antenatal Follow-up Attempt,One attempt to reach a woman who missed an antenatal contact. Not a visit,${var.privilege.manage-anc.uuid},${var.privilege.manage-anc.uuid}

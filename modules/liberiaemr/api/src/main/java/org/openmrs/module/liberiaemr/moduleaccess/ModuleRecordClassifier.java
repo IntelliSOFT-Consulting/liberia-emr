@@ -64,6 +64,9 @@ public final class ModuleRecordClassifier {
 		excludedTypes.add(uuid("encountertype.vitals"));
 		type(ModuleAccess.TB_SCREENING, "tb-screening");
 		type(ModuleAccess.ANC, "anc", "anc-initial", "anc-followup");
+		// One attempt to reach a woman who missed an antenatal contact (LE-671): the antenatal row, as her visits.
+		type(ModuleAccess.ANC, "anc-followup-attempt");
+		form(ModuleAccess.ANC, "anc-followup-attempt", "anc-followup-attempt");
 		type(ModuleAccess.PNC, "pnc", "mch-pnc");
 		// The approved matrix has no cancer screening row. Family Planning is the module both nurses and
 		// midwives write (LE-352); a row of its own needs MOH approval.

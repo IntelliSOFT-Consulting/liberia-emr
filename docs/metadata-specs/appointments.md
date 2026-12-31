@@ -90,6 +90,8 @@ Screening and Nutrition Programme Admission. Any later form that records this co
   because the module does not show appointments of the merged-away one.
 - A date before today books nothing: the form was entered late.
 - ANC Follow-up Visit records it too since v1.3 (LE-346), and books the same way as ANC initial.
+- Antenatal Follow-up Attempt records it when a woman is re-booked (LE-671,
+  [antenatal-followup.md](antenatal-followup.md)).
 
 Known limits:
 

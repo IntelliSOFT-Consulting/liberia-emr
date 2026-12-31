@@ -1,0 +1,251 @@
+{
+  "name": "Antenatal Follow-up Attempt",
+  "uuid": "${var.form.anc-followup-attempt.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Antenatal Follow-up Attempt",
+  "pages": [
+    {
+      "label": "Follow-up attempt",
+      "sections": [
+        {
+          "label": "Attempt",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "scope_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "One form for each attempt to reach a woman who missed an antenatal contact. **Phone first.** If she cannot be reached, says no or is not sure, hand the case to the community health worker (CHW) for a home visit."
+              ]
+            },
+            {
+              "label": "Date of the attempt",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "How was she contacted?",
+              "id": "method",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.mch.followup-method.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.mch.followup-method-phone.uuid}",
+                    "label": "Phone call"
+                  },
+                  {
+                    "concept": "${var.concept.mch.followup-method-home-visit.uuid}",
+                    "label": "Home visit"
+                  },
+                  {
+                    "concept": "${var.concept.mch.followup-method-message.uuid}",
+                    "label": "Message"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Was she reached?",
+              "id": "reached",
+              "type": "obs",
+              "required": true,
+              "questionInfo": "Yes only if she answered herself. A message with no answer is No.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.mch.followup-reached.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Will she return for antenatal care?",
+              "id": "will_return",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "reached !== '${var.concept.ciel.yes.uuid}'"
+              },
+              "questionInfo": "Leave blank if she no longer needs antenatal care here.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.mch.followup-will-return.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Not sure"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Result",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Result of this attempt",
+              "id": "result",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.mch.followup-result.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.mch.followup-result-rebooked.uuid}",
+                    "label": "Re-booked: she agreed on a new date"
+                  },
+                  {
+                    "concept": "${var.concept.mch.followup-result-handed-over.uuid}",
+                    "label": "Handed over to the CHW for a home visit"
+                  },
+                  {
+                    "concept": "${var.concept.mch.followup-result-try-again.uuid}",
+                    "label": "No result yet: another attempt is needed"
+                  },
+                  {
+                    "concept": "${var.concept.mch.anc-transferred-out.uuid}",
+                    "label": "Transferred out: she gets antenatal care at another facility"
+                  },
+                  {
+                    "concept": "${var.concept.national.lost-to-follow-up.uuid}",
+                    "label": "Lost to follow-up: she could not be reached after tracing"
+                  },
+                  {
+                    "concept": "${var.concept.mch.followup-result-delivered.uuid}",
+                    "label": "She has delivered"
+                  },
+                  {
+                    "concept": "${var.concept.mch.followup-result-pregnancy-loss.uuid}",
+                    "label": "Pregnancy loss"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.deceased.uuid}",
+                    "label": "She has died"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue === '${var.concept.mch.followup-result-rebooked.uuid}' && reached === '${var.concept.ciel.no.uuid}'",
+                  "message": "She must be reached to agree on a new date."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue === '${var.concept.mch.followup-result-rebooked.uuid}' && (will_return === '${var.concept.ciel.no.uuid}' || will_return === '${var.concept.ciel.unknown.uuid}')",
+                  "message": "She did not say that she will return. Choose another result."
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "myValue === '${var.concept.national.lost-to-follow-up.uuid}' && reached === '${var.concept.ciel.yes.uuid}'",
+                  "message": "She was reached, so she is not lost to follow-up. Choose another result."
+                }
+              ]
+            },
+            {
+              "label": "New date agreed",
+              "id": "new_date",
+              "type": "obs",
+              "required": {
+                "type": "conditionalRequired",
+                "message": "Enter the new date.",
+                "referenceQuestionId": "result",
+                "referenceQuestionAnswers": [
+                  "${var.concept.mch.followup-result-rebooked.uuid}"
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "result !== '${var.concept.mch.followup-result-rebooked.uuid}'"
+              },
+              "questionInfo": "Saving this date books an outpatient appointment, as the antenatal forms do. Do not book a second one.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ciel.return-visit-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "The new date cannot be before the attempt."
+                }
+              ]
+            },
+            {
+              "label": "Name of the CHW",
+              "id": "chw_name",
+              "type": "obs",
+              "hide": {
+                "hideWhenExpression": "result !== '${var.concept.mch.followup-result-handed-over.uuid}' && method !== '${var.concept.mch.followup-method-home-visit.uuid}'"
+              },
+              "questionInfo": "The CHW who has the case. The system does not notify the CHW.",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.followup-chw.uuid}"
+              }
+            },
+            {
+              "id": "closing_note",
+              "type": "markdown",
+              "hide": {
+                "hideWhenExpression": "result !== '${var.concept.mch.anc-transferred-out.uuid}' && result !== '${var.concept.national.lost-to-follow-up.uuid}' && result !== '${var.concept.mch.followup-result-delivered.uuid}' && result !== '${var.concept.mch.followup-result-pregnancy-loss.uuid}' && result !== '${var.concept.ciel.deceased.uuid}'"
+              },
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**This closes the follow-up and takes her off the overdue list.** If the result is wrong, edit this form in her chart. Her Antenatal Care programme is not completed for you: complete it under Programs, or ask a colleague who can. If she has died, also use *Mark patient deceased*."
+              ]
+            },
+            {
+              "label": "Note",
+              "id": "note",
+              "type": "obs",
+              "questionInfo": "For example, what keeps her from coming.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.mch.followup-note.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}
