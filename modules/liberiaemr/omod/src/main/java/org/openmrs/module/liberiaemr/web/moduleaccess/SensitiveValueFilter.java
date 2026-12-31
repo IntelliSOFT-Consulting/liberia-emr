@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -38,7 +37,6 @@ import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletRequestWrapper;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpServletResponseWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -134,9 +132,9 @@ public class SensitiveValueFilter implements Filter {
 			        + "Show them before you change it, so that none is lost.", false);
 			return;
 		}
-		answer.setHeader("Cache-Control", "no-store");
-		ClinicalResponseFilter.Buffer buffer = new ClinicalResponseFilter.Buffer(new NoValidator(answer));
-		chain.doFilter(new Unconditional(request), buffer);
+		// A validator would describe the real values.
+		ClinicalResponseFilter.Buffer buffer = new ClinicalResponseFilter.Buffer(NoStoreFilter.noStore(answer));
+		chain.doFilter(new NoStoreFilter.Unconditional(request), buffer);
 		byte[] body = buffer.bytes();
 		if (body.length == 0 || answer.isCommitted()) { return; }
 		boolean compressed = ClinicalResponseFilter.isGzip(body);
@@ -288,7 +286,7 @@ public class SensitiveValueFilter implements Filter {
 	 *
 	 * @param compressed the response already says that it is compressed, and that cannot be taken back
 	 */
-	private static void refuse(HttpServletResponse answer, String path, int status, String message, boolean compressed)
+	static void refuse(HttpServletResponse answer, String path, int status, String message, boolean compressed)
 	        throws IOException {
 		ObjectNode body = MAPPER.createObjectNode();
 		if (FHIR.matcher(path).find()) {
@@ -349,53 +347,6 @@ public class SensitiveValueFilter implements Filter {
 		public BufferedReader getReader() throws IOException {
 			String encoding = getCharacterEncoding();
 			return new BufferedReader(new InputStreamReader(getInputStream(), encoding == null ? "UTF-8" : encoding));
-		}
-	}
-
-	/**
-	 * Hides the browser's "has this changed" question. REST answers it inside this filter, about the real
-	 * values, so "not changed" would leave the browser with the copy it kept from a reveal.
-	 */
-	private static final class Unconditional extends HttpServletRequestWrapper {
-		Unconditional(HttpServletRequest request) { super(request); }
-
-		private static boolean conditional(String name) {
-			return "If-None-Match".equalsIgnoreCase(name) || "If-Modified-Since".equalsIgnoreCase(name);
-		}
-
-		@Override
-		public String getHeader(String name) { return conditional(name) ? null : super.getHeader(name); }
-
-		@Override
-		public Enumeration<String> getHeaders(String name) {
-			return conditional(name) ? Collections.<String> emptyEnumeration() : super.getHeaders(name);
-		}
-
-		@Override
-		public long getDateHeader(String name) { return conditional(name) ? -1 : super.getDateHeader(name); }
-	}
-
-	/** Leaves out the validators, which describe the real values, and keeps the browser from storing the answer. */
-	private static final class NoValidator extends HttpServletResponseWrapper {
-		NoValidator(HttpServletResponse response) { super(response); }
-
-		private static boolean dropped(String name) {
-			return "ETag".equalsIgnoreCase(name) || "Last-Modified".equalsIgnoreCase(name) || "Cache-Control".equalsIgnoreCase(name);
-		}
-
-		@Override
-		public void setHeader(String name, String value) {
-			if (!dropped(name)) { super.setHeader(name, value); }
-		}
-
-		@Override
-		public void addHeader(String name, String value) {
-			if (!dropped(name)) { super.addHeader(name, value); }
-		}
-
-		@Override
-		public void setDateHeader(String name, long value) {
-			if (!dropped(name)) { super.setDateHeader(name, value); }
 		}
 	}
 }
