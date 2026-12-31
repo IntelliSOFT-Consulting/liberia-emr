@@ -183,6 +183,8 @@ if (decision.isAllowed()) {
 ```
 
 - Decide right before sending, not when the list is made: the client may have changed the answer.
+- After a merge of two records with different answers, the merged one says No or Not asked, never Yes
+  ([registration.md](registration.md), section 3). The caller has nothing to do for this.
 - Count the reasons. Never log one next to a client or an appointment: `REFUSED` is the client's answer.
 - One reminder for each appointment and date.
 
@@ -209,6 +211,8 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
 5. Is 23 a good limit when the birth date is estimated?
 6. If the phone is shared, is the neutral message acceptable, or should there be none?
 7. Is the English wording right, and are other languages needed?
+8. When two records of a client are merged and only one has a Yes, the client is asked again. Is that right?
+9. Records of one person at two facilities stay separate. Must a No at one facility count at the other?
 
 ## 6. Tests
 
@@ -218,5 +222,6 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
 - `ReminderDecisionsTest`: every reason, ages around 18 with exact and estimated birth dates, servers in three
   time zones. `ReminderTextTest`: the text, its length and the wordings that are refused.
 - `ReminderAnswerHistoryTest`: what is kept when the registration form changes an answer.
+- `ReminderAnswerMergeTest`: the answers after a merge, in both directions.
 - `validate-content.sh`, the same section: the service list, the wording and the two questions.
 - `Appointments.cy.ts`: the answers over REST on a running server.

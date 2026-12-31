@@ -36,8 +36,10 @@ import org.springframework.stereotype.Component;
 @Handler(supports = Person.class)
 public class ReminderAnswerHistory implements SaveHandler<Person> {
 
-	private static final List<String> TYPES = Arrays.asList(ReminderDecisions.AGREED,
-	    "var.personattributetypes.phone-shared.uuid");
+	/** The answer to "Is this phone shared?". */
+	static final String SHARED = "var.personattributetypes.phone-shared.uuid";
+
+	private static final List<String> TYPES = Arrays.asList(ReminderDecisions.AGREED, SHARED);
 
 	@Override
 	public void handle(Person person, User user, Date date, String other) {

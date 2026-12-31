@@ -42,9 +42,18 @@ are left. `ReminderAnswerHistory` in `modules/liberiaemr` keeps the old row, for
 
 - Saving the same answer again adds nothing, so asking again and hearing the same is not recorded.
 - No page shows the history. The audit log has the changes too.
-- **Merging two records:** core puts the answer of the record that is merged away in place of the answer on the
-  record that is kept, as it does with the telephone number. The replaced answer stays in the history. Ask the
-  client again after a merge.
+- **Merging two records.** Core lets the answer of the record that is merged away replace the other.
+  `ReminderAnswerMerge` corrects this in the same transaction, for a merge made in any way through the service:
+
+  | The records say | About reminders | About a shared phone |
+  | --- | --- | --- |
+  | The same | Unchanged | Unchanged |
+  | One of them No | **No** | Not asked, unless one says Yes |
+  | One of them Yes, none No | **Not asked** | **Yes** |
+
+  A Yes that only one record has does not count for the merged one: it was given for the number in that
+  record, and core may put the other number in its place. Ask again. Every earlier answer stays in the
+  history.
 
 ## 4. Between facilities
 
@@ -53,5 +62,8 @@ are left. `ReminderAnswerHistory` in `modules/liberiaemr` keeps the old row, for
   central before the facilities.
 - **Import from central** copies the name, address and identifiers of a client, not the telephone number or
   these answers (ADR 0013). At the new facility the client is *Not asked*, and is asked there.
+- **At central** records of one person are linked, not merged (ADR 0005), so nothing is combined there. A merge
+  at a facility arrives as the finished rows. Two facilities can still write different answers to one shared
+  record. `ReminderDecisions` then needs every answer to be Yes.
 - **Offline.** The distribution is built without offline support, so there is no offline registration. The app
   keeps the answers with the rest of the form if that changes; this was read in its code, not tried.

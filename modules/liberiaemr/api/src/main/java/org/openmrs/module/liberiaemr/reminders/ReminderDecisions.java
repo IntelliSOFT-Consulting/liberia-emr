@@ -167,7 +167,7 @@ public class ReminderDecisions {
 		return only.matches(".*[0-9].*") ? only : null;
 	}
 
-	private static Set<String> values(Patient patient, String type) {
+	static Set<String> values(Patient patient, String type) {
 		String uuid = ContentUuids.get(type);
 		Set<String> values = new LinkedHashSet<String>();
 		for (PersonAttribute attribute : patient.getActiveAttributes()) {

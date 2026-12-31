@@ -125,7 +125,7 @@ contacts or the follow-up attempts in the chart.
 
 `ReminderDecisions` says whether one client may be reminded of one appointment, and why not. `ReminderText`
 writes the message. `ReminderAnswerHistory` keeps the earlier answer when the answer on the registration form
-is changed. Nothing here sends a message. Rules, settings and an example for the caller:
+is changed, and `ReminderAnswerMerge` keeps the cautious one when records are merged. Nothing here sends a message. Rules, settings and an example for the caller:
 [appointments.md](../../docs/metadata-specs/appointments.md), section 5.
 
 ### National Sync Status
