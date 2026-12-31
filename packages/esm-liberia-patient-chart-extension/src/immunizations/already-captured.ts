@@ -1,3 +1,4 @@
+import { displayDate } from './anc-tt.ts';
 import { clinicalDate } from './clinical-date.ts';
 import {
   consolidateHistory,
@@ -9,6 +10,7 @@ import {
 } from './history.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
 import { historyBelongsToPatient } from './pediatric-pfizer.ts';
+import { onlyConflictingDates, SAVED_ROW, vaccineSavedInVisit } from './saved-row.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 import { routineSchedule } from './routine-schedule.ts';
 import { doseLookup, recognizedDoseIds, ruleById, type SequenceRule } from './sequence-rules.ts';
@@ -28,10 +30,13 @@ import { doseLookup, recognizedDoseIds, ruleById, type SequenceRule } from './se
  * so it does not add a second message or turn Pediatric Pfizer dose 1's
  * history-outage warning into a block.
  *
- * Age and the vaccination date are not inputs to this decision. The form still
- * passes them so the helper's argument order matches the other save gates.
+ * Age is not an input to this decision. The vaccination date only tells whether
+ * a stored row is unchanged, see saved-row.ts.
  */
-export type AlreadyCapturedCode = 'allowed' | 'already-given' | 'unresolved';
+export type AlreadyCapturedCode = 'allowed' | 'already-given' | 'unresolved' | typeof SAVED_ROW;
+
+/** `conflict`: the dose, or another of its series, has two dates in the history. */
+type HistoryCode = 'allowed' | 'already-given' | 'unresolved' | 'conflict';
 
 export const ALREADY_RECORDED_VACCINE_MESSAGE =
   'This vaccine has already been recorded for this patient.';
@@ -93,7 +98,7 @@ export function specializedDuplicateGateOwns(
 export function evaluateAlreadyCapturedDose(input: {
   patientUuid: string;
   birthDate: string;
-  evaluationDate: string;
+  evaluationDate: unknown;
   vaccineConceptUuid: string;
   fhir: readonly FhirImmunization[] | null | undefined;
   encounters: readonly NationalEncounter[] | null | undefined;
@@ -115,11 +120,18 @@ export function evaluateAlreadyCapturedDose(input: {
     )
     : input.encounters;
   if (!Array.isArray(input.fhir) || !Array.isArray(encounters)) return 'unresolved';
-  const scoped = { ...input, patientUuid, encounters };
-  const rule = ruleById(match.doseId);
-  if (rule) return fromConsolidated(match.doseId, rule, scoped);
-  if (routineSchedule.some((dose) => dose.id === match.doseId)) return fromNormalized(match.doseId, scoped);
-  if (NON_SCHEDULE_RECOGNIZED.has(match.doseId)) return fromRecognized(match.doseId, scoped);
+  const code = readDose(match.doseId, { ...input, patientUuid, encounters });
+  if ((code === 'already-given' || code === 'conflict') && vaccineSavedInVisit({
+    ...input, encounters: input.encounters ?? [], vaccineQuestionUuid: input.config.vaccineQuestionUuid,
+  })) return SAVED_ROW;
+  return code === 'conflict' ? 'unresolved' : code;
+}
+
+function readDose(doseId: string, input: HistoryInput): HistoryCode {
+  const rule = ruleById(doseId);
+  if (rule) return fromConsolidated(doseId, rule, input);
+  if (routineSchedule.some((dose) => dose.id === doseId)) return fromNormalized(doseId, input);
+  if (NON_SCHEDULE_RECOGNIZED.has(doseId)) return fromRecognized(doseId, input);
   return 'unresolved';
 }
 
@@ -127,9 +139,10 @@ function fromConsolidated(
   doseId: string,
   rule: SequenceRule,
   input: HistoryInput,
-): AlreadyCapturedCode {
+): HistoryCode {
   const history = consolidateHistory(input);
   const blocking = history.issues.filter((issue) => !issue.series || issue.series === rule.series);
+  if (onlyConflictingDates(blocking.map((issue) => issue.message))) return 'conflict';
   if (blocking.length) return 'unresolved';
   const concept = input.config.vaccineConceptUuids?.[doseId]?.trim() ?? '';
   const present = history.doses.some((dose) =>
@@ -142,28 +155,28 @@ function fromConsolidated(
  * An unscoped consolidation failure fails closed. A normalize issue that is
  * another known dose — a sequenced series, or Pfizer/J&J/booster/IPV — does not.
  */
-function fromNormalized(doseId: string, input: HistoryInput): AlreadyCapturedCode {
+function fromNormalized(doseId: string, input: HistoryInput): HistoryCode {
   const consolidated = consolidateHistory(input);
   if (consolidated.issues.some((issue) => !issue.series)) return 'unresolved';
   const normalized = readNormalized(input);
   const dates = new Set(
     normalized.doses.filter((dose) => dose.canonicalDoseId === doseId).map((dose) => dose.administeredDate),
   );
-  if (dates.size > 1) return 'unresolved';
+  if (dates.size > 1) return 'conflict';
   if (dates.size === 1) return 'already-given';
   const explained = nonScheduleSightings(input).flatMap((sighting) => sighting.recordIds);
   if (unexplainedNormalizeIssue(normalized, consolidated, explained)) return 'unresolved';
   return 'allowed';
 }
 
-function fromRecognized(doseId: string, input: HistoryInput): AlreadyCapturedCode {
+function fromRecognized(doseId: string, input: HistoryInput): HistoryCode {
   const consolidated = consolidateHistory(input);
   if (consolidated.issues.some((issue) => !issue.series)) return 'unresolved';
   const seen = nonScheduleSightings(input);
   const sightings = seen.filter((sighting) => sighting.doseId === doseId);
   if (sightings.some((sighting) => sighting.dateError)) return 'unresolved';
   const dates = new Set(sightings.map((sighting) => sighting.date));
-  if (dates.size > 1) return 'unresolved';
+  if (dates.size > 1) return 'conflict';
   if (dates.size === 1) return 'already-given';
   const others = seen.filter((sighting) => sighting.doseId !== doseId).flatMap((sighting) => sighting.recordIds);
   if (unexplainedNormalizeIssue(readNormalized(input), consolidated, others)) return 'unresolved';
@@ -342,7 +355,7 @@ type HistoryPage = {
 export async function evaluateAlreadyCapturedDoseFromChart(input: {
   patientUuid: string;
   birthDate: string;
-  evaluationDate: string;
+  evaluationDate: unknown;
   vaccineConceptUuid: string;
   editingEncounterUuid?: string;
   config: SequenceIdentityConfig;
@@ -383,4 +396,49 @@ export async function evaluateAlreadyCapturedDoseFromChart(input: {
   } catch {
     return 'unresolved';
   }
+}
+
+export interface OtherDoseRecord {
+  date: string;
+  source: 'immunization-form' | 'antenatal-form' | 'immunizations-list';
+}
+
+/** Each record of this dose outside the visit being edited, read one at a time by the readers above. */
+export function otherDoseRecords(input: HistoryInput & { doseId: string; editingEncounterUuid?: string }): OtherDoseRecord[] {
+  const concept = input.config.vaccineConceptUuids?.[input.doseId]?.trim() ?? '';
+  const editing = input.editingEncounterUuid?.trim() ?? '';
+  const antenatal = new Set((input.config.ancFormUuids ?? []).map((uuid) => uuid.trim()));
+  const found: OtherDoseRecord[] = [];
+  const read = (source: OtherDoseRecord['source'], recordDate: string | undefined, record: Partial<HistoryInput>) => {
+    const alone = { ...input, fhir: [], encounters: [], ...record };
+    if (ruleById(input.doseId)) {
+      found.push(...consolidateHistory(alone).doses
+        .filter((dose) => dose.vaccineConceptUuid === concept)
+        .map((dose) => ({ date: dose.administeredDate, source })));
+    } else if (recordDate && readDose(input.doseId, alone) === 'already-given') {
+      found.push({ date: clinicalDate(recordDate), source });
+    }
+  };
+  for (const record of input.fhir) read('immunizations-list', record.occurrenceDateTime, { fhir: [record] });
+  for (const encounter of input.encounters) {
+    if (editing && encounter.uuid?.trim() === editing) continue;
+    const source = antenatal.has(encounter.form?.uuid?.trim() ?? '') ? 'antenatal-form' : 'immunization-form';
+    read(source, encounter.encounterDatetime, { encounters: [encounter] });
+  }
+  return found.sort((left, right) => left.date.localeCompare(right.date));
+}
+
+const SOURCE_NAMES: Record<OtherDoseRecord['source'], string> = {
+  'immunization-form': 'Immunization form',
+  'antenatal-form': 'antenatal form',
+  'immunizations-list': 'Immunizations list',
+};
+
+/** What the row says when the same dose is recorded elsewhere. Empty when it is not. */
+export function doseRecordedTwiceText(records: readonly OtherDoseRecord[]): string {
+  const places = [...new Set(records.map((record) => `${displayDate(record.date)} (${SOURCE_NAMES[record.source]})`))];
+  if (!places.length) return '';
+  return `This dose is also recorded on ${places.join(' and ')}. Keep the right record and remove the others.\n`
+    + 'To remove this one: select Remove under the row. The first row has no Remove: set its Vaccine Name to "Choose an option". Then save.\n'
+    + 'To remove another one: edit the record of that date.';
 }

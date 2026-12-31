@@ -426,7 +426,8 @@ concepts, messages and check.
 - **One dose, one date.** TT*n* and Td*n* are the same dose
   ([td-pregnancy-eligibility.md](../architecture/td-pregnancy-eligibility.md)). A date that differs from the one on file, on
   any ANC form or in Immunization, is refused, and so is any date when the history cannot be read.
-  A wrong date is corrected on the record that holds it.
+  A wrong date is corrected on the record that holds it. When two records already disagree, a date
+  that is not changed no longer stops the correction of the rest of that visit (LE-672).
 - **Earlier doses are shown, not copied.** *Tetanus doses already recorded* lists the dates on file
   above the questions. They are not filled in, because that would save the same dose again at every
   visit. The same date entered again still counts as one dose.

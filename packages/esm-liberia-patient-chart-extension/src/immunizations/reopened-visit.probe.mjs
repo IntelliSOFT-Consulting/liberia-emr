@@ -85,14 +85,16 @@ const change = (index, vaccine) => async (form) => {
   await form.enter(`vaccine_name${row(index)}`, VACCINE[vaccine]);
   await form.enter(`route${row(index)}`, oral);
 };
+// An unchanged row is not refused for a dose that another visit holds: see dose-dates.probe.mjs.
+const nextDay = (form) => form.enter('tdEncounterDate', day(2026, 10, 21));
 out.refused = {
   tdBeforePregnancy: await reopen(visits.threeMixed, (form) => form.enter('tdEncounterDate', day(2026, 10, 4))),
   tdNoPregnancy: await reopen({ ...visits.tdSecond, before: [] }),
   hpvTooYoung: await reopen({ ...visits.hpvSecond, patient: justNine }, (form) => form.enter('tdEncounterDate', day(2026, 10, 19))),
   hpvNotFemale: await reopen({ ...visits.hpvSecond, patient: { ...girl, gender: 'male', sex: 'M' } }),
-  tdGivenBefore: await reopen({ ...visits.tdSecond, before: [pregnancy('2026-08-25'), pregnant, 'td1'] }),
-  hpvGivenBefore: await reopen({ ...visits.hpvSecond, before: ['hpv1'] }),
-  routineGivenBefore: await reopen({ ...visits.threeRoutine, before: ['opv1'] }),
+  tdGivenBefore: await reopen({ ...visits.tdSecond, before: [pregnancy('2026-08-25'), pregnant, 'td1'] }, nextDay),
+  hpvGivenBefore: await reopen({ ...visits.hpvSecond, before: ['hpv1'] }, nextDay),
+  routineGivenBefore: await reopen({ ...visits.threeRoutine, before: ['opv1'] }, nextDay),
   changedToGiven: await reopen({ ...visits.twoRoutine, before: ['bcg'] }, change(1, 'bcg')),
   changedToHpv2: await reopen(visits.hpvSecond, change(1, 'hpv2')),
   changedToOtherRow: await reopen(visits.twoRoutine, change(1, 'opv1')),

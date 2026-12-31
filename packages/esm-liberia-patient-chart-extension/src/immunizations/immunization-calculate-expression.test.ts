@@ -13,6 +13,7 @@ import {
 import { isPediatricPfizerDose } from './pediatric-pfizer.ts';
 import { routeRequired, sameSubmissionVaccineDuplicate, vaccineNameRequired } from './same-submission-vaccine.ts';
 import { routineDoseNotYetDue, routineDoseOutsideWindow, routineNextDoseDate } from './routine-dose-gate.ts';
+import { savedVaccineCleared } from './saved-row.ts';
 import { decideTdGate, isTdVaccine, tdConceptsFromFormArgs, type TdGateCode } from './td-pregnancy.ts';
 
 /**
@@ -150,6 +151,7 @@ function runtime(values: Record<string, unknown>) {
     isPediatricPfizerDose,
     tdAdministrationGate,
     vitaminAEditingEncounterUuid: () => EDITING_ENCOUNTER,
+    savedVaccineCleared,
     vitaminARouteValue,
     vitaminASharedReturnValue,
     vitaminARouteRejected,
@@ -236,6 +238,10 @@ describe('LE-604 vaccine selection calculate expressions', () => {
       'vitaminARouteRejected',
       'vitaminAEditingEncounterUuid',
       'loadVitaminAAdministrations',
+      'doseRecordedTwice',
+      'savedVaccineCleared',
+      'vaccineRowChanged',
+      'vaccineRowOrDateChanged',
     ]) {
       const matches = indexSource.match(new RegExp(`registerFormEngineExpressionHelper\\('${name}'`, 'g')) ?? [];
       assert.equal(matches.length, 1, name);

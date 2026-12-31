@@ -40,12 +40,13 @@ import {
   vitaminARouteValue,
   vitaminASharedReturnValue,
 } from './forms/vitamin-a-supplementation';
-import { alreadyCapturedVaccineGate } from './immunizations/already-captured-gate';
+import { alreadyCapturedVaccineGate, doseRecordedTwice } from './immunizations/already-captured-gate';
 import { recordedTetanusDoses, ttAdministrationGate } from './immunizations/anc-tt-gate';
 import { hpvAdministrationGate } from './immunizations/hpv-gate';
 import { hpvDoseId, hpvStatusLabel, isHpvDose } from './immunizations/hpv';
 import { pediatricPfizerAdministrationGate } from './immunizations/pediatric-pfizer-gate';
 import { isPediatricPfizerDose, pediatricPfizerDoseId, pediatricPfizerStatusLabel } from './immunizations/pediatric-pfizer';
+import { savedVaccineCleared, vaccineRowChanged, vaccineRowOrDateChanged } from './immunizations/saved-row';
 import { tdAdministrationGate } from './immunizations/td-administration-gate';
 import { routineDoseNotYetDue, routineDoseOutsideWindow, routineNextDoseDate } from './immunizations/routine-dose-gate';
 import { routeRequired, sameSubmissionVaccineDuplicate, vaccineNameRequired } from './immunizations/same-submission-vaccine';
@@ -86,6 +87,10 @@ export function startupApp() {
   registerFormEngineExpressionHelper('routineDoseNotYetDue', routineDoseNotYetDue);
   registerFormEngineExpressionHelper('routineNextDoseDate', routineNextDoseDate);
   registerFormEngineExpressionHelper('alreadyCapturedVaccineGate', alreadyCapturedVaccineGate);
+  registerFormEngineExpressionHelper('doseRecordedTwice', doseRecordedTwice);
+  registerFormEngineExpressionHelper('savedVaccineCleared', savedVaccineCleared);
+  registerFormEngineExpressionHelper('vaccineRowChanged', vaccineRowChanged);
+  registerFormEngineExpressionHelper('vaccineRowOrDateChanged', vaccineRowOrDateChanged);
   registerFormEngineExpressionHelper('ttAdministrationGate', ttAdministrationGate);
   registerFormEngineExpressionHelper('recordedTetanusDoses', recordedTetanusDoses);
   registerFormEngineExpressionHelper('pediatricPfizerAdministrationGate', pediatricPfizerAdministrationGate);

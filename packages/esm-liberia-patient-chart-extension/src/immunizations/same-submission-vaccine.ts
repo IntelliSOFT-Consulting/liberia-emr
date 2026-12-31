@@ -1,3 +1,5 @@
+import { savedVaccineCleared } from './saved-row.ts';
+
 /**
  * Duplicate vaccine answers inside one unsaved Immunization submission.
  *
@@ -64,6 +66,8 @@ export function vaccineNameRequired(
   vitaminA?: unknown,
 ): boolean {
   if (!blank(myValue) || !blank(vitaminA)) return false;
+  // The form empties the rest of a stored row whose vaccine is removed.
+  if (savedVaccineCleared(currentFieldId, allFieldValues, allFields, vitaminA)) return false;
   return rowInUse('vaccine_name', currentFieldId, allFieldValues, allFields, false);
 }
 
@@ -76,6 +80,7 @@ export function routeRequired(
   vitaminA?: unknown,
 ): boolean {
   if (!blank(myValue)) return false;
+  if (savedVaccineCleared(currentFieldId, allFieldValues, allFields, vitaminA)) return false;
   return rowInUse('route', currentFieldId, allFieldValues, allFields, !blank(vitaminA));
 }
 
