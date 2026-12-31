@@ -1035,7 +1035,8 @@ jobs:
 
       - name: Wait for the backend to become healthy
         run: |
-          deadline=$(( SECONDS + 1800 ))
+          # A normal start takes 9 to 25 minutes, depending on the runner.
+          deadline=$(( SECONDS + 2700 ))
           until docker compose \
                   -f distribution/compose/facility/docker-compose.yml \
                   -f distribution/compose/facility/docker-compose.demo.yml \
@@ -1043,7 +1044,7 @@ jobs:
                   --env-file "$RUNNER_TEMP/e2e.env" exec -T backend \
                   curl -fs http://localhost:8080/openmrs/health/started >/dev/null 2>&1; do
             if (( SECONDS > deadline )); then
-              echo "FAIL: backend did not become healthy within 30 minutes" >&2
+              echo "FAIL: backend did not become healthy within 45 minutes" >&2
               docker compose \
                 -f distribution/compose/facility/docker-compose.yml \
                 -f distribution/compose/facility/docker-compose.demo.yml \
@@ -1059,6 +1060,7 @@ jobs:
             fi
             sleep 10
           done
+          echo "Backend healthy after $(( SECONDS / 60 )) minutes"
 
       # LE-367: the reporting ETL gets its database user only when ETL_DB_PASSWORD is set
       # (initdb/20-etl-db-user.sh). Without it every boot logged "Access denied for user
