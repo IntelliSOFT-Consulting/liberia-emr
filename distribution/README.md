@@ -56,7 +56,7 @@ compose files read it from the stack's `.env`.
 | `liberia-emr-backend-<site>` | `backend/Dockerfile`, `--site <site>` | facility (`LIBERIAEMR_SITE`) |
 | `liberia-emr-frontend-<site>` | `frontend/Dockerfile`, `--site <site>` | facility (`LIBERIAEMR_SITE`) |
 | `liberia-emr-frontend-central` | `frontend/Dockerfile`, `--site central` | central |
-| `liberia-emr-gateway` | `gateway/Dockerfile` | facility, central |
+| `liberia-emr-gateway` | `gateway/Dockerfile` | facility, central (the `gateway` and `module-check` services) |
 | `liberia-emr-sync` | `sync/Dockerfile --target sender` | facility (`sync` profile) |
 | `liberia-emr-sync-receiver` | `sync/Dockerfile --target receiver` | central |
 | `liberia-emr-broker` | `broker/Dockerfile` | central (the `artemis` service) |
@@ -80,7 +80,7 @@ this repository builds that image yet.
 A mutable git checkout is never mounted into a production container. If you find yourself
 wanting to, the answer is a runtime config change, not a bind mount. The stacks do mount
 two checkout directories read-only, both configuration rather than code: `monitoring/` for
-Prometheus and Alertmanager, and each stack's own `initdb/` for MariaDB's first boot. A host
+Prometheus, Alertmanager and the module check, and each stack's own `initdb/` for MariaDB's first boot. A host
 deployed from images alone still needs both; without `initdb/`, a fresh volume never gets
 the OpenMRS application user or the sync database principals, and neither the backend nor the
 sender or receiver can connect.
@@ -92,6 +92,7 @@ sender or receiver can connect.
 | `db` (MariaDB 10.11) | yes, with the binary log the sync sender reads | yes |
 | `backend`, `frontend` | yes | yes |
 | `gateway` | ports 80 and 443 | port 443 |
+| `module-check` | yes | yes |
 | `sync` (sender), `sync-capture` | `sync` profile | — |
 | `sync-tunnel` | `sync` profile (client) | yes (server) |
 | `artemis`, `sync-receiver`, `cert-expiry` | — | yes |

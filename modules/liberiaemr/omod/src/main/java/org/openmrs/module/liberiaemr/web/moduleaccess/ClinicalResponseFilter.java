@@ -88,6 +88,7 @@ public class ClinicalResponseFilter implements Filter {
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		FilterMarks.ran(request, ClinicalResponseFilter.class);
 		if (namesAPath(http)) {
 			((HttpServletResponse) response).setStatus(HttpServletResponse.SC_BAD_REQUEST);
 			response.setContentType("application/json;charset=UTF-8");

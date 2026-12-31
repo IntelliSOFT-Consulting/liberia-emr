@@ -39,6 +39,7 @@ public class OrderCareSettingFilter implements Filter {
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
 	        throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		FilterMarks.ran(request, OrderCareSettingFilter.class);
 		if (!relevant(http.getMethod(), http.getRequestURI())) {
 			chain.doFilter(request, response);
 			return;

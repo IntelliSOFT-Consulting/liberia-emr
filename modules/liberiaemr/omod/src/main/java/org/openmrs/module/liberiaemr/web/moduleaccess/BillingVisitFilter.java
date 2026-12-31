@@ -41,6 +41,7 @@ public class BillingVisitFilter implements Filter {
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
 	        throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		FilterMarks.ran(request, BillingVisitFilter.class);
 		if (!BillingVisitAccess.billSave(http.getMethod(), http.getRequestURI())) {
 			chain.doFilter(request, response);
 			return;
