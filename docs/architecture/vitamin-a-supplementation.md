@@ -204,6 +204,26 @@ drop any dose. Dropping by date would hide the other encounter.
 History is loaded through `loadVitaminAAdministrations`. If it cannot be confirmed, including
 when 100 or more matching observations are returned, the dose is not saved.
 
+### The same dose already saved in two visits (LE-682)
+
+Each of the two visits repeats a dose of the other, so the check used to refuse both, whatever was
+corrected. The rule is now that of the vaccines
+([LE-672](immunization-sequence-validation.md#the-same-dose-already-saved-in-two-visits-le-672)):
+
+- A dose that this visit already holds, with the same strength, Date received and visit date, is not refused
+  as a second Blue or as less than 30 days from another dose. The rest of the visit can be corrected.
+- A new dose is checked in full. So is a changed one, against every other visit.
+- The age band is still checked on every dose, and a history that cannot be read still refuses the save.
+- A stored return date that has passed is accepted while it and the visit date are unchanged.
+
+To remove the wrong dose, open its visit and empty the strength and Date received. If the visit has no
+vaccine, empty Route and Return date too. The form does not name the other visit. *Previous immunizations*
+shows both dates only when the two Dates received differ.
+
+The rule is in `savedInThisVisit`. The form calls the same helpers as before, so no new form version is
+needed, and an earlier version that calls them follows the rule too. With an older chart extension both visits
+are refused as before.
+
 ## Administration context
 
 Mercy Kamau's product clarification on LE-567 is the provenance for this decision:

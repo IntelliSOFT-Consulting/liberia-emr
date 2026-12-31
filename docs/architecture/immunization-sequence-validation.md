@@ -158,8 +158,8 @@ corrected. Now, for every vaccine on the Immunization form:
 To remove a record, open its visit. **Remove** voids a second or later row. The first row has no Remove
 button: set its Vaccine Name to "Choose an option", and the form empties the route and return date too.
 The save voids the three answers. The empty group stays on the visit; no reader counts it, and the row
-can be used again. The ANC TT dates follow the same rule (`decideTtGate`). Vitamin A has its own check,
-which is not changed.
+can be used again. The ANC TT dates follow the same rule (`decideTtGate`). Vitamin A has its own check, with
+the same rule since LE-682: [vitamin-a-supplementation.md](vitamin-a-supplementation.md#the-same-dose-already-saved-in-two-visits-le-682).
 
 The form needs the chart extension of the same release.
 

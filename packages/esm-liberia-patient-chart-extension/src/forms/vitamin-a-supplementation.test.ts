@@ -386,6 +386,20 @@ describe('administration history', () => {
     assert.equal(missingEncounterId.block, 'blue-repeat');
   });
 
+  it('accepts an unchanged dose that another visit repeats, and says the interval is not met', () => {
+    const thisVisit = dose({ id: 'this', strength: 'blue', administeredDate: '2023-08-10', encounterDate: '2023-08-15' });
+    const other = dose({ id: 'other', strength: 'blue', administeredDate: '2023-08-20' });
+    const unchanged = {
+      birthDate: '2023-01-15', asOf: '2023-08-15', dateGiven: '2023-08-10', strength: 'blue' as const,
+      mode: 'edit', currentEncounterUuid: 'this-enc', history: [thisVisit, other],
+    };
+    const saved = decide(unchanged);
+    assert.deepEqual([saved.block, saved.canAdminister, saved.minimumIntervalSatisfied], ['', true, false]);
+    for (const change of [
+      { mode: 'enter' }, { currentEncounterUuid: '' }, { currentEncounterUuid: 'other' }, { dateGiven: '2023-08-11' }, { asOf: '2023-08-16' },
+    ]) assert.equal(decide({ ...unchanged, ...change }).block, 'blue-repeat', JSON.stringify(change));
+  });
+
   it('still counts a same-day dose when the form is not editing that encounter', () => {
     const result = decide({
       birthDate: '2023-01-15',
