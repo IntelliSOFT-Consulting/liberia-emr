@@ -822,6 +822,10 @@ jobs:
       # this job has the gateway image; against a stub, with the admin UI allowed and blocked.
       - name: Redirects through the gateway stay on https
         run: qa/gateway/verify-redirects.sh --gateway-image lemr-gateway:ci
+      # LE-679: with the default setting, the addresses that the system needs arrive unchanged and
+      # the gateway answers 404 for every other one. The tables are in the script.
+      - name: The gateway passes on only the addresses that the system needs
+        run: qa/gateway/verify-addresses.sh --gateway-image lemr-gateway:ci
       - name: Sender refuses a weaker configuration
         run: |
           set -euo pipefail
@@ -1596,8 +1600,8 @@ jobs:
       # against the real facility.env: LIBERIAEMR_VERSION is exactly the
       # variable that selects the image tag.
       #
-      # LEGACY_ADMIN_UI=true is set the same way, and ONLY here. It unblocks
-      # /openmrs/admin/ at the gateway and sets module.allow_web_admin on the
+      # LEGACY_ADMIN_UI=true is set the same way, and ONLY here. It makes the
+      # gateway pass on every address and sets module.allow_web_admin on the
       # backend, so dev can reach Manage Modules and the legacy scheduler,
       # which have no O3 equivalent yet. It is safe to hard-code because this
       # job is dev-only (DEV_HOST, main pushes); a facility or central deploy

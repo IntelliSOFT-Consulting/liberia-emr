@@ -76,11 +76,13 @@ for admin in true false; do
   if [[ "$admin" == true ]]; then
     expect "a logged-out admin request goes to the login page on https" \
       "302 https://$HOST/openmrs/login.htm" /openmrs/admin/index.htm
+    expect "the bare address is the backend's" "302 https://$HOST/openmrs/login.htm" /openmrs/
   else
+    expect "the bare address opens the application" "302 https://$HOST/openmrs/spa/" /openmrs/
     expect "the admin UI is blocked at the gateway, with no redirect" "404 " /openmrs/admin/index.htm
   fi
   # One path for each location that proxies to the backend or the frontend.
-  for path in /openmrs/ /openmrs/ws/rest/v1/patientdocuments/x /openmrs/spa/x; do
+  for path in /openmrs/ws/rest/v1/x /openmrs/ws/rest/v1/patientdocuments/x /openmrs/spa/x; do
     expect "$path: this host" "302 https://$HOST/openmrs/login.htm" "$path"
     for origin in "$HOST:80" "$HOST:8080" backend:8080 backend frontend:80 frontend; do
       expect "$path: http://$origin" "302 https://$HOST/openmrs/a?b=c" "$path?to=http://$origin/openmrs/a?b=c"
@@ -91,7 +93,7 @@ for admin in true false; do
     done
   done
   expect "a forwarded header from the client changes nothing" "302 https://$HOST/openmrs/login.htm" \
-    /openmrs/ -H 'X-Forwarded-Proto: http' -H 'X-Forwarded-Host: example.org'
+    /openmrs/ws/rest/v1/x -H 'X-Forwarded-Proto: http' -H 'X-Forwarded-Host: example.org'
 done
 
 [[ "$FAILED" -eq 0 ]] || { echo "FAIL: $FAILED redirect check(s) failed" >&2; exit 1; }

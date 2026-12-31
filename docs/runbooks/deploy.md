@@ -225,6 +225,8 @@ so nothing is backfilled. Send them with section 11 of the sync runbook.
       ([module-check.md](module-check.md)); allow it two minutes after the start
 - [ ] `qa/gateway/check-login-redirect.sh --base-url https://<host> --admin-ui off` passes: the
       legacy admin UI is blocked and no redirect goes to plain `http://`
+- [ ] On the registration form, the address fields offer counties. If anything answers `404` that did
+      not before, see [gateway-addresses.md](gateway-addresses.md) §4
 - [ ] O3 loads and a test user can log in
 - [ ] Login location list shows this facility's locations
 - [ ] A patient can be searched and their chart opens
