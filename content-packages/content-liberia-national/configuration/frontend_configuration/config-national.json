@@ -746,6 +746,7 @@
       "${var.form.immunization.v1-14.uuid}",
       "${var.form.immunization.v1-15.uuid}",
       "${var.form.immunization.v1-16.uuid}",
+      "${var.form.immunization.v1-17.uuid}",
       "${var.form.immunization.uuid}"
     ],
     "showAddButton": true
@@ -757,9 +758,10 @@
     "nationalFormUuids and ancFormUuids are arrays. Frontend config replaces an array wholesale,",
     "so a site that sets either key must list every form version it still wants counted.",
     "var.form.immunization.uuid stays the current form. The v1-* variables are frozen historical identities.",
-    "v1.17 is current. v1.16 stays in this list so encounters saved on it still count.",
+    "v1.18 is current. v1.17 stays in this list so encounters saved on it still count.",
     "The current variable is also in the list so the next version bump stays visible until it is frozen.",
     "fhirDoseMappings stays empty until a deployment supplies verified generic vaccine codings.",
+    "hpvOnEstimatedAge: true gives HPV on an estimated birth date, with a note to confirm the age. false refuses it (LE-681).",
     "Configured doses with no sequence rule are recognized and do not block other series.",
     "ancTtConceptUuids maps canonical TD dose IDs to ANC Date-of-TT concepts. TD1 uses the unsuffixed TD concept."
   ],
@@ -811,6 +813,7 @@
         "${var.form.immunization.v1-14.uuid}",
         "${var.form.immunization.v1-15.uuid}",
         "${var.form.immunization.v1-16.uuid}",
+        "${var.form.immunization.v1-17.uuid}",
         "${var.form.immunization.uuid}"
       ],
       "vaccineQuestionUuid": "${var.concept.national.vaccine-name.uuid}",
@@ -857,6 +860,7 @@
         "${var.form.1-anc-form.v1-1.uuid}",
         "${var.form.anc-national.uuid}"
       ],
+      "hpvOnEstimatedAge": true,
       "supplementaryImmunization": {
         "activitiesConceptUuid": "${var.concept.national.supplementary-immunization-activities.uuid}",
         "blueConceptUuid": "${var.concept.national.vit-a-blue-100-000iu.uuid}",

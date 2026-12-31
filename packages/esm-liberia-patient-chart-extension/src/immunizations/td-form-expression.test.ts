@@ -72,9 +72,9 @@ describe('Immunization form Td entry point', () => {
   const vaccinationSection = form.pages[0].sections.find((section: { label: string }) => section.label === 'Vaccination');
 
   it('versions the form from its name and version', () => {
-    assert.equal(form.version, '1.17');
+    assert.equal(form.version, '1.18');
     assert.equal(form.uuid, '${var.form.immunization.uuid}');
-    const seed = '794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.17';
+    const seed = '794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.18';
     const digest = createHash('md5').update(seed).digest();
     digest[6] = (digest[6] & 0x0f) | 0x30;
     digest[8] = (digest[8] & 0x3f) | 0x80;
@@ -89,6 +89,7 @@ describe('Immunization form Td entry point', () => {
     assert.match(variables, /^var\.form\.immunization\.v1-14\.uuid=bcdd02a7-7a3a-303b-835d-79352d597eb9$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-15\.uuid=e88dcee3-6f26-3d89-95ff-7019e336aa68$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-16\.uuid=cdf3c0ca-d662-304f-8762-ca2268a0ab36$/m);
+    assert.match(variables, /^var\.form\.immunization\.v1-17\.uuid=9e89eb4a-f3c1-3737-a953-56e5211ee82b$/m);
   });
 
   it('keeps childhood vaccines available and gates only Td', () => {
@@ -107,8 +108,8 @@ describe('Immunization form Td entry point', () => {
     assert.match(answers[0].hide?.hideWhenExpression ?? '', /routineDoseOutsideWindow\(patient\.birthDate, tdEncounterDate, '\$\{var\.concept\.national\.bcg\.uuid\}'/);
     assert.match(answers[1].hide?.hideWhenExpression ?? '', /routineDoseOutsideWindow\(patient\.birthDate, tdEncounterDate, '\$\{var\.concept\.national\.opv0-1-dose\.uuid\}'/);
     assert.equal(answers[2].hide?.hideWhenExpression, 'age > 18');
-    assert.equal(answers.find((answer) => answer.label === 'HPV1')?.hide?.hideWhenExpression, "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || age < 9 || age >= 14");
-    assert.equal(answers.find((answer) => answer.label === 'HPV2')?.hide?.hideWhenExpression, "hpv2_offer !== 'due' && hpv2_offer !== 'overdue'");
+    assert.equal(answers.find((answer) => answer.label === 'HPV1')?.hide?.hideWhenExpression, "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || ((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) ? age > 18 : (age < 9 || age >= 14))");
+    assert.equal(answers.find((answer) => answer.label === 'HPV2')?.hide?.hideWhenExpression, "hpv2_offer !== 'due' && hpv2_offer !== 'overdue' && !((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) && age <= 18 && (hpv2_offer === 'not-eligible' || hpv2_offer === 'age-estimated'))");
     for (const answer of answers.filter((item) => item.label === 'Pediatric Pfizer COVID-19 dose 1' || item.label === 'Pediatric Pfizer COVID-19 dose 2' || item.label.startsWith('TD'))) {
       assert.equal(answer.hide, undefined);
     }

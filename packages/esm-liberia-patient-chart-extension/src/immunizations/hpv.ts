@@ -25,6 +25,7 @@ export type HpvGateCode =
   | 'overdue'
   | 'already-given'
   | typeof SAVED_ROW
+  | 'age-estimated'
   | 'unresolved';
 
 export type HpvDoseId = 'HPV1' | 'HPV2';
@@ -76,6 +77,14 @@ export function isHpvFemale(gender: unknown): boolean {
   return normalized === 'female' || normalized === 'f';
 }
 
+/**
+ * True when the chart gives the birth date as a year or a year and month. FHIR2 shortens every estimated
+ * birth date that way, and gives an exact one in full.
+ */
+export function isBirthDateEstimated(birthDate: unknown): boolean {
+  return typeof birthDate === 'string' && /^\d{4}(-\d{2})?$/.test(birthDate.trim());
+}
+
 export function hpvStatusLabel(code: string | null | undefined): string {
   switch (code) {
     case 'due': return 'Due';
@@ -88,6 +97,7 @@ export function hpvStatusLabel(code: string | null | undefined): string {
     case 'already-given': return 'Already given';
     case 'unresolved': return 'History could not be resolved';
     case SAVED_ROW: return 'Already saved in this visit';
+    case 'age-estimated': return 'Birth date is estimated';
     case 'allowed': return '';
     default: return code ? 'History could not be resolved' : 'Checking immunization history…';
   }
@@ -146,6 +156,11 @@ export async function evaluateHpvAdministration(input: {
   hpv2ConceptUuid: string;
   editingEncounterUuid?: string;
   config: SequenceIdentityConfig;
+  /**
+   * Reads the estimated birth date that registration stored, in full. Only a form that shows the age is
+   * estimated passes it (Immunization 1.18). Without it an estimated date is unresolved.
+   */
+  readStoredBirthDate?: () => Promise<string>;
   fhirBaseUrl: string;
   restBaseUrl: string;
   fetchPage: (url: string) => Promise<HistoryPage>;
@@ -160,11 +175,13 @@ export async function evaluateHpvAdministration(input: {
   if (!isHpvFemale(input.gender)) return 'not-female';
   const patientUuid = input.patientUuid?.trim() ?? '';
   if (!patientUuid) return 'unresolved';
+  const isEstimated = isBirthDateEstimated(input.birthDate) && input.readStoredBirthDate !== undefined;
+  if (isEstimated && !input.config.hpvOnEstimatedAge) return 'age-estimated';
   let birthDate: string;
   let evaluationDate: string;
   let urls: ReturnType<typeof sequenceHistoryUrls>;
   try {
-    birthDate = clinicalDate(formDateText(input.birthDate));
+    birthDate = clinicalDate(isEstimated ? await input.readStoredBirthDate!() : formDateText(input.birthDate));
     evaluationDate = clinicalDate(formDateText(input.evaluationDate));
     urls = sequenceHistoryUrls(patientUuid, input.fhirBaseUrl, input.restBaseUrl);
   } catch {

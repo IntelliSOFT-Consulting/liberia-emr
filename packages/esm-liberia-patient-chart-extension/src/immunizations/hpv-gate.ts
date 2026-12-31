@@ -14,6 +14,11 @@ const MODULE_NAME = '@liberiaemr/esm-liberia-patient-chart-extension';
  *
  * `gender` is patient.gender as Form Engine received it. It is not inferred
  * from any other patient field.
+ *
+ * `showsEstimatedAge` is true from a form that tells the user when the age is estimated (LE-681). The
+ * decision then uses the estimated birth date that registration stored, because `birthDate` holds only
+ * its year or month. Set `hpvOnEstimatedAge` to false to refuse instead. If the stored date cannot be
+ * read, the result is `unresolved`, as for a history that cannot be read.
  */
 export function hpvAdministrationGate(
   patientUuid: string,
@@ -24,6 +29,7 @@ export function hpvAdministrationGate(
   editingEncounterUuid: string,
   hpv1ConceptUuid: string,
   hpv2ConceptUuid: string,
+  showsEstimatedAge?: boolean,
 ): Promise<HpvGateCode> {
   return loadHpvGate(
     patientUuid,
@@ -34,6 +40,7 @@ export function hpvAdministrationGate(
     editingEncounterUuid,
     hpv1ConceptUuid,
     hpv2ConceptUuid,
+    showsEstimatedAge === true,
   );
 }
 
@@ -46,6 +53,7 @@ async function loadHpvGate(
   editingEncounterUuid: string,
   hpv1ConceptUuid: string,
   hpv2ConceptUuid: string,
+  showsEstimatedAge: boolean,
 ): Promise<HpvGateCode> {
   try {
     const config = await getConfig<{ routineImmunizations: SequenceIdentityConfig }>(MODULE_NAME);
@@ -59,6 +67,7 @@ async function loadHpvGate(
       hpv1ConceptUuid,
       hpv2ConceptUuid,
       config: config.routineImmunizations,
+      readStoredBirthDate: showsEstimatedAge ? () => storedBirthDate(patientUuid) : undefined,
       fhirBaseUrl,
       restBaseUrl,
       fetchPage: async (url) => (await openmrsFetch(url)).data,
@@ -67,4 +76,10 @@ async function loadHpvGate(
     console.error('Failed to evaluate HPV eligibility', error);
     return 'unresolved';
   }
+}
+
+async function storedBirthDate(patientUuid: string): Promise<string> {
+  const url = `${restBaseUrl}/patient/${encodeURIComponent(patientUuid)}?v=custom:(uuid,person:(birthdate))`;
+  const { data } = await openmrsFetch<{ person?: { birthdate?: string | null } }>(url);
+  return data?.person?.birthdate?.slice(0, 10) ?? '';
 }

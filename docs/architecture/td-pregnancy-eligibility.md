@@ -135,7 +135,9 @@ v1.15 is frozen as `var.form.immunization.v1-15.uuid`
 (`e88dcee3-6f26-3d89-95ff-7019e336aa68`).
 v1.16 is frozen as `var.form.immunization.v1-16.uuid`
 (`cdf3c0ca-d662-304f-8762-ca2268a0ab36`).
-The current form is v1.17 (`9e89eb4a-f3c1-3737-a953-56e5211ee82b`).
+v1.17 is frozen as `var.form.immunization.v1-17.uuid`
+(`9e89eb4a-f3c1-3737-a953-56e5211ee82b`).
+The current form is v1.18 (`86639847-a351-3eeb-8fac-a64ba27540d2`).
 v1.4 and v1.5 are not
 republished under a second body.
 

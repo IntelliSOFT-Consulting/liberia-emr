@@ -198,9 +198,9 @@ public class DeployScriptTest {
 	public void vitaminAFactCountsEveryImmunizationFormVersion() {
 		String fact = lastDefinition("sp_mamba_fact_nutrition_vitamin_a()");
 		assertTrue(fact.contains("f.name = 'Immunization'"));
-		assertTrue(fact.contains("f.version IN ('1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16', '1.17')"));
-		assertTrue(fact.contains("9e89eb4a-f3c1-3737-a953-56e5211ee82b"));
-		assertTrue(fact.contains("'1.16'"));
+		assertTrue(fact.contains("f.version IN ('1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16', '1.17', '1.18')"));
+		assertTrue(fact.contains("86639847-a351-3eeb-8fac-a64ba27540d2"));
+		assertTrue(fact.contains("'1.17'"));
 		assertTrue(fact.contains("'1.14'"));
 		assertTrue(fact.contains("'1.13'"));
 		assertTrue(fact.contains("'1.12'"));
