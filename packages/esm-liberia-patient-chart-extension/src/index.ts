@@ -24,6 +24,7 @@ import { configSchema } from './config-schema';
 import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-config-schema';
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
 import { growthConfigSchema } from './growth-chart/growth-config';
+import { printLettersConfigSchema } from './print-letters/print-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
 import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { admissionChartContext } from './discharge-chart/admission-chart-context';
@@ -69,6 +70,7 @@ export function startupApp() {
     routineImmunizations: routineConfigSchema,
     externalRecords: externalRecordsConfigSchema,
     growthChart: growthConfigSchema,
+    printLetters: printLettersConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
   registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
@@ -170,6 +172,9 @@ export const externalRecordsDashboard = getAsyncLifecycle(
 
 /** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
 export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
+
+/** Prints a saved referral or discharge summary (LE-673), on the Visits page. */
+export const printLetters = getAsyncLifecycle(() => import('./print-letters/print-letters.extension'), options);
 
 export const routineImmunizationSchedule = getAsyncLifecycle(
   () => import('./immunizations/routine-schedule.extension'),

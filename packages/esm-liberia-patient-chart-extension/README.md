@@ -97,6 +97,14 @@ A question that uses it needs two things: `questionOptions.chart`, with the `sou
 `"readonly": "admissionChartContext(node, patient, visit, mode)"`, because the engine does not give a custom
 control the patient, visit or mode. An engine that does not find the control leaves the question out.
 
+## Printed referral letter and discharge summary (LE-673)
+
+`src/print-letters/` prints a saved record from the Visits page (`liberia-print-letters` in
+`patient-chart-encounters-dashboard-slot`). `letter.ts` works out what the page says from the server's answer and
+the form's own questions, `letter.component.tsx` is the page, and the extension prints it from a hidden frame. The
+rules are in [`docs/metadata-specs/referral.md`](../../docs/metadata-specs/referral.md) §5. Config `printLetters`:
+encounter type and form versions, key questions (blank ones print *Not recorded*) and questions to leave out.
+
 ## Development
 
 ```bash
