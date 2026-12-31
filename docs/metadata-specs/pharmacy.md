@@ -67,7 +67,7 @@ days, no location filter.
 
 ## What the pinned versions do not do
 
-| DAK or ToR requirement | What there is | Gap |
+| DAK or national requirement | What there is | Gap |
 | --- | --- | --- |
 | Allergy check | The patient's allergies are listed when prescribing and on the prescription in Dispensing | Nothing compares them with the medicine, warns or stops (DT.LAB.4) |
 | Interaction, pregnancy, kidney and liver checks | Nothing in either app or in core | Whole requirement (DT.LAB.5). Needs a rule source; see Q6 |

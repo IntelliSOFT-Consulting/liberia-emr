@@ -63,6 +63,8 @@ public final class ModuleAccessInstaller {
 		adviseDispense();
 		adviseFhirWrites();
 		advisePharmacyReads();
+		adviseFormReads();
+		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		installed = true;
 	}
@@ -240,6 +242,66 @@ public final class ModuleAccessInstaller {
 		}
 	}
 
+	/**
+	 * The form engine looks for the patient's previous encounter with a FHIR Encounter search each time it opens a
+	 * form, and waits for the answer. The vitals widgets search FHIR Observations. See {@link FhirReadableRecords}.
+	 */
+	private static void adviseFormReads() {
+		adviseFhirRecords("Encounter", PrivilegeConstants.GET_ENCOUNTERS);
+		adviseFhirRecords("Observation", PrivilegeConstants.GET_OBS);
+		adviseFhirRecords("DiagnosticReport", null);
+	}
+
+	/** Each on its own. One that cannot be advised is remembered, and the response filter then leaves out its records. */
+	private static void adviseFhirRecords(String resource, String privilege) {
+		boolean advised = false;
+		try {
+			advised = FhirReadableRecords.advise(Context.getRegisteredComponents(
+			    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), privilege);
+			if (!advised) { log.error("Module access could not advise FHIR " + resource + " reads"); }
+		}
+		catch (ClassNotFoundException e) {
+			log.info("FHIR " + resource + " reads are not advised; FHIR is not installed");
+			advised = true;
+		}
+		catch (RuntimeException e) {
+			log.error("Module access could not advise FHIR " + resource + " reads", e);
+		}
+		FhirReadableRecords.decided(resource, advised);
+	}
+
+	/**
+	 * Whether this FHIR resource is served without being decided before it is counted. A role without Get Encounters
+	 * is then given none of it.
+	 */
+	public static boolean undecided(String resource) { return FhirReadableRecords.undecided(resource); }
+
+	/** A visit is rendered with its encounters, which no guarded service returns. */
+	private static void adviseVisitReads() {
+		Object proxy = Context.getService(VisitService.class);
+		if (!(proxy instanceof Advised)) {
+			log.warn("Module access could not advise visit reads");
+			return;
+		}
+		((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new VisitRead()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) {
+				String name = method.getName();
+				return "getVisit".equals(name) || "getVisitByUuid".equals(name) || name.startsWith("getVisits")
+				        || "getAllVisits".equals(name) || name.startsWith("getActiveVisits");
+			}
+		});
+	}
+
+	static final class VisitRead implements MethodInterceptor {
+		@Override
+		public Object invoke(MethodInvocation invocation) throws Throwable {
+			Object result = invocation.proceed();
+			ModuleAccessGuard.holdAnswers();
+			return result;
+		}
+	}
+
 	private static void adviseFhirRead(String daoName, String privilege) throws ClassNotFoundException {
 		Class<?> daoType = Class.forName(daoName);
 		List<?> beans = Context.getRegisteredComponents(daoType);
@@ -381,7 +443,7 @@ public final class ModuleAccessInstaller {
 				return invocation.proceed();
 			}
 			boolean added = false;
-			if (!Context.hasPrivilege(privilege)) {
+			if (!ModulePrivileges.own(privilege)) {
 				Context.addProxyPrivilege(privilege);
 				added = true;
 			}

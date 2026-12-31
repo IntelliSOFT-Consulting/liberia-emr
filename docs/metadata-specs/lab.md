@@ -4,7 +4,8 @@ What a clinician can order, how the result is recorded, and where it is shown. I
 [`content-packages/content-liberia-lab/`](../../content-packages/content-liberia-lab/). The tests
 come from the DAK's *Laboratory Request Form* tab
 ([traceability-lab.csv](../dak/traceability-lab.csv)), the ANC *Initial Lab Findings*, and the
-indicators that read laboratory results.
+indicators that read laboratory results. Pap smear and HPV test come from
+[cancer screening](cancer-screening.md) (LE-352).
 
 ## How the pieces connect
 
@@ -15,14 +16,14 @@ indicators that read laboratory results.
 | Result | `esm-patient-orders-app` | The ordered concept: its datatype, coded answers, units and limits, and for a panel its members |
 | Chart | `esm-patient-tests-app` | Results of every test under the sets in `resultsViewerConcepts`. A test outside them can be resulted but is not shown there |
 
-The lab package adds six local concept sets
+The lab package adds seven local concept sets
 ([lab_convsets-lab.csv](../../content-packages/content-liberia-lab/configuration/backend_configuration/concepts/lab_convsets-lab.csv))
-and points the app at them in `config-lab.json`: one catalogue to order from, and five groups for
+and points the app at them in `config-lab.json`: one catalogue to order from, and six groups for
 the results viewer.
 
 ## Catalogue
 
-All are CIEL concepts in the `BasicLabTests` v25 export. Units and normal ranges are whatever CIEL
+All but the last two are CIEL concepts in the `BasicLabTests` v25 export. Units and normal ranges are whatever CIEL
 holds in the export; none are added here. Haemoglobin also has the national age and sex ranges, and
 its CIEL values are currently lost at load ([Open items](#open-items)).
 
@@ -56,6 +57,8 @@ its CIEL values are currently lost at load ([Open items](#open-items)).
 | Urine microscopy panel (10 tests) | 163697 | panel | | | DAK |
 | Urine pregnancy test | 45 | coded | | | DAK |
 | Stool exam | 304 | coded | | | DAK |
+| Pap smear (cervical cytology) | local | coded | | | Cancer screening |
+| HPV test (cervical screening) | local | coded | | | Cancer screening |
 
 CIEL carries no structured specimen type for these concepts, so none is recorded. Some names state
 it (urine, stool, serum).
@@ -73,7 +76,11 @@ it (urine, stool, serum).
   negative; reporting reads species if one is recorded.
 - **Nothing already recorded disappears.** The *Other laboratory results* group holds the tests that
   the replaced set or the app's default viewer groups covered and the catalogue does not.
-- Pap smear and HPV tests join the catalogue when their concepts are on `main`.
+- **Pap smear and HPV test are the concepts of the screening form**, not new ones. They are local, of
+  class *Test*, with coded answers, so the result form records them as a list. How an ordered result and
+  the form fit together: [cancer-screening.md](cancer-screening.md), section 3. VIA and the breast
+  examination are done at the bedside and are not orderable.
+- The order basket cannot limit a test by sex or age, so both can be found on any patient's chart.
 
 ### No longer orderable
 
@@ -90,6 +97,7 @@ Initializer 2.12.0 loads by domain, over all packages together: `ocl`, then `con
 every national and programme file.
 
 - The CIEL tests therefore exist before the sets that list them.
+- The two local tests come from `cancer_screening-national.csv` (`1900`), also before the sets.
 - **The sets are new local concepts, and no CIEL concept has a row here.** A row would rewrite that
   concept's names, and an `Answers` or `Members` column clears and replaces what OCL loaded.
 - Members are listed by UUID variable, not by name: a renamed CIEL concept keeps its UUID.
@@ -105,6 +113,9 @@ every national and programme file.
 3. Add it to the catalogue **and** to one results group, and add its row to `traceability-lab.csv`.
 4. Run `scripts/validate/lab-catalogue.sh --ocl <exports>`.
 
+A test with no CIEL concept is a local row of class `Test` in an earlier layer's `concepts/` CSV, with
+answers if coded. The same check reads those rows, with or without the exports.
+
 A site with a smaller laboratory adds its own set and overrides `labOrderableConcepts` in
 `config-site.json`. O3 replaces the array, it does not merge it.
 
@@ -116,6 +127,10 @@ A site with a smaller laboratory adds its own set and overrides `labOrderableCon
   from `hbreferenceranges-national.csv`.
 - The laboratory lead confirms the methods and units marked `review` in the traceability table.
 - CIEL gives platelets as `10^3/mL`; the usual unit is per microlitre. Confirm before go-live.
+
+- Pap smear and HPV test are local concepts. Their CIEL codes could not be checked against a source, so
+  none is recorded: see [cancer-screening.md](cancer-screening.md), section 2.
+- The laboratory lead confirms whether the pilot laboratories do these two tests or send them out.
 
 ## Not covered
 

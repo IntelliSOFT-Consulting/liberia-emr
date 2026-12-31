@@ -46,7 +46,7 @@ public class OrderCareSettingFilter implements Filter {
 		}
 		boolean added = false;
 		try {
-			if (Context.isAuthenticated() && !Context.hasPrivilege(PrivilegeConstants.GET_CARE_SETTINGS) && writer()) {
+			if (Context.isAuthenticated() && !ModulePrivileges.own(PrivilegeConstants.GET_CARE_SETTINGS) && writer()) {
 				Context.addProxyPrivilege(PrivilegeConstants.GET_CARE_SETTINGS);
 				added = true;
 			}

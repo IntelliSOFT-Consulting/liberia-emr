@@ -50,7 +50,7 @@ public final class BillingVisitAccess implements MethodInterceptor {
 			return invocation.proceed();
 		}
 		boolean added = false;
-		if (!Context.hasPrivilege(PrivilegeConstants.GET_VISITS)) {
+		if (!ModulePrivileges.own(PrivilegeConstants.GET_VISITS)) {
 			Context.addProxyPrivilege(PrivilegeConstants.GET_VISITS);
 			added = true;
 		}

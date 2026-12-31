@@ -96,6 +96,62 @@ problem-list Condition is not a module record and is not decided here. On the
 diagnosis resources, the emrapi patient visit list, and any other REST resource
 whose representation can reach an encounter, only the nested diagnoses are decided.
 
+### Roles that open forms
+
+Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get
+Encounters. `Get Encounter Roles` marks a matrix role that opens forms (LE-662): the form engine lists the
+encounter roles before it shows a form. For such a role:
+
+* An encounter or a visit over REST is rendered with the encounters, answers, diagnoses, and orders of the
+  modules that role may read. `ModuleAccessGuard.holdAnswers` adds the privileges that REST checks while it
+  renders, only when the server dispatches to one of these two resources, and only until the response is
+  written. The filter then decides each nested record, also when a custom representation leaves out the form
+  or uses another name for the same records.
+* `FhirReadableRecords` serves the FHIR Encounter search that the engine makes each time it opens a form,
+  to find the previous encounter. It decides each record before FHIR counts and pages the results, so the
+  encounters in a total and on a page are those the role may read. FHIR also counts the patient's visits as
+  encounters, unless the search names an encounter type. The filter leaves those out of the page, not the total.
+
+`Get Observations` without `Get Encounters` adds Triage and Vitals observations to the role's modules, and
+nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645). An observation in an
+encounter that belongs to no module stays closed, and so does a FHIR DiagnosticReport. The FHIR Observation
+search is decided, counted, and paged in the same way. A search that finds more than 10,000 records, which is
+one without a patient, is answered with 400, and so is `$lastn`, which picks the latest records before they
+can be decided. No app of the distribution uses `$lastn`. If one of these FHIR reads cannot be advised when the
+module starts, that is logged as an error, and the response filter gives these roles none of its records.
+
+| Role | Encounters | Observations |
+|---|---|---|
+| Physician Assistant | Its modules | Its modules, Triage and Vitals |
+| Facility in-charge | Its modules | Its modules |
+
+A role that holds Get Encounters is not affected by this section.
+
+### Temporary privileges belong to one request
+
+OpenMRS keeps the temporary (proxy) privileges in the user context, and has one of those for each browser
+session. A chart sends many requests of one session at the same time. `RequestUserContext` therefore stands in
+for it during each REST and FHIR request, apart from signing in and out: a temporary privilege is seen only by the
+request that added it, and everything else is passed to the context of the session. Code that adds one asks
+`ModulePrivileges.own`, never `Context.hasPrivilege`, so that it always adds and removes its own copy.
+
+### When the user leaves during a request
+
+A response is decided for the user it was rendered for. If another request of the session signs that user out,
+or signs in somebody else, before the response is written, the filters answer 401 without a body. This holds for
+every response that is decided after it is rendered, a change included: a save may have been stored although it is
+answered with 401. A request that signs in or out itself, and a visitor who is not signed in, are not affected.
+
+### Custom representations
+
+A custom representation names one property at a time, with its own properties in brackets. A path such as `a.b`
+or `a[0]` in `v=custom:` is answered with 400 for every user. No app of the distribution uses one. In a visit or an encounter the filter also leaves out a property with such a name.
+
+### An encounter search by text
+
+`/encounter?q=` is decided before it is counted and cut into pages, for matrix roles and for a user who may not
+view some encounter type. One that finds more than 10,000 encounters is answered with 400.
+
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
 
