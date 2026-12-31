@@ -10,10 +10,8 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.hibernate.FlushMode;
@@ -45,7 +43,6 @@ import org.springframework.validation.Errors;
  */
 final class DispenseRule {
 	private static final double ROUNDING = 1e-6;
-	private static final String OF_ORDER = "select medication_dispense_id from medication_dispense where drug_order_id = :id";
 	private static final Semaphore SECOND_CONNECTION = new Semaphore(1, true);
 	/** Not final for the tests. */
 	static int secondsToWait = 10;
@@ -124,37 +121,31 @@ final class DispenseRule {
 	}
 
 	/**
-	 * The other dispenses of this prescription. The transaction may have started before another save was committed, and
-	 * then does not find that row in MariaDB, so the ids are also read in a session of their own. The session of the
-	 * caller adds the rows that it has not committed.
+	 * What the other dispenses of this prescription gave. In MariaDB a transaction does not see what was committed after
+	 * it started, so this is read in a session of its own, which then sees every dispense decided before the lock. It
+	 * does not see what the caller has not committed: one request saves one dispense.
+	 *
+	 * <p>That takes a second connection, and the pool lets a caller wait for one without end. If every connection were
+	 * held by a dispense that waits here, none would be given back. So one at a time waits for the pool, and the others
+	 * give up.
 	 */
 	private static double dispensedBefore(MedicationDispense given, DrugOrder ordered) {
 		if (ordered.getOrderId() == null) { return 0; }
-		Set<Integer> ids = new HashSet<>(ids(query(OF_ORDER), ordered));
-		ids.addAll(committed(given, ordered));
-		ids.remove(given.getId());
-		double sum = 0;
-		for (Integer id : ids) {
-			Object[] row = row(id);
-			if (row != null && !deleted(row) && row[0] != null && Objects.equals(integer(row[9]), ordered.getOrderId())) {
-				sum += number(row[0]);
-			}
-		}
-		return sum;
-	}
-
-	/**
-	 * This takes a second connection, and the pool lets a caller wait for one without end. If every connection were held
-	 * by a dispense that waits here, none would be given back. So one at a time waits for the pool, and the others give up.
-	 */
-	private static List<Integer> committed(MedicationDispense given, DrugOrder ordered) {
 		boolean mine = false;
 		try {
 			mine = SECOND_CONNECTION.tryAcquire(secondsToWait, TimeUnit.SECONDS);
 			if (!mine) { throw refusal(given, "The server is busy. Try again."); }
 			try (StatelessSession other = Context.getRegisteredComponents(SessionFactory.class).get(0).openStatelessSession()) {
 				other.beginTransaction();
-				try { return ids(other.createNativeQuery(OF_ORDER), ordered); }
+				try {
+					NativeQuery<?> sum = other.createNativeQuery("select sum(quantity) from medication_dispense"
+					        + " where drug_order_id = :ordered and voided = :voided"
+					        + (given.getId() == null ? "" : " and medication_dispense_id <> :given"));
+					sum.setParameter("ordered", ordered.getOrderId()).setParameter("voided", false);
+					if (given.getId() != null) { sum.setParameter("given", given.getId()); }
+					Double before = number(sum.uniqueResult());
+					return before == null ? 0 : before;
+				}
 				finally { other.getTransaction().rollback(); }
 			}
 		}
@@ -165,12 +156,6 @@ final class DispenseRule {
 		finally {
 			if (mine) { SECOND_CONNECTION.release(); }
 		}
-	}
-
-	private static List<Integer> ids(NativeQuery<?> query, DrugOrder ordered) {
-		List<Integer> ids = new ArrayList<>();
-		for (Object id : query.setParameter("id", ordered.getOrderId()).list()) { ids.add(integer(id)); }
-		return ids;
 	}
 
 	/**

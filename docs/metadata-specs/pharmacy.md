@@ -70,7 +70,8 @@ prescription, for FHIR (used by the page) and REST:
 - Records saved earlier are read as before. When one is corrected, what stays as it was stored
   is accepted even if it differs from the prescription. Medicine, dose, unit and frequency count together:
   all as stored, or all as prescribed. A quantity that is not raised is accepted for the same medicine and unit.
-- Dispenses of one prescription are decided one after the other, so two at once cannot pass the limit. If the
+- Dispenses of one prescription are decided one after the other, so two at once cannot pass the limit. This
+  counts on one dispense in each request, which is all that FHIR and REST accept here. If the
   server has no free connection for 10 seconds, it answers *The server is busy. Try again.*
 
 ## Substitution: interim rule

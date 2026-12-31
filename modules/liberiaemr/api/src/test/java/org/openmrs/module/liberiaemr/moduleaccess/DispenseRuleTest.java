@@ -17,8 +17,11 @@ import static org.junit.Assert.fail;
 
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Method;
+import java.util.UUID;
 import java.util.function.Consumer;
 import org.aopalliance.intercept.MethodInvocation;
+import org.hibernate.SessionFactory;
+import org.hibernate.StatelessSession;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.Concept;
@@ -35,6 +38,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller.DispenseAdvice;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.test.context.transaction.AfterTransaction;
 
 /** What is dispensed is what was prescribed. Order 1 of the test data: ASPIRIN 325.0mg, quantity 1 with 10 refills. */
 public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
@@ -46,28 +50,34 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 		ordered = (DrugOrder) Context.getOrderService().getOrder(1);
 	}
 
+	/** The rows of {@link #committed} are not undone with the test. */
+	@AfterTransaction public void removeCommitted() {
+		inOwnTransaction("delete from medication_dispense where drug_order_id = 1");
+	}
+
 	@Test public void aPrescriptionIsDispensedInPartsUntilNothingIsLeft() throws Exception {
 		as("Pharmacist");
-		assertNotNull(save(asOrdered(4.0)).getId());
-		assertNotNull(save(asOrdered(7.0)).getId());
-		assertRefused("More than is left on the prescription.", asOrdered(0.5));
 		assertRefused("More than is left on the prescription.", asOrdered(12.0));
+		committed(4.0, false);
+		assertRefused("More than is left on the prescription.", asOrdered(7.5));
+		assertNotNull(save(asOrdered(7.0)).getId());
+		committed(7.0, false);
+		assertRefused("More than is left on the prescription.", asOrdered(0.5));
 	}
 
 	@Test public void aVoidedDispenseDoesNotCount() throws Exception {
-		MedicationDispense wrong = save(asOrdered(11.0));
-		service().voidMedicationDispense(wrong, "entered twice");
-		Context.flushSession();
+		committed(11.0, true);
 		as("Pharmacist");
 		assertNotNull(save(asOrdered(11.0)).getId());
 	}
 
 	@Test public void aSavedDispenseIsNotCountedAgainstItself() throws Exception {
+		committed(4.0, false);
+		MedicationDispense saved = service().getMedicationDispenseByUuid(committed(3.0, false));
 		as("Pharmacist");
-		MedicationDispense saved = save(asOrdered(11.0));
-		saved.setQuantity(10.0);
+		saved.setQuantity(7.0);
 		assertNotNull(save(saved));
-		saved.setQuantity(12.0);
+		saved.setQuantity(7.5);
 		assertRefused("More than is left on the prescription.", saved);
 	}
 
@@ -103,7 +113,7 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 	@Test public void pauseAndCloseSendNoDoseOrQuantity() throws Exception {
 		as("Pharmacist");
 		assertNotNull(save(paused()).getId());
-		assertNotNull(save(asOrdered(11.0)).getId());
+		committed(11.0, false);
 		// Nothing is left, and the prescription can still be closed.
 		assertNotNull(save(paused()).getId());
 	}
@@ -291,6 +301,23 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 		MedicationDispense saved = service().saveMedicationDispense(given);
 		Context.flushSession();
 		return saved;
+	}
+
+	/** A dispense of order 1 that another request has saved. Returns its uuid. */
+	private static String committed(double quantity, boolean voided) {
+		String uuid = UUID.randomUUID().toString();
+		inOwnTransaction("insert into medication_dispense (uuid, patient_id, concept, drug_id, status, drug_order_id, quantity,"
+		        + " voided, creator, date_created) values ('" + uuid + "', 7, 88, 3, 5497, 1, " + quantity + ", " + voided
+		        + ", 1, '2026-01-01')");
+		return uuid;
+	}
+
+	private static void inOwnTransaction(String sql) {
+		try (StatelessSession other = Context.getRegisteredComponents(SessionFactory.class).get(0).openStatelessSession()) {
+			other.beginTransaction();
+			other.createNativeQuery(sql).executeUpdate();
+			other.getTransaction().commit();
+		}
 	}
 
 	private static MedicationDispenseService service() { return Context.getService(MedicationDispenseService.class); }
