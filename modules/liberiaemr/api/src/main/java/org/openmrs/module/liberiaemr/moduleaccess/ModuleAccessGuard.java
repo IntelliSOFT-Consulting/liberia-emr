@@ -21,6 +21,8 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.hibernate.FlushMode;
+import org.hibernate.SessionFactory;
 import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
@@ -39,6 +41,7 @@ import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessPolicy.Verdict;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier.Ownership;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.aop.ProxyMethodInvocation;
+import org.springframework.beans.BeanWrapperImpl;
 
 /**
  * Encounter, observation, order, and diagnosis checks for matrix-role users. Other users keep OpenMRS
@@ -95,8 +98,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private static final ThreadLocal<Boolean> answersDecided = new ThreadLocal<>();
 	private static final ThreadLocal<TextSearch> lastTextSearch = new ThreadLocal<>();
 	private static final ThreadLocal<Boolean> tooMany = new ThreadLocal<>();
-	/** Not final for the tests. */
-	static int mostMatches = FhirReadableRecords.MOST;
+	/** One patient has far fewer. A text search over everybody is refused before it is loaded. Not final for the tests. */
+	static int mostMatches = 10000;
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
@@ -399,21 +402,40 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		return ModuleAccessPolicy.read(ownership, privileges) == Verdict.ALLOW;
 	}
 
-	/** For a FHIR search, which does not enter the services: the encounters or observations that a service would return. */
-	List<Object> readable(Collection<?> records) {
-		Set<String> privileges = ModulePrivileges.current();
-		boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
-		boolean hadObservations = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
-		List<Object> kept = new ArrayList<>();
-		for (Object record : records) {
-			if (record instanceof Encounter ? keepEncounter((Encounter) record, privileges, hadEncounters)
-			        : record instanceof Obs && keepObservation((Obs) record, privileges, hadObservations)) {
-				kept.add(record);
-			}
+	/** A matrix role without Get Encounters of its own reads no FHIR DiagnosticReport. */
+	static boolean closesReports() {
+		return ModulePrivileges.matrixRole() && !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
+	}
+
+	/**
+	 * Whether a matrix role reads this FHIR DiagnosticReport. The results and orders that it names decide its module,
+	 * and all of them must be readable: a laboratory result belongs to Laboratory wherever it was asked for. The module
+	 * of the encounter decides a report that names neither, and one with a conclusion, which is free text about
+	 * the encounter. The view privilege of the encounter type always applies. False when there is no such report.
+	 */
+	public boolean keepStoredReport(String uuid, Set<String> privileges) {
+		if (closesReports()) { return false; }
+		List<?> stored = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession()
+		        .createQuery("from FhirDiagnosticReport where uuid = :uuid").setParameter("uuid", uuid)
+		        .setFlushMode(FlushMode.MANUAL).list();
+		if (stored.isEmpty()) { return false; }
+		BeanWrapperImpl report = new BeanWrapperImpl(stored.get(0));
+		List<Object> records = new ArrayList<>((Collection<?>) report.getPropertyValue("results"));
+		Collection<?> orders = (Collection<?>) report.getPropertyValue("orders");
+		String conclusion = (String) report.getPropertyValue("conclusion");
+		boolean decidedByRecords = (!records.isEmpty() || !orders.isEmpty()) && (conclusion == null || conclusion.isEmpty());
+		for (Object result : records) {
+			if (!keepObservation((Obs) result, privileges, ModulePrivileges.own(PrivilegeConstants.GET_OBS))) { return false; }
 		}
-		Set<Object> refused = EncounterViewPrivilege.refused(kept);
-		kept.removeIf(refused::contains);
-		return kept;
+		for (Object order : orders) {
+			if (!keepOrder((Order) order, privileges, ModulePrivileges.own(PrivilegeConstants.GET_ORDERS))) { return false; }
+		}
+		Encounter encounter = (Encounter) report.getPropertyValue("encounter");
+		if (encounter != null) {
+			if (!decidedByRecords && !keepEncounter(encounter, privileges, true)) { return false; }
+			records.add(encounter);
+		}
+		return EncounterViewPrivilege.refused(records).isEmpty();
 	}
 
 	/** A diagnosis is read with the encounter it was recorded in. One with no encounter cannot be decided. */
