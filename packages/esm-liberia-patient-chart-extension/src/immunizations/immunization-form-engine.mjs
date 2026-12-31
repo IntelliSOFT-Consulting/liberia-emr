@@ -127,8 +127,9 @@ export async function openForm({ patient, history = [], historyDown = false, ope
   workspace.openedWindows = [{
     openedWorkspaces: [{ workspaceName: 'patient-form-entry-workspace', props: { encounterUuid: editing?.uuid ?? '' } }],
   }];
+  // `patient.birthDate` is what FHIR gives. `storedBirthDate` is the full date in registration.
   globalThis.__openmrsFetch = (url) => (historyDown ? Promise.reject(new Error('offline')) : Promise.resolve({
-    data: url.includes('/Immunization') ? { resourceType: 'Bundle', type: 'searchset', total: 0 } : { results: history },
+    data: url.includes('/patient/') ? { person: { birthdate: patient.storedBirthDate ?? null } } : url.includes('/Immunization') ? { resourceType: 'Bundle', type: 'searchset', total: 0 } : { results: history },
   }));
 
   const processor = new EncounterFormProcessor(schema);

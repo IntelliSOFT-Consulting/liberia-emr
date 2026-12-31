@@ -9,6 +9,7 @@ import {
   evaluateHpvAdministration,
   hpvDoseId,
   hpvStatusLabel,
+  isBirthDateEstimated,
   isHpvDose,
   isHpvFemale,
   type HpvGateCode,
@@ -131,10 +132,10 @@ const hpvValidators = (question('route').validators ?? []).filter((validator) =>
 function failures(vaccineName: string, hpvGate: string) {
   return hpvValidators.flatMap((validator) => {
     const evaluate = new Function(
-      'vaccine_name', 'hpv_gate', 'isEmpty', 'isHpvDose',
+      'vaccine_name', 'hpv_gate', 'isEmpty', 'isHpvDose', 'isBirthDateEstimated', 'patient',
       `return (${substitute(validator.failsWhenExpression)}) ? ${JSON.stringify(validator.message)} : '';`,
     );
-    const message = evaluate(vaccineName, hpvGate, isEmpty, isHpvDose);
+    const message = evaluate(vaccineName, hpvGate, isEmpty, isHpvDose, isBirthDateEstimated, { birthDate: birth });
     return message ? [message as string] : [];
   });
 }
@@ -204,7 +205,7 @@ describe('HPV Immunization form entry', () => {
   const status = question('hpv_status');
 
   it('registers the gate against the current form and the vaccine-name concept', () => {
-    assert.equal(form.version, '1.17');
+    assert.equal(form.version, '1.18');
     const group = question('vaccine_administration') as { questions?: Array<{ id?: string }> };
     assert.equal(group.questions?.some((child) => child.id === 'hpv2_offer'), false);
     assert.equal(questions().some((item) => item.id === 'hpv2_offer'), true);
@@ -218,6 +219,8 @@ describe('HPV Immunization form entry', () => {
     assert.doesNotMatch(gate.questionOptions?.calculate?.calculateExpression ?? '', /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
     assert.match(indexSource, /registerFormEngineExpressionHelper\('hpvAdministrationGate', hpvAdministrationGate\)/);
     assert.match(indexSource, /registerFormEngineExpressionHelper\('isHpvDose', isHpvDose\)/);
+    assert.match(indexSource, /registerFormEngineExpressionHelper\('isBirthDateEstimated', isBirthDateEstimated\)/);
+    assert.equal(national.hpvOnEstimatedAge, true);
     assert.match(indexSource, /registerFormEngineExpressionHelper\('hpvDoseId', hpvDoseId\)/);
     assert.match(indexSource, /registerFormEngineExpressionHelper\('hpvStatusLabel', hpvStatusLabel\)/);
     const row = concepts.split('\n').find((line) => line.startsWith('${var.concept.national.vaccine-name.uuid},'));
@@ -233,8 +236,8 @@ describe('HPV Immunization form entry', () => {
 
   it('shows HPV1 only for a female from age 9 through 13', () => {
     const expression = hpv1Answer.hide?.hideWhenExpression ?? '';
-    assert.equal(expression, "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || age < 9 || age >= 14");
-    const shown = (gender: unknown, age: number) => !hidden(expression, { patient: { gender }, age });
+    assert.equal(expression, "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || ((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) ? age > 18 : (age < 9 || age >= 14))");
+    const shown = (gender: unknown, age: number) => !hidden(expression, { patient: { gender, birthDate: birth }, age, isBirthDateEstimated });
     assert.equal(shown('female', 8), false);
     assert.equal(shown('female', 9), true);
     assert.equal(shown('female', 10), true);
@@ -253,8 +256,8 @@ describe('HPV Immunization form entry', () => {
 
   it('offers HPV2 only when the patient-level sequence result is due or overdue', () => {
     const expression = hpv2Answer.hide?.hideWhenExpression ?? '';
-    assert.equal(expression, "hpv2_offer !== 'due' && hpv2_offer !== 'overdue'");
-    const shown = (hpv2Offer: string) => !hidden(expression, { hpv2_offer: hpv2Offer });
+    assert.equal(expression, "hpv2_offer !== 'due' && hpv2_offer !== 'overdue' && !((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) && age <= 18 && (hpv2_offer === 'not-eligible' || hpv2_offer === 'age-estimated'))");
+    const shown = (hpv2Offer: string) => !hidden(expression, { hpv2_offer: hpv2Offer, patient: { birthDate: birth }, age: 10, isBirthDateEstimated });
     assert.equal(shown(''), false);
     assert.equal(shown('waiting-for-prerequisite'), false);
     assert.equal(shown('waiting-for-interval'), false);

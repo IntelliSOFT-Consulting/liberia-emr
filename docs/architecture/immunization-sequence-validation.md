@@ -46,7 +46,7 @@ Historical doses from either source count.
   dose-specific concept because that concept is already the dose.
 - National Immunization encounters whose form UUID is in runtime
   `routineImmunizations.nationalFormUuids`. National config lists frozen Immunization
-  v1.0 through v1.16 and `${var.form.immunization.uuid}`, the current v1.17 form.
+  v1.0 through v1.17 and `${var.form.immunization.uuid}`, the current v1.18 form.
   The vaccine-name question is `vaccineQuestionUuid`. The
   form has no administration-date observation, so the encounter datetime is
   the clinical date. Other observations, including the return date, are not
@@ -158,8 +158,8 @@ corrected. Now, for every vaccine on the Immunization form:
 To remove a record, open its visit. **Remove** voids a second or later row. The first row has no Remove
 button: set its Vaccine Name to "Choose an option", and the form empties the route and return date too.
 The save voids the three answers. The empty group stays on the visit; no reader counts it, and the row
-can be used again. The ANC TT dates follow the same rule (`decideTtGate`). Vitamin A has its own check,
-which is not changed.
+can be used again. The ANC TT dates follow the same rule (`decideTtGate`). Vitamin A has its own check, with
+the same rule since LE-682: [vitamin-a-supplementation.md](vitamin-a-supplementation.md#the-same-dose-already-saved-in-two-visits-le-682).
 
 The form needs the chart extension of the same release.
 
@@ -182,7 +182,7 @@ and the form-engine completed age is 9 through 13.
 HPV2 is hidden unless a patient-level `hpv2_offer` calculation is `due` or
 `overdue`. That field sits outside the repeating group, so every row reads
 the same result. Hiding is not the control. Route validators reject a save
-unless `hpvAdministrationGate` returns `due` or `overdue`.
+unless `hpvAdministrationGate` returns `due` or `overdue`. An estimated birth date is described below.
 
 The gate calls `evaluateSequence` for `HPV1` or `HPV2`. It does not keep a
 second schedule. Sex is `patient.gender` after lower-casing. `female` and `f`
@@ -192,6 +192,54 @@ reader. A conflicting or unreadable HPV record fails closed. An HPV1 that is
 already too young or too old is still refused when history cannot be loaded.
 An age-eligible HPV1 is not saved in that case, because the duplicate check
 was not completed. HPV2 is never saved when history cannot be loaded.
+
+### Estimated birth date (LE-681)
+
+FHIR gives an estimated birth date only as a year, or as a year and month under the age of 6. The HPV check
+needs a full date, so it refused every such girl, with the message for an unread history. That was an effect
+of the date format. [LE-560](vaccine-eligibility-le560.md) left estimated birth dates as an open decision, and
+no document gives a clinical reason to refuse HPV.
+
+From Immunization v1.18:
+
+- **Date used.** The full estimated date that registration stored, read from the patient record. Registration
+  works it out from the age entered: the day of registration, less the years and months. The year alone is
+  not used, because it can make a girl up to a year older. A birth date with only a year, or a year and month,
+  is therefore never completed with an invented day. If the stored date cannot be read, HPV is refused as
+  for an unread history.
+- **9 to 13 years on that date:** HPV can be saved. *Estimated age* beside the vaccine says that the age must be
+  confirmed with the girl or her caregiver. It does not stop the save and is not stored.
+- **Outside that age:** refused. The message says that the birth date is estimated and that a correction in
+  registration changes the result.
+- HPV1 is offered to every female up to 18 years whose birth date is estimated, and HPV2 also when she is too
+  old for it, so that the user can read the reason.
+- All other checks (sex, dose order, interval, duplicates) are unchanged.
+
+`hpvOnEstimatedAge` in `routineImmunizations` (`config-national.json`) is the switch. `true` is the behaviour
+above. `false` refuses HPV on every estimated birth date and says so. The clinical team has still to confirm it.
+
+The form asks for this with the last argument of `hpvAdministrationGate`. Form 1.17 with a newer chart
+extension, and form 1.18 with an older one, both refuse as before.
+
+What the other checks do with an estimated birth date, not changed here:
+
+| Check | Result |
+| --- | --- |
+| Td | Works. No age rule; the first day of the year or month is used |
+| OPV, Penta and other vaccines without an age rule | Can be saved. No warning that a dose is early, and no required return date |
+| BCG, OPV0 | Not offered, and refused as if too old |
+| Pediatric Pfizer 1 and 2 | Refused: "age or immunization history could not be checked" |
+| Vitamin A | Neither strength is offered |
+| Infant feeding | Works, from the first day of the month |
+| Routine schedule on the Immunizations page | Every dose that is not recorded is shown as not resolved |
+| Growth chart | Nothing is plotted by age, on purpose: [growth-chart.md](../metadata-specs/growth-chart.md) |
+
+Open questions for the clinical team:
+
+1. May HPV be given on an estimated age?
+2. Must the health worker record that the age was confirmed, and with whom? Nothing is stored today.
+3. Should BCG, OPV0, Pediatric Pfizer and Vitamin A follow the same rule? Their age limits are days or months,
+   so an estimate can be wrong by more than the limit.
 
 ## History display and the ANC Date-of-TT gate (LE-563)
 

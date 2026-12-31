@@ -63,9 +63,12 @@ export function vaccineRowChanged(currentFieldId: unknown, allFieldValues: unkno
   const values = allFieldValues as Record<string, unknown>;
   const vaccine = `vaccine_name${row[2] ?? ''}`;
   const stored = answerUuid(savedValue(allFields, vaccine));
-  if (!stored || stored !== answerUuid(values[vaccine])) return true;
+  if (stored !== answerUuid(values[vaccine])) return true;
   const read = row[1] === 'return_date' ? day : answerUuid;
-  return read(savedValue(allFields, row[0])) !== read(values[row[0]]);
+  const answer = read(savedValue(allFields, row[0]));
+  // A stored row without a vaccine holds the route and return date of Vitamin A (LE-682).
+  if (!stored && !answer) return true;
+  return answer !== read(values[row[0]]);
 }
 
 /** As above, and also changed when the user has entered a visit date. */
