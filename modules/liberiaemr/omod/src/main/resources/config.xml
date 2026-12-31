@@ -277,19 +277,116 @@
 		</description>
 	</globalProperty>
 
-	<!-- Future SMS MFA Provisions (not yet implemented) -->
+	<!--
+		SMS gateway (ADR 0017, docs/runbooks/sms-gateway.md). Settings of an administrator, off by default.
+		Declared here and never seeded by Initializer, which would undo an edit on every boot.
+		The provider account and the allowed hosts are NOT global properties: they come from
+		LIBERIAEMR_SMS_USERNAME, LIBERIAEMR_SMS_SECRET_FILE (or LIBERIAEMR_SMS_SECRET) and
+		LIBERIAEMR_SMS_ALLOWED_HOSTS in the deployment environment.
+	-->
 	<globalProperty>
-		<property>liberiaemr.sms.provider.url</property>
-		<defaultValue></defaultValue>
+		<property>liberiaemr.sms.enabled</property>
+		<defaultValue>false</defaultValue>
 		<description>
-			[Future] Base URL for the SMS gateway API used for MFA OTP delivery.
+			Whether this server may send SMS at all. Anything but true is off, at once, also for the test
+			message. Turning it on sends nothing by itself.
 		</description>
 	</globalProperty>
 	<globalProperty>
-		<property>liberiaemr.sms.provider.apiKey</property>
+		<property>liberiaemr.sms.provider</property>
 		<defaultValue></defaultValue>
 		<description>
-			[Future] API key for the configured SMS gateway provider.
+			The SMS provider: orange, africastalking, twilio, infobip, http (any other, described by
+			liberiaemr.sms.httpTemplate) or log (for tests: sends nothing).
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.baseUrl</property>
+		<defaultValue></defaultValue>
+		<description>
+			The provider's address, https only, without a path. Leave blank for the usual address of orange,
+			africastalking or twilio. Its host must be in LIBERIAEMR_SMS_ALLOWED_HOSTS.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.senderName</property>
+		<defaultValue></defaultValue>
+		<description>
+			The name or number a message comes from, as registered with the provider. For Twilio it can be a
+			messaging service (MG...).
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.orange.countrySenderNumber</property>
+		<defaultValue>2310000</defaultValue>
+		<description>
+			Orange only: the sender number of the country, digits only. 2310000 is Liberia.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.httpTemplate</property>
+		<defaultValue></defaultValue>
+		<description>
+			For the provider http: the request and how to read the answer, as JSON. The format is in
+			docs/runbooks/sms-gateway.md. Never write a key here: use the {{secret}} placeholder.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.defaultCountryCode</property>
+		<defaultValue>231</defaultValue>
+		<description>
+			The country code of a phone number that was written without one.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.nationalNumberLength</property>
+		<defaultValue>9</defaultValue>
+		<description>
+			How many digits follow the country code in that country. 9 for Liberia.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.trunkPrefix</property>
+		<defaultValue>0</defaultValue>
+		<description>
+			What is dialled before a number inside that country and is left out abroad. 0 for Liberia; none
+			for a country without one.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.allowedCountryCodes</property>
+		<defaultValue></defaultValue>
+		<description>
+			The country codes that may be sent to, separated by commas. Blank means the default country only.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.timeoutSeconds</property>
+		<defaultValue>20</defaultValue>
+		<description>
+			How long to wait for the provider, from 1 to 120 seconds.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.maxPerMinute</property>
+		<defaultValue>30</defaultValue>
+		<description>
+			The most messages this server offers to the provider in a minute.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.maxPerDay</property>
+		<defaultValue>500</defaultValue>
+		<description>
+			The most messages this server offers to the provider in 24 hours. It limits the cost of a mistake.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.sms.maxAttempts</property>
+		<defaultValue>3</defaultValue>
+		<description>
+			How often one message may be offered when the provider says to try later, from 1 to 5. A message that
+			may have been sent is never offered again.
 		</description>
 	</globalProperty>
 

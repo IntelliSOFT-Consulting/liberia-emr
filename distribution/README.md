@@ -124,6 +124,9 @@ Besides the database, release and sync settings, the facility and central templa
   a facility leaves it empty, and the sync is then unavailable there. Prefer
   `LIBERIAEMR_MFL_PASSWORD_FILE` to the plain variable. `LIBERIAEMR_MFL_ALLOWED_HOSTS`
   defaults to `dhis2.moh.gov.lr`.
+- `LIBERIAEMR_SMS_*`: the SMS provider's account and the hosts it may be sent to (ADR 0017), passed
+  through to `backend` by both compose files. Empty means no SMS. See the
+  [runbook](../docs/runbooks/sms-gateway.md).
 - `LIBERIAEMR_SYNC_MONITORING_URL`: the Prometheus the sync status endpoint reads,
   `http://prometheus:9090` by default in both compose files. Central shows the national view
   from it; a facility shows its own sender, and only while it runs the `sync` profile. Empty
