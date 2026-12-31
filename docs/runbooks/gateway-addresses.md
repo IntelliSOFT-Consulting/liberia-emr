@@ -20,7 +20,6 @@ and 4 have not been tried on a server yet.
 | `/openmrs/ws/fhir2/R4`, `/openmrs/ws/fhir2/R4/…` | Every app that reads or writes FHIR |
 | `/openmrs/ws/liberiaemr/passwordReset/request` and `/confirm` | "Forgot password" on the login page |
 | `/openmrs/module/addresshierarchy/ajax/getOrderedAddressHierarchyLevels.form`, `getChildAddressHierarchyEntries.form`, `getPossibleFullAddresses.form` | The address fields of the registration form |
-| `/openmrs/moduleResources/stockmanagement/assets/print-logo.svg` | The logo on printed stock documents |
 | `/openmrs/health/started` | The deploy checks |
 | `/sync/broker/…` | Sync from a facility to central |
 

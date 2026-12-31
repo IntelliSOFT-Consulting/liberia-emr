@@ -161,7 +161,6 @@ NEEDED=(
   /openmrs/module/addresshierarchy/ajax/getOrderedAddressHierarchyLevels.form
   "/openmrs/module/addresshierarchy/ajax/getChildAddressHierarchyEntries.form?searchString=Liberia%7CMargibi"
   "/openmrs/module/addresshierarchy/ajax/getPossibleFullAddresses.form?separator=%20%3E%20&searchString=Kakata"
-  /openmrs/moduleResources/stockmanagement/assets/print-logo.svg
   /openmrs/health/started
 )
 

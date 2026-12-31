@@ -44,13 +44,6 @@ describe('Addresses the gateway passes on (LE-679)', () => {
       .its('status').should('eq', 200);
   });
 
-  it('serves the logo of printed stock documents', () => {
-    get('/openmrs/moduleResources/stockmanagement/assets/print-logo.svg').then(({ status, body }) => {
-      expect(status).to.eq(200);
-      expect(String(body)).to.contain('<svg');
-    });
-  });
-
   it('passes on a password reset, an attachment and a report download, and the server answers', () => {
     // Nothing exists under these names, so the server refuses each in its own words.
     cy.request({ method: 'POST', url: '/openmrs/ws/liberiaemr/passwordReset/confirm', body: {}, failOnStatusCode: false })
