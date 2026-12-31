@@ -5,7 +5,8 @@ import { isMainThread } from 'node:worker_threads';
 /**
  * Gives the form engine library in node_modules the rules that four patches in distribution/frontend
  * give the compiled app: patch-form-engine-repeat-rows.cjs (LE-650), patch-form-engine-reopened-rows.cjs
- * (LE-663), patch-form-engine-refused-values.cjs (LE-675) and patch-form-engine-blank-answers.cjs (LE-676).
+ * (LE-663), patch-form-engine-refused-values.cjs (LE-675) and patch-form-engine-blank-answers.cjs (LE-676,
+ * LE-677).
  * Load it with --import, after the loader that stubs the framework. Two rules of the LE-663 patch are in
  * React components, which the probes do not draw.
  */
@@ -13,6 +14,7 @@ const patches = '../../../../distribution/frontend/patch-form-engine';
 const { calculateRow } = createRequire(import.meta.url)(`${patches}-reopened-rows.cjs`);
 const { boundElsewhere } = createRequire(import.meta.url)(`${patches}-repeat-rows.cjs`);
 const { acceptValue, isChecked, prepareSave, refuseValue } = createRequire(import.meta.url)(`${patches}-refused-values.cjs`);
+const { voidHidden } = createRequire(import.meta.url)(`${patches}-blank-answers.cjs`);
 
 const rules = {
   'processors/encounter/encounter-form-processor.js': [
@@ -22,6 +24,8 @@ const rules = {
     ['assignedObsIds.push(group.uuid);', `assignedObsIds.push(group.uuid);
       const { evaluateCalculateExpression } = await import('./encounter-form-processor.js');
       await (${calculateRow})(clone, initialValues, context, evaluateCalculateExpression);`],
+    ["if (nestedField.type === 'obsGroup') {", `if (nestedField.isHidden) addObsToList(obsGroup.groupMembers, (${voidHidden})(nestedField));
+        else if (nestedField.type === 'obsGroup') {`],
   ],
   'adapters/obs-adapter.js': [
     ['findObsByFormField(flattenObsList(encounter.obs), assignedObsIds, field);\n        if', 'findObsByFormField(flattenObsList(encounter.obs), assignedObsIds, field, context.formFields);\n        if'],

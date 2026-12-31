@@ -113,7 +113,7 @@ export const savedVisit = (uuid, date, rows, caregiver = true) => ({
 
 const formFieldAdapters = {};
 const formFieldValidators = {};
-for (const type of ['obs', 'obsGroup', 'control', 'encounterDatetime', 'diagnosis']) formFieldAdapters[type] = await getRegisteredFieldValueAdapter(type);
+for (const type of ['obs', 'obsGroup', 'control', 'encounterDatetime', 'encounterProvider', 'encounterLocation', 'diagnosis']) formFieldAdapters[type] = await getRegisteredFieldValueAdapter(type);
 for (const type of ['form_field', 'date', 'js_expression', 'default_value']) formFieldValidators[type] = await getRegisteredValidator(type);
 
 /**
@@ -221,7 +221,7 @@ export async function openForm({ patient, history = [], historyDown = false, ope
       addInvalidField: (item) => { errors[item.id] = item.meta.submission.errors[0].message; },
     });
     const warnings = {};
-    for (const item of formFields.filter((one) => !one.isHidden)) {
+    for (const item of formFields.filter((one) => one.validators && !one.isHidden)) {
       const [warning] = validateFieldValue(item, values[item.id], formFieldValidators, {
         formFields, values: { ...values }, expressionContext: { patient: who, mode },
       }).warnings;

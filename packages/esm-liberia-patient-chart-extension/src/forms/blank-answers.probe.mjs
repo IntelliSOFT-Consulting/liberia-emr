@@ -1,12 +1,14 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { day, openForm, read } from '../immunizations/immunization-form-engine.mjs';
+import { concept, day, openForm, read } from '../immunizations/immunization-form-engine.mjs';
 
 const engine = '@openmrs/esm-form-engine-lib/dist';
 const { default: NumberField } = await import(`${engine}/components/inputs/number/number.component.js`);
 const { FormProvider } = await import(`${engine}/provider/form-provider.js`);
 
 const triage = read('backend_configuration/ampathforms/triage_form.json', 'content-liberia-opd-ipd');
+const opd = read('backend_configuration/ampathforms/opd_consultation_form.json', 'content-liberia-opd-ipd');
+const tb = read('backend_configuration/ampathforms/tb_screening-national.json');
 const child = { birthDate: '2024-05-01', gender: 'female', sex: 'F', age: 2 };
 const adult = { birthDate: '1990-05-01', gender: 'female', sex: 'F', age: 36 };
 
@@ -48,8 +50,16 @@ const sent = (list) => Object.fromEntries(list.map((item) => [
   item.voided ? 'voided' : item.groupMembers ? sent(item.groupMembers) : item.value,
 ]));
 
+/** As a visit saved by another application, which gives its answers no path. */
+const withoutPaths = (answers) => (editing) => {
+  const strip = (list) => list.forEach((item) => { delete item.formFieldPath; strip(item.groupMembers ?? []); });
+  Object.assign(editing.obs, visit(opd, answers).obs);
+  strip(editing.obs);
+  return editing;
+};
+
 async function run(schema, patient, steps, saved) {
-  const editing = saved && visit(schema, saved);
+  const editing = typeof saved === 'function' ? saved(visit(schema, {})) : saved && visit(schema, saved);
   const form = await openForm({ patient, schema, opened: day(2026, 12, 28, 9, 30), editing });
   for (const step of steps) await step(form);
   const { saved: ok, errors, encounter } = form.save();
@@ -66,6 +76,23 @@ const young = [
   type('muac', '14'), choose('ebola_screen', 'Negative'), choose('triage_category_child', 'Non-urgent Priority'),
 ];
 
+const YES = concept('ciel.yes');
+const NO = concept('ciel.no');
+const enter = (id, value) => (form) => form.enter(id, value);
+const screened = {
+  contact_of_tb_patient: NO, coughing_2_weeks_or_more: NO, night_sweats: NO, weight_loss: NO, fever: NO, swelling_in_any_part_of_the_body: NO,
+  date_the_screening_was_conducted: '2026-12-15', result_of_the_sputum_test_or_other_diagnostic_evaluation: 'none', observation: 'none',
+};
+const treated = Object.entries({ ...screened, previously_treated_for_tb: YES, date_tb_treatment_was_started: '2020-01-05' })
+  .map(([id, value]) => enter(id, value));
+const savedTb = {
+  ...screened, total_score: 0, previously_treated_for_tb_group: { previously_treated_for_tb: YES, date_tb_treatment_was_started: '2020-01-05' },
+};
+const savedOpd = { patientCategory: concept('visit-type-opd-new'), presentingComplaint: 'cough', temperature: 37, height: 160 };
+const referred = Object.entries({
+  ...savedOpd, outcomeDisposition: concept('ciel.disposition-refer'), referralDestination: 'County hospital', referralReason: 'review',
+}).map(([id, value]) => enter(id, value));
+
 process.stdout.write(JSON.stringify({
   number: {
     complete: await run(triage, child, young),
@@ -74,5 +101,20 @@ process.stdout.write(JSON.stringify({
     edited: await run(triage, adult, [type('muac', '')], saved),
     editedMandatory: await run(triage, adult, [type('weight', '')], saved),
     editedToZero: await run(triage, adult, [type('pain_score', '0')], { ...saved, pain_score: 3 }),
+  },
+  hidden: {
+    shown: await run(tb, adult, treated),
+    hidden: await run(tb, adult, [...treated, enter('previously_treated_for_tb', NO)]),
+    back: await run(tb, adult, [...treated, enter('previously_treated_for_tb', NO), enter('previously_treated_for_tb', YES)]),
+    unchanged: await run(tb, adult, [], savedTb),
+    edited: await run(tb, adult, [enter('previously_treated_for_tb', NO)], savedTb),
+    referral: await run(opd, adult, [...referred, enter('outcomeDisposition', concept('ciel.disposition-discharge'))]),
+    referralShown: await run(opd, adult, referred),
+    opdEdited: await run(opd, adult, [enter('followupRequired', NO), enter('jaundice', NO)], {
+      ...savedOpd, followup_group: { followupRequired: YES, followupDate: '2099-01-05' }, jaundice_group: { jaundice: YES, jaundiceClinicalFindings: 'yellow' },
+    }),
+    otherFinding: await run(opd, adult, [], withoutPaths({
+      ...savedOpd, jaundice_group: { jaundice: NO }, pallor_group: { pallor: YES, pallorClinicalFindings: 'pale' },
+    })),
   },
 }));
