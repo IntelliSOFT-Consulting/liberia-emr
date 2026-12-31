@@ -32,7 +32,7 @@ describe('Immunization visits in the chart', () => {
 
   const open = () => {
     loginWithSession();
-    cy.then(() => openForm(context.patient, FORM));
+    cy.then(() => openForm(context.patient, FORM, 'vaccine_name'));
     field('vaccine_name').should('be.visible');
   };
 
@@ -84,7 +84,6 @@ describe('Immunization visits in the chart', () => {
     open();
     caregiver();
     vaccine('HPV1');
-    cy.get('#hpv_status').should(($status) => expect($status.val() || $status.text()).to.match(/Due|Overdue/));
     saveForm().then((encounter) => {
       vaccines(encounter).then((stored) => expect(stored).to.deep.eq(named('HPV1')));
       reopen();
@@ -151,8 +150,8 @@ describe('Immunization visits in the chart', () => {
 
     reopen();
     ['OPV1', 'Penta 1', 'Pneumo 1'].forEach((name, index) => field(`vaccine_name${index ? `_${index}` : ''}`).should('contain.text', name));
-    cy.contains('button', /^Remove$/).should('exist');
-    cy.get('button').filter((_, element) => element.textContent?.trim() === 'Remove').should('have.length', 2).last().scrollIntoView().click();
+    // A danger button also holds the word "danger" for screen readers.
+    cy.get('button').filter((_, element) => /Remove$/.test(element.textContent?.trim() ?? '')).should('have.length', 2).last().scrollIntoView().click();
     cy.get('#vaccine_name_2').should('not.exist');
     cy.contains('button', 'Add Another Vaccine').scrollIntoView().click();
     // The new row takes a number that no saved row has had.

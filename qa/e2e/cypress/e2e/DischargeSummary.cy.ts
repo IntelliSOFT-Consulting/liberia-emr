@@ -88,7 +88,7 @@ describe('Discharge Summary filled from the chart (LE-668)', () => {
   const list = (id: string) => field(id).closest('[class*="container"]');
   const open = (user: Auth) => {
     loginAs(user, 'discharge-summary');
-    cy.then(() => openForm(client.patient, 'Discharge Summary'));
+    cy.then(() => openForm(client.patient, 'Discharge Summary', 'dischargeType-Home'));
     choose('dischargeType', 'Home');
   };
 

@@ -10,11 +10,9 @@ import { asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPasswor
  */
 
 const DAY = 86400;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shown = (offset: number) => {
-  const [year, month, date] = day(offset).split('-').map(Number);
-  return `${date} ${MONTHS[month - 1]} ${year}`;
-};
+/** As the form writes a date: "17 Sept 2026". */
+const shown = (offset: number) =>
+  new Date(`${day(offset)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const on = (offset: number) => new Date(Date.now() + offset * DAY * 1000);
 
 const midwife: Auth = { username: `e2e-schedule-midwife-${Date.now()}`, password: runPassword('Sched') };
@@ -48,7 +46,7 @@ describe('Antenatal visits in the chart (LE-664, LE-346)', () => {
   it('says the gestational age is not known, then shows a late first contact and the next one', () => {
     enrolled(0);
     loginAs(midwife, 'antenatal-schedule');
-    cy.then(() => openForm(woman.patient, 'ANC Initial Visit'));
+    cy.then(() => openForm(woman.patient, 'ANC Initial Visit', 'gestationalAge'));
     schedule('Gestational age at this visit: not known', 'Next contact due: not known without a gestational age.');
     cy.contains('Danger signs are not recorded yet').should('exist');
 
@@ -77,7 +75,7 @@ describe('Antenatal visits in the chart (LE-664, LE-346)', () => {
     })).its('status').should('eq', 201);
 
     loginAs(midwife, 'antenatal-schedule');
-    cy.then(() => openForm(woman.patient, 'ANC Follow-up Visit'));
+    cy.then(() => openForm(woman.patient, 'ANC Follow-up Visit', 'gestationalAge'));
     examination(27, '3rd trimester');
     schedule(
       `- ${shown(-105)}, 12 weeks`,
