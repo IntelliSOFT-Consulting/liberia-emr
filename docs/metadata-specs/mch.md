@@ -312,7 +312,7 @@ chart, so a report on v1.0 must not assume the patient is the baby.
 | `newbornPostnatalComplications` | Newborn Postnatal Complications | Checkbox-searchable | `var.concept.mch.newborn-pnc-complications.uuid` | Required. 17 answers in DAK order. |
 | `jaundice_urgent_alert` | Pathological Jaundice Alert | Markdown | N/A (non-obs) | Shown when `jaundice-first-24hrs` selected. |
 | `otherNewbornComplicationDetails` | Other newborn complication details | Textarea | `var.concept.mch.other-newborn-complication-details.uuid` | Shown only when CIEL 5622 (`Other`) selected. |
-| `infantFeeding` | Infant feeding | Coded (radio) | `var.concept.mch.infant-feeding.uuid` | Optional, from v1.1. Exclusive breastfeeding / Partial breastfeeding / Not breastfed. |
+| `infantFeeding` | Infant feeding | Coded (radio) | `var.concept.mch.infant-feeding.uuid` | Optional, from v1.1. Exclusive breastfeeding / Partial breastfeeding / Not breastfed. Also on Immunization: [nutrition.md](nutrition.md), section 7. |
 | `receivedKangarooCare` | Received Kangaroo care | Coded (radio) | `var.concept.national.received-kangaroo-care.uuid` | Shown only when birth weight < 2.5 kg. Answers: Yes/No. |
 | `chlorhexidineAdministration` | Chlorhexidine administration | Coded (radio) | `var.concept.national.chlorhexidine-administration.uuid` | Answers: Before 24hrs / After 24hrs. |
 | `nevirapineStartDate` | Nevirapine start date | Date | `var.concept.national.nevirapine-start-date.uuid` | Date picker. |

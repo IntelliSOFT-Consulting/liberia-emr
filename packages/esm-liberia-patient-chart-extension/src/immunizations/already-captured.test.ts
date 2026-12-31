@@ -454,7 +454,7 @@ describe('Immunization form wiring', () => {
       '../../../../content-packages/content-liberia-national/configuration/backend_configuration/ampathforms/immunization-national.json',
       import.meta.url,
     ), 'utf8')) as { version: string; pages: Array<{ sections: Array<{ questions?: unknown[] }> }> };
-    assert.equal(form.version, '1.16');
+    assert.equal(form.version, '1.17');
     const flat: Array<{ id?: string; questionOptions?: { calculate?: { calculateExpression?: string } }; validators?: Array<{ failsWhenExpression?: string; message?: string }> }> = [];
     const visit = (items: unknown[] | undefined) => {
       for (const item of items ?? []) {
@@ -487,12 +487,14 @@ describe('Immunization form wiring', () => {
     assert.match(pfizer?.questionOptions?.calculate?.calculateExpression ?? '', /^pediatricPfizerAdministrationGate\(/);
     const hpv = flat.find((question) => question.id === 'hpv_gate');
     assert.match(hpv?.questionOptions?.calculate?.calculateExpression ?? '', /^hpvAdministrationGate\(/);
-    assert.equal(properties.get('var.form.immunization.uuid'), 'cdf3c0ca-d662-304f-8762-ca2268a0ab36');
+    assert.equal(properties.get('var.form.immunization.uuid'), '9e89eb4a-f3c1-3737-a953-56e5211ee82b');
     assert.equal(properties.get('var.form.immunization.v1-14.uuid'), 'bcdd02a7-7a3a-303b-835d-79352d597eb9');
     assert.equal(properties.get('var.form.immunization.v1-15.uuid'), 'e88dcee3-6f26-3d89-95ff-7019e336aa68');
     assert.equal(national.nationalFormUuids.includes('e88dcee3-6f26-3d89-95ff-7019e336aa68'), true);
+    assert.equal(properties.get('var.form.immunization.v1-16.uuid'), 'cdf3c0ca-d662-304f-8762-ca2268a0ab36');
+    assert.equal(national.nationalFormUuids.includes('cdf3c0ca-d662-304f-8762-ca2268a0ab36'), true);
     assert.equal(national.nationalFormUuids.includes('bcdd02a7-7a3a-303b-835d-79352d597eb9'), true);
-    assert.equal(national.nationalFormUuids.at(-1), 'cdf3c0ca-d662-304f-8762-ca2268a0ab36');
+    assert.equal(national.nationalFormUuids.at(-1), '9e89eb4a-f3c1-3737-a953-56e5211ee82b');
     for (const name of ['already-captured.ts', 'already-captured-gate.ts']) {
       const source = readFileSync(new URL(name, import.meta.url), 'utf8');
       assert.equal(uuidLiteral.test(source), false, name);

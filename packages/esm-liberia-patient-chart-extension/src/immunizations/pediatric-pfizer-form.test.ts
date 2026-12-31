@@ -98,9 +98,9 @@ describe('Pediatric Pfizer Immunization form entry', () => {
   const status = question('pediatric_pfizer_status');
 
   it('versions the form and keeps the previous identity', () => {
-    assert.equal(form.version, '1.16');
+    assert.equal(form.version, '1.17');
     assert.equal(form.uuid, '${var.form.immunization.uuid}');
-    const digest = createHash('md5').update('794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.16').digest();
+    const digest = createHash('md5').update('794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.17').digest();
     digest[6] = (digest[6] & 0x0f) | 0x30;
     digest[8] = (digest[8] & 0x3f) | 0x80;
     const hex = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -116,6 +116,7 @@ describe('Pediatric Pfizer Immunization form entry', () => {
     assert.match(variables, /^var\.form\.immunization\.v1-13\.uuid=0d652152-7780-3b5e-a3fe-f6921a5f795b$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-14\.uuid=bcdd02a7-7a3a-303b-835d-79352d597eb9$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-15\.uuid=e88dcee3-6f26-3d89-95ff-7019e336aa68$/m);
+    assert.match(variables, /^var\.form\.immunization\.v1-16\.uuid=cdf3c0ca-d662-304f-8762-ca2268a0ab36$/m);
   });
 
   it('offers both doses on the form and on the vaccine-name concept', () => {
