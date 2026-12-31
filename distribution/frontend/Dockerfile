@@ -169,6 +169,12 @@ RUN node /app/patch-form-engine-reopened-rows.cjs
 COPY patch-form-engine-refused-values.cjs /app/patch-form-engine-refused-values.cjs
 RUN node /app/patch-form-engine-refused-values.cjs
 
+# Form engine app 12.3.4 saves 0 for a number that is typed and cleared (LE-676). The patch makes an
+# empty number field no answer. Runs after the refused-values patch above, whose -liberia5 directory
+# it renames to -liberia6.
+COPY patch-form-engine-blank-answers.cjs /app/patch-form-engine-blank-answers.cjs
+RUN node /app/patch-form-engine-blank-answers.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------

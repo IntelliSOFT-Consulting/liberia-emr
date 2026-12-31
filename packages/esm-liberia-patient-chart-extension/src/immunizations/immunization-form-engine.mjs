@@ -28,6 +28,7 @@ const helpers = {
   ...(await import('./td-administration-gate.ts')),
   ...(await import('./td-pregnancy.ts')),
   ...(await import('../forms/vitamin-a-supplementation.ts')),
+  ...(await import('../forms/who-whz.ts')),
   loadVitaminAAdministrations: () => Promise.resolve('[]'),
 };
 const workspace = getGlobalStore('workspace2', { openedWindows: [] }).getState();
@@ -47,14 +48,14 @@ const store = getGlobalStore('forms-engine-store', { expressionHelpers: {} }).ge
 store.expressionHelpers = { ...store.expressionHelpers, ...helpers };
 
 const vars = new Map();
-for (const pkg of ['content-common', 'content-liberia-national']) {
+for (const pkg of ['content-common', 'content-liberia-national', 'content-liberia-opd-ipd']) {
   for (const line of readFileSync(join(packages, pkg, 'configuration/variables.properties'), 'utf8').split('\n')) {
     const at = line.indexOf('=');
     if (!line.startsWith('#') && at > 0) vars.set(line.slice(0, at).trim(), line.slice(at + 1).trim());
   }
 }
-const read = (path) =>
-  JSON.parse(readFileSync(join(packages, 'content-liberia-national/configuration', path), 'utf8')
+export const read = (path, pkg = 'content-liberia-national') =>
+  JSON.parse(readFileSync(join(packages, pkg, 'configuration', path), 'utf8')
     .replace(/\$\{(var\.[^}]+)\}/g, (_token, name) => {
       if (!vars.has(name)) throw new Error(`${path}: unresolved ${name}`);
       return vars.get(name);
@@ -112,14 +113,14 @@ export const savedVisit = (uuid, date, rows, caregiver = true) => ({
 
 const formFieldAdapters = {};
 const formFieldValidators = {};
-for (const type of ['obs', 'obsGroup', 'control', 'encounterDatetime']) formFieldAdapters[type] = await getRegisteredFieldValueAdapter(type);
+for (const type of ['obs', 'obsGroup', 'control', 'encounterDatetime', 'diagnosis']) formFieldAdapters[type] = await getRegisteredFieldValueAdapter(type);
 for (const type of ['form_field', 'date', 'js_expression', 'default_value']) formFieldValidators[type] = await getRegisteredValidator(type);
 
 /**
- * Opens the real Immunization form, for a new visit or a saved one, and hands back what a user can do
- * with it. Only the drawing on screen is left out.
+ * Opens the real Immunization form, or another `schema`, for a new visit or a saved one, and hands back
+ * what a user can do with it. Only the drawing on screen is left out.
  */
-export async function openForm({ patient, history = [], historyDown = false, opened, editing }) {
+export async function openForm({ patient, history = [], historyDown = false, opened, editing, schema = raw }) {
   seen.length = 0;
   ObsAdapter.tearDown();
   const mode = editing ? 'edit' : 'enter';
@@ -130,8 +131,8 @@ export async function openForm({ patient, history = [], historyDown = false, ope
     data: url.includes('/Immunization') ? { resourceType: 'Bundle', type: 'searchset', total: 0 } : { results: history },
   }));
 
-  const processor = new EncounterFormProcessor(raw);
-  const formJson = processor.prepareFormSchema(DefaultFormSchemaTransformer.transform(structuredClone(raw)));
+  const processor = new EncounterFormProcessor(schema);
+  const formJson = processor.prepareFormSchema(DefaultFormSchemaTransformer.transform(structuredClone(schema)));
   const formFields = formJson.pages.flatMap((page) => page.sections).flatMap((section) => section.questions)
     .flatMap((field) => [
       field,
@@ -235,5 +236,5 @@ export async function openForm({ patient, history = [], historyDown = false, ope
     };
   };
 
-  return { values, seen, enter, addRow, removeRow, save };
+  return { values, seen, field, enter, addRow, removeRow, save };
 }

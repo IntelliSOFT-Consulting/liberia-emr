@@ -3,9 +3,9 @@ import { createRequire, register } from 'node:module';
 import { isMainThread } from 'node:worker_threads';
 
 /**
- * Gives the form engine library in node_modules the rules that three patches in distribution/frontend
+ * Gives the form engine library in node_modules the rules that four patches in distribution/frontend
  * give the compiled app: patch-form-engine-repeat-rows.cjs (LE-650), patch-form-engine-reopened-rows.cjs
- * (LE-663) and patch-form-engine-refused-values.cjs (LE-675).
+ * (LE-663), patch-form-engine-refused-values.cjs (LE-675) and patch-form-engine-blank-answers.cjs (LE-676).
  * Load it with --import, after the loader that stubs the framework. Two rules of the LE-663 patch are in
  * React components, which the probes do not draw.
  */
@@ -38,6 +38,9 @@ const rules = {
     ['&& !field.isDisabled &&', `&& (${isChecked})(field, formFields) &&`],
     ['.flatMap((field)=>field.validators?.flatMap(', `.flatMap((field)=>(${acceptValue})(field, field.validators?.flatMap(`],
     ['})).filter((error)=>Boolean(error))', '}), values, context)).filter((error)=>Boolean(error))'],
+  ],
+  'components/inputs/number/number.component.js': [
+    ['setFieldValue(isNaN(parsedValue) ? undefined : parsedValue);', "setFieldValue(value === '' || isNaN(parsedValue) ? null : parsedValue);"],
   ],
   'components/renderer/field/fieldLogic.js': [
     ['if (!errors.length) {', `dependent.meta.submission.refused = false;
