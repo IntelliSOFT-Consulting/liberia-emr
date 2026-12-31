@@ -162,11 +162,13 @@ final class ReadableRecords {
 		return build.and(all.toArray(new Predicate[0]));
 	}
 
-	/** A report is read with the encounter it was made in, and with all its results and orders. */
+	/** See {@link ModuleAccessGuard#keepStoredReport}. */
 	private Predicate report(CriteriaBuilder build, AbstractQuery<?> query, Root<?> report) {
-		List<Predicate> all = new ArrayList<>();
+		if (matrix && !encounters) { return build.disjunction(); }
+		From<?, ?> encounter = report.join("encounter", JoinType.LEFT);
 		Predicate noEncounter = build.isNull(report.get("encounter"));
-		all.add(build.or(noEncounter, encounter(build, report.join("encounter", JoinType.LEFT), encounters)));
+		List<Predicate> all = new ArrayList<>();
+		if (viewable != null) { all.add(build.or(noEncounter, type(encounter).in(orNone(viewable)))); }
 		Subquery<Integer> results = query.subquery(Integer.class);
 		From<?, ?> result = results.correlate((Root<?>) report).join("results");
 		all.add(build.not(build.exists(results.select(build.literal(1)).where(isFalse(build, observation(build, result))))));
@@ -174,8 +176,10 @@ final class ReadableRecords {
 			Subquery<Integer> orders = query.subquery(Integer.class);
 			From<?, ?> order = orders.correlate((Root<?>) report).join("orders");
 			all.add(build.not(build.exists(orders.select(build.literal(1)).where(isFalse(build, orderType(order).in(orders(modules)))))));
-			// One that names nothing belongs to no module.
-			if (!encounters) { all.add(build.or(build.not(noEncounter), build.isNotEmpty(report.get("results")), build.isNotEmpty(report.get("orders")))); }
+			Predicate namesRecords = build.or(build.isNotEmpty(report.get("results")), build.isNotEmpty(report.get("orders")));
+			Expression<String> conclusion = report.get("conclusion");
+			Predicate concludesNothing = build.or(build.isNull(conclusion), build.equal(build.length(conclusion), 0));
+			all.add(build.or(noEncounter, encounter(build, encounter, true), build.and(namesRecords, concludesNothing)));
 		}
 		return build.and(all.toArray(new Predicate[0]));
 	}

@@ -201,45 +201,100 @@ public class ReadableRecordsTest extends BaseModuleContextSensitiveTest {
 		}
 	}
 
-	/** A report repeats its results, so it is read with them, with its orders, and with its encounter. */
-	@Test public void aDiagnosticReportIsReadWithAllThatItNames() throws Exception {
+	/** A report follows its results and orders. Only one that names neither, or has a conclusion, follows its encounter too. */
+	@Test public void aDiagnosticReportIsReadWithTheResultsAndOrdersThatItNames() throws Exception {
 		int[] some = { 700000, 700102, 700200, 700400, 700800, 701000, 701200, 700005 };
 		int id = 1;
-		report(id++, null, 0, 0);
-		for (int encounter : some) {
-			report(id++, encounter, 0, 0);
-			report(id++, encounter, obs(encounter, NONE, null), 0);
-			report(id++, null, obs(encounter, NONE, null), 0);
-			report(id++, encounter, obs(encounter, TEST, null), nextOrder - 1);
-			report(id++, encounter, obs(700000, NONE, null), 0);
-			obs(encounter, TEST, null);
-			report(id++, null, 0, nextOrder - 1);
+		for (String conclusion : new String[] { null, "", "a conclusion" }) {
+			report(id++, null, 0, 0, conclusion);
+			for (int encounter : some) {
+				report(id++, encounter, 0, 0, conclusion);
+				report(id++, encounter, obs(encounter, NONE, null), 0, conclusion);
+				report(id++, null, obs(encounter, NONE, null), 0, conclusion);
+				report(id++, encounter, obs(encounter, TEST, null), nextOrder - 1, conclusion);
+				report(id++, encounter, obs(encounter, TEST, null), 0, conclusion);
+				report(id++, encounter, obs(700000, NONE, null), 0, conclusion);
+				obs(encounter, TEST, null);
+				report(id++, null, 0, nextOrder - 1, conclusion);
+				obs(encounter, TEST, null);
+				report(id++, encounter, 0, nextOrder - 1, conclusion);
+			}
 		}
 		Context.flushSession();
 		Context.clearSession();
 		Set<Integer> different = new HashSet<>();
-		for (String role : new String[] { "Nurse", "Midwife", "Lab Technician", "Physician Assistant", "Facility in-charge" }) {
+		for (String role : ROLES) {
 			as(role);
-			Set<String> guarded = new TreeSet<>();
-			for (String report : uuids(stored(FhirDiagnosticReport.class))) {
-				if (new ModuleAccessGuard().keepStoredReport(report, ModulePrivileges.current())) { guarded.add(report); }
-			}
+			if (!ModulePrivileges.matrixRole()) { continue; }
+			Set<String> guarded = guardedReports();
 			assertEquals(role, guarded, found(FhirDiagnosticReport.class));
-			assertFalse(role, guarded.isEmpty());
+			assertEquals(role, ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS), !guarded.isEmpty());
 			different.add(guarded.size());
 		}
-		assertTrue("the comparison tells the roles apart", different.size() > 3);
+		assertTrue("the comparison tells the roles apart", different.size() > 4);
 		assertFalse("there is no such report", new ModuleAccessGuard().keepStoredReport("none", ModulePrivileges.current()));
 		as("Clinician");
-		Set<String> viewed = found(FhirDiagnosticReport.class);
-		// Of the six for that type, the one that names only an order stays: an order does not follow the encounter type.
-		assertEquals("all but those of the type that names a view privilege", 1 + 6 * 7 + 1, viewed.size());
+		// Of the eight for that type, the one that names only an order stays: an order does not follow the encounter type.
+		assertEquals("all but those of the type that names a view privilege", 3 * (1 + 7 * 8 + 1), found(FhirDiagnosticReport.class).size());
 		Context.authenticate("admin", "test");
-		assertEquals(1 + 6 * 8, found(FhirDiagnosticReport.class).size());
+		assertEquals(3 * (1 + 8 * 8), found(FhirDiagnosticReport.class).size());
 	}
 
-	private void report(int id, Integer encounter, int result, int order) {
-		sql("insert into fhir_diagnostic_report (diagnostic_report_id, encounter_id, uuid) values (" + id + ", " + encounter + ", 'report-" + id + "')");
+	@Test public void aReportOfTheRolesOwnResultIsReadWhereverItWasMade() throws Exception {
+		int antenatal = 700005;
+		int laboratory = 700800;
+		int limited = 700200;
+		report(1, antenatal, obs(antenatal, TEST, null), nextOrder - 1, null);
+		report(2, antenatal, obs(antenatal, TEST, null), nextOrder - 1, "a conclusion");
+		report(3, antenatal, obs(antenatal, NONE, null), 0, null);
+		report(4, limited, obs(limited, TEST, null), nextOrder - 1, null);
+		report(5, laboratory, obs(laboratory, NONE, null), 0, "a conclusion");
+		report(6, antenatal, obs(antenatal, TEST, null), 0, null);
+		sql("insert into fhir_diagnostic_report_results (diagnostic_report_id, obs_id) values (6, " + obs(antenatal, NONE, null) + ")");
+		report(7, antenatal, 0, 0, null);
+		Context.flushSession();
+		Context.clearSession();
+		reports("Lab Technician", "report-1", "report-5");
+		reports("Nurse", "report-3", "report-7");
+		reports("Midwife", "report-1", "report-2", "report-3", "report-5", "report-6", "report-7");
+		for (String role : new String[] { "Physician Assistant", "Facility in-charge", "Systems Administrator", "Registrar" }) { reports(role); }
+		as("Clinician");
+		assertEquals("a view privilege that the role does not hold", new TreeSet<>(Arrays.asList("report-1", "report-2", "report-3", "report-5",
+		    "report-6", "report-7")), found(FhirDiagnosticReport.class));
+	}
+
+	/** A bundle that would include reports is answered without them, also for a role that FHIR would refuse. */
+	@Test public void aRoleWithoutEncountersIsAnsweredThatThereAreNoReports() throws Exception {
+		report(1, 700800, obs(700800, TEST, null), nextOrder - 1, null);
+		Context.flushSession();
+		RecordDao dao = dao("DiagnosticReport", new Records(factory, FhirDiagnosticReport.class), PrivilegeConstants.GET_OBS);
+		for (String role : new String[] { "Physician Assistant", "Facility in-charge" }) {
+			as(role);
+			assertEquals(role, 0, dao.getSearchResultsCount(0, 10));
+			assertEquals(role, Collections.emptyList(), dao.getSearchResults(0, 10));
+			assertNull(role, dao.get("report-1"));
+		}
+		as("Lab Technician");
+		assertEquals(1, dao.getSearchResultsCount(0, 10));
+	}
+
+	private void reports(String role, String... expected) throws Exception {
+		as(role);
+		assertEquals(role, new TreeSet<>(Arrays.asList(expected)), guardedReports());
+		assertEquals(role, new TreeSet<>(Arrays.asList(expected)), found(FhirDiagnosticReport.class));
+	}
+
+	private Set<String> guardedReports() {
+		Set<String> guarded = new TreeSet<>();
+		for (String report : uuids(stored(FhirDiagnosticReport.class))) {
+			if (new ModuleAccessGuard().keepStoredReport(report, ModulePrivileges.current())) { guarded.add(report); }
+		}
+		return guarded;
+	}
+
+	private void report(int id, Integer encounter, int result, int order, String conclusion) {
+		sql("insert into fhir_diagnostic_report (diagnostic_report_id, encounter_id, conclusion, uuid) values (" + id + ", " + encounter + ", "
+		        + (conclusion == null ? "null" : "'" + conclusion + "'") + ", 'report-" + id + "')");
 		if (result > 0) { sql("insert into fhir_diagnostic_report_results (diagnostic_report_id, obs_id) values (" + id + ", " + result + ")"); }
 		if (order > 0) { sql("insert into fhir_diagnostic_report_service_request (diagnostic_report_id, order_id) values (" + id + ", " + order + ")"); }
 	}

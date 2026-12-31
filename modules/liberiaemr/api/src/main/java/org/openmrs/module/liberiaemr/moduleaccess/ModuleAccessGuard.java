@@ -402,29 +402,37 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		return ModuleAccessPolicy.read(ownership, privileges) == Verdict.ALLOW;
 	}
 
+	/** A matrix role without Get Encounters of its own reads no FHIR DiagnosticReport. */
+	static boolean closesReports() {
+		return ModulePrivileges.matrixRole() && !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
+	}
+
 	/**
-	 * A FHIR DiagnosticReport is read with the encounter it was made in, and with all its results and orders, which
-	 * it repeats. One that names none of them belongs to no module. False when there is no such report.
+	 * Whether a matrix role reads this FHIR DiagnosticReport. The results and orders that it names decide its module,
+	 * and all of them must be readable: a laboratory result belongs to Laboratory wherever it was asked for. The module
+	 * of the encounter decides a report that names neither, and one with a conclusion, which is free text about
+	 * the encounter. The view privilege of the encounter type always applies. False when there is no such report.
 	 */
 	public boolean keepStoredReport(String uuid, Set<String> privileges) {
+		if (closesReports()) { return false; }
 		List<?> stored = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession()
 		        .createQuery("from FhirDiagnosticReport where uuid = :uuid").setParameter("uuid", uuid)
 		        .setFlushMode(FlushMode.MANUAL).list();
 		if (stored.isEmpty()) { return false; }
-		boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
 		BeanWrapperImpl report = new BeanWrapperImpl(stored.get(0));
 		List<Object> records = new ArrayList<>((Collection<?>) report.getPropertyValue("results"));
 		Collection<?> orders = (Collection<?>) report.getPropertyValue("orders");
-		Encounter encounter = (Encounter) report.getPropertyValue("encounter");
-		if (encounter == null && records.isEmpty() && orders.isEmpty()) { return hadEncounters; }
+		String conclusion = (String) report.getPropertyValue("conclusion");
+		boolean decidedByRecords = (!records.isEmpty() || !orders.isEmpty()) && (conclusion == null || conclusion.isEmpty());
 		for (Object result : records) {
 			if (!keepObservation((Obs) result, privileges, ModulePrivileges.own(PrivilegeConstants.GET_OBS))) { return false; }
 		}
 		for (Object order : orders) {
 			if (!keepOrder((Order) order, privileges, ModulePrivileges.own(PrivilegeConstants.GET_ORDERS))) { return false; }
 		}
+		Encounter encounter = (Encounter) report.getPropertyValue("encounter");
 		if (encounter != null) {
-			if (!keepEncounter(encounter, privileges, hadEncounters)) { return false; }
+			if (!decidedByRecords && !keepEncounter(encounter, privileges, true)) { return false; }
 			records.add(encounter);
 		}
 		return EncounterViewPrivilege.refused(records).isEmpty();

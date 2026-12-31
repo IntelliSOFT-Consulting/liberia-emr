@@ -41,6 +41,9 @@ public class FhirDiagnosticReport extends BaseOpenmrsObject {
 	@JoinTable(name = "fhir_diagnostic_report_service_request", joinColumns = @JoinColumn(name = "diagnostic_report_id"), inverseJoinColumns = @JoinColumn(name = "order_id"))
 	private Set<Order> orders = new HashSet<>();
 
+	@Column(name = "conclusion", length = 1024)
+	private String conclusion;
+
 	@Override
 	public Integer getId() { return id; }
 
@@ -52,4 +55,6 @@ public class FhirDiagnosticReport extends BaseOpenmrsObject {
 	public Set<Obs> getResults() { return results; }
 
 	public Set<Order> getOrders() { return orders; }
+
+	public String getConclusion() { return conclusion; }
 }

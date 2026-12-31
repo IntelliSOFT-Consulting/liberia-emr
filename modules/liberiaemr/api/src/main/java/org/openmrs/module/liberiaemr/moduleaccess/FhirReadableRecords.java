@@ -13,6 +13,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -88,6 +89,8 @@ final class FhirReadableRecords implements MethodInterceptor {
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
+		// Not refused: a search for other records that would include reports is answered without them.
+		if ("DiagnosticReport".equals(resource) && ModuleAccessGuard.closesReports()) { return nothing(invocation.getMethod()); }
 		boolean openForms = "Encounter".equals(resource) && !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS)
 		        && ModulePrivileges.opensForms();
 		if (openForms) { Context.addProxyPrivilege(PrivilegeConstants.GET_ENCOUNTERS); }
@@ -129,6 +132,11 @@ final class FhirReadableRecords implements MethodInterceptor {
 			rules.set(kept);
 		}
 		return kept.readable;
+	}
+
+	private static Object nothing(Method method) {
+		if (method.getReturnType() == int.class) { return 0; }
+		return List.class.isAssignableFrom(method.getReturnType()) ? new ArrayList<>() : null;
 	}
 
 	private static boolean none(Object result) {

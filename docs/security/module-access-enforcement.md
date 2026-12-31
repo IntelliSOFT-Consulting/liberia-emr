@@ -129,7 +129,7 @@ The total of a FHIR search, each page, and the links between pages hold only wha
 role and for every way to ask, `_summary=count` and `_count=0` included. `FhirReadableRecords` advises the FHIR
 DAOs. While one of them reads, each query it makes is given the read decision as a condition (`ReadableRecords`),
 so the database counts, sorts, and pages the readable records. No record is loaded to be left out, and a search
-has no size limit.
+has no size limit. A search over all patients takes time that grows with the table: a script should name a patient.
 
 * The guard decides an encounter from its type and form alone. All pairs of a stored type and a stored form are
   put to `ModuleRecordClassifier`, and the condition names those that the caller may read. No role, type, or form
@@ -145,7 +145,7 @@ has no size limit.
 | Encounter | Module and view privilege of its type and form. FHIR also lists a visit as an Encounter. The matrix roles read their visits over REST, so these searches leave them out. |
 | Observation, Immunization | Encounter, order, and the groups around it, and the view privilege |
 | Condition | An encounter diagnosis follows its encounter. A problem-list entry is not a module record and is not decided. |
-| DiagnosticReport | Its encounter, all its results, and all its orders. One that names none of them is read with Get Encounters. |
+| DiagnosticReport | All the results and orders that it names. Its encounter decides the module of one that names neither, and of one with a conclusion, which is free text. The view privilege of the encounter type always applies. A matrix role without Get Encounters reads none, and a search that would include reports is answered without them. |
 | ServiceRequest, MedicationRequest | The module of the order type. The view privilege does not apply to orders. |
 | MedicationDispense | Pharmacy |
 | AllergyIntolerance, EpisodeOfCare, and the others | Not decided. They are not module records. |
