@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Button, Checkbox, InlineLoading } from '@carbon/react';
-import { useLocation, type Location, useSearchParams } from 'react-router-dom';
+import { useLocation, type Location, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   getCoreTranslation,
@@ -16,22 +16,8 @@ import { useDefaultLocation, useLocationCount } from './location-picker.resource
 import FacilityPicker from './facility-picker.component';
 import { useFacilities } from './facility-picker.resource';
 import type { ConfigSchema } from '../config-schema';
-import type { LoginReferrer } from '../login/login.component';
+import { pageOfApp, returnPage, type ReturnState } from '../return-address/return-address';
 import styles from './location-picker.scss';
-
-/**
- * Validates that a returnToUrl is safe to navigate to.
- * Only same-origin URLs are permitted, preventing open-redirect attacks after login.
- */
-export function isSafeReturnUrl(url: string): boolean {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url, window.location.origin);
-    return parsed.origin === window.location.origin;
-  } catch {
-    return false;
-  }
-}
 
 interface LocationPickerProps {
   hideWelcomeMessage?: boolean;
@@ -102,33 +88,34 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
     }
   }, [chooseLocation.locationTag, isLoadingFacilities, activeLocation, isChoosable]);
 
-  const { state } = useLocation() as unknown as Omit<Location, 'state'> & {
-    state: LoginReferrer;
-  };
+  // The entry of this page stays in the history of the tab with the user it was opened for.
+  const { pathname, search, state } = useLocation() as Omit<Location, 'state'> & { state: ReturnState | null };
+  const navigateRoute = useNavigate();
+  const userUuid = user?.uuid;
+  const owner = state?.owner;
+  useEffect(() => {
+    if (userUuid && !owner) {
+      navigateRoute(pathname + search, { replace: true, state: { ...state, owner: userUuid } });
+    }
+  }, [navigateRoute, owner, pathname, search, state, userUuid]);
 
   const changeLocation = useCallback(
     (locationUuid?: string, saveUserPreference?: boolean) => {
       setIsSubmitting(true);
 
-      const referrer = state?.referrer;
-      const returnToUrl = searchParams.get('returnToUrl');
+      const isOwn = !owner || owner === userUuid;
+      const page =
+        returnPage({ ...state, owner: isOwn ? userUuid : owner }, userUuid) ??
+        (isOwn ? pageOfApp(searchParams.get('returnToUrl')) : undefined);
 
       const sessionDefined = setSessionLocation(locationUuid, new AbortController());
 
       updateDefaultLocation(locationUuid, saveUserPreference);
       sessionDefined.then(() => {
-        if (referrer && referrer.startsWith('/') && !['/', '/login', '/login/location'].includes(referrer)) {
-          navigate({ to: '${openmrsSpaBase}' + referrer });
-          return;
-        }
-        if (returnToUrl && isSafeReturnUrl(returnToUrl)) {
-          navigate({ to: returnToUrl });
-        } else {
-          navigate({ to: config.links.loginSuccess });
-        }
+        navigate({ to: page ? `\${openmrsSpaBase}${page}` : config.links.loginSuccess });
       });
     },
-    [state?.referrer, config.links.loginSuccess, updateDefaultLocation, searchParams],
+    [config.links.loginSuccess, owner, searchParams, state, updateDefaultLocation, userUuid],
   );
 
   // Handle cases where the location picker is disabled or there is only one location.

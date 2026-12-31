@@ -12,6 +12,7 @@ const mockChangeUserPassword = vi.mocked(changeUserPassword);
 
 vi.mock('./change-password.resource', () => ({
   changeUserPassword: vi.fn().mockResolvedValue({}),
+  refusalReason: vi.fn(),
 }));
 
 describe('ChangePasswordModal', () => {
@@ -56,5 +57,16 @@ describe('ChangePasswordModal', () => {
 
     expect(mockChangeUserPassword).toHaveBeenCalledTimes(1);
     expect(mockChangeUserPassword).toHaveBeenCalledWith('P@ssw0rd123!', 'N3wP@ssw0rd456!');
+  });
+
+  it('keeps the password as it is typed, as the login page does', async () => {
+    const user = userEvent.setup();
+    mockChangeUserPassword.mockClear();
+    render(<ChangePasswordModal close={mockClose} />);
+    await user.type(screen.getByLabelText(/old password/i), ' Old made-up1 ');
+    await user.type(screen.getByLabelText(/^new password$/i), ' New made-up2 ');
+    await user.type(screen.getByLabelText(/confirm new password/i), ' New made-up2 ');
+    await user.click(screen.getByRole('button', { name: /change/i }));
+    expect(mockChangeUserPassword).toHaveBeenCalledWith(' Old made-up1 ', ' New made-up2 ');
   });
 });

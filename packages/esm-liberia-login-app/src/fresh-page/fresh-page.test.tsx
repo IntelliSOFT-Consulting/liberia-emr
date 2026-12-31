@@ -18,7 +18,7 @@ import { mockConfig } from '../../__mocks__/config.mock';
 import Login from '../login/login.component';
 import SessionIdle from '../session-idle/session-idle.extension';
 import renderWithRouter from '../test-helpers/render-with-router';
-import { checkUserWhenPageIsRestored, rememberDocumentUser, wasUsedByAnother } from './fresh-page';
+import { checkUserWhenPageIsRestored, reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from './fresh-page';
 
 const mockNavigate = vi.mocked(navigate);
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
@@ -168,15 +168,16 @@ describe('Loading the page again after signing out', () => {
     expect(wasUsedByAnother('user-b')).toBe(true);
   });
 
-  it('loads the page again when another user appears without a sign-in on this page', () => {
+  it('opens the start page when another user appears without a sign-in on this page', () => {
     useAppAs('user-a');
     mockUseSession.mockReturnValue(signedIn('user-a'));
     const { rerender } = render(<SessionIdle />);
-    expect(reload).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
 
     mockUseSession.mockReturnValue(signedIn('user-b'));
     rerender(<SessionIdle />);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/openmrs/spa/home');
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('checks the user when the browser brings back a page it kept', async () => {
@@ -197,5 +198,25 @@ describe('Loading the page again after signing out', () => {
     serverSays(signedOut);
     show(true);
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('opens the start page when another user has signed in from another tab', async () => {
+    window.history.replaceState(null, '', '/openmrs/spa/patient/p/chart');
+    rememberDocumentUser('user-a');
+    serverSays(signedIn('user-b'));
+    await reloadIfUserLeft();
+    expect(replace).toHaveBeenCalledWith('/openmrs/spa/home');
+    expect(reload).not.toHaveBeenCalled();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('stays at the login page when another user has signed in from another tab', async () => {
+    window.history.replaceState(null, '', '/openmrs/spa/login');
+    rememberDocumentUser('user-a');
+    serverSays(signedIn('user-b'));
+    await reloadIfUserLeft();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    window.history.replaceState(null, '', '/');
   });
 });

@@ -30,6 +30,7 @@ import org.openmrs.api.MedicationDispenseService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.OrderService;
 import org.openmrs.api.ProviderService;
+import org.openmrs.api.UserService;
 import org.openmrs.api.ValidationException;
 import org.openmrs.api.VisitService;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
@@ -69,8 +70,26 @@ public final class ModuleAccessInstaller {
 		adviseFhirSearches();
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
+		advisePasswordChanges();
 		OwnAlerts.install();
 		installed = true;
+	}
+
+	/** See {@link PasswordChange}. Both run inside the transaction of the call, so they come last. */
+	private static void advisePasswordChanges() {
+		Object proxy = Context.getService(UserService.class);
+		if (!(proxy instanceof Advised)) {
+			log.error("A password change could not be followed");
+			return;
+		}
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordChange.Changed()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return "changePassword".equals(method.getName()); }
+		});
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordChange.Saved()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return "saveUser".equals(method.getName()); }
+		});
 	}
 
 	/**
