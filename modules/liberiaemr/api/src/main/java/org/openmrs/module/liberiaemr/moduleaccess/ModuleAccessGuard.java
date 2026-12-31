@@ -21,6 +21,8 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.hibernate.FlushMode;
+import org.hibernate.SessionFactory;
 import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
@@ -39,6 +41,7 @@ import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessPolicy.Verdict;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier.Ownership;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.aop.ProxyMethodInvocation;
+import org.springframework.beans.BeanWrapperImpl;
 
 /**
  * Encounter, observation, order, and diagnosis checks for matrix-role users. Other users keep OpenMRS
@@ -95,8 +98,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private static final ThreadLocal<Boolean> answersDecided = new ThreadLocal<>();
 	private static final ThreadLocal<TextSearch> lastTextSearch = new ThreadLocal<>();
 	private static final ThreadLocal<Boolean> tooMany = new ThreadLocal<>();
-	/** Not final for the tests. */
-	static int mostMatches = FhirReadableRecords.MOST;
+	/** One patient has far fewer. A text search over everybody is refused before it is loaded. Not final for the tests. */
+	static int mostMatches = 10000;
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
@@ -399,21 +402,32 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		return ModuleAccessPolicy.read(ownership, privileges) == Verdict.ALLOW;
 	}
 
-	/** For a FHIR search, which does not enter the services: the encounters or observations that a service would return. */
-	List<Object> readable(Collection<?> records) {
-		Set<String> privileges = ModulePrivileges.current();
+	/**
+	 * A FHIR DiagnosticReport is read with the encounter it was made in, and with all its results and orders, which
+	 * it repeats. One that names none of them belongs to no module. False when there is no such report.
+	 */
+	public boolean keepStoredReport(String uuid, Set<String> privileges) {
+		List<?> stored = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession()
+		        .createQuery("from FhirDiagnosticReport where uuid = :uuid").setParameter("uuid", uuid)
+		        .setFlushMode(FlushMode.MANUAL).list();
+		if (stored.isEmpty()) { return false; }
 		boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
-		boolean hadObservations = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
-		List<Object> kept = new ArrayList<>();
-		for (Object record : records) {
-			if (record instanceof Encounter ? keepEncounter((Encounter) record, privileges, hadEncounters)
-			        : record instanceof Obs && keepObservation((Obs) record, privileges, hadObservations)) {
-				kept.add(record);
-			}
+		BeanWrapperImpl report = new BeanWrapperImpl(stored.get(0));
+		List<Object> records = new ArrayList<>((Collection<?>) report.getPropertyValue("results"));
+		Collection<?> orders = (Collection<?>) report.getPropertyValue("orders");
+		Encounter encounter = (Encounter) report.getPropertyValue("encounter");
+		if (encounter == null && records.isEmpty() && orders.isEmpty()) { return hadEncounters; }
+		for (Object result : records) {
+			if (!keepObservation((Obs) result, privileges, ModulePrivileges.own(PrivilegeConstants.GET_OBS))) { return false; }
 		}
-		Set<Object> refused = EncounterViewPrivilege.refused(kept);
-		kept.removeIf(refused::contains);
-		return kept;
+		for (Object order : orders) {
+			if (!keepOrder((Order) order, privileges, ModulePrivileges.own(PrivilegeConstants.GET_ORDERS))) { return false; }
+		}
+		if (encounter != null) {
+			if (!keepEncounter(encounter, privileges, hadEncounters)) { return false; }
+			records.add(encounter);
+		}
+		return EncounterViewPrivilege.refused(records).isEmpty();
 	}
 
 	/** A diagnosis is read with the encounter it was recorded in. One with no encounter cannot be decided. */

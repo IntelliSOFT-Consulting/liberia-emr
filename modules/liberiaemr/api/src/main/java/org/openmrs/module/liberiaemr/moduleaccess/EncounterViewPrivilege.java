@@ -141,7 +141,7 @@ public final class EncounterViewPrivilege {
 
 	/** Reads flushed rows without flushing the caller's edits, as {@link PersistedOwnership} does. */
 	@SuppressWarnings("unchecked")
-	private static List<Object[]> rows(String sql, Collection<?> keys) {
+	static List<Object[]> rows(String sql, Collection<?> keys) {
 		SessionFactory factory = Context.getRegisteredComponents(SessionFactory.class).get(0);
 		if (keys == null) {
 			return factory.getCurrentSession().createSQLQuery(sql).setFlushMode(FlushMode.MANUAL).list();

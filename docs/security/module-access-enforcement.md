@@ -81,8 +81,8 @@ already read Pharmacy. They do not proxy Get Encounters.
 `ClinicalResponseFilter` applies the same read decision where the service
 advice does not run: a visit representation (`VisitResource` returns
 `visit.getEncounters()`), observations and orders embedded in an encounter
-representation, and FHIR Encounter, Observation, ServiceRequest,
-MedicationRequest, Immunization, and MedicationDispense payloads. A nested
+representation, and FHIR Encounter, Observation, ServiceRequest (ProcedureRequest in FHIR R3),
+MedicationRequest, Immunization, MedicationDispense, and DiagnosticReport payloads. A nested
 record without a uuid cannot be decided and is dropped. The direct obs resource
 (`/obs` and `/obs/{uuid}`, not subresources such as `/obs/{uuid}/value`) is
 also held: REST checks Get Observations again while it renders each result, after
@@ -108,17 +108,13 @@ encounter roles before it shows a form. For such a role:
   written. The filter then decides each nested record, also when a custom representation leaves out the form
   or uses another name for the same records.
 * `FhirReadableRecords` serves the FHIR Encounter search that the engine makes each time it opens a form,
-  to find the previous encounter. It decides each record before FHIR counts and pages the results, so the
-  encounters in a total and on a page are those the role may read. FHIR also counts the patient's visits as
-  encounters, unless the search names an encounter type. The filter leaves those out of the page, not the total.
+  to find the previous encounter. See "FHIR searches" below.
 
 `Get Observations` without `Get Encounters` adds Triage and Vitals observations to the role's modules, and
 nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645). An observation in an
-encounter that belongs to no module stays closed, and so does a FHIR DiagnosticReport. The FHIR Observation
-search is decided, counted, and paged in the same way. A search that finds more than 10,000 records, which is
-one without a patient, is answered with 400, and so is `$lastn`, which picks the latest records before they
-can be decided. No app of the distribution uses `$lastn`. If one of these FHIR reads cannot be advised when the
-module starts, that is logged as an error, and the response filter gives these roles none of its records.
+encounter that belongs to no module stays closed. If one of the FHIR Encounter, Observation, or DiagnosticReport
+reads cannot be advised when the module starts, that is logged as an error, and the response filter gives these
+roles none of its records.
 
 | Role | Encounters | Observations |
 |---|---|---|
@@ -126,6 +122,42 @@ module starts, that is logged as an error, and the response filter gives these r
 | Facility in-charge | Its modules | Its modules |
 
 A role that holds Get Encounters is not affected by this section.
+
+### FHIR searches
+
+The total of a FHIR search, each page, and the links between pages hold only what the caller may read, for every
+role and for every way to ask, `_summary=count` and `_count=0` included. `FhirReadableRecords` advises the FHIR
+DAOs. While one of them reads, each query it makes is given the read decision as a condition (`ReadableRecords`),
+so the database counts, sorts, and pages the readable records. No record is loaded to be left out, and a search
+has no size limit.
+
+* The guard decides an encounter from its type and form alone. All pairs of a stored type and a stored form are
+  put to `ModuleRecordClassifier`, and the condition names those that the caller may read. No role, type, or form
+  is named a second time, so a new form needs no change here. `ReadableRecordsTest` compares the condition with
+  the guard for every role and record.
+* The types, the forms, and the privileges are read again for each response.
+* A caller who may read every record is not given a condition: a super user, or a user outside the matrix who
+  holds the view privileges that the encounter types name.
+* The response filter still decides every record that is sent.
+
+| FHIR resource | Decided by |
+|---|---|
+| Encounter | Module and view privilege of its type and form. FHIR also lists a visit as an Encounter. The matrix roles read their visits over REST, so these searches leave them out. |
+| Observation, Immunization | Encounter, order, and the groups around it, and the view privilege |
+| Condition | An encounter diagnosis follows its encounter. A problem-list entry is not a module record and is not decided. |
+| DiagnosticReport | Its encounter, all its results, and all its orders. One that names none of them is read with Get Encounters. |
+| ServiceRequest, MedicationRequest | The module of the order type. The view privilege does not apply to orders. |
+| MedicationDispense | Pharmacy |
+| AllergyIntolerance, EpisodeOfCare, and the others | Not decided. They are not module records. |
+
+A group whose members were recorded in encounters of different modules, or one more than three groups deep, may be
+counted and then left out by the response filter. No form stores either.
+
+If a DAO asks in a way that the condition does not reach, for example after an upgrade of the FHIR module, that is
+logged as an error. The response filter still decides each record, and a role without Get Encounters is refused.
+
+`/metadata`, which says what the FHIR server supports, holds no record. The filters leave it alone in every format,
+for that exact path.
 
 ### Temporary privileges belong to one request
 
@@ -202,7 +234,7 @@ decision:
 * An order is decided on its own module. The encounter it names follows this rule.
 * A nested record without a uuid is decided from the record around it, and dropped when that is not
   enough. An XML or damaged document is emptied, as for a matrix role.
-* The total of a FHIR bundle is reduced by the entries left out.
+* The total of a FHIR bundle comes from the query, which has this condition too. See "FHIR searches".
 
 A list of observations costs one more query for each 500 encounters, not one for each observation.
 

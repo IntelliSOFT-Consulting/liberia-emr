@@ -126,7 +126,8 @@ public final class ClinicalJson {
 			JsonNode walked = walk(entry.getValue(), entry.getKey(), keeper, diagnosesOnly);
 			if (walked != null) { copy.set(entry.getKey(), walked); }
 		});
-		return copy;
+		// A bundle entry is only its resource, so it goes with it.
+		return "entry".equals(field) && node.path("resource").isObject() && !copy.has("resource") ? null : copy;
 	}
 
 	/** Whether {@link #filterDiagnoses} has anything to decide. */
@@ -159,15 +160,16 @@ public final class ClinicalJson {
 	 *
 	 * @param refusedTypes the encounter types the caller may not view
 	 * @param decided true when a service has already decided the records at the top of the payload
+	 * @param counted true when the total of a FHIR bundle already counts only what the caller may view
 	 */
-	public static byte[] filterViews(byte[] body, Set<String> refusedTypes, ViewRule rule, boolean decided) {
+	public static byte[] filterViews(byte[] body, Set<String> refusedTypes, ViewRule rule, boolean decided, boolean counted) {
 		if (body == null || body.length == 0) { return body; }
 		try {
 			JsonNode root = MAPPER.readTree(body);
 			if (root == null) { return body; }
 			Set<String> uuids = new HashSet<>();
 			collect(root, uuids);
-			ViewWalk walk = new ViewWalk(refusedTypes, uuids.isEmpty() ? Collections.<String, Boolean> emptyMap()
+			ViewWalk walk = new ViewWalk(refusedTypes, counted, uuids.isEmpty() ? Collections.<String, Boolean> emptyMap()
 			        : rule.viewable(uuids));
 			JsonNode kept = walk.walk(root, null, decided);
 			if (!walk.changed) { return body; }
@@ -221,11 +223,13 @@ public final class ClinicalJson {
 
 	private static final class ViewWalk {
 		private final Set<String> refusedTypes;
+		private final boolean counted;
 		private final Map<String, Boolean> viewable;
 		private boolean changed;
 
-		ViewWalk(Set<String> refusedTypes, Map<String, Boolean> viewable) {
+		ViewWalk(Set<String> refusedTypes, boolean counted, Map<String, Boolean> viewable) {
 			this.refusedTypes = refusedTypes;
+			this.counted = counted;
 			this.viewable = viewable;
 		}
 
@@ -250,9 +254,9 @@ public final class ClinicalJson {
 			if (refused(referenced(node))) { return leaveOut(); }
 			// A report repeats its results, so it goes with the encounter it reports on.
 			// FHIR R3 names that encounter as the context.
-			if ("DiagnosticReport".equals(text(node, "resourceType"))
-			        && (refused(referenced(node.path("encounter"))) || refused(referenced(node.path("context"))))) {
-				return leaveOut();
+			if ("DiagnosticReport".equals(text(node, "resourceType"))) {
+				if (refused(referenced(node.path("encounter"))) || refused(referenced(node.path("context")))) { return leaveOut(); }
+				for (JsonNode result : node.path("result")) { if (refused(referenced(result))) { return leaveOut(); } }
 			}
 			if (!known && ENCOUNTER_RECORDS.contains(field) && text(node, "uuid") == null && !node.has("reference")) {
 				String type = field.startsWith("encounter") ? text(node.get("encounterType"), "uuid") : null;
@@ -273,7 +277,7 @@ public final class ClinicalJson {
 				if (walked == null && "resource".equals(name) && "entry".equals(field)) { return null; }
 				if (walked != null) { copy.set(name, walked); }
 			}
-			if ("Bundle".equals(text(node, "resourceType"))) { recount(node, copy); }
+			if (!counted && "Bundle".equals(text(node, "resourceType"))) { recount(node, copy); }
 			return copy;
 		}
 
@@ -321,6 +325,8 @@ public final class ClinicalJson {
 				if ("DiagnosticReport".equals(resource)) { return !keeper.keep(resource, text(node, "id"), null, null); }
 				if ("Encounter".equals(resource) || "Observation".equals(resource) || "MedicationRequest".equals(resource)
 				        || "MedicationDispense".equals(resource) || "ServiceRequest".equals(resource)
+				        // The name of a ServiceRequest in FHIR R3.
+				        || "ProcedureRequest".equals(resource)
 				        || "Immunization".equals(resource) || "Condition".equals(resource)) {
 					return !keeper.keep(resource, text(node, "id"), null, null);
 				}

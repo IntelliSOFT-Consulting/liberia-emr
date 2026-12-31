@@ -9,59 +9,60 @@
  */
 package org.openmrs.module.liberiaemr.moduleaccess;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
+import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
-import org.openmrs.api.APIException;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.hibernate.SessionFactory;
+import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.util.PrivilegeConstants;
-import org.springframework.aop.ProxyMethodInvocation;
 import org.springframework.aop.framework.Advised;
 import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
+import org.springframework.util.ClassUtils;
 
 /**
- * FHIR Encounter and Observation reads for a matrix role that has no Get Encounters of its own. The FHIR DAOs
- * query the database, so the services do not decide their records. Here each one is decided as a service read
- * decides it, before FHIR counts the records and cuts them into pages: a total and a page hold only what the
- * role may read.
+ * FHIR searches. The FHIR DAOs query the database, so the services do not decide their records. While one of
+ * these DAOs reads, each query it makes is given the condition of {@link ReadableRecords}: a total, a page, and a
+ * link to the next page hold only what the caller may read, for every role, and no record is loaded to be left out.
  *
  * <p>A role that opens forms receives Get Encounters for the Encounter read. Get Observations is not given: a role
- * without it is refused, as before. Every other user is untouched.
+ * without it is refused, as before. A caller who may read every record is untouched.
  */
 final class FhirReadableRecords implements MethodInterceptor {
-	/** One patient has far fewer. A search over everybody is refused before it is loaded. */
-	static final int MOST = 10000;
-	private static final ThreadLocal<Boolean> inside = new ThreadLocal<>();
-	/** FHIR counts a search and then asks for a page of it. The records are kept between the two, in one request. */
-	private static final ThreadLocal<Found> last = new ThreadLocal<>();
+	private static final Log log = LogFactory.getLog(FhirReadableRecords.class);
+	private static final ThreadLocal<Reading> reading = new ThreadLocal<>();
+	/** The rules of the caller, kept until the response is written. */
+	private static final ThreadLocal<Rules> rules = new ThreadLocal<>();
 	private static final Set<String> undecided = ConcurrentHashMap.newKeySet();
-	/** {@code $lastn} picks the latest records itself, before they could be decided here. */
-	private static final String[] LATEST = { "lastn.observation.search.handler", "lastn.encounters.search.handler" };
-	private final ModuleAccessGuard guard = new ModuleAccessGuard();
-	/** The privilege of the DAO, or null when the DAO's records are not read by these roles at all. */
-	private final String privilege;
+	private final String resource;
 
-	FhirReadableRecords(String privilege) { this.privilege = privilege; }
+	FhirReadableRecords(String resource) { this.resource = resource; }
 
-	static boolean reads(String method) {
-		return "get".equals(method) || "getSearchResults".equals(method) || "getSearchResultsCount".equals(method);
-	}
+	static boolean reads(String method) { return "get".equals(method) || method.startsWith("getSearchResult"); }
 
 	/** False unless every bean is advised. */
-	static boolean advise(List<?> beans, String privilege) {
+	static boolean advise(List<?> beans, String resource) {
 		if (beans == null || beans.isEmpty()) { return false; }
-		FhirReadableRecords advice = new FhirReadableRecords(privilege);
+		FhirReadableRecords advice = new FhirReadableRecords(resource);
 		boolean all = true;
 		for (Object bean : beans) {
-			if (!(bean instanceof Advised)) {
+			if (!(bean instanceof Advised) || !conditionQueries(bean)) {
 				all = false;
 				continue;
 			}
@@ -80,108 +81,140 @@ final class FhirReadableRecords implements MethodInterceptor {
 
 	static boolean undecided(String resource) { return undecided.contains(resource); }
 
+	static boolean anyUndecided() { return !undecided.isEmpty(); }
+
 	/** At the end of the response. */
-	static void forget() { last.remove(); }
+	static void forget() { rules.remove(); }
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
-		if (inside.get() != null || !ModulePrivileges.matrixRole()
-		        || ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS)) {
-			return invocation.proceed();
-		}
-		if (privilege == null) { throw new ContextAuthenticationException("Module access denied"); }
-		boolean proxy = false;
-		if (!ModulePrivileges.own(privilege)) {
-			if (!PrivilegeConstants.GET_ENCOUNTERS.equals(privilege) || !ModulePrivileges.opensForms()) {
+		boolean openForms = "Encounter".equals(resource) && !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS)
+		        && ModulePrivileges.opensForms();
+		if (openForms) { Context.addProxyPrivilege(PrivilegeConstants.GET_ENCOUNTERS); }
+		Reading before = reading.get();
+		try {
+			ReadableRecords readable = "get".equals(invocation.getMethod().getName()) && !decidesOne() ? null : ofCaller();
+			if (readable == null) {
+				reading.remove();
 				return invocation.proceed();
 			}
-			proxy = true;
-		}
-		inside.set(Boolean.TRUE);
-		if (proxy) { Context.addProxyPrivilege(privilege); }
-		try {
-			String name = invocation.getMethod().getName();
-			if ("getSearchResultsCount".equals(name)) { return found(invocation).size(); }
-			if ("getSearchResults".equals(name)) { return page(invocation); }
+			Reading now = new Reading(readable);
+			reading.set(now);
 			Object result = invocation.proceed();
-			if (result instanceof Collection) { return guard.readable((Collection<?>) result); }
-			// FHIR answers "not found" for a record that is null.
-			return result == null || guard.readable(Collections.singletonList(result)).isEmpty() ? null : result;
+			if (!now.applied && !none(result)) { return unconditioned(result); }
+			return result;
 		}
 		finally {
-			if (proxy) { Context.removeProxyPrivilege(privilege); }
-			inside.remove();
+			if (before == null) { reading.remove(); }
+			else { reading.set(before); }
+			if (openForms) { Context.removeProxyPrivilege(PrivilegeConstants.GET_ENCOUNTERS); }
 		}
 	}
 
-	private List<Object> page(MethodInvocation invocation) throws Throwable {
-		Object search = invocation.getArguments()[0];
-		int from = index(search, "getFromIndex");
-		int to = index(search, "getToIndex");
-		List<Object> found = found(invocation);
-		int start = Math.min(Math.max(from, 0), found.size());
-		int end = to < 0 ? found.size() : Math.max(start, Math.min(to, found.size()));
-		return new ArrayList<>(found.subList(start, end));
+	/**
+	 * One record that is asked for by its uuid. FHIR reads it this way before it changes it and when another record
+	 * refers to it, so for a role with Get Encounters the response filter decides it. FHIR answers "not found" for the others.
+	 */
+	private boolean decidesOne() {
+		return "DiagnosticReport".equals(resource) || (("Encounter".equals(resource) || "Observation".equals(resource))
+		        && ModulePrivileges.matrixRole() && !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS));
 	}
 
-	/** Every record of the search that the caller may read, in the order of the search. */
-	private List<Object> found(MethodInvocation invocation) throws Throwable {
-		Object search = invocation.getArguments()[0];
-		Found before = last.get();
-		if (before != null && before.advice == this && before.search == search) { return before.records; }
-		for (String latest : LATEST) {
-			if (!((Collection<?>) search.getClass().getMethod("getParameters", String.class).invoke(search, latest)).isEmpty()) {
-				throw refusal(search, "This search is not available to your role.");
+	private static ReadableRecords ofCaller() {
+		if (!ModuleAccessGuard.holding()) { return ReadableRecords.ofCaller(); }
+		User caller = Context.isAuthenticated() ? Context.getAuthenticatedUser() : null;
+		Rules kept = rules.get();
+		if (kept == null || kept.caller != caller) {
+			kept = new Rules(caller, ReadableRecords.ofCaller());
+			rules.set(kept);
+		}
+		return kept.readable;
+	}
+
+	private static boolean none(Object result) {
+		return result == null || Integer.valueOf(0).equals(result) || (result instanceof Collection && ((Collection<?>) result).isEmpty());
+	}
+
+	/** The DAO did not ask as it did in the version this was written for. The response filter still decides each record. */
+	private Object unconditioned(Object result) {
+		log.error("FHIR " + resource + " was read without the conditions of the caller. Its totals may be too high");
+		if (ModulePrivileges.matrixRole() && !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS)) {
+			throw new ContextAuthenticationException("Module access denied");
+		}
+		return result;
+	}
+
+	private static final class Rules {
+		private final User caller;
+		private final ReadableRecords readable;
+
+		Rules(User caller, ReadableRecords readable) {
+			this.caller = caller;
+			this.readable = readable;
+		}
+	}
+
+	/** One call of a DAO. */
+	private static final class Reading {
+		private final ReadableRecords readable;
+		/** A DAO can run one query several times. */
+		private final Set<Object> conditioned = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		private boolean applied;
+
+		Reading(ReadableRecords readable) { this.readable = readable; }
+
+		void condition(CriteriaQuery<?> query, CriteriaBuilder build) {
+			for (Root<?> root : query.getRoots()) {
+				if (!ReadableRecords.decides(root.getJavaType())) { continue; }
+				applied = true;
+				if (!conditioned.add(query)) { continue; }
+				Predicate asked = query.getRestriction();
+				Predicate condition = readable.condition(build, query, root);
+				if (condition != null) { query.where(asked == null ? condition : build.and(asked, condition)); }
 			}
 		}
-		Integer count = (Integer) call(invocation, "getSearchResultsCount");
-		if (count != null && count > MOST) { throw refusal(search, "The search finds too many records. Name a patient or a date."); }
-		int from = index(search, "getFromIndex");
-		int to = index(search, "getToIndex");
-		setPage(search, 0, Integer.MAX_VALUE);
+	}
+
+	// --- the queries of a DAO ---------------------------------------------------------------------
+
+	/** The DAO keeps the session factory it was given, except that it sees the queries made while it reads. */
+	private static boolean conditionQueries(Object bean) {
 		try {
-			Found found = new Found(this, search, count == null || count == 0 ? new ArrayList<>()
-			        : guard.readable((Collection<?>) call(invocation, "getSearchResults")));
-			if (ModuleAccessGuard.holding()) { last.set(found); }
-			return found.records;
+			Object dao = bean;
+			while (dao instanceof Advised) { dao = ((Advised) dao).getTargetSource().getTarget(); }
+			Field field = null;
+			for (Class<?> type = dao.getClass(); type != null && field == null; type = type.getSuperclass()) {
+				for (Field each : type.getDeclaredFields()) { if (each.getType() == SessionFactory.class) { field = each; } }
+			}
+			if (field == null) { return false; }
+			field.setAccessible(true);
+			SessionFactory factory = (SessionFactory) field.get(dao);
+			if (factory == null) { return false; }
+			field.set(dao, Proxy.newProxyInstance(FhirReadableRecords.class.getClassLoader(), ClassUtils.getAllInterfaces(factory),
+			    (proxy, method, args) -> {
+				    Object result = call(factory, method, args);
+				    Reading now = reading.get();
+				    return now == null || !"getCurrentSession".equals(method.getName()) ? result : conditioning(result, now);
+			    }));
+			return true;
 		}
-		finally { setPage(search, from, to); }
-	}
-
-	/** The exception that FHIR answers with 400. This module does not compile against FHIR. */
-	private static RuntimeException refusal(Object search, String message) {
-		try {
-			return (RuntimeException) Class.forName("ca.uhn.fhir.rest.server.exceptions.InvalidRequestException", true,
-			    search.getClass().getClassLoader()).getConstructor(String.class).newInstance(message);
-		}
-		catch (ReflectiveOperationException | LinkageError e) { return new APIException(message); }
-	}
-
-	private static final class Found {
-		private final FhirReadableRecords advice;
-		private final Object search;
-		private final List<Object> records;
-
-		Found(FhirReadableRecords advice, Object search, List<Object> records) {
-			this.advice = advice;
-			this.search = search;
-			this.records = records;
+		catch (Exception e) {
+			log.error("Module access could not reach the queries of " + bean.getClass().getName(), e);
+			return false;
 		}
 	}
 
-	/** Through the proxy, so that the DAO's own privilege check and transaction still apply. */
-	private static Object call(MethodInvocation invocation, String name) throws Throwable {
-		Method method = invocation.getMethod().getDeclaringClass().getMethod(name, invocation.getMethod().getParameterTypes());
-		try { return method.invoke(((ProxyMethodInvocation) invocation).getProxy(), invocation.getArguments()); }
+	private static Object conditioning(Object session, Reading now) {
+		return Proxy.newProxyInstance(FhirReadableRecords.class.getClassLoader(), ClassUtils.getAllInterfaces(session), (proxy, method, args) -> {
+			if ("createQuery".equals(method.getName()) && args != null && args[0] instanceof CriteriaQuery) {
+				now.condition((CriteriaQuery<?>) args[0], ((javax.persistence.EntityManager) session).getCriteriaBuilder());
+			}
+			return call(session, method, args);
+		});
+	}
+
+	private static Object call(Object target, Method method, Object[] args) throws Throwable {
+		try { return method.invoke(target, args); }
 		catch (InvocationTargetException e) { throw e.getCause(); }
-	}
-
-	private static int index(Object search, String getter) throws ReflectiveOperationException {
-		return (Integer) search.getClass().getMethod(getter).invoke(search);
-	}
-
-	private static void setPage(Object search, int from, int to) throws ReflectiveOperationException {
-		search.getClass().getMethod("setFromIndex", int.class).invoke(search, from);
-		search.getClass().getMethod("setToIndex", int.class).invoke(search, to);
 	}
 }

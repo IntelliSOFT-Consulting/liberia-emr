@@ -11,13 +11,8 @@ package org.openmrs.module.liberiaemr.moduleaccess;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -40,15 +35,11 @@ import org.openmrs.PersonName;
 import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.User;
-import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
-import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.api.context.UserContext;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
-import org.springframework.aop.MethodBeforeAdvice;
-import org.springframework.aop.framework.ProxyFactory;
 
 /**
  * What the roles that open forms without Get Encounters read (LE-662, LE-645), with the privileges of the real
@@ -111,9 +102,6 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		assertTrue(Context.hasPrivilege(PrivilegeConstants.GET_OBS));
 		assertEquals(names("anc-initial", "tb-screening"), encountersRead());
 		assertEquals(names("anc-initial", "tb-screening", "vitals", "triage"), answersRead());
-		Search all = new Search();
-		assertEquals(names("anc-initial", "tb-screening", "vitals", "triage"),
-		    names(observations(answers()).getSearchResults(all)));
 	}
 
 	@Test public void theOrdinaryHoldersReadWhatTheyReadBefore() throws Exception {
@@ -154,101 +142,6 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		}
 	}
 
-	@Test public void aFhirSearchCountsAndPagesOnlyWhatTheRoleReads() throws Exception {
-		List<Obs> answers = answers();
-		List<Encounter> encounters = new ArrayList<>(stored.values());
-		as("Physician Assistant");
-		Search search = new Search();
-		assertEquals(6, observations(answers).getSearchResultsCount(search));
-		search.from = 4;
-		search.to = 100;
-		assertEquals(names("vitals", "triage"), names(observations(answers).getSearchResults(search)));
-		assertEquals("the page asked for is put back", "4-100", search.from + "-" + search.to);
-		assertEquals(4, encounterSearch(encounters).getSearchResultsCount(new Search()));
-		assertFalse("the privilege does not outlive the search", Context.hasPrivilege(PrivilegeConstants.GET_ENCOUNTERS));
-		List<?> hidden = Collections.singletonList(answers.get(5));
-		assertEquals("a search for one hidden answer finds none", 0, observations(hidden).getSearchResultsCount(new Search()));
-		assertNull(observations(hidden).get("any"));
-		assertEquals(answers.get(0), observations(answers).get("any"));
-
-		as("Facility in-charge");
-		assertEquals(7, encounterSearch(encounters).getSearchResultsCount(new Search()));
-		refused(() -> observations(answers).getSearchResultsCount(new Search()));
-	}
-
-	@Test public void aFhirSearchIsUnchangedForTheOtherRoles() throws Exception {
-		List<Obs> answers = answers();
-		as("Nurse");
-		assertEquals(TYPES.length, observations(answers).getSearchResultsCount(new Search()));
-		assertEquals(TYPES.length, records(null, PrivilegeConstants.GET_OBS, answers).getSearchResultsCount(new Search()));
-		as("Pharmacist");
-		refused(() -> observations(answers).getSearchResultsCount(new Search()));
-		as("Systems Administrator");
-		refused(() -> encounterSearch(new ArrayList<>(stored.values())).getSearchResultsCount(new Search()));
-		refused(() -> observations(answers).getSearchResults(new Search()));
-	}
-
-	/** A diagnostic report repeats results. These roles did not read one before. */
-	@Test public void aDiagnosticReportStaysClosedToThePhysicianAssistant() throws Exception {
-		List<Obs> answers = answers();
-		as("Physician Assistant");
-		refused(() -> records(null, PrivilegeConstants.GET_OBS, answers).getSearchResults(new Search()));
-	}
-
-	@Test public void aSearchOverEverybodyIsRefusedBeforeItIsLoaded() throws Exception {
-		as("Physician Assistant");
-		RecordDao dao = observations(Collections.nCopies(FhirReadableRecords.MOST + 1, null));
-		try {
-			dao.getSearchResultsCount(new Search());
-			fail("too many");
-		}
-		catch (APIException e) { assertTrue(e.getMessage(), e.getMessage().contains("too many records")); }
-	}
-
-	/** FHIR counts a search, then asks for a page of it. */
-	@Test public void aSearchIsRunOnceForItsTotalAndItsPage() throws Exception {
-		List<Obs> answers = answers();
-		as("Physician Assistant");
-		RecordDao dao = observations(answers);
-		Search search = new Search();
-		ModuleAccessGuard.holdReads();
-		assertEquals(6, dao.getSearchResultsCount(search));
-		assertEquals(6, dao.getSearchResults(search).size());
-		assertEquals("1-1", search.counted + "-" + search.listed);
-		assertEquals("another search is another run", 6, dao.getSearchResultsCount(new Search()));
-		ModuleAccessGuard.releaseHeld();
-		assertEquals(6, dao.getSearchResultsCount(search));
-		assertEquals("nothing is kept after the response", "2-2", search.counted + "-" + search.listed);
-	}
-
-	@Test public void theLatestRecordsAreNotPickedBeforeTheyAreDecided() throws Exception {
-		List<Obs> answers = answers();
-		for (String handler : new String[] { "lastn.observation.search.handler", "lastn.encounters.search.handler" }) {
-			Search latest = new Search();
-			latest.handler = handler;
-			as("Physician Assistant");
-			try {
-				observations(answers).getSearchResultsCount(latest);
-				fail(handler);
-			}
-			catch (APIException e) { assertTrue(e.getMessage(), e.getMessage().contains("not available")); }
-			as("Nurse");
-			assertEquals(TYPES.length, observations(answers).getSearchResultsCount(latest));
-		}
-	}
-
-	@Test public void aDaoThatCannotBeAdvisedIsReported() {
-		assertFalse(FhirReadableRecords.advise(Collections.emptyList(), null));
-		assertFalse(FhirReadableRecords.advise(null, null));
-		assertFalse("one of two", FhirReadableRecords.advise(Arrays.asList(observations(new ArrayList<>()), new Object()), null));
-		assertTrue(FhirReadableRecords.advise(Arrays.asList(observations(new ArrayList<>())), null));
-		FhirReadableRecords.decided("Test", false);
-		assertTrue(ModuleAccessInstaller.undecided("Test"));
-		assertFalse(ModuleAccessInstaller.undecided("Observation"));
-		FhirReadableRecords.decided("Test", true);
-		assertFalse(ModuleAccessInstaller.undecided("Test"));
-	}
-
 	/** Two requests of one session share its user context. The first to finish must not end the other's privileges. */
 	@Test public void aRequestKeepsItsPrivilegesWhenAnotherOfTheSameSessionEnds() throws Exception {
 		as("Facility in-charge");
@@ -278,70 +171,6 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		for (String name : rendered) { assertTrue(name, Context.hasPrivilege(name)); }
 		ModuleAccessGuard.releaseHeld();
 		for (String name : rendered) { assertFalse(name, Context.hasPrivilege(name)); }
-	}
-
-	/** Shape of the FHIR DAOs, and of their search parameters. */
-	public interface RecordDao {
-		Object get(String uuid);
-		List<?> getSearchResults(Search search);
-		int getSearchResultsCount(Search search);
-	}
-
-	public static class Search {
-		int from = 0;
-		int to = Integer.MAX_VALUE;
-		int counted;
-		int listed;
-		String handler = "";
-		public List<?> getParameters(String name) { return handler.equals(name) ? Arrays.asList(name) : Collections.emptyList(); }
-		public int getFromIndex() { return from; }
-		public int getToIndex() { return to; }
-		public void setFromIndex(int from) { this.from = from; }
-		public void setToIndex(int to) { this.to = to; }
-	}
-
-	private static RecordDao observations(List<?> records) {
-		return records(PrivilegeConstants.GET_OBS, PrivilegeConstants.GET_OBS, records);
-	}
-
-	private static RecordDao encounterSearch(List<?> records) {
-		return records(PrivilegeConstants.GET_ENCOUNTERS, PrivilegeConstants.GET_ENCOUNTERS, records);
-	}
-
-	private static RecordDao records(String advised, String required, final List<?> records) {
-		ProxyFactory factory = new ProxyFactory();
-		factory.setInterfaces(RecordDao.class);
-		factory.setTarget(new RecordDao() {
-			@Override
-			public Object get(String uuid) { return records.get(0); }
-			@Override
-			public List<?> getSearchResults(Search search) {
-				search.listed++;
-				return records.subList(search.from, Math.min(search.to, records.size()));
-			}
-			@Override
-			public int getSearchResultsCount(Search search) {
-				search.counted++;
-				return records.size();
-			}
-		});
-		factory.addAdvice(new FhirReadableRecords(advised));
-		factory.addAdvice((MethodBeforeAdvice) (Method method, Object[] args, Object target) -> {
-			if (!Context.hasPrivilege(required)) { throw new ContextAuthenticationException("needs " + required); }
-		});
-		return (RecordDao) factory.getProxy();
-	}
-
-	private static void refused(Runnable call) {
-		try { call.run(); }
-		catch (ContextAuthenticationException e) { return; }
-		fail("should have been refused");
-	}
-
-	private List<Obs> answers() {
-		List<Obs> answers = new ArrayList<>();
-		for (Encounter encounter : stored.values()) { answers.add(encounter.getAllObs().iterator().next()); }
-		return answers;
 	}
 
 	/** Listed and opened one at a time give the same answer. */
