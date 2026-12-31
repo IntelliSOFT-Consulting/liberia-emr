@@ -213,8 +213,8 @@ describe('MCH ANC forms in the tetanus sequence', () => {
     const nationalList = frontendConfig[moduleName].routineImmunizations.ancFormUuids;
     assert.deepEqual(mchConfig.ancFormUuids, [
       ...nationalList,
-      '${var.form.anc-initial-visit.v1-4.uuid}', '${var.form.anc-initial.uuid}',
-      '${var.form.anc-follow-up-visit.v1-3.uuid}', '${var.form.anc-followup.uuid}',
+      '${var.form.anc-initial-visit.v1-4.uuid}', '${var.form.anc-initial-visit.v1-5.uuid}', '${var.form.anc-initial.uuid}',
+      '${var.form.anc-follow-up-visit.v1-3.uuid}', '${var.form.anc-follow-up-visit.v1-4.uuid}', '${var.form.anc-followup.uuid}',
     ]);
     assert.deepEqual(Object.keys(mchConfig), ['ancFormUuids']);
   });

@@ -55,6 +55,7 @@ public class NoStoreFilter implements Filter {
 		HttpServletRequest http = (HttpServletRequest) request;
 		HttpServletResponse answer = (HttpServletResponse) response;
 		boolean inOrder = FilterOrder.ensure(context);
+		if (inOrder) { FilterMarks.ran(request, NoStoreFilter.class); }
 		if (!covered(http.getRequestURI()) && !covered(ClinicalResponseFilter.resolved(http))) {
 			chain.doFilter(request, response);
 			return;

@@ -67,7 +67,7 @@ Facility locations come from the MOH Master Facility List: [ADR 0009](../adr/000
 | Liberia ESMs | `packages/esm-liberia-*` | `epartograph-app`, `login-app`, `patient-chart-extension`, and `sync-status-app`, the national sync status and sync conflicts pages at central ([sync runbook](../runbooks/sync-operations.md) §13 and §8). All four are pinned in `distro.properties` |
 | Sync sender / receiver | [`distribution/sync/`](../../distribution/sync/README.md) | openmrs-dbsync, built from the `sync.dbsync` tag in `distro.properties` with a one-line platform 2.8 patch |
 | Broker | [`distribution/broker/`](../../distribution/broker/README.md) | ActiveMQ Artemis at central: mutual TLS only, one address per facility, dead letters kept and alerted |
-| Monitoring | [`distribution/monitoring/`](../../distribution/monitoring/README.md) | Prometheus and Alertmanager on both sides. The facility watches its sender; central watches the receiver, the broker and certificate expiry (`cert-expiry`). Alerts go by email or webhook |
+| Monitoring | [`distribution/monitoring/`](../../distribution/monitoring/README.md) | Prometheus and Alertmanager on both sides. The facility watches its sender; central watches the receiver, the broker and certificate expiry (`cert-expiry`). `module-check` runs in every stack and watches the `liberiaemr` module ([runbook](../runbooks/module-check.md)). Alerts go by email or webhook |
 
 The sync status page reads the Prometheus of the stack it runs on
 (`LIBERIAEMR_SYNC_MONITORING_URL`). At central it shows the national view; at a facility that

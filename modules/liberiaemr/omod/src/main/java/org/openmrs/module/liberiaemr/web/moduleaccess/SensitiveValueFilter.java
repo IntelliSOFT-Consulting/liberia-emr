@@ -86,6 +86,7 @@ public class SensitiveValueFilter implements Filter {
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		FilterMarks.ran(request, SensitiveValueFilter.class);
 		HttpServletResponse answer = (HttpServletResponse) response;
 		String path = covered(http);
 		if (path == null) {

@@ -263,3 +263,61 @@ tests:
             exp_annotations:
               summary: "Central holds 2 placeholder concept rows"
               description: "A facility sent records that reference concept metadata central does not have. The receiver applied them anyway, against a nameless retired placeholder with that uuid, so they are misattributed in the national record and its reports. Usually central's content is older than a facility's, or a content change gave shipped metadata a new uuid. The sync runbook's section on placeholder metadata says how to find and repair them."
+
+  - name: a module that is not running alerts within minutes, and clears when it runs
+    interval: 1m
+    input_series:
+      - series: 'liberiaemr_module_running{job="module-check",instance="module-check:9104"}'
+        values: '1x4 0x10 1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LiberiaEmrModuleNotRunning
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: LiberiaEmrModuleNotRunning
+        exp_alerts:
+          - exp_labels: {severity: critical, job: module-check, instance: "module-check:9104"}
+            exp_annotations:
+              summary: "The liberiaemr module or its filters are not running"
+              description: "The health check of the application has failed several times in a row while the server answers. An administrator should act now: docs/runbooks/module-check.md."
+      - eval_time: 18m
+        alertname: LiberiaEmrModuleNotRunning
+        exp_alerts: []
+
+  - name: a server that takes 90 minutes to start raises nothing, and one that never does is noticed
+    interval: 1m
+    input_series:
+      - series: 'up{job="module-check",instance="module-check:9104"}'
+        values: '1x180'
+      - series: 'liberiaemr_module_check_last_run_seconds{job="module-check",instance="module-check:9104"}'
+        values: '0+60x180'
+      - series: 'liberiaemr_module_check_unanswered_seconds{job="module-check",instance="module-check:9104"}'
+        values: '0+60x180'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: LiberiaEmrModuleCheckBlind
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: LiberiaEmrModuleNotRunning
+        exp_alerts: []
+      - eval_time: 140m
+        alertname: LiberiaEmrModuleCheckBlind
+        exp_alerts:
+          - exp_labels: {severity: warning, job: module-check, instance: "module-check:9104"}
+            exp_annotations:
+              summary: "The health check of the liberiaemr module has no result"
+              description: "The module-check service is down, has stopped checking, or has waited over two hours for a server that is not ready. See docs/runbooks/module-check.md."
+
+  - name: a check that is down is noticed
+    interval: 1m
+    input_series:
+      - series: 'up{job="module-check",instance="module-check:9104"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LiberiaEmrModuleCheckBlind
+        exp_alerts:
+          - exp_labels: {severity: warning, job: module-check, instance: "module-check:9104"}
+            exp_annotations:
+              summary: "The health check of the liberiaemr module has no result"
+              description: "The module-check service is down, has stopped checking, or has waited over two hours for a server that is not ready. See docs/runbooks/module-check.md."

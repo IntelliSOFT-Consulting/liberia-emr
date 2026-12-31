@@ -10,8 +10,8 @@ is recorded against the existing concepts, using the variables — never a bare 
 
 | Form | Variable | Encounter type | Status |
 | --- | --- | --- | --- |
-| ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.5; v1.0 to v1.4 frozen as `var.form.anc-initial-visit.v1-*.uuid`) |
-| ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.4; v1.0 to v1.3 frozen as `var.form.anc-follow-up-visit.v1-*.uuid`) |
+| ANC Initial Visit | `${var.form.anc-initial.uuid}` | ANC Initial Visit | released (`anc-initial.json`, v1.6; v1.0 to v1.5 frozen as `var.form.anc-initial-visit.v1-*.uuid`) |
+| ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.5; v1.0 to v1.4 frozen as `var.form.anc-follow-up-visit.v1-*.uuid`) |
 | Antenatal Follow-up Attempt | `${var.form.anc-followup-attempt.uuid}` | Antenatal Follow-up Attempt | released (`anc_followup_attempt-mch.json`, v1.0). Opened from the overdue list, not from the chart |
 | Delivery Summary | `${var.form.delivery-summary.uuid}` | Delivery | not written |
 | Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.1; v1.0 frozen as `var.form.mother-pnc.v1-0.uuid`) |
@@ -90,6 +90,10 @@ on earlier versions are not converted; readers take both concepts
 ANC Initial Visit 1.5 and ANC Follow-up Visit 1.4 add danger signs and a read-only contact schedule
 ([antenatal-schedule.md](../../../../../docs/metadata-specs/antenatal-schedule.md)). No earlier question
 changed.
+
+ANC Initial Visit 1.6 and ANC Follow-up Visit 1.5 save blood pressure on CIEL 5085 and 5086, as Vitals and
+Triage do, so the readings show on the Vitals page. Nothing else changed. Records saved on earlier versions
+keep the national concepts, and readers take both.
 
 ## Before writing any of these
 

@@ -157,6 +157,16 @@ exporter), `recordsWaiting` (captured, not yet sent), `recordsRetrying`, `initia
 sender is not reporting, because it is stopped, is `null` rather than 0. Without the `sync`
 profile the facility's Prometheus does not exist, its name does not resolve, and the answer
 is just `enabled: false`; if it exists but does not answer, `available: false`.
+### Health
+**GET** `/ws/liberiaemr/health`
+
+Tells the module check ([distribution/monitoring](../../distribution/monitoring/README.md#module-check)) that this
+module is started and that every one of its filters ran on this request: `200 {"status":"UP"}`, otherwise
+`503 {"status":"DOWN"}`. It says nothing more, needs no account and reads nothing from the database. It is for
+callers on the server's own network: a request that came through the gateway gets `404`.
+
+A filter added to `config.xml` also goes into `FilterMarks`, and marks the request first thing in its `doFilter`.
+`FilterOrderTest` fails when one of the two is missing.
 ### Sensitive values (trial)
 Hides the values that content lists as sensitive in REST and FHIR responses, until a permitted user shows them.
 Off by default. The design, what it covers and its limits are in

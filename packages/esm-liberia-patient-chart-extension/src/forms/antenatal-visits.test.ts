@@ -24,8 +24,8 @@ const { initial, followup, national } = probe.definitions;
 
 describe('ANC forms', () => {
   it('uses new versions of the two MCH forms and withdraws the national one', () => {
-    assert.deepEqual([initial.version, initial.uuid], ['1.5', probe.ids['form.anc-initial']]);
-    assert.deepEqual([followup.version, followup.uuid], ['1.4', probe.ids['form.anc-followup']]);
+    assert.deepEqual([initial.version, initial.uuid], ['1.6', probe.ids['form.anc-initial']]);
+    assert.deepEqual([followup.version, followup.uuid], ['1.5', probe.ids['form.anc-followup']]);
     assert.ok(initial.published && followup.published);
     // Same version, so saved records keep their form. Not retired: Initializer cannot create a retired form.
     assert.deepEqual([national.version, national.published, national.retired], ['1.2', false, false]);
@@ -60,10 +60,12 @@ describe('ANC forms', () => {
 });
 
 describe('a contact saved on Initial and on Follow-up', () => {
-  it('writes gestational age, fundal height, heart rate and return date to the same concepts', () => {
+  it('writes blood pressure, gestational age, fundal height, heart rate and return date to the same concepts', () => {
     for (const name of ['initial', 'followup']) {
       const { errors, obs } = probe.runs[name].routine;
       assert.deepEqual(errors, {}, name);
+      assert.deepEqual(obs.systolicBloodPressure, [c('ciel.5085'), 118]);
+      assert.deepEqual(obs.diastolicBloodPressure, [c('ciel.5086'), 76]);
       assert.deepEqual(obs.gestationalAge, [c('ciel.gestational-age'), 24]);
       assert.deepEqual(obs.fundalHeight, [c('ciel.fundal-height'), 23]);
       assert.deepEqual(obs.fetalHeartTone, [c('ciel.fetal-heart-rate'), 140]);

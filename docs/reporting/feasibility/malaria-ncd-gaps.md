@@ -80,10 +80,10 @@ Each gap is written so it can become a content ticket.
   export. Pap smear and HPV test can now be ordered from the laboratory with the same concepts.
   NCD-006 is **still not counted** until an ETL fact and the report read the form. See
   [cancer-screening.md](../../metadata-specs/cancer-screening.md).
-- **national: replace the local ANC blood-pressure concepts.** *Blood Pressure
-  (Systolic/Diastolic)* `17b1204b-…`/`a7367960-…` duplicate CIEL 5085/5086 and are used by all
-  three ANC forms. Map them `SAME-AS` CIEL, or migrate the forms. Until then NCD-007 must union
-  both pairs.
+- **national: replace the local ANC blood-pressure concepts. Done (LE-346)**: ANC Initial v1.6 and ANC
+  Follow-up v1.5 use CIEL 5085/5086. *Blood Pressure
+  (Systolic/Diastolic)* `17b1204b-…`/`a7367960-…` hold the readings of
+  earlier versions and of the withdrawn national form, so NCD-007 still unions both pairs.
 - **mch: unify gestational age. Done (LE-346)**: ANC Follow-up v1.3 uses CIEL 1438, as ANC Initial.
   Versions 1.0 to 1.2 saved local `00663865-9680-476c-9033-60bd55e15970`, so MAL-003 still needs both.
 - **mch / national: settle one IPTp value set.** The MCH forms use `edf4344a-…` with exact
