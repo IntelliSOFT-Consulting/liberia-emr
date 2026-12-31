@@ -87,8 +87,10 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
    * **Ask:** add an infant-feeding question (exclusive / partial / none) to Newborn PNC and to
      the child immunization contact. Choose the CIEL term with the terminology owner; do not guess
      a CIEL id.
-   * **Partly added (LE-341):** *Infant feeding* on Newborn PNC v1.1, as a local concept. **The
-     Immunization form still has no such question**, so children seen only there are not covered.
+   * **Captured, not yet counted.** *Infant feeding*, one local concept, is on Newborn PNC since v1.1
+     (LE-341), the kangaroo care daily record (LE-649) and Immunization since v1.17 (LE-342, asked
+     under 6 months). One child can have several answers: see
+     [`nutrition.md`](../../metadata-specs/nutrition.md), section 7, before building the count.
 7. **No early-initiation-of-breastfeeding question** (NUT-019). Add "breastfed within 1 hour"
    per baby to Third or Fourth Stage, in the same new version as gap 1. **Capture added (LE-341)** in
    Third Stage v1.3, and **NUT-019 is built (LE-326)**.

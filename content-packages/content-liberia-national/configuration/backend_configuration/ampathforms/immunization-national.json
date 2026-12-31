@@ -1,7 +1,7 @@
 {
   "name": "Immunization",
   "uuid": "${var.form.immunization.uuid}",
-  "version": "1.16",
+  "version": "1.17",
   "published": true,
   "retired": false,
   "processor": "EncounterFormProcessor",
@@ -850,6 +850,38 @@
                   "message": "Enter the number of nets given."
                 }
               ]
+            }
+          ]
+        },
+        {
+          "label": "Infant feeding",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Infant feeding",
+              "type": "obs",
+              "id": "infant_feeding",
+              "hide": {
+                "hideWhenExpression": "dayjs(tdEncounterDate).diff(patient.birthDate, 'month') >= 6"
+              },
+              "questionOptions": {
+                "concept": "${var.concept.mch.infant-feeding.uuid}",
+                "rendering": "radio",
+                "answers": [
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-exclusive.uuid}",
+                    "label": "Exclusive breastfeeding"
+                  },
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-partial.uuid}",
+                    "label": "Partial breastfeeding"
+                  },
+                  {
+                    "concept": "${var.concept.mch.infant-feeding-none.uuid}",
+                    "label": "Not breastfed"
+                  }
+                ]
+              }
             }
           ]
         }
