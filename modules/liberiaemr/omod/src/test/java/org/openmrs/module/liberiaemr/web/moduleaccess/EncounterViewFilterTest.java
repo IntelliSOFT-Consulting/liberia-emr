@@ -12,6 +12,8 @@ package org.openmrs.module.liberiaemr.web.moduleaccess;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -112,7 +114,7 @@ public class EncounterViewFilterTest extends BaseModuleContextSensitiveTest {
 			String filtered = get(FHIR, body);
 			assertFalse(role, filtered.contains(obs(limited).getUuid()));
 			assertTrue(role, filtered.contains(obs(open).getUuid()));
-			assertTrue(role, filtered.contains("\"total\":1"));
+			assertTrue("the search counted it", filtered.contains("\"total\":2"));
 		}
 	}
 
@@ -127,6 +129,50 @@ public class EncounterViewFilterTest extends BaseModuleContextSensitiveTest {
 			byte[] plain = new byte[100];
 			assertEquals("{\"encounters\":[]}", new String(plain, 0, unzip.read(plain), StandardCharsets.UTF_8));
 		}
+	}
+
+	/** What the FHIR server supports holds no record. */
+	@Test public void theCapabilitiesOfTheFhirServerReachAVisitorAndEveryUserInAnyFormat() throws Exception {
+		String xml = "<CapabilityStatement xmlns=\"http://hl7.org/fhir\"/>";
+		for (String role : new String[] { null, "Clinician", "Midwife", "Physician Assistant" }) {
+			if (role == null) { Context.logout(); }
+			else { as(role); }
+			for (String path : new String[] { "/ws/fhir2/R4/metadata", "/ws/fhir2/R3/metadata", "/ms/fhir2Servlet/metadata" }) {
+				MockHttpServletRequest request = request(path);
+				assertEquals(role + path, xml, answered(request, xml));
+				request.addParameter("_format", "xml");
+				assertEquals(role + path, xml, answered(request, xml));
+			}
+		}
+	}
+
+	@Test public void onlyThatPathAndThatAnswerAreLeftAlone() throws Exception {
+		String xml = "<Bundle/>";
+		as("Midwife");
+		String record = obs(limited).getUuid();
+		for (String path : new String[] { "/ws/fhir2/R4/Observation/metadata", "/ws/fhir2/R4/Observation/" + record + "/metadata",
+		        "/ws/fhir2/R4/Observation/" + record + "/_history/metadata", "/ws/fhir2/R4/metadata/", "/ws/fhir2/R4/Observation" }) {
+			assertEquals(path, "{\"results\":[]}", answered(request(path), xml));
+			assertNotNull(path, SensitiveValueFilter.covered(request(path)));
+		}
+		// The container leaves these out of the path that it dispatches on, and FHIR reads the path as it was written.
+		for (String written : new String[] { "/openmrs/ws/fhir2/R4/Observation/..;/metadata", "/openmrs/ws/fhir2/R4/Observation/" + record + "/..;/..;/metadata",
+		        "/openmrs/ws/fhir2/R4/Observation/%2e%2e/metadata", "/openmrs/ws/fhir2/R4/x/../metadata", "/openmrs/ws/fhir2/R4;x=1/metadata",
+		        "/openmrs//ws/fhir2/R4/metadata" }) {
+			MockHttpServletRequest request = request("/ws/fhir2/R4/metadata");
+			request.setRequestURI(written);
+			assertEquals(written, "{\"results\":[]}", answered(request, xml));
+			assertNotNull(written, SensitiveValueFilter.covered(request));
+		}
+		// The other way round: written as the capabilities, and dispatched to records.
+		MockHttpServletRequest dispatched = request("/ws/fhir2/R4/Observation");
+		dispatched.setRequestURI("/openmrs/ws/fhir2/R4/metadata");
+		assertEquals("{\"results\":[]}", answered(dispatched, xml));
+		MockHttpServletRequest page = request("/ws/fhir2/R4/metadata");
+		page.addParameter("_getpages", "uuid");
+		assertEquals("{\"results\":[]}", answered(page, xml));
+		assertNotNull(SensitiveValueFilter.covered(page));
+		assertNull(SensitiveValueFilter.covered(request("/ws/fhir2/R4/metadata")));
 	}
 
 	/** With no such type, nobody's response is read at all. */
@@ -146,11 +192,23 @@ public class EncounterViewFilterTest extends BaseModuleContextSensitiveTest {
 
 	private static byte[] send(String path, byte[] body) throws Exception {
 		Context.clearSession();
-		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/openmrs" + path);
-		request.setServletPath(path);
+		MockHttpServletRequest request = request(path);
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> res.getOutputStream().write(body));
 		return response.getContentAsByteArray();
+	}
+
+	private static MockHttpServletRequest request(String path) {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/openmrs" + path);
+		request.setContextPath("/openmrs");
+		request.setServletPath(path);
+		return request;
+	}
+
+	private static String answered(MockHttpServletRequest request, String body) throws Exception {
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> res.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8)));
+		return response.getContentAsString();
 	}
 
 	private static String json(Encounter encounter) {

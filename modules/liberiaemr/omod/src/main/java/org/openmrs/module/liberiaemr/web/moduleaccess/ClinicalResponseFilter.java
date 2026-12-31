@@ -73,6 +73,7 @@ public class ClinicalResponseFilter implements Filter {
 	/** The service decides this resource's observations. Their representation has no uuid. */
 	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
 	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
+	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
 	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
@@ -93,6 +94,10 @@ public class ClinicalResponseFilter implements Filter {
 			((HttpServletResponse) response).setStatus(HttpServletResponse.SC_BAD_REQUEST);
 			response.setContentType("application/json;charset=UTF-8");
 			write((HttpServletResponse) response, PATH_REFUSED.getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		if (describesTheServer(http)) {
+			chain.doFilter(request, response);
 			return;
 		}
 		RequestUserContext own = RequestUserContext.begin(resolved(http));
@@ -210,6 +215,18 @@ public class ClinicalResponseFilter implements Filter {
 		return servlet == null && info == null ? null : (servlet == null ? "" : servlet) + (info == null ? "" : info);
 	}
 
+	/**
+	 * What the FHIR server supports, which holds no record and which a visitor may read, in any format. FHIR reads the
+	 * path as it was written and the container as it resolved it, so both must be exactly this one. A request that
+	 * names a page of a search is not a question about the server.
+	 */
+	static boolean describesTheServer(HttpServletRequest request) {
+		String path = resolved(request);
+		return path != null && CAPABILITIES.matcher(path).matches()
+		        && ((request.getContextPath() == null ? "" : request.getContextPath()) + path).equals(request.getRequestURI())
+		        && request.getParameter("_getpages") == null;
+	}
+
 	private byte[] authorize(byte[] plain, boolean diagnosesOnly) {
 		boolean opened = false;
 		try {
@@ -249,7 +266,8 @@ public class ClinicalResponseFilter implements Filter {
 			byte[] plain = compressed ? gunzip(body) : body;
 			// The encounter and obs resources return what their service decided.
 			byte[] filtered = ClinicalJson.filterViews(plain, refusedTypes, EncounterViewPrivilege::viewable,
-			    uri != null && (ENCOUNTER.matcher(uri).find() || OBSERVATION.matcher(uri).find()));
+			    uri != null && (ENCOUNTER.matcher(uri).find() || OBSERVATION.matcher(uri).find()),
+			    !ModuleAccessInstaller.anyUndecided());
 			if (filtered == plain) { return body; }
 			return compressed ? gzip(filtered) : filtered;
 		}
@@ -292,11 +310,11 @@ public class ClinicalResponseFilter implements Filter {
 			boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
 			boolean hadObservations = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
 			boolean hadOrders = ModulePrivileges.own(PrivilegeConstants.GET_ORDERS);
-			if ("DiagnosticReport".equals(kind)) { return hadEncounters; }
-			if (("Encounter".equals(kind) || "Observation".equals(kind)) && !hadEncounters
+			if (("Encounter".equals(kind) || "Observation".equals(kind) || "DiagnosticReport".equals(kind)) && !hadEncounters
 			        && ModuleAccessInstaller.undecided(kind)) {
 				return false;
 			}
+			if ("DiagnosticReport".equals(kind)) { return uuid != null && guard.keepStoredReport(uuid, ModulePrivileges.current()); }
 			// Two kinds that matter only to a role without Get Encounters of its own. It may read the record around
 			// this one and not the encounter that this one names or was recorded in.
 			if ("encounterReference".equals(kind) || "looseObs".equals(kind)) {
@@ -332,7 +350,8 @@ public class ClinicalResponseFilter implements Filter {
 				Obs obs = uuid == null ? null : Context.getObsService().getObsByUuid(uuid);
 				return obs != null && guard.keepObservation(obs, ModulePrivileges.current(), hadObservations);
 			}
-			if ("order".equals(kind) || "MedicationRequest".equals(kind) || "ServiceRequest".equals(kind)) {
+			if ("order".equals(kind) || "MedicationRequest".equals(kind) || "ServiceRequest".equals(kind)
+			        || "ProcedureRequest".equals(kind)) {
 				Order order = uuid == null ? null : Context.getOrderService().getOrderByUuid(uuid);
 				return order != null && guard.keepOrder(order, ModulePrivileges.current(), hadOrders);
 			}

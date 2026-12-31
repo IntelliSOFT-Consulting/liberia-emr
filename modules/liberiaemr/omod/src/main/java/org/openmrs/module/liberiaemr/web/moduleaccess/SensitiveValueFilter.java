@@ -211,6 +211,7 @@ public class SensitiveValueFilter implements Filter {
 
 	/** The dispatched path when this filter covers it, or null. Both ways to write the path must agree to leave it out. */
 	static String covered(HttpServletRequest http) {
+		if (ClinicalResponseFilter.describesTheServer(http)) { return null; }
 		String path = ClinicalResponseFilter.resolved(http);
 		String uri = http.getRequestURI();
 		if (covers(path)) { return path; }
@@ -219,7 +220,7 @@ public class SensitiveValueFilter implements Filter {
 
 	private static boolean covers(String path) {
 		if (path == null) { return false; }
-		if (FHIR.matcher(path).find()) { return !path.endsWith("/metadata"); }
+		if (FHIR.matcher(path).find()) { return true; }
 		Matcher rest = REST.matcher(path);
 		if (rest.find()) { return !NOT_COVERED.contains(rest.group(1).toLowerCase(Locale.ROOT)); }
 		return path.contains("/ws/rest/") && !path.endsWith("/ws/rest/v1") && !path.endsWith("/ws/rest/v1/");

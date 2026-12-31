@@ -277,7 +277,9 @@ public class ClinicalJsonTest {
 	}
 
 	// The encounter type's view privilege. "lim*" belongs to a type the caller may not view, "open*" to one they may.
-	private static String views(String body, boolean decided) {
+	private static String views(String body, boolean decided) { return views(body, decided, false); }
+
+	private static String views(String body, boolean decided, boolean counted) {
 		return new String(ClinicalJson.filterViews(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
 		    Collections.singleton("refused-type"), uuids -> {
 			    java.util.Map<String, Boolean> viewable = new java.util.HashMap<>();
@@ -285,7 +287,7 @@ public class ClinicalJsonTest {
 				    if (uuid.startsWith("lim-") || uuid.startsWith("open-")) { viewable.put(uuid, uuid.startsWith("open-")); }
 			    }
 			    return viewable;
-		    }, decided), java.nio.charset.StandardCharsets.UTF_8);
+		    }, decided, counted), java.nio.charset.StandardCharsets.UTF_8);
 	}
 
 	@Test public void viewPrivilegeAppliesToEachRecordOfAVisit() {
@@ -329,6 +331,25 @@ public class ClinicalJsonTest {
 		        + "{\"reference\":\"Encounter/lim-e/_history/1\"}}},";
 		assertEquals(String.format(body, 2, "", ""), views(
 		    String.format(body, 4, limited, ",\"encounter\":{\"reference\":\"Encounter/lim-e\"}"), false));
+		// The query counted what may be read, and an entry that was only included is not in the total.
+		assertEquals(String.format(body, 2, "", ""), views(String.format(body, 2, limited, ""), false, true));
+	}
+
+	@Test public void viewPrivilegeLeavesOutAReportWithAResultOfAnotherEncounterType() {
+		String report = "{\"resourceType\":\"DiagnosticReport\",\"id\":\"rep\",\"result\":[{\"reference\":\"Observation/open-o\"},"
+		        + "{\"reference\":\"Observation/%s\"}]}";
+		assertEquals("{}", views(String.format(report, "lim-o"), false));
+		assertEquals(String.format(report, "open-p"), views(String.format(report, "open-p"), false));
+	}
+
+	@Test public void aBundleEntryGoesWithItsResource() {
+		String body = "{\"resourceType\":\"Bundle\",\"entry\":[{\"fullUrl\":\"a\",\"resource\":{\"resourceType\":\"%s\",\"id\":\"a\"}},"
+		        + "{\"fullUrl\":\"b\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"b\"}}]}";
+		// ProcedureRequest is the name of a ServiceRequest in FHIR R3.
+		for (String kind : new String[] { "Encounter", "ServiceRequest", "ProcedureRequest", "DiagnosticReport" }) {
+			assertEquals("{\"resourceType\":\"Bundle\",\"entry\":[{\"fullUrl\":\"b\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"b\"}}]}",
+			    ClinicalJson.filter(String.format(body, kind), (type, uuid, form, encounterType) -> !kind.equals(type)));
+		}
 	}
 
 	@Test public void viewPrivilegeFailsClosedOnWhatItCannotRead() {
@@ -336,7 +357,7 @@ public class ClinicalJsonTest {
 		assertEquals("{\"results\":[]}", views("{\"encounters\":[{\"uuid\":", false));
 		assertEquals("%PDF-1.4 content", views("%PDF-1.4 content", false));
 		assertEquals("{\"results\":[]}", new String(ClinicalJson.filterViews("{\"uuid\":\"open-e\"}".getBytes(),
-		    Collections.singleton("refused-type"), uuids -> { throw new IllegalStateException("lookup failed"); }, false)));
+		    Collections.singleton("refused-type"), uuids -> { throw new IllegalStateException("lookup failed"); }, false, false)));
 	}
 
 	@Test public void resourcesThatNameAnEncounterAreRecognized() {
@@ -394,7 +415,7 @@ public class ClinicalJsonTest {
 			assertEquals(name, "{\"uuid\":\"v\"}", ClinicalJson.filter(body, everything));
 			assertEquals(name, "{\"uuid\":\"v\"}", new String(ClinicalJson.filterDiagnoses(body.getBytes(), everything)));
 			assertEquals(name, "{\"uuid\":\"v\"}", new String(ClinicalJson.filterViews(body.getBytes(),
-			    Collections.singleton("t"), uuids -> Collections.<String, Boolean> emptyMap(), true)));
+			    Collections.singleton("t"), uuids -> Collections.<String, Boolean> emptyMap(), true, false)));
 		}
 		String settings = "{\"concept.weight\":1,\"emr.admissionEncounterType\":\"a\",\"display\":\"b\"}";
 		assertEquals(settings, ClinicalJson.filter(settings, everything));

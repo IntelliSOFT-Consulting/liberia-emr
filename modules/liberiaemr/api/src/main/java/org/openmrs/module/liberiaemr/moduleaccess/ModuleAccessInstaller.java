@@ -63,7 +63,7 @@ public final class ModuleAccessInstaller {
 		adviseDispense();
 		adviseFhirWrites();
 		advisePharmacyReads();
-		adviseFormReads();
+		adviseFhirSearches();
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		installed = true;
@@ -243,21 +243,22 @@ public final class ModuleAccessInstaller {
 	}
 
 	/**
-	 * The form engine looks for the patient's previous encounter with a FHIR Encounter search each time it opens a
-	 * form, and waits for the answer. The vitals widgets search FHIR Observations. See {@link FhirReadableRecords}.
+	 * The FHIR resources that belong to an encounter or to a module. FHIR reads a visit as an Encounter, a diagnosis
+	 * as a Condition, and an immunization from its observations. See {@link FhirReadableRecords}.
 	 */
-	private static void adviseFormReads() {
-		adviseFhirRecords("Encounter", PrivilegeConstants.GET_ENCOUNTERS);
-		adviseFhirRecords("Observation", PrivilegeConstants.GET_OBS);
-		adviseFhirRecords("DiagnosticReport", null);
+	private static void adviseFhirSearches() {
+		for (String resource : new String[] { "Encounter", "Visit", "Observation", "DiagnosticReport", "Diagnosis",
+		        "MedicationRequest", "ServiceRequest", "MedicationDispense" }) {
+			adviseFhirRecords(resource);
+		}
 	}
 
 	/** Each on its own. One that cannot be advised is remembered, and the response filter then leaves out its records. */
-	private static void adviseFhirRecords(String resource, String privilege) {
+	private static void adviseFhirRecords(String resource) {
 		boolean advised = false;
 		try {
 			advised = FhirReadableRecords.advise(Context.getRegisteredComponents(
-			    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), privilege);
+			    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), resource);
 			if (!advised) { log.error("Module access could not advise FHIR " + resource + " reads"); }
 		}
 		catch (ClassNotFoundException e) {
@@ -275,6 +276,9 @@ public final class ModuleAccessInstaller {
 	 * is then given none of it.
 	 */
 	public static boolean undecided(String resource) { return FhirReadableRecords.undecided(resource); }
+
+	/** Whether the total of some FHIR search can count more than the caller may read. */
+	public static boolean anyUndecided() { return FhirReadableRecords.anyUndecided(); }
 
 	/** A visit is rendered with its encounters, which no guarded service returns. */
 	private static void adviseVisitReads() {
