@@ -16,7 +16,9 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.openmrs.Diagnosis;
@@ -91,6 +93,10 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private static final ThreadLocal<List<String>> heldReads = new ThreadLocal<>();
 	/** Set for a response in which the filter decides every nested encounter, observation, and order. */
 	private static final ThreadLocal<Boolean> answersDecided = new ThreadLocal<>();
+	private static final ThreadLocal<TextSearch> lastTextSearch = new ThreadLocal<>();
+	private static final ThreadLocal<Boolean> tooMany = new ThreadLocal<>();
+	/** Not final for the tests. */
+	static int mostMatches = FhirReadableRecords.MOST;
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
@@ -131,7 +137,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		insideOther.set(Boolean.TRUE);
 		try {
 			if (isTextSearch(invocation) && EncounterViewPrivilege.refusesAny()) {
-				return page(invocation, viewable(everyEncounter(invocation)));
+				return page(invocation, textSearch(invocation, ModuleAccessGuard::viewable));
 			}
 			Object result = invocation.proceed();
 			String name = invocation.getMethod().getName();
@@ -228,6 +234,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	public static void releaseHeld() {
 		answersDecided.remove();
 		FhirReadableRecords.forget();
+		lastTextSearch.remove();
+		tooMany.remove();
 		List<String> held = heldReads.get();
 		heldReads.remove();
 		if (held != null) { release(held); }
@@ -268,7 +276,9 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES);
 		}
 		holdAnswers();
-		if (isTextSearch(invocation)) { return page(invocation, viewable(filter(everyEncounter(invocation), privileges, had))); }
+		if (isTextSearch(invocation)) {
+			return page(invocation, textSearch(invocation, found -> viewable(filter(found, privileges, had))));
+		}
 		return viewable(filter(invocation.proceed(), privileges, had));
 	}
 
@@ -279,21 +289,44 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		        && args.length == 4 && invocation.getMethod().getParameterTypes()[0] == String.class);
 	}
 
-	/** Every encounter of a text search, so that it is decided before it is counted and cut into pages. */
-	private static List<Encounter> everyEncounter(MethodInvocation invocation) throws Throwable {
+	/**
+	 * The encounters of a text search that the caller may read, decided before they are counted and cut into pages.
+	 * REST asks for a page and then for the count, so they are kept until the response is written.
+	 */
+	private static List<?> textSearch(MethodInvocation invocation, UnaryOperator<Object> decide) {
 		Object[] args = invocation.getArguments();
 		String query = (String) args[0];
 		boolean voided = (Boolean) args[args.length - 1];
+		TextSearch before = lastTextSearch.get();
+		if (before != null && before.voided == voided && Objects.equals(before.query, query)) { return before.kept; }
 		EncounterService service = (EncounterService) ((ProxyMethodInvocation) invocation).getProxy();
 		Integer count = service.getCountOfEncounters(query, voided);
-		if (count != null && count > FhirReadableRecords.MOST) {
+		if (count != null && count > mostMatches) {
+			if (holding()) { tooMany.set(Boolean.TRUE); }
 			throw new APIException("The search finds too many encounters. Name a patient.");
 		}
-		return service.getEncounters(query, null, null, voided);
+		List<?> kept = count == null || count == 0 ? Collections.emptyList()
+		        : (List<?>) decide.apply(service.getEncounters(query, null, null, voided));
+		if (holding()) { lastTextSearch.set(new TextSearch(query, voided, kept)); }
+		return kept;
 	}
 
-	private static Object page(MethodInvocation invocation, Object decided) {
-		List<?> kept = (List<?>) decided;
+	/** Whether a text search of this response was refused for its size. REST would answer that as a server error. */
+	public static boolean foundTooMany() { return tooMany.get() != null; }
+
+	private static final class TextSearch {
+		private final String query;
+		private final boolean voided;
+		private final List<?> kept;
+
+		TextSearch(String query, boolean voided, List<?> kept) {
+			this.query = query;
+			this.voided = voided;
+			this.kept = kept;
+		}
+	}
+
+	private static Object page(MethodInvocation invocation, List<?> kept) {
 		Object[] args = invocation.getArguments();
 		if (args.length != 4) { return kept.size(); }
 		int start = args[1] == null ? 0 : Math.min(Math.max((Integer) args[1], 0), kept.size());

@@ -135,6 +135,13 @@ for it during each REST and FHIR request, apart from signing in and out: a tempo
 request that added it, and everything else is passed to the context of the session. Code that adds one asks
 `ModulePrivileges.own`, never `Context.hasPrivilege`, so that it always adds and removes its own copy.
 
+### When the user leaves during a request
+
+A response is decided for the user it was rendered for. If another request of the session signs that user out,
+or signs in somebody else, before the response is written, the filters answer 401 without a body. This holds for
+every response that is decided after it is rendered, a change included: a save may have been stored although it is
+answered with 401. A request that signs in or out itself, and a visitor who is not signed in, are not affected.
+
 ### Custom representations
 
 A custom representation names one property at a time, with its own properties in brackets. A path such as `a.b`
@@ -143,7 +150,7 @@ or `a[0]` in `v=custom:` is answered with 400 for every user. No app of the dist
 ### An encounter search by text
 
 `/encounter?q=` is decided before it is counted and cut into pages, for matrix roles and for a user who may not
-view some encounter type.
+view some encounter type. One that finds more than 10,000 encounters is answered with 400.
 
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:

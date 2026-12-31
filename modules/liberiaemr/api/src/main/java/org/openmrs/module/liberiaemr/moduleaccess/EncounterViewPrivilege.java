@@ -111,9 +111,9 @@ public final class EncounterViewPrivilege {
 		return viewable;
 	}
 
-	/** Every privilege check passes for a super user. With no user there is nobody to decide for, as in the module guard. */
+	/** Every privilege check passes for a super user. Without a signed-in user only a proxy for the privilege does. */
 	private static boolean applies() {
-		if (!Context.isAuthenticated()) { return false; }
+		if (!Context.isAuthenticated()) { return true; }
 		User user = Context.getAuthenticatedUser();
 		return user == null || !user.isSuperUser();
 	}

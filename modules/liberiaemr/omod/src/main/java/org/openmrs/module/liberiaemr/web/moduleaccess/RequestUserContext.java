@@ -9,11 +9,13 @@
  */
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
+import javax.servlet.http.HttpServletResponse;
 import org.openmrs.Location;
 import org.openmrs.Role;
 import org.openmrs.User;
@@ -31,6 +33,9 @@ import org.openmrs.api.context.UserContext;
  * temporary privilege added to it would hold for all of them, and end for all of them. Here it stays with the
  * request that added it. Everything else, signing in and out included, is passed to the context of the session,
  * which is the one that OpenMRS keeps. This object is never stored.
+ *
+ * <p>It also remembers whom the response is rendered for. Another request can sign that user out, or sign in
+ * somebody else, before the response is decided: see {@link #readerLeft}.
  */
 final class RequestUserContext extends UserContext {
 	private static final long serialVersionUID = 1L;
@@ -38,10 +43,33 @@ final class RequestUserContext extends UserContext {
 	private static final Pattern SESSION = Pattern.compile("/ws/rest/v1/session(/|$)");
 	private final transient UserContext session;
 	private final transient List<String> temporary = new CopyOnWriteArrayList<>();
+	/** The user of this request, from the start or from the moment it signed in. Null for a visitor. */
+	private transient User reader;
 
 	RequestUserContext(UserContext session) {
 		super(null);
 		this.session = session;
+		this.reader = session.getAuthenticatedUser();
+	}
+
+	/**
+	 * Whether the user this response was rendered for is no longer the user of the session, so that the response
+	 * can neither be decided nor sent. Signing in or out by the request itself, and a visitor, do not count.
+	 */
+	static boolean readerLeft() {
+		UserContext current;
+		try { current = Context.getUserContext(); }
+		catch (APIException none) { return false; }
+		if (!(current instanceof RequestUserContext)) { return false; }
+		User reader = ((RequestUserContext) current).reader;
+		User now = ((RequestUserContext) current).session.getAuthenticatedUser();
+		return reader != null && (now == null || !reader.getUuid().equals(now.getUuid()));
+	}
+
+	/** 401 without a body. A response that already says it is compressed stays readable. */
+	static void refuse(HttpServletResponse response, boolean compressed) throws IOException {
+		response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+		ClinicalResponseFilter.write(response, compressed ? ClinicalResponseFilter.gzip(new byte[0]) : new byte[0]);
 	}
 
 	/** Null when nothing was changed: another path, no user context, or a request that is already inside one. */
@@ -60,6 +88,7 @@ final class RequestUserContext extends UserContext {
 		if (own != null) { Context.setUserContext(own.session); }
 	}
 
+	/** OpenMRS tells its privilege listeners of each check. They are not told of one that a temporary privilege answers. */
 	@Override
 	public boolean hasPrivilege(String privilege) { return temporary.contains(privilege) || session.hasPrivilege(privilege); }
 
@@ -85,17 +114,28 @@ final class RequestUserContext extends UserContext {
 
 	@Override
 	public Authenticated authenticate(Credentials credentials) throws ContextAuthenticationException {
-		return session.authenticate(credentials);
+		Authenticated authenticated = session.authenticate(credentials);
+		reader = session.getAuthenticatedUser();
+		return authenticated;
 	}
 
 	@Override
 	public void refreshAuthenticatedUser() { session.refreshAuthenticatedUser(); }
 
 	@Override
-	public User becomeUser(String systemId) throws ContextAuthenticationException { return session.becomeUser(systemId); }
+	public User becomeUser(String systemId) throws ContextAuthenticationException {
+		User user = session.becomeUser(systemId);
+		reader = session.getAuthenticatedUser();
+		return user;
+	}
 
 	@Override
-	public User getAuthenticatedUser() { return session.getAuthenticatedUser(); }
+	public User getAuthenticatedUser() {
+		User user = session.getAuthenticatedUser();
+		// A visitor for whom another request signed in: from here on the response is rendered for that user.
+		if (reader == null) { reader = user; }
+		return user;
+	}
 
 	@Override
 	public boolean isAuthenticated() { return session.isAuthenticated(); }
@@ -103,6 +143,7 @@ final class RequestUserContext extends UserContext {
 	@Override
 	public void logout() {
 		temporary.clear();
+		reader = null;
 		session.logout();
 	}
 

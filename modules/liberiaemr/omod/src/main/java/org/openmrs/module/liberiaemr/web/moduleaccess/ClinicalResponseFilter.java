@@ -75,6 +75,8 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
+	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
+	        + "\"code\":\"\",\"detail\":\"\"}}";
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 
 	@Override
@@ -130,26 +132,35 @@ public class ClinicalResponseFilter implements Filter {
 		}
 		Buffer buffer = new Buffer((HttpServletResponse) response);
 		chain.doFilter(http, buffer);
-		byte[] body = applyViewPrivilege(http, buffer.bytes());
-		if (!matrix() || (!clinical && !diagnosesOnly)) {
-			write((HttpServletResponse) response, body);
-			return;
+		byte[] rendered = buffer.bytes();
+		byte[] decided = RequestUserContext.readerLeft() ? null : decide(http, rendered, clinical, diagnosis, diagnosesOnly);
+		HttpServletResponse answer = (HttpServletResponse) response;
+		// Asked again, because every decision above was made for the user of the session at that moment.
+		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
+		else if (ModuleAccessGuard.foundTooMany()) {
+			answer.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			byte[] message = TOO_MANY.getBytes(StandardCharsets.UTF_8);
+			write(answer, isGzip(rendered) ? gzip(message) : message);
 		}
-		boolean compressed = isGzip(body);
-		byte[] plain = compressed ? gunzip(body) : body;
-		if (diagnosesOnly && !ClinicalJson.mayNestRecords(plain)) {
-			write((HttpServletResponse) response, body);
-			return;
-		}
-		if (undecided(http)) { plain = ClinicalJson.empty(plain); }
-		byte[] filtered = authorize(plain, diagnosesOnly);
-		// These two resources render records that their service did not decide one by one.
-		if (diagnosis && withoutEncounters()) { filtered = authorize(filtered, false); }
-		write((HttpServletResponse) response, compressed ? gzip(filtered) : filtered);
+		else { write(answer, decided); }
 		}
 		finally {
 			if (hold) { ModuleAccessGuard.releaseHeld(); }
 		}
+	}
+
+	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean diagnosis, boolean diagnosesOnly) {
+		byte[] body = applyViewPrivilege(http, rendered);
+		if (!matrix() || (!clinical && !diagnosesOnly)) { return body; }
+		// These two resources render records that their service did not decide one by one.
+		boolean every = diagnosis && withoutEncounters();
+		boolean compressed = isGzip(body);
+		byte[] plain = compressed ? gunzip(body) : body;
+		if (diagnosesOnly && !every && !ClinicalJson.mayNestRecords(plain)) { return body; }
+		if (undecided(http)) { plain = ClinicalJson.empty(plain); }
+		byte[] filtered = authorize(plain, diagnosesOnly);
+		if (every) { filtered = authorize(filtered, false); }
+		return compressed ? gzip(filtered) : filtered;
 	}
 
 	/**

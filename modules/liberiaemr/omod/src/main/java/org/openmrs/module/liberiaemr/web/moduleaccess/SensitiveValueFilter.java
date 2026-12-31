@@ -92,6 +92,7 @@ public class SensitiveValueFilter implements Filter {
 			chain.doFilter(request, response);
 			return;
 		}
+		RequestUserContext own = RequestUserContext.begin(ClinicalResponseFilter.resolved(http));
 		boolean opened = false;
 		try {
 			if (!Context.isSessionOpen()) {
@@ -105,6 +106,7 @@ public class SensitiveValueFilter implements Filter {
 				try { Context.closeSession(); }
 				catch (RuntimeException ignored) { }
 			}
+			RequestUserContext.end(own);
 		}
 	}
 
@@ -138,6 +140,10 @@ public class SensitiveValueFilter implements Filter {
 		byte[] body = buffer.bytes();
 		if (body.length == 0 || answer.isCommitted()) { return; }
 		boolean compressed = ClinicalResponseFilter.isGzip(body);
+		if (RequestUserContext.readerLeft()) {
+			RequestUserContext.refuse(answer, compressed);
+			return;
+		}
 		byte[] plain = compressed ? ClinicalResponseFilter.gunzip(body) : body;
 		byte[] masked;
 		try { masked = mask(http, answer, path, plain, settings.rules(), compressed); }
@@ -148,6 +154,10 @@ public class SensitiveValueFilter implements Filter {
 			return;
 		}
 		if (masked == null) { return; }
+		if (RequestUserContext.readerLeft()) {
+			RequestUserContext.refuse(answer, compressed);
+			return;
+		}
 		ClinicalResponseFilter.write(answer, masked == plain ? body : compressed ? ClinicalResponseFilter.gzip(masked) : masked);
 	}
 

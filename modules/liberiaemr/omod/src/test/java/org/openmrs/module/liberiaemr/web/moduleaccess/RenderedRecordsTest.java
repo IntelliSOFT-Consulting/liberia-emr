@@ -15,20 +15,25 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import javax.servlet.http.HttpServletResponse;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.CodedOrFreeText;
@@ -44,13 +49,18 @@ import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.Visit;
+import org.openmrs.api.EncounterService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.UserContext;
+import org.openmrs.api.context.UsernamePasswordCredentials;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessGuard;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.MainResourceController;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.aop.MethodBeforeAdvice;
+import org.springframework.aop.framework.Advised;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
@@ -183,6 +193,150 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		assertEquals("[anc-initial, vitals, ward]", found.toString());
 	}
 
+	/** REST asks for the page and then for the count. */
+	@Test public void aTextSearchIsRunOnceAndTooManyMatchesAreRefused() throws Exception {
+		String name = patient.getFamilyName();
+		final List<String> calls = new ArrayList<>();
+		Advised service = (Advised) Context.getService(EncounterService.class);
+		MethodBeforeAdvice counter = (method, args, target) -> {
+			if ("getCountOfEncounters".equals(method.getName()) || ("getEncounters".equals(method.getName()) && args.length == 4)) {
+				calls.add(method.getName());
+			}
+		};
+		service.addAdvice(counter);
+		Field most = ModuleAccessGuard.class.getDeclaredField("mostMatches");
+		most.setAccessible(true);
+		int usual = most.getInt(null);
+		try {
+			for (String role : new String[] { "Midwife", "Clinician" }) {
+				as(role, "Manage ANC", PrivilegeConstants.GET_ENCOUNTERS);
+				calls.clear();
+				assertEquals(200, searching(name, 0).getStatus());
+				assertEquals(role, "[getCountOfEncounters, getEncounters]", calls.toString());
+				most.setInt(null, 1);
+				MockHttpServletResponse refused = searching(name, 0);
+				assertEquals(role, 400, refused.getStatus());
+				assertTrue(refused.getContentAsString(), refused.getContentAsString().contains("Name a patient"));
+				most.setInt(null, usual);
+				assertEquals("the next search is not affected", 200, searching(name, 0).getStatus());
+			}
+		}
+		finally {
+			most.setInt(null, usual);
+			service.removeAdvice(counter);
+		}
+	}
+
+	/** Another request of the session signs the user out, or signs in somebody else, while this one is rendered. */
+	@Test public void aResponseForAUserWhoHasLeftIsNotSent() throws Exception {
+		for (String role : new String[] { "Physician Assistant", "Facility in-charge", "Midwife", "Clinician" }) {
+			for (boolean switched : new boolean[] { false, true }) {
+				for (boolean beforeRendering : new boolean[] { false, true }) {
+					for (String path : new String[] { "visit", "encounter", "order", "emrapi/patient/uuid/visit" }) {
+						reader(role);
+						UserContext session = Context.getUserContext();
+						MockHttpServletResponse response = render(path, () -> leave(session, switched), beforeRendering, null);
+						String label = role + " " + path + (switched ? " switched" : " signed out") + (beforeRendering ? " before" : " after");
+						assertEquals(label, 401, response.getStatus());
+						assertEquals(label, "", response.getContentAsString());
+					}
+				}
+			}
+			reader(role);
+			assertEquals(role, 200, render("visit", () -> { }, false, null).getStatus());
+		}
+	}
+
+	@Test public void anErrorWhileRenderingIsNotAWayAround() throws Exception {
+		reader("Midwife");
+		UserContext session = Context.getUserContext();
+		MockHttpServletResponse response = render("visit", () -> leave(session, false), false, 500);
+		assertEquals(401, response.getStatus());
+		assertEquals("", response.getContentAsString());
+		reader("Midwife");
+		MockHttpServletResponse thrown = new MockHttpServletResponse();
+		try {
+			new ClinicalResponseFilter().doFilter(request("visit", null), thrown, (req, res) -> {
+				res.getOutputStream().write(everything());
+				throw new IllegalStateException("rendering failed");
+			});
+			fail("the error goes on");
+		}
+		catch (IllegalStateException e) { assertEquals("", thrown.getContentAsString()); }
+	}
+
+	@Test public void signingInWithTheRequestAndVisitorsKeepWorking() throws Exception {
+		String username = reader("Midwife");
+		UserContext session = Context.getUserContext();
+		session.logout();
+		MockHttpServletResponse signedIn = render("visit", () -> { }, false, null, username);
+		assertEquals(200, signedIn.getStatus());
+		assertEquals("[anc-initial, vitals, ward]", encounters(signedIn.getContentAsString()));
+		session.logout();
+		assertEquals("signed in with this request, and out by another", 401,
+		    render("visit", session::logout, false, null, username).getStatus());
+		// A visitor asks for a password reset, which works with temporary privileges.
+		MockHttpServletResponse visitor = new MockHttpServletResponse();
+		MockHttpServletRequest reset = request("liberiaemr/passwordreset", null);
+		reset.setQueryString("full");
+		new ClinicalResponseFilter().doFilter(reset, visitor, (req, res) -> {
+			Context.addProxyPrivilege("Get Users");
+			assertTrue(Context.hasPrivilege("Get Users"));
+			Context.removeProxyPrivilege("Get Users");
+			res.getOutputStream().write("{\"sent\":true}".getBytes(StandardCharsets.UTF_8));
+		});
+		assertEquals("200 {\"sent\":true}", visitor.getStatus() + " " + visitor.getContentAsString());
+		// A request that signs its own user out is answered.
+		reader("Midwife");
+		assertEquals(200, render("visit", Context::logout, false, null).getStatus());
+	}
+
+	/** These resources can nest a record without naming a diagnosis. */
+	@Test public void aDiagnosisResourceIsAlwaysDecidedForARoleWithoutEncounters() throws Exception {
+		physicianAssistant(true);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		String body = "{\"visit\":{\"encounters\":[{\"uuid\":\"" + stored.get("anc-initial").getUuid() + "\"},{\"uuid\":\""
+		        + stored.get("mch-family-planning").getUuid() + "\"}]}}";
+		new ClinicalResponseFilter().doFilter(request("emrapi/patient/uuid/visit", null), response,
+		    (req, res) -> res.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8)));
+		assertEquals("[anc-initial]", encounters(response.getContentAsString()));
+	}
+
+	private String reader(String role) throws Exception {
+		return as(role, "Manage ANC", PrivilegeConstants.GET_OBS, PrivilegeConstants.GET_DIAGNOSES,
+		    "Midwife".equals(role) || "Clinician".equals(role) ? PrivilegeConstants.GET_ENCOUNTERS : PrivilegeConstants.GET_ENCOUNTER_ROLES);
+	}
+
+	private static void leave(UserContext session, boolean switched) {
+		if (switched) { session.authenticate(new UsernamePasswordCredentials("admin", "test")); }
+		else { session.logout(); }
+	}
+
+	private byte[] everything() {
+		StringBuilder body = new StringBuilder("{\"diagnoses\":[],\"encounters\":[");
+		for (String name : TYPES) {
+			body.append(body.toString().endsWith("[") ? "" : ",").append("{\"uuid\":\"").append(stored.get(name).getUuid()).append("\"}");
+		}
+		return body.append("]}").toString().getBytes(StandardCharsets.UTF_8);
+	}
+
+	/** What a resource does: read from its service, render, and write. The user leaves before or after the rendering. */
+	private MockHttpServletResponse render(String path, Runnable leave, boolean beforeRendering, Integer status, String... signIn)
+	        throws Exception {
+		MockHttpServletRequest request = request(path, null);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> {
+			if (signIn.length > 0) { Context.authenticate(signIn[0], PASSWORD); }
+			Context.getVisitService().getVisitByUuid(visit.getUuid());
+			if (beforeRendering) { leave.run(); }
+			byte[] rendered = everything();
+			if (!beforeRendering) { leave.run(); }
+			if (status != null) { ((HttpServletResponse) res).setStatus(status); }
+			res.getOutputStream().write(rendered);
+		});
+		return response;
+	}
+
 	/** One browser session has one user context, and the chart sends its requests together. */
 	@Test public void aTemporaryPrivilegeIsSeenOnlyByTheRequestThatHoldsIt() throws Exception {
 		physicianAssistant(true);
@@ -303,13 +457,15 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		return response.getContentAsString();
 	}
 
-	private String search(String text, int start) throws Exception {
+	private String search(String text, int start) throws Exception { return searching(text, start).getContentAsString(); }
+
+	private MockHttpServletResponse searching(String text, int start) throws Exception {
 		MockHttpServletRequest request = request("encounter", "default");
 		request.addParameter("q", text);
 		request.addParameter("totalCount", "true");
 		request.addParameter("limit", "2");
 		request.addParameter("startIndex", "" + start);
-		return send(request, "encounter", null).getContentAsString();
+		return send(request, "encounter", null);
 	}
 
 	private MockHttpServletResponse exchange(String resource, String uuid, String representation) throws Exception {
@@ -335,11 +491,21 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		MainResourceController controller = Context.getRegisteredComponents(MainResourceController.class).get(0);
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> {
-			Object rendered = uuid == null ? controller.get(resource, request, response)
-			        : controller.retrieve(resource, uuid, request, response);
+			Object rendered;
+			try {
+				rendered = uuid == null ? controller.get(resource, request, response)
+				        : controller.retrieve(resource, uuid, request, response);
+			}
+			catch (Exception e) { rendered = failed(controller, e, request, response); }
 			res.getOutputStream().write(MAPPER.writeValueAsString(rendered).getBytes(StandardCharsets.UTF_8));
 		});
 		return response;
+	}
+
+	private static Object failed(MainResourceController controller, Exception e, MockHttpServletRequest request,
+	        MockHttpServletResponse response) {
+		try { return controller.handleException(e, request, response); }
+		catch (Exception unexpected) { throw new IllegalStateException(unexpected); }
 	}
 
 	private void physicianAssistant(boolean consultation) throws Exception {
@@ -352,7 +518,7 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		    CONSULTATION, PrivilegeConstants.GET_ENCOUNTER_ROLES);
 	}
 
-	private void as(String roleName, String... privileges) throws Exception {
+	private String as(String roleName, String... privileges) throws Exception {
 		Context.authenticate("admin", "test");
 		Role role = Context.getUserService().getRole(roleName);
 		if (role == null) { role = new Role(roleName, roleName); }
@@ -370,6 +536,7 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		Context.getUserService().createUser(user, PASSWORD);
 		Context.flushSession();
 		Context.authenticate(username, PASSWORD);
+		return username;
 	}
 
 	private static Privilege privilege(String name) {
