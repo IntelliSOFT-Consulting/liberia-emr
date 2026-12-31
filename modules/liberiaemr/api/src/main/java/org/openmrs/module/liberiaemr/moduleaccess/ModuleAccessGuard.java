@@ -96,6 +96,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private static final ThreadLocal<List<String>> heldReads = new ThreadLocal<>();
 	/** Set for a response in which the filter decides every nested encounter, observation, and order. */
 	private static final ThreadLocal<Boolean> answersDecided = new ThreadLocal<>();
+	/** Set for a response that may show orders to a role with Read Module Orders. See {@link #allowOrders}. */
+	private static final ThreadLocal<ShownOrders> shownOrders = new ThreadLocal<>();
 	private static final ThreadLocal<TextSearch> lastTextSearch = new ThreadLocal<>();
 	private static final ThreadLocal<Boolean> tooMany = new ThreadLocal<>();
 	/** One patient has far fewer. A text search over everybody is refused before it is loaded. Not final for the tests. */
@@ -234,8 +236,41 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		}
 	}
 
+	/**
+	 * The response filter calls this for an order, for the orders of one patient, and for observations, which name
+	 * their order. REST leaves out an order, without an error, when the caller lacks Get Orders while it renders.
+	 *
+	 * @param withEncounters whether an order is shown with the encounter it was placed in, which the filter cuts down
+	 */
+	public static void allowOrders(boolean withEncounters) { shownOrders.set(new ShownOrders(withEncounters)); }
+
+	/** Whether this response was rendered with orders for a role with Read Module Orders, so the filter decides them. */
+	public static boolean showsOrders() { return shownOrders.get() != null && !shownOrders.get().held.isEmpty(); }
+
+	/** Only for a role that holds Read Module Orders. What it reads is still limited to its modules. */
+	private static void showOrders(Set<String> privileges) {
+		ShownOrders shown = shownOrders.get();
+		if (shown == null || !shown.held.isEmpty() || !ModulePrivileges.own(ModulePrivileges.READ_MODULE_ORDERS)
+		        || ModulePrivileges.own(PrivilegeConstants.GET_ORDERS)
+		        || !(ModuleAccess.LABORATORY.allows(privileges, Access.READ) || ModuleAccess.PHARMACY.allows(privileges, Access.READ))) {
+			return;
+		}
+		proxy(shown.held, PrivilegeConstants.GET_ORDERS);
+		if (shown.withEncounters) { proxy(shown.held, PrivilegeConstants.GET_ENCOUNTERS); }
+	}
+
+	private static final class ShownOrders {
+		private final boolean withEncounters;
+		private final List<String> held = new ArrayList<>();
+
+		ShownOrders(boolean withEncounters) { this.withEncounters = withEncounters; }
+	}
+
 	public static void releaseHeld() {
 		answersDecided.remove();
+		ShownOrders shown = shownOrders.get();
+		shownOrders.remove();
+		if (shown != null) { release(shown.held); }
 		FhirReadableRecords.forget();
 		lastTextSearch.remove();
 		tooMany.remove();
@@ -341,6 +376,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		Set<String> privileges = ModulePrivileges.current();
 		boolean had = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
 		if (!had && ModulePrivileges.anyClinicalRead(privileges)) { proxyRead(proxied, PrivilegeConstants.GET_OBS); }
+		showOrders(privileges);
 		return viewable(filter(invocation.proceed(), privileges, had));
 	}
 
@@ -350,6 +386,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		if (!had && (ModuleAccess.LABORATORY.allows(privileges, Access.READ) || ModuleAccess.PHARMACY.allows(privileges, Access.READ))) {
 			proxyRead(proxied, PrivilegeConstants.GET_ORDERS);
 		}
+		showOrders(privileges);
 		return filter(invocation.proceed(), privileges, had);
 	}
 

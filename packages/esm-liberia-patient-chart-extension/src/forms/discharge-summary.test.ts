@@ -165,6 +165,27 @@ describe('None, not available, and failed are different', () => {
     assert.match(probe.partlyFiltered.text, /You may not be able to see everything/);
   });
 
+  it('knows from the privileges which roles may read each list', () => {
+    // Results, medicines, medicines for home. The roles come from roles-common.csv.
+    assert.deepEqual(probe.reads, {
+      'Physician Assistant': [true, true, true],
+      Nurse: [false, true, true],
+      'Lab Technician': [true, false, false],
+      Pharmacist: [false, true, true],
+      'Facility in-charge': [false, false, false],
+      'Systems Administrator': [false, false, false],
+    });
+  });
+
+  it('never says none when the server counts more than it lists, or leaves out the order of a result', () => {
+    for (const key of ['leftOutResults', 'leftOutMedicines', 'leftOutSome', 'orderLeftOut']) {
+      assert.equal(probe[key].state, 'refused', key);
+      assert.match(probe[key].text, /not available to you\. This does not mean that there are none/, key);
+      assert.doesNotMatch(probe[key].text, /found|no result/, key);
+      assert.deepEqual(probe[key].checkboxes, [], key);
+    }
+  });
+
   it('shows nothing rather than a part when any page or request fails, and keeps the text box', () => {
     for (const key of ['failedResults', 'failedMedicines', 'failedSecondPage', 'failedEncounters', 'otherPatient']) {
       assert.equal(probe[key].state, 'failed', key);

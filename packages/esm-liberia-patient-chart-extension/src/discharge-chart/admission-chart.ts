@@ -8,6 +8,15 @@
 
 export type ChartSource = 'results' | 'medicines' | 'homeMedicines';
 
+/**
+ * Whether an empty list means that there is none. Every list starts from the orders of the patient, and the server
+ * answers a user who may not read them with an empty list and no error.
+ */
+export function readsChart(source: ChartSource, has: (privilege: string) => boolean): boolean {
+  if (!has('Get Orders') && !has('Read Module Orders')) return false;
+  return source === 'results' ? has('Manage Laboratory') && has('Get Observations') : has('Manage Pharmacy');
+}
+
 export interface Ref {
   uuid?: string;
   display?: string;

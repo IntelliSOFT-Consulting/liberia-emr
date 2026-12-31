@@ -10,7 +10,7 @@ import { admin, api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST
 
 const run = `${Date.now()}`;
 const password = runPassword('Work');
-const ROLES = ['Clinician', 'Nurse', 'Physician Assistant', 'Midwife', 'Pharmacist', 'Lab Technician', 'Registrar'];
+const ROLES = ['Clinician', 'Nurse', 'Physician Assistant', 'Midwife', 'Pharmacist', 'Lab Technician', 'Registrar', 'Facility in-charge'];
 const userFor = (role: string): Auth => ({ username: `e2e-work-${role.replace(/[^A-Za-z]/g, '').toLowerCase()}-${run}`, password });
 const FHIR = '/openmrs/ws/fhir2/R4';
 
@@ -217,5 +217,47 @@ describe('Facility work as the real roles', () => {
         });
       });
     });
+  });
+
+  // The orders that the tests above placed: haemoglobin with its result, and amoxicillin.
+  it('lists the orders of the client to the Physician Assistant, and to no role that may not read them (LE-668)', () => {
+    type Order = { uuid: string; encounter?: Record<string, unknown> };
+    const list = `${REST}/order?patient=${woman.patient}&excludeDiscontinueOrders=true&totalCount=true&limit=100` +
+      '&v=custom:(uuid,encounter:(uuid,encounterDatetime,visit:(uuid)))';
+    const uuids = (rows: Array<Order>) => rows.map(({ uuid }) => uuid).sort();
+    const assistant = userFor('Physician Assistant');
+    asAdmin('GET', list).then(({ body: all }) => {
+      expect(all.results, 'orders on file').to.have.length.greaterThan(1);
+      api(assistant, 'GET', list).then(({ body }) => {
+        expect(uuids(body.results)).to.deep.eq(uuids(all.results));
+        expect(body.totalCount).to.eq(all.results.length);
+        body.results.forEach(({ encounter }: Order) =>
+          expect(Object.keys(encounter ?? {}).sort(), 'nothing else of an encounter outside the modules').to.deep.eq(['uuid', 'visit']));
+      });
+      api(userFor('Facility in-charge'), 'GET', list, undefined, false).then(({ body }) => expect(body.results ?? []).to.deep.eq([]));
+      api(userFor('Registrar'), 'GET', list, undefined, false).its('status').should('be.at.least', 400);
+    });
+    api(assistant, 'GET', `${REST}/order?excludeDiscontinueOrders=true&v=custom:(uuid)&limit=5`, undefined, false)
+      .then(({ body }) => expect(body.results ?? [], 'no work list over all patients').to.deep.eq([]));
+    ciel(21).then((haemoglobin) =>
+      api(assistant, 'GET', `${REST}/obs?patient=${woman.patient}&concepts=${haemoglobin}&v=custom:(uuid,value,order:(uuid))`).then(({ body }) => {
+        expect(body.results, 'results').to.have.length.greaterThan(0);
+        body.results.forEach((row: { value: number; order?: { uuid: string } }) => {
+          expect(row.value).to.eq(11.4);
+          expect(row.order?.uuid, 'the result names its test').to.be.a('string');
+        });
+      }));
+  });
+
+  it('shows the medicine on the chart, and the result on the Discharge Summary, to the Physician Assistant (LE-668)', () => {
+    loginAs(userFor('Physician Assistant'), 'role-workflows');
+    cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/medications`);
+    cy.contains(/amoxicillin/i, { timeout: 60000 }).should('exist');
+    cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/patient-summary`);
+    cy.get('button[aria-label="Clinical forms"]', { timeout: 60000 }).click();
+    cy.contains('a.cds--link', 'Discharge Summary', { timeout: 30000 }).scrollIntoView().click();
+    cy.contains(/ha?emoglobin.*11\.4/i, { timeout: 60000 }).should('exist');
+    cy.contains('No laboratory tests found for this period').should('not.exist');
+    cy.contains('No prescribed medicines found for this period').should('not.exist');
   });
 });

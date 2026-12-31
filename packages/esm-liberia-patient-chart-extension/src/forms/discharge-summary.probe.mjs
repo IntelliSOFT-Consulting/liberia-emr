@@ -15,7 +15,7 @@ const { validateForm } = await import(`${engine}/provider/form-factory-helper.js
 const { FieldValidator } = await import(`${engine}/validators/form-validator.js`);
 const { getGlobalStore } = await import('@openmrs/esm-framework');
 const { admissionChartContext, readChartContext } = await import('../discharge-chart/admission-chart-context.ts');
-const { addLines } = await import('../discharge-chart/admission-chart.ts');
+const { addLines, readsChart } = await import('../discharge-chart/admission-chart.ts');
 const { loadAdmissionChart } = await import('../discharge-chart/load-admission-chart.ts');
 const { default: View } = await import('../discharge-chart/admission-chart-view.component.tsx');
 const { formatDate } = await import('@openmrs/esm-framework');
@@ -132,7 +132,7 @@ let requests = [];
 /** Answers each request from `server`, one page of `pageSize` at a time. */
 function serve(server) {
   requests = [];
-  const { pageSize = 100, encounters = ward, tests = [], obs = [], drugs = [], fail = {}, visitPatient = 'patient-1' } = server;
+  const { pageSize = 100, encounters = ward, tests = [], obs = [], drugs = [], fail = {}, leaveOut = () => false, visitPatient = 'patient-1' } = server;
   globalThis.__openmrsFetch = async (url) => {
     requests.push(url);
     const { pathname, searchParams } = new URL(url, 'http://local');
@@ -151,7 +151,9 @@ function serve(server) {
     searchParams.set('startIndex', String(next));
     return {
       data: {
-        results: all.slice(start, next),
+        // The server counts before it leaves out what the user may not read.
+        results: all.slice(start, next).filter((row) => !leaveOut(row)),
+        ...(searchParams.get('totalCount') === 'true' ? { totalCount: all.length } : {}),
         links: next < all.length ? [{ rel: 'next', uri: `http://server/openmrs${pathname}?${searchParams}` }] : [],
       },
     };
@@ -239,6 +241,15 @@ const stored = () => ({
   obs: [{ ...savedObs('dischargeType'), value: { uuid: vars.get('var.concept.ipd.discharge-home.uuid') } }, savedObs('admissionResults', 'Saved results')],
 });
 
+// The roles as they are shipped.
+const roles = Object.fromEntries(
+  readFileSync(join(packages, 'content-common/configuration/backend_configuration/roles/roles-common.csv'), 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/))
+    .map((row) => [row[2], (row[4] ?? '').replaceAll('"', '').split(';').map((name) => name.trim())]),
+);
+const reads = (role) => Object.keys(sources).map((source) => readsChart(source, (privilege) => roles[role].includes(privilege)));
+
 globalThis.__session = { user: { privileges: ['Manage Laboratory'] } };
 const Control = await getFieldControlWithFallback(pick(enter, 'admissionResults'));
 globalThis.__rbsUi = [];
@@ -272,6 +283,13 @@ process.stdout.write(
     refusedMedicines: await show('medicines', { fail: { drugs: 403 } }),
     filteredResults: await show('results', {}, { readsModule: false }),
     filteredMedicines: await show('medicines', {}, { readsModule: false }),
+    reads: Object.fromEntries(
+      ['Physician Assistant', 'Nurse', 'Lab Technician', 'Pharmacist', 'Facility in-charge', 'Systems Administrator'].map((role) => [role, reads(role)]),
+    ),
+    leftOutResults: await show('results', { ...results, leaveOut: (row) => 'action' in row }),
+    leftOutMedicines: await show('medicines', { drugs: manyDrugs, leaveOut: (row) => 'action' in row }),
+    leftOutSome: await show('medicines', { drugs: manyDrugs, pageSize: 5, leaveOut: (row) => row.uuid === 'Stopped' }),
+    orderLeftOut: await show('results', { ...results, obs: results.obs.map(({ order: _order, ...obs }) => obs) }),
     partlyFiltered: await show('results', results, { readsModule: false }),
     fromForm: await show('medicines', { drugs: manyDrugs, encounters: [encounter(-95, 'note', form.admission)] }),
     fromVisit: await show('medicines', { drugs: manyDrugs, encounters: [] }),

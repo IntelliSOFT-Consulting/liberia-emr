@@ -47,7 +47,7 @@ export interface ChartRequest extends StayIdentity {
 
 export type ChartResult =
   | { state: 'ready'; stay: Stay; readAt: Date; list: ChartRows }
-  /** The server refused. */
+  /** The server refused, or left out something that it counted. */
   | { state: 'refused' }
   /** No visit, or no saved summary, to take the dates from. */
   | { state: 'noStay' }
@@ -99,10 +99,28 @@ async function loadStay(request: ChartRequest, now: Date): Promise<Stay | null> 
   });
 }
 
-const orders = (patientUuid: string, orderType: string, representation: string) =>
-  list<ChartOrder>(
-    `/order?patient=${encode(patientUuid)}&orderTypes=${orderType}&excludeDiscontinueOrders=true&v=${representation}`,
+/** The server leaves out what the user may not read, without an error. */
+class LeftOut extends Error {}
+
+/** Every order, or an error when the server counts more than it lists. */
+async function orders(patientUuid: string, orderType: string, representation: string) {
+  let total = 0;
+  const found = await allPages<ChartOrder>(
+    `${restBaseUrl}/order?patient=${encode(patientUuid)}&orderTypes=${orderType}&excludeDiscontinueOrders=true` +
+      `&v=${representation}&totalCount=true&limit=100`,
+    false,
+    async (url) => {
+      const page: Page & { totalCount?: number } = await getPage(url);
+      total = page.totalCount ?? 0;
+      return page;
+    },
   );
+  if (found.length < total) throw new LeftOut('The server counts more orders than it lists');
+  return found;
+}
+
+/** `order` is null when a result has none. It is missing when the server left it out. */
+const orderLeftOut = (obs: ChartObs): boolean => !('order' in obs) || Boolean(obs.groupMembers?.some(orderLeftOut));
 
 /** Results of the tests that were ever ordered for the patient, so one ordered before the visit is found too. */
 async function loadResults(patientUuid: string) {
@@ -120,7 +138,10 @@ async function loadResults(patientUuid: string) {
       ),
     ),
   );
-  return { tests, observations: found.flat() };
+  const observations = found.flat();
+  // Its test would otherwise be listed as one that has no result.
+  if (observations.some(orderLeftOut)) throw new LeftOut('The server left out the order of a result');
+  return { tests, observations };
 }
 
 /** All of the list or none of it: a page that cannot be read makes the whole list `failed`. */
@@ -137,7 +158,7 @@ export async function loadAdmissionChart(request: ChartRequest, date: DateText):
     const forHome = request.source === 'homeMedicines';
     return { state: 'ready', stay, readAt: now, list: medicineRows(medicines, stay, now, date, forHome) };
   } catch (error) {
-    if (isPermissionDenied(error)) return { state: 'refused' };
+    if (error instanceof LeftOut || isPermissionDenied(error)) return { state: 'refused' };
     console.error('Failed to load the chart for the discharge summary', error);
     return { state: 'failed' };
   }

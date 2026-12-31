@@ -89,7 +89,8 @@ also held: REST checks Get Observations again while it renders each result, afte
 the service call has released its proxy, and drops the result silently when that
 check fails. The read proxy is therefore held until rendering finishes, and the
 group members in the response are decided here. The service advice still decides
-the results themselves. The direct order resource is not filtered again.
+the results themselves. The direct order resource is filtered again only for a role with Read Module Orders:
+see "Orders of a patient".
 Appointments are not filtered; the appointments module authorizes them.
 A FHIR Condition that is an encounter diagnosis is decided the same way. A
 problem-list Condition is not a module record and is not decided here. On the
@@ -131,6 +132,25 @@ roles none of its records.
 | Facility in-charge | Its modules | Its modules |
 
 A role that holds Get Encounters is not affected by this section.
+
+### Orders of a patient
+
+`Read Module Orders` shows a matrix role without Get Orders the laboratory and medicine orders of a patient, if it
+reads those modules (LE-668). The Physician Assistant holds it. The Discharge Summary lists results and medicines
+from the orders.
+
+* It applies to `GET /order?patient=`, `GET /order/{uuid}`, and `GET /obs`, where a result names its order. It does
+  not apply to a list over all patients, to a change, to a subresource, or to FHIR ServiceRequest.
+* `ModuleAccessGuard` decides each order from its type, as for the other roles. An order that belongs to neither
+  module stays closed, also in an order group, an encounter, a visit, and the total.
+* REST checks Get Orders again while it renders. `ModuleAccessGuard.allowOrders` holds that privilege, and Get
+  Encounters on the order resource, for that response only. The response filter then decides each nested record.
+* An order names the encounter it was placed in. If the role may not read that encounter, only its uuid and its visit
+  are left. The order pages of the chart need the visit.
+* It is not Get Orders. The laboratory work list on the home page asks for Get Orders and stays closed.
+
+An app cannot tell from an empty list that the user may not read orders. It asks for Get Orders or Read Module Orders
+as well as the privilege of the module.
 
 ### FHIR searches
 
