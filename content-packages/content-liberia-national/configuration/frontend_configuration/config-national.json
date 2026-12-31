@@ -774,6 +774,23 @@
       "oedemaConceptUuid": "${var.concept.nutrition.oedema-grade.uuid}",
       "noOedemaConceptUuid": "${var.concept.ciel.1107.uuid}"
     },
+    "printLetters": {
+      "healthFacilityTagUuid": "${var.locationtag.health-facility.uuid}",
+      "referral": {
+        "encounterTypeUuid": "${var.encountertype.referral.uuid}",
+        "formUuids": ["${var.form.referral.uuid}"],
+        "keyQuestions": ["urgency", "receiving_facility", "referral_reason", "clinical_summary", "treatment_given"],
+        "leaveOut": [
+          "referral_accepted",
+          "arrival_date",
+          "receiver_name",
+          "receiver_position",
+          "services_provided",
+          "referral_outcome",
+          "closed_date"
+        ]
+      }
+    },
     "routineImmunizations": {
       "nationalFormUuids": [
         "${var.form.immunization.v1-0.uuid}",

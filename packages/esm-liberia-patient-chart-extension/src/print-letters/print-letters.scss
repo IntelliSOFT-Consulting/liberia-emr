@@ -1,0 +1,22 @@
+@use '@carbon/layout';
+
+.card {
+  background-color: #ffffff;
+  border: 1px solid var(--cds-border-subtle);
+  padding-bottom: layout.$spacing-03;
+
+  li {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    padding: layout.$spacing-02 layout.$spacing-05;
+  }
+}
+
+.frame {
+  border: 0;
+  height: 0;
+  position: fixed;
+  visibility: hidden;
+  width: 0;
+}
