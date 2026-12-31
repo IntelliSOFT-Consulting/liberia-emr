@@ -163,6 +163,16 @@ which is not changed.
 
 The form needs the chart extension of the same release.
 
+### A route or return date entered while the vaccine is refused (LE-675)
+
+The checks of a vaccine show on its route, and they change when the vaccine changes or the history has
+loaded. The pinned form engine did not send a route that was refused when it was chosen, or a route and
+return date entered while the history was loading. It also sent a new row that was removed. The
+frontend image corrects the engine with `distribution/frontend/patch-form-engine-refused-values.cjs`
+([sidecar](../../packages/modify-pr/.patches/0016-esm-form-engine-app-refused-values.md)): the save sends
+what the form shows, or is refused. The form and its rules are unchanged. `refused-values.test.ts` runs
+the form with the corrected engine.
+
 ## HPV on the national form
 
 Immunization v1.12 already lists HPV1 and HPV2 on Vaccine Name. Immunization v1.13
