@@ -1,0 +1,15 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.mch.followup-method-phone.uuid},,Antenatal follow-up by phone call,Phone call,The woman was phoned,Misc,N/A,
+${var.concept.mch.followup-method-home-visit.uuid},,Antenatal follow-up by home visit,Home visit,The woman was visited at home,Misc,N/A,
+${var.concept.mch.followup-method-message.uuid},,Antenatal follow-up by message,Message,A message was sent to the woman,Misc,N/A,
+${var.concept.mch.followup-method.uuid},,Antenatal follow-up method,Method,How staff tried to reach a woman who missed an antenatal contact,Question,Coded,${var.concept.mch.followup-method-phone.uuid};${var.concept.mch.followup-method-home-visit.uuid};${var.concept.mch.followup-method-message.uuid}
+${var.concept.mch.followup-reached.uuid},,Woman reached at antenatal follow-up,Reached,Whether the woman herself was reached,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.mch.followup-will-return.uuid},,Woman will return for antenatal care,Will return,What the woman answered. Unknown means that she is not sure,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid};${var.concept.ciel.unknown.uuid}
+${var.concept.mch.followup-result-rebooked.uuid},,Antenatal contact re-booked,Re-booked,The woman agreed to return and a new date was set,Misc,N/A,
+${var.concept.mch.followup-result-handed-over.uuid},,Handed over to community health worker,Handed over to CHW,The case was handed to the community health worker for a home visit,Misc,N/A,
+${var.concept.mch.followup-result-try-again.uuid},,Another follow-up attempt needed,Try again,The attempt had no result and staff will try again,Misc,N/A,
+${var.concept.mch.followup-result-delivered.uuid},,Delivery reported at antenatal follow-up,Delivered (reported),Staff learned that the woman has delivered. The delivery itself is not recorded here,Misc,N/A,
+${var.concept.mch.followup-result-pregnancy-loss.uuid},,Pregnancy loss reported at antenatal follow-up,Pregnancy loss (reported),Staff learned that the pregnancy ended in a loss,Misc,N/A,
+${var.concept.mch.followup-result.uuid},,Antenatal follow-up result,Follow-up result,What came of one attempt to reach a woman who missed an antenatal contact,Question,Coded,${var.concept.mch.followup-result-rebooked.uuid};${var.concept.mch.followup-result-handed-over.uuid};${var.concept.mch.followup-result-try-again.uuid};${var.concept.mch.anc-transferred-out.uuid};${var.concept.national.lost-to-follow-up.uuid};${var.concept.mch.followup-result-delivered.uuid};${var.concept.mch.followup-result-pregnancy-loss.uuid};${var.concept.ciel.deceased.uuid}
+${var.concept.mch.followup-chw.uuid},,Community health worker for antenatal follow-up,CHW,Name of the community health worker who has the case,Question,Text,
+${var.concept.mch.followup-note.uuid},,Antenatal follow-up note,Follow-up note,Free text note on one attempt,Question,Text,

@@ -135,6 +135,16 @@ public class ModuleRecordClassifierTest {
 		assertTrue(classifier.assessStoredEncounter(encounter("srh-visit", "encountertype.vitals")).ambiguous);
 	}
 
+	@Test public void antenatalFollowupAttemptIsAncOnItsOwnTypeOnly() {
+		assertEquals(ModuleAccess.ANC,
+		    classifier.assessStoredEncounter(encounter("anc-followup-attempt", "encountertype.anc-followup-attempt")).module);
+		assertEquals(ModuleAccess.ANC,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.anc-followup-attempt")).module);
+		for (String type : new String[] { "anc-followup", "consultation", "vitals" }) {
+			assertTrue(type, classifier.assessStoredEncounter(encounter("anc-followup-attempt", "encountertype." + type)).ambiguous);
+		}
+	}
+
 	@Test public void frozenAncVersionsStayAnc() {
 		String[][] frozen = { { "anc-initial-visit.v1-0", "anc-initial" }, { "anc-initial-visit.v1-1", "anc-initial" },
 		        { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-initial-visit.v1-3", "anc-initial" },

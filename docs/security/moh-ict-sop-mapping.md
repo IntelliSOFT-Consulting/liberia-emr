@@ -204,6 +204,7 @@ page as a home dashboard too, gated in its `routes.json` by the privilege the pa
 | `sync-conflicts` | `esm-liberia-sync-status-app` | `Resolve Sync Conflicts` | Sync Conflict Reviewer |
 | `audit-log` | `esm-liberia-audit-log-app` | `View Audit Log` | ICT Auditor |
 | `open-referrals` (facility only) | `esm-liberia-reports-app` | `Manage General Consultation` | None |
+| `overdue-antenatal` (facility only) | `esm-liberia-reports-app` | `Manage ANC` | None |
 
 The National Reporting Officer also holds `Get Users` (LE-397). The reporting module loads a
 report definition with the user who created it, and core refuses that load without `Get Users`,

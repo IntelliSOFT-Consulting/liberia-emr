@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.module.liberiaemr.facilitylist.FacilityList;
 import org.openmrs.module.liberiaemr.referral.OpenReferralStore;
 import org.openmrs.module.liberiaemr.referral.OpenReferralStore.Sort;
 import org.openmrs.module.liberiaemr.web.remotehistory.InstanceRole;
@@ -75,7 +76,7 @@ public class OpenReferralsController {
 		catch (APIAuthenticationException e) {
 			return error(HttpStatus.FORBIDDEN, e.getMessage());
 		}
-		catch (OpenReferralStore.UnknownFacilityException e) {
+		catch (FacilityList.UnknownFacilityException e) {
 			return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
 		}
 	}

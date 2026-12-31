@@ -16,9 +16,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,6 +28,8 @@ import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.liberiaemr.ContentUuids;
+import org.openmrs.module.liberiaemr.facilitylist.FacilityList;
+import org.openmrs.module.liberiaemr.facilitylist.FacilityList.Sql;
 import org.openmrs.module.liberiaemr.moduleaccess.EncounterListAccess;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,17 +52,6 @@ public class OpenReferralStore {
 
 	public static final int MAX_LIMIT = 100;
 
-	/** The facility root, as the indicator reports read it (LocationScopeResolver in liberiaemrreports). */
-	static final String GP_FACILITY_LOCATION = "liberiaemr.facility.locationUuid";
-
-	/** This server does not know which facility it is. */
-	public static class UnknownFacilityException extends RuntimeException {
-
-		public UnknownFacilityException() {
-			super("This server does not know its own facility: " + GP_FACILITY_LOCATION + " is not set, or names no location");
-		}
-	}
-
 	public enum Sort {
 		DAYS_OPEN, URGENCY
 	}
@@ -79,7 +68,7 @@ public class OpenReferralStore {
 	 *
 	 * @param descending longest open first, or emergency first; equal urgency is always longest open first
 	 * @throws APIAuthenticationException when the caller may not read referrals
-	 * @throws UnknownFacilityException when the facility is not configured
+	 * @throws FacilityList.UnknownFacilityException when the facility is not configured
 	 */
 	@Transactional(readOnly = true)
 	public Map<String, Object> list(final Sort sort, final boolean descending, final int startIndex, final int limit) {
@@ -87,7 +76,7 @@ public class OpenReferralStore {
 		if (forms.isEmpty()) {
 			throw new APIAuthenticationException("You may not read referrals");
 		}
-		final String facility = facilityLocationUuid();
+		final String facility = FacilityList.facilityLocationUuid();
 		return sessionFactory.getCurrentSession().doReturningWork(connection -> {
 			Sql open = openReferrals(connection, forms, facility);
 			Map<String, Object> result = new LinkedHashMap<String, Object>();
@@ -106,100 +95,15 @@ public class OpenReferralStore {
 		if (!Context.isAuthenticated() || !Context.hasPrivilege(PrivilegeConstants.GET_PATIENTS)) {
 			return Collections.emptySet();
 		}
-		List<String> forms = sessionFactory.getCurrentSession().doReturningWork(connection -> {
-			List<String> uuids = new ArrayList<String>();
-			uuids.add(null);
-			try (PreparedStatement s = connection.prepareStatement("SELECT uuid FROM form"); ResultSet rs = s.executeQuery()) {
-				while (rs.next()) {
-					uuids.add(rs.getString(1));
-				}
-			}
-			return uuids;
-		});
+		List<String> forms = sessionFactory.getCurrentSession().doReturningWork(FacilityList::formUuids);
 		return EncounterListAccess.readableForms(ContentUuids.get("var.encountertype.referral.uuid"), forms);
-	}
-
-	/** Read as the system: no clinical role holds Get Global Properties. */
-	private static String facilityLocationUuid() {
-		Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
-		try {
-			return StringUtils.trimToNull(Context.getAdministrationService().getGlobalProperty(GP_FACILITY_LOCATION));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
-		}
-	}
-
-	/** The facility root and every location under it. */
-	private static Set<Integer> facilityLocations(Connection connection, String rootUuid) throws SQLException {
-		Map<Integer, List<Integer>> children = new HashMap<Integer, List<Integer>>();
-		Integer root = null;
-		try (PreparedStatement s = connection.prepareStatement("SELECT location_id, parent_location, uuid FROM location");
-		        ResultSet rs = s.executeQuery()) {
-			while (rs.next()) {
-				int id = rs.getInt(1);
-				int parent = rs.getInt(2);
-				if (!rs.wasNull()) {
-					children.computeIfAbsent(parent, key -> new ArrayList<Integer>()).add(id);
-				}
-				if (rs.getString(3).equals(rootUuid)) {
-					root = id;
-				}
-			}
-		}
-		if (root == null) {
-			throw new UnknownFacilityException();
-		}
-		Set<Integer> found = new LinkedHashSet<Integer>();
-		List<Integer> pending = new ArrayList<Integer>(Collections.singletonList(root));
-		while (!pending.isEmpty()) {
-			Integer id = pending.remove(pending.size() - 1);
-			if (found.add(id) && children.containsKey(id)) {
-				pending.addAll(children.get(id));
-			}
-		}
-		return found;
 	}
 
 	// --- the query --------------------------------------------------------------------------------
 
-	/** SQL with its bound values, in order. */
-	private static final class Sql {
-
-		private final StringBuilder text = new StringBuilder();
-
-		private final List<Object> params = new ArrayList<Object>();
-
-		Sql add(String sql, Object... values) {
-			text.append(sql);
-			Collections.addAll(params, values);
-			return this;
-		}
-
-		Sql addIn(String column, Collection<?> values) {
-			text.append(column).append(" IN (").append(StringUtils.repeat("?", ", ", values.size())).append(")");
-			params.addAll(values);
-			return this;
-		}
-
-		Sql add(Sql other) {
-			text.append(other.text);
-			params.addAll(other.params);
-			return this;
-		}
-
-		PreparedStatement prepare(Connection connection) throws SQLException {
-			PreparedStatement statement = connection.prepareStatement(text.toString());
-			for (int i = 0; i < params.size(); i++) {
-				statement.setObject(i + 1, params.get(i));
-			}
-			return statement;
-		}
-	}
-
 	/** FROM and WHERE. Driven by encounter's encounter_type index; each answer is found by obs.encounter_id. */
 	private static Sql openReferrals(Connection connection, Set<String> forms, String facility) throws SQLException {
-		Integer type = id(connection, "SELECT encounter_type_id FROM encounter_type WHERE uuid = ?",
+		Integer type = FacilityList.id(connection, "SELECT encounter_type_id FROM encounter_type WHERE uuid = ?",
 		    "var.encountertype.referral.uuid");
 		if (type == null) {
 			return null;
@@ -217,10 +121,10 @@ public class OpenReferralStore {
 			sql.addIn(" OR e.form_id IN (SELECT f.form_id FROM form f WHERE f.uuid", named).add(")");
 		}
 		// An encounter with no location was still recorded on this server, so it is listed.
-		sql.addIn(") AND (e.location_id IS NULL OR e.location_id", facilityLocations(connection, facility)).add(")");
+		sql.addIn(") AND (e.location_id IS NULL OR e.location_id", FacilityList.locations(connection, facility)).add(")");
 
-		Integer outcome = concept(connection, "var.concept.national.referral-outcome.uuid");
-		Integer closed = concept(connection, "var.concept.national.referral-closed-date.uuid");
+		Integer outcome = FacilityList.concept(connection, "var.concept.national.referral-outcome.uuid");
+		Integer closed = FacilityList.concept(connection, "var.concept.national.referral-closed-date.uuid");
 		return sql.add(" AND NOT (").add(answered(outcome)).add(" AND ").add(answered(closed)).add(")");
 	}
 
@@ -245,14 +149,14 @@ public class OpenReferralStore {
 		String order = " ORDER BY " + (sort == Sort.URGENCY
 		        ? "urgency " + (descending ? "DESC" : "ASC") + ", referral_date ASC"
 		        : "referral_date " + (descending ? "ASC" : "DESC")) + ", encounter_id";
-		Integer urgency = concept(connection, "var.concept.national.referral-urgency.uuid");
+		Integer urgency = FacilityList.concept(connection, "var.concept.national.referral-urgency.uuid");
 		Sql sql = new Sql();
 		sql.add("SELECT r.*, pn.given_name, pn.middle_name, pn.family_name, pi.identifier, d.value_text AS destination FROM (")
 		        .add("SELECT e.encounter_id, e.uuid AS encounter_uuid, e.patient_id,"
 		                + " CAST(e.encounter_datetime AS DATE) AS referral_date,"
 		                + " per.uuid AS patient_uuid, per.dead, CASE WHEN ")
-		        .add(urgencyIs(urgency, concept(connection, "var.concept.ciel.queue-emergency.uuid"))).add(" THEN 2 WHEN ")
-		        .add(urgencyIs(urgency, concept(connection, "var.concept.national.queue-routine.uuid")))
+		        .add(urgencyIs(urgency, FacilityList.concept(connection, "var.concept.ciel.queue-emergency.uuid"))).add(" THEN 2 WHEN ")
+		        .add(urgencyIs(urgency, FacilityList.concept(connection, "var.concept.national.queue-routine.uuid")))
 		        .add(" THEN 1 ELSE 0 END AS urgency").add(open).add(order + " LIMIT ? OFFSET ?", limit, startIndex)
 		        .add(") r LEFT JOIN person_name pn ON pn.person_name_id = (SELECT n.person_name_id FROM person_name n"
 		                + " WHERE n.person_id = r.patient_id AND n.voided = 0 ORDER BY n.preferred DESC, n.person_name_id LIMIT 1)")
@@ -261,7 +165,7 @@ public class OpenReferralStore {
 		                + " ORDER BY i.preferred DESC, i.patient_identifier_id LIMIT 1)")
 		        .add(" LEFT JOIN obs d ON d.obs_id = (SELECT MAX(o.obs_id) FROM obs o WHERE o.encounter_id = r.encounter_id"
 		                + " AND o.voided = 0 AND o.concept_id = ?)",
-		            concept(connection, "var.concept.national.referral-receiving-facility.uuid"))
+		            FacilityList.concept(connection, "var.concept.national.referral-receiving-facility.uuid"))
 		        .add(order);
 		LocalDate today = LocalDate.now();
 		List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
@@ -289,18 +193,5 @@ public class OpenReferralStore {
 	private static Sql urgencyIs(Integer question, Integer answer) {
 		return new Sql().add("EXISTS (SELECT 1 FROM obs u WHERE u.encounter_id = e.encounter_id AND u.voided = 0"
 		        + " AND u.concept_id = ? AND u.value_coded = ?)", question, answer);
-	}
-
-	/** A concept this server does not hold matches no answer, so a referral it would close stays listed. */
-	private static Integer concept(Connection connection, String variable) throws SQLException {
-		Integer id = id(connection, "SELECT concept_id FROM concept WHERE uuid = ?", variable);
-		return id == null ? Integer.valueOf(-1) : id;
-	}
-
-	private static Integer id(Connection connection, String sql, String variable) throws SQLException {
-		try (PreparedStatement s = new Sql().add(sql, ContentUuids.get(variable)).prepare(connection);
-		        ResultSet rs = s.executeQuery()) {
-			return rs.next() ? rs.getInt(1) : null;
-		}
 	}
 }

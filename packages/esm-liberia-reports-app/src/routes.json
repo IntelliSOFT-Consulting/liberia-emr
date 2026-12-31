@@ -61,6 +61,49 @@
       "privileges": ["Manage General Consultation"],
       "online": true,
       "offline": false
+    },
+    {
+      "name": "overdue-antenatal-dashboard-link",
+      "component": "overdueAntenatalDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "privileges": ["Manage ANC"],
+      "order": 4,
+      "meta": {
+        "name": "overdue-antenatal",
+        "slot": "overdue-antenatal-dashboard-slot",
+        "title": "Overdue antenatal contacts"
+      },
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "overdue-antenatal-dashboard",
+      "component": "overdueAntenatal",
+      "slot": "overdue-antenatal-dashboard-slot",
+      "privileges": ["Manage ANC"],
+      "online": true,
+      "offline": false
+    }
+  ],
+  "workspaces2": [
+    {
+      "name": "overdue-antenatal-attempt-workspace",
+      "component": "@openmrs/esm-patient-forms-app#exportedPatientFormEntryWorkspace",
+      "window": "overdue-antenatal-attempt"
+    }
+  ],
+  "workspaceWindows2": [
+    {
+      "name": "overdue-antenatal-attempt",
+      "group": "overdue-antenatal",
+      "width": "wider"
+    }
+  ],
+  "workspaceGroups2": [
+    {
+      "name": "overdue-antenatal",
+      "scopePattern": "^.*/home/overdue-antenatal",
+      "overlay": true
     }
   ]
 }

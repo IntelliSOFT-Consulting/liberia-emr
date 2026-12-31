@@ -566,6 +566,7 @@ client presents with. Automatic conversion of the next-contact observation into 
 | --- | --- | --- |
 | ANC Initial Visit | Antenatal Care | Midwife |
 | ANC Follow-up Visit | Antenatal Care | Midwife / Nurse |
+| Antenatal Follow-up Attempt | None, see [antenatal-followup.md](antenatal-followup.md) | Midwife / Nurse |
 | Labor & Delivery (national) | Maternity | Midwife. All four labour forms and the partograph, many per visit |
 | Labour Admission | Maternity | Reserved, no form writes it |
 | Partograph Observation | Maternity | Reserved, no form writes it |

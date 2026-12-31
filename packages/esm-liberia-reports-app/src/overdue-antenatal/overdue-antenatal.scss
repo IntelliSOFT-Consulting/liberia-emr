@@ -1,0 +1,37 @@
+@use '@carbon/react/scss/spacing';
+@use '@carbon/react/scss/type';
+
+.container {
+  margin: spacing.$spacing-05;
+}
+
+.heading {
+  @include type.type-style('heading-04');
+  margin-bottom: spacing.$spacing-03;
+}
+
+.explainer {
+  @include type.type-style('body-01');
+  margin-bottom: spacing.$spacing-05;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.lines {
+  padding: spacing.$spacing-03 0;
+}
+
+.notice {
+  margin-top: spacing.$spacing-05;
+}
+
+.empty {
+  text-align: center;
+}
+
+.emptyTitle {
+  @include type.type-style('heading-compact-02');
+  margin-bottom: spacing.$spacing-03;
+}

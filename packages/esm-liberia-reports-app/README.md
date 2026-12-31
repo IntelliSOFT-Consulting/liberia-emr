@@ -12,7 +12,8 @@ The **indicator report runner** for the MOH reports built by `modules/liberiaemr
 
 The reports are aggregates only; nothing patient-level.
 
-The package also holds the [open referrals](#open-referrals) list, which is not a report.
+The package also holds two lists that are not reports: [open referrals](#open-referrals) and
+[overdue antenatal contacts](#overdue-antenatal-contacts).
 
 Why this is not `@openmrs/esm-reports-app` (which stays pinned for administrators):
 [ADR 0010](../../docs/adr/0010-indicator-reporting-mamba-etl.md) decision 8a.
@@ -29,6 +30,16 @@ feedback is not complete. What *open* means, who sees the list and why it is bui
   server decides again for every request.
 - It is here because this package already has the home dashboard link and the table tooling. It shares
   nothing else with the reports, and the National Reporting Officer does not see it.
+
+## Overdue antenatal contacts
+
+LE-671. A home dashboard at `/home/overdue-antenatal`: women with an open pregnancy whose return date has passed.
+The rules are in [antenatal-followup.md](../../docs/metadata-specs/antenatal-followup.md).
+
+- It reads `GET /ws/rest/v1/liberiaemr/overdueantenatal`. The link is shown to holders of `Manage ANC`.
+- **Record attempt** opens the *Antenatal Follow-up Attempt* form in the patient forms app's
+  `exportedPatientFormEntryWorkspace`, registered in `routes.json` as the Wards app does. It is given no visit, so
+  none is started. The server names the form, so no UUID is written here.
 
 ## Backend calls
 

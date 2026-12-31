@@ -24,6 +24,7 @@ import java.util.Map;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.module.liberiaemr.facilitylist.FacilityList;
 import org.openmrs.module.liberiaemr.referral.OpenReferralStore;
 import org.openmrs.module.liberiaemr.referral.OpenReferralStore.Sort;
 import org.openmrs.module.liberiaemr.web.remotehistory.InstanceRole;
@@ -85,7 +86,7 @@ public class OpenReferralsControllerTest {
 
 	@Test
 	public void saysWhenTheFacilityIsNotConfigured() {
-		when(store.list(any(), anyBoolean(), anyInt(), anyInt())).thenThrow(new OpenReferralStore.UnknownFacilityException());
+		when(store.list(any(), anyBoolean(), anyInt(), anyInt())).thenThrow(new FacilityList.UnknownFacilityException());
 		assertEquals(HttpStatus.SERVICE_UNAVAILABLE, controller.list(null, null, null, null).getStatusCode());
 	}
 
