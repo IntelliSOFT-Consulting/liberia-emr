@@ -1,7 +1,7 @@
 # Metadata specification: antenatal contact schedule and danger signs
 
-Part of DAK process EMR.C, antenatal care (LE-664). Two additions to *ANC Initial Visit* (now v1.5) and *ANC
-Follow-up Visit* (now v1.4) in `content-packages/content-liberia-mch/`. The rest of both forms is in
+Part of DAK process EMR.C, antenatal care (LE-664). Two additions to *ANC Initial Visit* (since v1.5) and *ANC
+Follow-up Visit* (since v1.4) in `content-packages/content-liberia-mch/`. The rest of both forms is in
 [mch.md](mch.md).
 
 > Status: **first cut, not clinically approved.** Items marked ⚠ need the clinical team, the MOH or the
