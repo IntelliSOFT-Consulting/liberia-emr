@@ -213,3 +213,11 @@ describe('what counts as unchanged', () => {
     ]) assert.equal(vaccineSavedInVisit({ ...input, ...change }), false, JSON.stringify(change));
   });
 });
+
+describe('with a chart extension older than the form', () => {
+  it('saves a correction, and still refuses a return date in the past', () => {
+    saves(out.older.other, routeOf(OCT, '_1'));
+    assert.equal(out.older.other.notes[0], '');
+    refuses(out.older.past, { return_date: PAST, return_date_1: PAST });
+  });
+});

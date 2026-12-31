@@ -1,3 +1,4 @@
+import { getGlobalStore } from '@openmrs/esm-framework';
 import { concept, day, openForm, pregnancy, savedVisit } from './immunization-form-engine.mjs';
 
 const VACCINE = {
@@ -167,5 +168,14 @@ out.hpv = {
   historyDown: await girlRun(hpv, NOV, undefined, { historyDown: true }),
 };
 out.pfizer = { first: await girlRun(pfizer, OCT, setRoute(1)), second: await girlRun(pfizer, NOV) };
+
+// A stack whose chart extension is older than the form: the form then works as before.
+const { expressionHelpers } = getGlobalStore('forms-engine-store', {}).getState();
+for (const name of ['doseRecordedTwice', 'savedVaccineCleared', 'vaccineRowChanged', 'vaccineRowOrDateChanged']) delete expressionHelpers[name];
+const future = [visit(OCT, ['opv1', 'penta1'], { returnDate: '2099-01-05' })];
+out.older = {
+  other: await edit(future, OCT, setRoute(1)),
+  past: await edit(past, OCT),
+};
 
 process.stdout.write(JSON.stringify(out));

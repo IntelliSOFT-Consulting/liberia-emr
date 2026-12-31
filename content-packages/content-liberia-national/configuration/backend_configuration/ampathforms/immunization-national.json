@@ -298,7 +298,7 @@
                     {
                       "type": "js_expression",
                       "failsWhenExpression": "false",
-                      "warnsWhenExpression": "savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities)",
+                      "warnsWhenExpression": "savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false",
                       "message": "This vaccine will be removed from the visit when you save."
                     },
                     {
@@ -411,7 +411,7 @@
                     "rows": 5,
                     "isTransient": true,
                     "calculate": {
-                      "calculateExpression": "mode === 'enter' || mode === 'edit' ? doseRecordedTwice(patient.id, vaccine_name, vitaminAEditingEncounterUuid()).then(text => text) : ''"
+                      "calculateExpression": "doseRecordedTwice && (mode === 'enter' || mode === 'edit') ? doseRecordedTwice(patient.id, vaccine_name, vitaminAEditingEncounterUuid()).then(text => text) : ''"
                     }
                   }
                 },
@@ -441,7 +441,7 @@
                       }
                     ],
                     "calculate": {
-                      "calculateExpression": "savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) ? null : vitaminARouteValue(vaccine_name, supp_activities, myValue, '${var.concept.ciel.oral.uuid}')"
+                      "calculateExpression": "(savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false) ? null : vitaminARouteValue(vaccine_name, supp_activities, myValue, '${var.concept.ciel.oral.uuid}')"
                     }
                   },
                   "validators": [
@@ -602,7 +602,7 @@
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "!isEmpty(vaccine_name) && (td_gate === 'saved' || pediatric_pfizer_gate === 'saved' || hpv_gate === 'saved' || already_captured_gate === 'saved') && vaccineRowChanged(node.value.id, allFieldValues, allFields)",
+                      "failsWhenExpression": "!isEmpty(vaccine_name) && (td_gate === 'saved' || pediatric_pfizer_gate === 'saved' || hpv_gate === 'saved' || already_captured_gate === 'saved') && (vaccineRowChanged ? vaccineRowChanged(node.value.id, allFieldValues, allFields) : false)",
                       "message": "This vaccine does not fit the other records of this patient. Correct or remove the wrong record before you change this row."
                     },
                     {
@@ -620,18 +620,18 @@
                     "concept": "${var.concept.national.return-date-for-the-next-vaccination.uuid}",
                     "rendering": "date",
                     "calculate": {
-                      "calculateExpression": "savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) ? null : vitaminASharedReturnValue(vaccine_name, patient.birthDate, vitamin_a_date_received, supp_activities, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', today(), myValue)"
+                      "calculateExpression": "(savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false) ? null : vitaminASharedReturnValue(vaccine_name, patient.birthDate, vitamin_a_date_received, supp_activities, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', today(), myValue)"
                     }
                   },
                   "validators": [
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "!isEmpty(myValue) && !isDateAfterSimple(myValue, today()) && vaccineRowOrDateChanged(node.value.id, allFieldValues, allFields, 'tdEncounterDate')",
+                      "failsWhenExpression": "!isEmpty(myValue) && !isDateAfterSimple(myValue, today()) && (vaccineRowOrDateChanged ? vaccineRowOrDateChanged(node.value.id, allFieldValues, allFields, 'tdEncounterDate') : true)",
                       "message": "Return date must be a future date."
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "!isEmpty(vaccine_name) && (td_gate === 'saved' || pediatric_pfizer_gate === 'saved' || hpv_gate === 'saved' || already_captured_gate === 'saved') && vaccineRowChanged(node.value.id, allFieldValues, allFields)",
+                      "failsWhenExpression": "!isEmpty(vaccine_name) && (td_gate === 'saved' || pediatric_pfizer_gate === 'saved' || hpv_gate === 'saved' || already_captured_gate === 'saved') && (vaccineRowChanged ? vaccineRowChanged(node.value.id, allFieldValues, allFields) : false)",
                       "message": "This vaccine does not fit the other records of this patient. Correct or remove the wrong record before you change this row."
                     },
                     {
