@@ -194,7 +194,11 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
     cy.then(stored).then((before) => {
       expect(before).to.have.length(3);
       reopen(context.patient);
-      FIELDS.forEach((id, index) => field(id).scrollIntoView().should('have.value', picks[index].display));
+      // The box is replaced while its name loads, so look for it afresh until it shows the diagnosis.
+      FIELDS.forEach((id, index) => {
+        field(id);
+        cy.get(`#${id}`, { timeout: 30000 }).should('have.value', picks[index].display);
+      });
       cy.get('#admissionReason').scrollIntoView().type('{selectall}QA admission, corrected').blur();
       cy.then(() => save(encounter));
       cy.then(stored).then((after) => expect(after, 'the same three records').to.deep.eq(before));

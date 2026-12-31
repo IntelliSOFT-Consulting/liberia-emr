@@ -9,9 +9,6 @@ import { asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPasswor
  * choose from. One admission is stored over REST: a result of the stay, one from before the admission and
  * one from before the visit; a medicine in use and one that was stopped. The Physician Assistant may read
  * both modules. The Nurse may not read the laboratory.
- *
- * No form opens for a Physician Assistant alone (see the skipped test), so the list is checked by somebody
- * who holds Physician Assistant and Nurse.
  */
 
 const HOUR = 3600;
@@ -131,10 +128,8 @@ describe('Discharge Summary filled from the chart (LE-668)', () => {
 
   it('lists them to a Physician Assistant who is also a Nurse, and saves only what was chosen', () => choosesFromTheChart(both));
 
-  // Skipped because the product fails it: the form engine reads the encounter roles before it shows a form,
-  // the server refuses a Physician Assistant (Get Encounter Roles), and the form stays on "Loading"
-  // (CI run 52905178496). Enable it with the fix.
-  it.skip('lists them to the Physician Assistant, and saves only what was chosen', () => choosesFromTheChart(assistant));
+  // For this role alone no form opened until 31 December 2026: it could not read the encounter roles (LE-662).
+  it('lists them to the Physician Assistant, and saves only what was chosen', () => choosesFromTheChart(assistant));
 
   it('tells the Nurse that results are not available to her, shows none, and still saves', () => {
     open(nurse);
