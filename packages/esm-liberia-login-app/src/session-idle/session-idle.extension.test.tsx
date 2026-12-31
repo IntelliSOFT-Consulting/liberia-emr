@@ -336,6 +336,23 @@ describe('SessionIdle', () => {
     expect(mockOpenmrsFetch).toHaveBeenCalledWith(`${restBaseUrl}/session`, { method: 'DELETE' });
   });
 
+  it('keeps the session of somebody who signed in before a suspended tab heard of the logout', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    mockUseSession.mockReturnValue({ authenticated: true, sessionId: 'xyz', user: { uuid: 'user-a' } } as Session);
+    mockOpenmrsFetch.mockResolvedValue({
+      data: { authenticated: true, user: { uuid: 'user-b' } },
+    } as FetchResponse<unknown>);
+    render(<SessionIdle />);
+
+    // The timestamp is there again: written by the new sign-in after the logout removed it.
+    dispatchStorageChange(null);
+    await flush();
+    await flush();
+
+    expect(logoutCalls()).toHaveLength(0);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('logs out immediately when a throttled tab becomes visible after the timeout', async () => {
     let visibility: DocumentVisibilityState = 'hidden';
     Object.defineProperty(document, 'visibilityState', {
