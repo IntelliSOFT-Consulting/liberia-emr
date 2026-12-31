@@ -264,7 +264,11 @@ public class FilterOrderTest {
 
 	private static Module module(String id, String name, Collection<String> requires, Collection<String> aware, String config, Random ids)
 	        throws Exception {
-		Module module = new Module(name, ids == null ? id : id + "-" + ids.nextInt(), name, "", "", "1", "1.2");
+		// The longer constructor differs between the OpenMRS we compile against and the one we run.
+		Module module = new Module(name);
+		module.setModuleId(ids == null ? id : id + "-" + ids.nextInt());
+		module.setPackageName(name);
+		module.setVersion("1");
 		module.setRequiredModulesMap(map(requires));
 		module.setAwareOfModulesMap(map(aware));
 		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
