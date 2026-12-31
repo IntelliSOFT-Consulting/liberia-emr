@@ -10,8 +10,23 @@ import { openmrsFetch, restBaseUrl, type Session } from '@openmrs/esm-framework'
  */
 let documentUser: string | undefined;
 
+/** The same for the tab. It outlives loading the page again, until the login page has taken note of it. */
+const TAB_USER_KEY = 'liberiaemr.tabUser';
+
 export function rememberDocumentUser(userUuid: string | undefined) {
   documentUser = userUuid;
+  if (userUuid) {
+    sessionStorage.setItem(TAB_USER_KEY, userUuid);
+  }
+}
+
+/** The last user of this page or tab, as far as the login page has not yet taken note. */
+export function lastUser(): string | undefined {
+  return documentUser ?? sessionStorage.getItem(TAB_USER_KEY) ?? undefined;
+}
+
+export function forgetTabUser() {
+  sessionStorage.removeItem(TAB_USER_KEY);
 }
 
 /** True when somebody other than this user has used the app since the page was loaded. */

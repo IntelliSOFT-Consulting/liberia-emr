@@ -17,14 +17,11 @@ import { type ConfigSchema } from '../config-schema';
 import { forgetPasswordChange } from '../change-password/password-change-required';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
-import { reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
+import { forgetTabUser, reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
+import { forgetLogout, ownerOf, returnPage, type ReturnState } from '../return-address/return-address';
 import { recordHumanActivity } from '../session-idle/idle-timeout';
 import { pageAfterSignIn } from './page-after-sign-in';
 import styles from './login.scss';
-
-export interface LoginReferrer {
-  referrer?: string;
-}
 
 const Login: React.FC = () => {
   const {
@@ -39,7 +36,7 @@ const Login: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useSession();
   const location = useLocation() as unknown as Omit<Location, 'state'> & {
-    state: LoginReferrer;
+    state: ReturnState | null;
   };
   const navigate = useNavigate();
 
@@ -61,6 +58,16 @@ const Login: React.FC = () => {
       }
     }
   }, [username, navigate, location, user, loginProvider]);
+
+  // Notes whose page the referrer is, while that is still known. What is asked for from here on is another matter.
+  const { referrer, owner } = location.state ?? {};
+  useEffect(() => {
+    if (referrer && !owner) {
+      navigate(location.pathname + location.search, { replace: true, state: { referrer, owner: ownerOf(referrer) } });
+    } else {
+      forgetTabUser();
+    }
+  }, [location.pathname, location.search, navigate, owner, referrer]);
 
   // Every way of signing out ends here, except with an external provider, which loads its own page.
   // Once somebody types, the page stays: handleSubmit then loads the next page in full.
@@ -145,14 +152,16 @@ const Login: React.FC = () => {
           const isAnotherUser = wasUsedByAnother(session.user?.uuid);
           rememberDocumentUser(session.user?.uuid);
           forgetPasswordChange();
-          const referrer = location?.state?.referrer;
-          const { route, to } = pageAfterSignIn(session, referrer, loginLinks?.loginSuccess);
+          forgetLogout();
+          const page = returnPage(location.state, session.user?.uuid);
+          const own: ReturnState | null = page ? { referrer: page, owner: session.user.uuid } : null;
+          // This entry stays in the history of the tab, so from now on the page in it is this user's.
+          navigate(location.pathname, { replace: true, state: own });
+          const { route, to } = pageAfterSignIn(session, page, loginLinks?.loginSuccess);
           if (isAnotherUser) {
             window.location.replace(interpolateUrl(to));
-          } else if (route === '/change-password') {
-            navigate(route, { state: { referrer } });
           } else if (route) {
-            navigate(route);
+            navigate(route, { state: own });
           } else {
             openmrsNavigate({ to });
           }

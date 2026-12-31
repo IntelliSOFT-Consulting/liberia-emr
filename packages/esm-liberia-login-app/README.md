@@ -81,6 +81,21 @@ server, and another tab. It keeps the address, its query and the history state.
 - A page that the browser kept in memory and brings back (its Back button) is checked in the same way.
 - With an `oauth2` or `custom` provider the login page does nothing extra: the provider's page is loaded in full.
 
+### The page after signing in
+
+After signing in, a user goes to the page they asked for, or to the start page (`src/return-address`).
+
+- After the idle time or an ended session, the page that was open is for the same user. Another user starts at the
+  start page.
+- A link or a bookmark that a visitor opens before signing in is opened after the sign-in.
+- After logging out, everybody starts at the start page, in every tab.
+- Only pages under `/openmrs/spa` are opened, and never those of signing in and out.
+
+The page asked for stays in the history entry of the login or location page, together with the uuid of its user, so each
+tab has its own and it outlives loading the page again. `sessionStorage` (`liberiaemr.tabUser`) holds the uuid of the
+last user of a tab until the login page has noted it, and `localStorage` (`liberiaemr.loggedOutUser`) that of the user
+who logged out last. When the browser cannot tell who asked for a page, the user starts at the start page.
+
 ## Configuration
 
 The config key is **`@liberiaemr/esm-liberia-login-app`**, not `@openmrs/esm-login-app`.

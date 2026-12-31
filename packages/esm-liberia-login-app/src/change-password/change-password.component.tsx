@@ -16,6 +16,7 @@ import {
 } from '@openmrs/esm-framework';
 import { type ConfigSchema } from '../config-schema';
 import { pageAfterSignIn } from '../login/page-after-sign-in';
+import { returnPage, type ReturnState } from '../return-address/return-address';
 import SessionIdle from '../session-idle/session-idle.extension';
 import { changeUserPassword, refusalReason } from './change-password.resource';
 import { mustChangePassword, rememberPasswordChange } from './password-change-required';
@@ -30,7 +31,7 @@ const ChangePassword: React.FC = () => {
   const { links } = useConfig<ConfigSchema>();
   const isOnline = useConnectivity();
   const navigate = useNavigate();
-  const referrer = (useLocation().state as { referrer?: string } | null)?.referrer;
+  const state = useLocation().state as ReturnState | null;
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   /** The new password is stored, and the page after this one could not be loaded yet. */
@@ -47,14 +48,18 @@ const ChangePassword: React.FC = () => {
         return;
       }
       hasLeft.current = true;
-      const { route, to } = pageAfterSignIn(current, referrer, links?.loginSuccess);
+      const { route, to } = pageAfterSignIn(
+        current,
+        returnPage(state, current.user?.uuid),
+        links?.loginSuccess,
+      );
       if (route) {
-        navigate(route, { replace: true });
+        navigate(route, { replace: true, state });
       } else {
         openmrsNavigate({ to });
       }
     },
-    [links?.loginSuccess, navigate, referrer],
+    [links?.loginSuccess, navigate, state],
   );
 
   useEffect(() => {
