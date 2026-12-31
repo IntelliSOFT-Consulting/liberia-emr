@@ -164,7 +164,9 @@ public class OwnAlertsTest extends BaseModuleContextSensitiveTest {
 	@Test public void aUserSeesThemselfAsTheRecipient() throws Exception {
 		signIn(reader);
 		for (String representation : new String[] { "default", "full", "ref", "custom:(uuid,recipients:(uuid,display,recipient:(uuid,username)))" }) {
-			for (String body : new String[] { one(shared.getUuid(), representation).getContentAsString(), list("v", representation).toString() }) {
+			// A list is made of references by default, and "v" does not name the default.
+			JsonNode list = "ref".equals(representation) ? list() : list("v", representation);
+			for (String body : new String[] { one(shared.getUuid(), representation).getContentAsString(), list.toString() }) {
 				// REST renders any other representation of an alert as a reference, without recipients.
 				boolean named = "default".equals(representation) || "full".equals(representation);
 				assertEquals(representation + body, named, body.contains(recipient(shared, reader)));
@@ -288,8 +290,10 @@ public class OwnAlertsTest extends BaseModuleContextSensitiveTest {
 		return MAPPER.readTree(response.getContentAsString());
 	}
 
+	/** The oldest webservices.rest that this module supports refuses a "v" that names the default. */
 	private static MockHttpServletResponse one(String uuid, String representation) throws Exception {
-		return send("alert/" + uuid, (req, res) -> controller().retrieve("alert", uuid, req, res), "v", representation);
+		String[] parameters = "default".equals(representation) ? new String[0] : new String[] { "v", representation };
+		return send("alert/" + uuid, (req, res) -> controller().retrieve("alert", uuid, req, res), parameters);
 	}
 
 	private static MockHttpServletResponse recipients(String alert, String uuid) throws Exception {

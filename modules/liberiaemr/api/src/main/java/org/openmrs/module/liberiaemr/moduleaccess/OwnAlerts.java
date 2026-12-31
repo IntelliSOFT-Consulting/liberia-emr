@@ -21,6 +21,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.db.hibernate.HibernateUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.AlertRecipient;
 import org.openmrs.notification.AlertService;
@@ -62,7 +63,12 @@ public final class OwnAlerts implements MethodInterceptor {
 		if ("getAllAlerts".equals(invocation.getMethod().getName())) {
 			// Asked for this user, so that the alerts of others are not loaded, counted, or paged.
 			boolean includeExpired = args.length > 0 && (Boolean) args[0];
-			return Context.getAlertService().getAlerts(Context.getAuthenticatedUser(), true, includeExpired);
+			List<Alert> alerts = new ArrayList<>();
+			for (Alert alert : Context.getAlertService().getAlerts(Context.getAuthenticatedUser(), true, includeExpired)) {
+				// This query goes through the recipients and can give Hibernate proxies, which core 2.6 cannot validate.
+				alerts.add(HibernateUtil.getRealObjectFromProxy(alert));
+			}
+			return alerts;
 		}
 		return own(invocation.proceed());
 	}
