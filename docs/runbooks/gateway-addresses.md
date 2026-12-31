@@ -86,7 +86,8 @@ A page or a button that worked before, and now fails with `404`:
 
 1. Find the address. In the browser's developer tools, open Network and repeat the action. On the server:
    `dc logs gateway | grep ' 404 '`.
-2. If the address is on the list above, the gateway is not the cause: the backend answered.
+2. If the address is on the list above, and neither of the two rules under the list refuses it, the gateway is
+   not the cause: the backend answered. The gateway's own 404 is a short page that names nginx.
 3. If it is not on the list, go back to the gateway image of the previous release. Only the gateway
    changes: no data, no backend restart, and it takes seconds:
 
@@ -94,6 +95,7 @@ A page or a button that worked before, and now fails with `404`:
    LIBERIAEMR_VERSION=<previous version> dc up -d --no-deps gateway
    ```
 
+   Until step 4 is done, the server passes on more addresses than this list. Keep that time short.
 4. Report the address and the page it was used on, so that it is added in the next release. Then run
    `dc up -d --no-deps gateway` with that release.
 
@@ -101,7 +103,9 @@ A page or a button that worked before, and now fails with `404`:
 
 1. Name what uses it. Prefer a REST address: those are passed on already.
 2. Add the narrowest `location` that serves the use to `snippets/legacy-admin-false.conf`: an exact match
-   where there is one address. The rules are at the top of that file.
+   where there is one address, and never a whole directory such as `/openmrs/module/`, `/openmrs/ms/` or
+   `/openmrs/moduleResources/`. The rules are at the top of that file. The two rules under the list in section 1
+   come first: an address that they refuse stays refused. Do not loosen them; use another address.
 3. Add it to `NEEDED` in [`qa/gateway/verify-addresses.sh`](../../qa/gateway/verify-addresses.sh), and run it:
 
    ```bash
