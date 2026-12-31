@@ -121,6 +121,13 @@ The answer holds `available`, `totalCount`, `withoutDate` (open pregnancies with
 `403`, `503` and central: as for the open referrals. `403` means that the caller could not open the antenatal
 contacts or the follow-up attempts in the chart.
 
+### Appointment reminders: consent and text
+
+`ReminderDecisions` says whether one client may be reminded of one appointment, and why not. `ReminderText`
+writes the message. `ReminderAnswerHistory` keeps the earlier answer when the answer on the registration form
+is changed. Nothing here sends a message. Rules, settings and an example for the caller:
+[appointments.md](../../docs/metadata-specs/appointments.md), section 5.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.
