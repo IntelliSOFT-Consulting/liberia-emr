@@ -32,6 +32,19 @@ Both endpoints are anonymous; SMTP set-up, token lifetime, how a user is matched
 [`modules/liberiaemr/README.md`](../../modules/liberiaemr/README.md). Without that module and
 a configured relay the pages render but no mail is sent.
 
+## A password that must be changed
+
+A user who must change the password (`forcePassword` in the user properties of the session) is asked to at sign-in, on
+the page `change-password`. Any other address of the app leads there too, until the password is changed. The page names
+the rules, shows the server's message when it refuses a password, offers to log out, and ends the session after the idle
+time. Afterwards the user goes where a sign-in goes: to the location page, or to the page asked for.
+
+- Offline, a page that is open stays, and the change waits for the connection.
+- When the password was changed in another window, the page goes on by itself as soon as it is used again.
+- With a server that keeps the mark after the change, the user is asked once for each sign-in.
+- The server waits for the change only when `liberiaemr.passwordChange.enforced` is `true`
+  ([module README](../../modules/liberiaemr/README.md#a-password-that-must-be-changed)).
+
 ## Where it is mounted
 
 Pages (all rendered by one `root` router): `login`, `login/confirm`, `login/location`,

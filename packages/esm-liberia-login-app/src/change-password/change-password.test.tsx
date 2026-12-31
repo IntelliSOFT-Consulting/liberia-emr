@@ -12,6 +12,7 @@ const mockChangeUserPassword = vi.mocked(changeUserPassword);
 
 vi.mock('./change-password.resource', () => ({
   changeUserPassword: vi.fn().mockResolvedValue({}),
+  refusalReason: vi.fn(),
 }));
 
 describe('ChangePasswordModal', () => {

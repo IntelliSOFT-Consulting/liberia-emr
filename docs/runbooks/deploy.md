@@ -137,6 +137,30 @@ five minutes. This is how OpenMRS 2.8.8 behaves; it is not a bug in the facility
 Evidence and the checks still to run:
 [account-lockout-verification.md](../security/account-lockout-verification.md).
 
+### Passwords that must be changed
+
+A user whose account is marked with "Force Password Change" chooses a new password after signing in, and then goes on
+as usual. Marked accounts, without passwords:
+
+```sql
+SELECT u.username, u.system_id FROM users u JOIN user_property p ON p.user_id = u.user_id
+WHERE p.property = 'forcePassword' AND LOWER(p.property_value) = 'true' AND u.retired = 0;
+```
+
+Run it before setting `liberiaemr.passwordChange.enforced` to `true`. An account that a service signs in with must not
+be on the list, because a service cannot choose a password.
+
+If nobody can get in, for example because every administrator is marked and the passwords are not known: first use the
+reset link on the login page. Without mail, remove the mark from one administrator account in the database, sign in
+with it, and set the other passwords from there. No restart is needed:
+
+```sql
+DELETE p FROM user_property p JOIN users u ON u.user_id = p.user_id
+WHERE p.property = 'forcePassword' AND u.username = '<administrator>';
+```
+
+An administrator who can sign in can also set `liberiaemr.passwordChange.enforced` to `false`. That applies at once.
+
 ### Sync to central
 
 The sync service starts only with `--profile sync`, so a facility deployed with the commands

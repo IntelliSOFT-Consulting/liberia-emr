@@ -21,6 +21,7 @@ import org.openmrs.module.liberiaemr.api.EmailService;
 import org.openmrs.module.liberiaemr.api.LiberiaEMRService;
 import org.openmrs.module.liberiaemr.api.dao.LiberiaEMRDao;
 import org.openmrs.module.liberiaemr.api.dao.PasswordResetTokenDao;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordChange;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
@@ -226,7 +227,12 @@ public class LiberiaEMRServiceImpl extends BaseOpenmrsService implements Liberia
 			addProxyPrivilege("Edit Users");
 			addProxyPrivilege("Edit User Passwords");
 			addProxyPrivilege("Get Global Properties");
+			boolean another = !tokenDao.isCurrentPassword(user.getUserId(), newPassword);
 			userService.changePassword(user, newPassword);
+			// The user chose this password, so an account that was waiting for one is done.
+			if (another) {
+				PasswordChange.done(user);
+			}
 		} catch (Exception e) {
 			log.warn("AUDIT: Password reset failed for user ID: {} (Username: {}). Error: {}", user.getUserId(), user.getUsername(), e.getMessage());
 			throw e;

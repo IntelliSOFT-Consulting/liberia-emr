@@ -270,6 +270,25 @@ public class LiberiaEMRServiceTest {
 		verify(tokenDao).savePasswordResetToken(token);
 	}
 
+	/** An account that waits for a new password is done when the user chose another one than before. */
+	@Test
+	public void confirmPasswordReset_shouldEndTheRequestForANewPasswordOnlyWithAnotherPassword() {
+		for (boolean same : new boolean[] { true, false }) {
+			User user = new User();
+			user.setUserId(97);
+			user.setUserProperty("forcePassword", "true");
+			PasswordResetToken token = new PasswordResetToken();
+			token.setUser(user);
+			token.setDateExpires(new java.util.Date(System.currentTimeMillis() + 60000));
+			when(tokenDao.getPasswordResetToken("made-up-token")).thenReturn(token);
+			when(tokenDao.isCurrentPassword(97, "Made-up-password1")).thenReturn(same);
+
+			basicModuleService.confirmPasswordReset("made-up-token", "Made-up-password1");
+
+			assertEquals(same, user.getUserProperties().containsKey("forcePassword"));
+		}
+	}
+
 	@Test
 	public void confirmPasswordReset_shouldRemoveProxyPrivilegesWhenChangePasswordFails() {
 		String tokenStr = "valid-token";

@@ -14,10 +14,12 @@ import {
   useSession,
 } from '@openmrs/esm-framework';
 import { type ConfigSchema } from '../config-schema';
+import { forgetPasswordChange } from '../change-password/password-change-required';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
 import { reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
 import { recordHumanActivity } from '../session-idle/idle-timeout';
+import { pageAfterSignIn } from './page-after-sign-in';
 import styles from './login.scss';
 
 export interface LoginReferrer {
@@ -142,25 +144,17 @@ const Login: React.FC = () => {
           recordHumanActivity(Date.now());
           const isAnotherUser = wasUsedByAnother(session.user?.uuid);
           rememberDocumentUser(session.user?.uuid);
-          if (session.sessionLocation) {
-            let to = loginLinks?.loginSuccess || '/home';
-            if (location?.state?.referrer) {
-              // Only accept relative paths; absolute or protocol-relative referrers
-              // are silently ignored to prevent open-redirect attacks after login.
-              if (location.state.referrer.startsWith('/')) {
-                to = `\${openmrsSpaBase}${location.state.referrer}`;
-              }
-            }
-
-            if (isAnotherUser) {
-              window.location.replace(interpolateUrl(to));
-            } else {
-              openmrsNavigate({ to });
-            }
-          } else if (isAnotherUser) {
-            window.location.replace(interpolateUrl('${openmrsSpaBase}/login/location'));
+          forgetPasswordChange();
+          const referrer = location?.state?.referrer;
+          const { route, to } = pageAfterSignIn(session, referrer, loginLinks?.loginSuccess);
+          if (isAnotherUser) {
+            window.location.replace(interpolateUrl(to));
+          } else if (route === '/change-password') {
+            navigate(route, { state: { referrer } });
+          } else if (route) {
+            navigate(route);
           } else {
-            navigate('/login/location');
+            openmrsNavigate({ to });
           }
         } else {
           setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
