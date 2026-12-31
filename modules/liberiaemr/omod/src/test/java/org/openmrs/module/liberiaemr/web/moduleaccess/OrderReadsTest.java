@@ -206,6 +206,11 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 		assertTrue(renders("GET", "order", true));
 		assertTrue(renders("GET", "order/" + orders.get("test"), false));
 		assertFalse(renders("GET", "order", false));
+		for (String blank : new String[] { "", " ", "\u2003" }) {
+			MockHttpServletRequest all = request("GET", "order", null);
+			all.addParameter("patient", blank);
+			assertFalse(ClinicalResponseFilter.showsOrders(all));
+		}
 		assertFalse(renders("POST", "order", true));
 		assertFalse(renders("DELETE", "order/" + orders.get("test"), true));
 		for (String path : new String[] { "order/" + orders.get("test") + "/fulfillerdetails", "ordergroup", "ordertype", "orderset",

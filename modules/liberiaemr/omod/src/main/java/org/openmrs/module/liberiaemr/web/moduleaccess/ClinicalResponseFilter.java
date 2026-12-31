@@ -31,6 +31,7 @@ import javax.servlet.WriteListener;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpServletResponseWrapper;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.Encounter;
@@ -214,8 +215,9 @@ public class ClinicalResponseFilter implements Filter {
 		if (uri == null || !"GET".equals(request.getMethod())) { return false; }
 		if (OBSERVATION.matcher(uri).find()) { return true; }
 		Matcher order = ORDER.matcher(uri);
+		// Blank by the same rule as in the order search, which then lists all patients.
 		String patient = request.getParameter("patient");
-		return order.find() && (order.group(1) != null || (patient != null && !patient.trim().isEmpty()));
+		return order.find() && (order.group(1) != null || StringUtils.isNotBlank(patient));
 	}
 
 	private static boolean isOrder(String uri) { return uri != null && ORDER.matcher(uri).find(); }
