@@ -1,7 +1,7 @@
 # Metadata specification — cervical and breast cancer screening
 
 One national form, *Cervical and Breast Cancer Screening* v1.0 (LE-352), in
-`content-packages/content-liberia-national/`. It gives NCD-006 something to count. Sources: ToR
+`content-packages/content-liberia-national/`. It gives NCD-006 something to count. Sources: the national requirements list
 "HPV Screening and Cancer Management", and indicator NCD-006.
 
 > Status: **first cut.** Items marked ⚠ need the clinical team or the terminology owner.
@@ -25,7 +25,7 @@ below are under `concept.national.cancer-screening-*` unless written as `ciel.*`
 | Follow-up action | `follow-up-action`, multi-select | Same-day treatment, Referral, Repeat, None | Yes |
 | Next screening date | `ciel.return-visit-date` (5096) | Not before the screening date | No |
 
-- **No age rule.** The ToR says 25–49, NCD-006 says 30–49, and WHO starts at 30 for women without
+- **No age rule.** The national requirements list says 25–49, NCD-006 says 30–49, and WHO starts at 30 for women without
   HIV. The form neither blocks nor warns by age, and suggests no treatment or interval.
 - Pap smear and HPV results may arrive later. The user edits the form then, or leaves the result
   blank if the test was ordered from the laboratory.
@@ -99,11 +99,11 @@ denominator (women aged 30–49 is a population figure from outside the EMR).
 ## 6. Open questions for the clinical team
 
 1. The screening age, and whether it differs for women living with HIV.
-2. Is VILI used? The ToR lists it; the form does not.
+2. Is VILI used? The national requirements include it; the form does not.
 3. Are the Pap smear and HPV answers right (for example ASC-US, or HPV 16/18 separately)?
 4. Is transformation-zone visibility needed? No verified concept is loaded, so it is not asked.
 5. Must treatment type (cryotherapy, thermal ablation, LEEP), lesion size and position,
-   complications and biopsy result be recorded? The ToR lists them; the form records only
+   complications and biopsy result be recorded? The national requirements include them; the form records only
    *Same-day treatment*.
 6. Should *Suspicious for cancer* require a referral and rule out same-day treatment? Not enforced.
 7. Should a next screening date be suggested, and at what interval?
