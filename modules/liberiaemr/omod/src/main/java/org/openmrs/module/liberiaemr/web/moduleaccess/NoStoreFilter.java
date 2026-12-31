@@ -38,8 +38,10 @@ import javax.servlet.http.HttpServletResponseWrapper;
  * those of the REST and FHIR modules ({@link FilterOrder}).
  */
 public class NoStoreFilter implements Filter {
+	/** Every address at which the server offers FHIR. */
+	static final String FHIR_PATH = "ws/fhir2|(?:ms|moduleServlet)/fhir2(?:R3)?Servlet";
 	/** Our own endpoints are REST paths too. The files of the frontend are elsewhere, and stay cached. */
-	private static final Pattern COVERED = Pattern.compile("/(?:ws/rest|ws/fhir2|ms/fhir2(?:R3)?Servlet)(?:[/;]|$)");
+	private static final Pattern COVERED = Pattern.compile("/(?:ws/rest|" + FHIR_PATH + ")(?:[/;]|$)");
 	private ServletContext context;
 
 	@Override

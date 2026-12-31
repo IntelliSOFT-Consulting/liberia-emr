@@ -61,7 +61,7 @@ public class SensitiveValueFilter implements Filter {
 	private static final Log log = LogFactory.getLog(SensitiveValueFilter.class);
 	/** A resource of REST version 1, with what follows its name. */
 	private static final Pattern REST = Pattern.compile("/ws/rest/v1/([^/]+)(/.*)?$");
-	private static final Pattern FHIR = Pattern.compile("/(?:ws/fhir2|ms/fhir2(?:R3)?Servlet)(?:/.*)?$");
+	private static final Pattern FHIR = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/.*)?$");
 	private static final Pattern FHIR_RECORD = Pattern.compile("/(Observation|Encounter|Condition)/([^/]+)");
 	/**
 	 * Definitions, accounts, and settings, which hold no patient's values. Our own endpoints and the
