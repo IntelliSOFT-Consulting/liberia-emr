@@ -12,6 +12,7 @@ package org.openmrs.module.liberiaemr.web.moduleaccess;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashSet;
@@ -172,6 +173,26 @@ public class FormReaderFilterTest extends BaseModuleContextSensitiveTest {
 			assertFalse(path, rendersAnswers && Context.hasPrivilege(PrivilegeConstants.GET_ENCOUNTERS));
 			assertFalse(path, rendersAnswers);
 		}
+	}
+
+	/** One FHIR resource that could not be advised, and the others that could. */
+	@Test public void aFhirSearchThatWasNotDecidedGivesTheseRolesNothing() throws Exception {
+		Method decided = Class.forName("org.openmrs.module.liberiaemr.moduleaccess.FhirReadableRecords")
+		        .getDeclaredMethod("decided", String.class, boolean.class);
+		decided.setAccessible(true);
+		String counted = "{\"resourceType\":\"Bundle\",\"total\":3}";
+		try {
+			decided.invoke(null, "Observation", false);
+			physicianAssistant(true);
+			assertEquals("{\"resourceType\":\"Bundle\",\"entry\":[]}", get(FHIR + "Observation", fhir("Observation")));
+			assertEquals("{\"resourceType\":\"Bundle\",\"entry\":[]}", get(FHIR + "Observation", counted));
+			assertEquals("[]", with(get(FHIR + "Patient/uuid/$everything", fhir("Observation")), true));
+			assertEquals("[anc-initial, hiv-care-visit, srh-visit]", with(get(FHIR + "Encounter", fhir("Encounter")), false));
+			as("Nurse", CONSULTATION, "Manage ANC", PrivilegeConstants.GET_ENCOUNTERS, PrivilegeConstants.GET_OBS);
+			assertEquals("[anc-initial, hiv-care-visit, srh-visit, vitals, ward]", with(get(FHIR + "Observation", fhir("Observation")), true));
+			assertEquals(counted, get(FHIR + "Observation", counted));
+		}
+		finally { decided.invoke(null, "Observation", true); }
 	}
 
 	private String encounters(String list, String answers) {

@@ -360,6 +360,9 @@ public class ClinicalJsonTest {
 				if (returned.matches(".*\\borg\\.openmrs\\.Encounter(?![\\w$]).*")) {
 					assertTrue(type + " " + name, "encounter".equals(name) || ClinicalJson.ENCOUNTER_LISTS.contains(name));
 				}
+				if (returned.matches(".*\\borg\\.openmrs\\.Order(?![\\w$]).*")) {
+					assertTrue(type + " " + name, ClinicalJson.ORDERS.contains(name));
+				}
 				if (returned.matches(".*\\borg\\.openmrs\\.Obs(?![\\w$]).*")) {
 					assertTrue(type + " " + name, ClinicalJson.OBSERVATIONS.contains(name));
 				}
@@ -373,13 +376,33 @@ public class ClinicalJsonTest {
 		String hidden = "{\"uuid\":\"hidden\",\"display\":\"b\"}";
 		String unnamed = "{\"display\":\"c\"}";
 		for (String name : new String[] { "encounters", "nonVoidedEncounters", "obs", "allObs", "groupMembers", "relatedObservations",
-		        "visit.nonVoidedEncounters" }) {
+		        "orders", "ordersWithoutOrderGroups", "visitNotes" }) {
 			assertEquals(name, "{\"" + name + "\":[" + kept + "]}",
 			    ClinicalJson.filter("{\"" + name + "\":[" + kept + "," + hidden + "," + unnamed + "]}", keeper));
 		}
-		for (String name : new String[] { "encounter", "obsGroup", "previousVersion", "order.encounter", "encounters[0]" }) {
+		for (String name : new String[] { "encounter", "obsGroup", "previousVersion", "previousOrder", "dispositionObsGroup" }) {
 			assertEquals(name, "{}", ClinicalJson.filter("{\"" + name + "\":" + hidden + "}", keeper));
 			assertEquals(name, "{\"" + name + "\":" + kept + "}", ClinicalJson.filter("{\"" + name + "\":" + kept + "}", keeper));
 		}
+	}
+
+	@Test public void aNameThatIsAPathThroughARecordIsLeftOut() {
+		ClinicalJson.Keeper everything = (kind, uuid, form, type) -> true;
+		for (String name : new String[] { "nonVoidedEncounters[0].diagnoses", "nonVoidedEncounters[1].encounterType.name",
+		        "visit.encounters", "order.encounter", "encounters[0]", "obsGroup.valueText", "previousVersion.valueNumeric" }) {
+			String body = "{\"uuid\":\"v\",\"" + name + "\":[{\"display\":\"a\"}]}";
+			assertEquals(name, "{\"uuid\":\"v\"}", ClinicalJson.filter(body, everything));
+			assertEquals(name, "{\"uuid\":\"v\"}", new String(ClinicalJson.filterDiagnoses(body.getBytes(), everything)));
+			assertEquals(name, "{\"uuid\":\"v\"}", new String(ClinicalJson.filterViews(body.getBytes(),
+			    Collections.singleton("t"), uuids -> Collections.<String, Boolean> emptyMap(), true)));
+		}
+		String settings = "{\"concept.weight\":1,\"emr.admissionEncounterType\":\"a\",\"display\":\"b\"}";
+		assertEquals(settings, ClinicalJson.filter(settings, everything));
+	}
+
+	@Test public void aDiagnosticReportIsDecided() {
+		String body = "{\"resourceType\":\"Bundle\",\"entry\":[{\"resource\":{\"resourceType\":\"DiagnosticReport\",\"id\":\"r\"}}]}";
+		assertFalse(ClinicalJson.filter(body, (kind, uuid, form, type) -> !"DiagnosticReport".equals(kind)).contains("DiagnosticReport"));
+		assertEquals(body, ClinicalJson.filter(body, (kind, uuid, form, type) -> true));
 	}
 }

@@ -58,7 +58,8 @@ public final class ModulePrivileges {
 
 	/**
 	 * The user's own role privilege. {@code Context.hasPrivilege} is also true for a proxy added
-	 * for the current call, and that must not be treated as a standing grant.
+	 * for the current call, and that must not be treated as a standing grant. Whoever adds a proxy asks
+	 * this too, and adds and removes its own: a proxy that somebody else added can end at any moment.
 	 */
 	public static boolean own(String privilege) {
 		if (!Context.isAuthenticated()) { return false; }

@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.openmrs.api.APIException;
@@ -22,6 +24,8 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.aop.ProxyMethodInvocation;
+import org.springframework.aop.framework.Advised;
+import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
 
 /**
  * FHIR Encounter and Observation reads for a matrix role that has no Get Encounters of its own. The FHIR DAOs
@@ -36,6 +40,11 @@ final class FhirReadableRecords implements MethodInterceptor {
 	/** One patient has far fewer. A search over everybody is refused before it is loaded. */
 	static final int MOST = 10000;
 	private static final ThreadLocal<Boolean> inside = new ThreadLocal<>();
+	/** FHIR counts a search and then asks for a page of it. The records are kept between the two, in one request. */
+	private static final ThreadLocal<Found> last = new ThreadLocal<>();
+	private static final Set<String> undecided = ConcurrentHashMap.newKeySet();
+	/** {@code $lastn} picks the latest records itself, before they could be decided here. */
+	private static final String[] LATEST = { "lastn.observation.search.handler", "lastn.encounters.search.handler" };
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 	/** The privilege of the DAO, or null when the DAO's records are not read by these roles at all. */
 	private final String privilege;
@@ -45,6 +54,34 @@ final class FhirReadableRecords implements MethodInterceptor {
 	static boolean reads(String method) {
 		return "get".equals(method) || "getSearchResults".equals(method) || "getSearchResultsCount".equals(method);
 	}
+
+	/** False unless every bean is advised. */
+	static boolean advise(List<?> beans, String privilege) {
+		if (beans == null || beans.isEmpty()) { return false; }
+		FhirReadableRecords advice = new FhirReadableRecords(privilege);
+		boolean all = true;
+		for (Object bean : beans) {
+			if (!(bean instanceof Advised)) {
+				all = false;
+				continue;
+			}
+			((Advised) bean).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(advice) {
+				@Override
+				public boolean matches(Method method, Class<?> targetClass) { return reads(method.getName()); }
+			});
+		}
+		return all;
+	}
+
+	static void decided(String resource, boolean advised) {
+		if (advised) { undecided.remove(resource); }
+		else { undecided.add(resource); }
+	}
+
+	static boolean undecided(String resource) { return undecided.contains(resource); }
+
+	/** At the end of the response. */
+	static void forget() { last.remove(); }
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
@@ -90,14 +127,46 @@ final class FhirReadableRecords implements MethodInterceptor {
 	/** Every record of the search that the caller may read, in the order of the search. */
 	private List<Object> found(MethodInvocation invocation) throws Throwable {
 		Object search = invocation.getArguments()[0];
+		Found before = last.get();
+		if (before != null && before.advice == this && before.search == search) { return before.records; }
+		for (String latest : LATEST) {
+			if (!((Collection<?>) search.getClass().getMethod("getParameters", String.class).invoke(search, latest)).isEmpty()) {
+				throw refusal(search, "This search is not available to your role.");
+			}
+		}
 		Integer count = (Integer) call(invocation, "getSearchResultsCount");
-		if (count == null || count == 0) { return new ArrayList<>(); }
-		if (count > MOST) { throw new APIException("The search finds too many records. Name a patient or a date."); }
+		if (count != null && count > MOST) { throw refusal(search, "The search finds too many records. Name a patient or a date."); }
 		int from = index(search, "getFromIndex");
 		int to = index(search, "getToIndex");
 		setPage(search, 0, Integer.MAX_VALUE);
-		try { return guard.readable((Collection<?>) call(invocation, "getSearchResults")); }
+		try {
+			Found found = new Found(this, search, count == null || count == 0 ? new ArrayList<>()
+			        : guard.readable((Collection<?>) call(invocation, "getSearchResults")));
+			if (ModuleAccessGuard.holding()) { last.set(found); }
+			return found.records;
+		}
 		finally { setPage(search, from, to); }
+	}
+
+	/** The exception that FHIR answers with 400. This module does not compile against FHIR. */
+	private static RuntimeException refusal(Object search, String message) {
+		try {
+			return (RuntimeException) Class.forName("ca.uhn.fhir.rest.server.exceptions.InvalidRequestException", true,
+			    search.getClass().getClassLoader()).getConstructor(String.class).newInstance(message);
+		}
+		catch (ReflectiveOperationException | LinkageError e) { return new APIException(message); }
+	}
+
+	private static final class Found {
+		private final FhirReadableRecords advice;
+		private final Object search;
+		private final List<Object> records;
+
+		Found(FhirReadableRecords advice, Object search, List<Object> records) {
+			this.advice = advice;
+			this.search = search;
+			this.records = records;
+		}
 	}
 
 	/** Through the proxy, so that the DAO's own privilege check and transaction still apply. */

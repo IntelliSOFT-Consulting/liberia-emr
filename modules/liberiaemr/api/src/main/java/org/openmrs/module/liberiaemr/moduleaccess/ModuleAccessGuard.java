@@ -28,12 +28,15 @@ import org.openmrs.Order;
 import org.openmrs.OrderGroup;
 import org.openmrs.OrderType;
 import org.openmrs.TestOrder;
+import org.openmrs.api.APIException;
+import org.openmrs.api.EncounterService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessPolicy.Verdict;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier.Ownership;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.aop.ProxyMethodInvocation;
 
 /**
  * Encounter, observation, order, and diagnosis checks for matrix-role users. Other users keep OpenMRS
@@ -127,6 +130,9 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		if (insideOther.get() != null) { return invocation.proceed(); }
 		insideOther.set(Boolean.TRUE);
 		try {
+			if (isTextSearch(invocation) && EncounterViewPrivilege.refusesAny()) {
+				return page(invocation, viewable(everyEncounter(invocation)));
+			}
 			Object result = invocation.proceed();
 			String name = invocation.getMethod().getName();
 			return isEncounterRead(name) || isObservationRead(name) || isDiagnosisRead(name) ? viewable(result) : result;
@@ -184,7 +190,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		Ownership ownership = new ModuleRecordClassifier().assessDispense(dispense.getDrugOrder());
 		if (ModuleAccessPolicy.destroy(ownership, ModulePrivileges.current()) != Verdict.ALLOW) { deny(); }
 		String privilege = delete ? PrivilegeConstants.DELETE_MEDICATION_DISPENSE : PrivilegeConstants.EDIT_MEDICATION_DISPENSE;
-		if (!Context.hasPrivilege(privilege)) { proxy(proxied, privilege); }
+		if (!ModulePrivileges.own(privilege)) { proxy(proxied, privilege); }
 	}
 
 	/** The response filter calls this so a read proxy survives until JSON rendering finishes. */
@@ -197,6 +203,9 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		holdReads();
 		answersDecided.set(Boolean.TRUE);
 	}
+
+	/** True inside a response whose read proxies last until it is written. */
+	static boolean holding() { return heldReads.get() != null; }
 
 	/**
 	 * REST leaves out a nested record, without an error, when the caller lacks the privilege of its resource.
@@ -218,6 +227,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 
 	public static void releaseHeld() {
 		answersDecided.remove();
+		FhirReadableRecords.forget();
 		List<String> held = heldReads.get();
 		heldReads.remove();
 		if (held != null) { release(held); }
@@ -248,7 +258,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		// the list goes to the validator, not to the caller. Every other encounter read takes the
 		// normal path below.
 		if (!had && "getEncountersByVisit".equals(invocation.getMethod().getName()) && VisitSaveEncounterScope.openNow()) {
-			if (!Context.hasPrivilege(PrivilegeConstants.GET_ENCOUNTERS)) { proxy(proxied, PrivilegeConstants.GET_ENCOUNTERS); }
+			proxy(proxied, PrivilegeConstants.GET_ENCOUNTERS);
 			return invocation.proceed();
 		}
 		if (!had && ModulePrivileges.anyClinicalRead(privileges)) { proxyRead(proxied, PrivilegeConstants.GET_ENCOUNTERS); }
@@ -258,7 +268,37 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			proxyRead(proxied, PrivilegeConstants.GET_DIAGNOSES);
 		}
 		holdAnswers();
+		if (isTextSearch(invocation)) { return page(invocation, viewable(filter(everyEncounter(invocation), privileges, had))); }
 		return viewable(filter(invocation.proceed(), privileges, had));
+	}
+
+	/** {@code getEncounters(query, start, length, voided)} and its count, which REST uses for {@code /encounter?q=}. */
+	private static boolean isTextSearch(MethodInvocation invocation) {
+		Object[] args = invocation.getArguments();
+		return "getCountOfEncounters".equals(invocation.getMethod().getName()) || ("getEncounters".equals(invocation.getMethod().getName())
+		        && args.length == 4 && invocation.getMethod().getParameterTypes()[0] == String.class);
+	}
+
+	/** Every encounter of a text search, so that it is decided before it is counted and cut into pages. */
+	private static List<Encounter> everyEncounter(MethodInvocation invocation) throws Throwable {
+		Object[] args = invocation.getArguments();
+		String query = (String) args[0];
+		boolean voided = (Boolean) args[args.length - 1];
+		EncounterService service = (EncounterService) ((ProxyMethodInvocation) invocation).getProxy();
+		Integer count = service.getCountOfEncounters(query, voided);
+		if (count != null && count > FhirReadableRecords.MOST) {
+			throw new APIException("The search finds too many encounters. Name a patient.");
+		}
+		return service.getEncounters(query, null, null, voided);
+	}
+
+	private static Object page(MethodInvocation invocation, Object decided) {
+		List<?> kept = (List<?>) decided;
+		Object[] args = invocation.getArguments();
+		if (args.length != 4) { return kept.size(); }
+		int start = args[1] == null ? 0 : Math.min(Math.max((Integer) args[1], 0), kept.size());
+		int length = args[2] == null || (Integer) args[2] <= 0 ? kept.size() : (Integer) args[2];
+		return new ArrayList<>(kept.subList(start, (int) Math.min((long) start + length, kept.size())));
 	}
 
 	private Object readObservations(MethodInvocation invocation, List<String> proxied) throws Throwable {
@@ -426,9 +466,9 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		}
 		// Bed management reads the assignment on update. The visit-assignment handler lists this
 		// patient's visits while creating an encounter. Neither privilege is kept after the save.
-		if (!Context.hasPrivilege("Get Beds")) { proxy(proxied, "Get Beds"); }
-		if (!Context.hasPrivilege("Get Admission Locations")) { proxy(proxied, "Get Admission Locations"); }
-		if (!Context.hasPrivilege(PrivilegeConstants.GET_VISITS)) { proxy(proxied, PrivilegeConstants.GET_VISITS); }
+		if (!ModulePrivileges.own("Get Beds")) { proxy(proxied, "Get Beds"); }
+		if (!ModulePrivileges.own("Get Admission Locations")) { proxy(proxied, "Get Admission Locations"); }
+		if (!ModulePrivileges.own(PrivilegeConstants.GET_VISITS)) { proxy(proxied, PrivilegeConstants.GET_VISITS); }
 		if (!ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS)) { proxyRead(proxied, PrivilegeConstants.GET_ENCOUNTERS); }
 		// The form engine reads the saved encounter from the answer, its answers and orders included.
 		holdAnswers();
@@ -627,13 +667,13 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	}
 
 	private static void proxyWrite(List<String> proxied, String privilege) {
-		if (!Context.hasPrivilege(privilege)) { proxy(proxied, privilege); }
+		if (!ModulePrivileges.own(privilege)) { proxy(proxied, privilege); }
 	}
 
 	/** FHIR {@code @Authorized} accepts any listed privilege. Proxy only when the role has none of them. */
 	private static void proxyUnlessAny(List<String> proxied, String privilege, String... anyOf) {
 		for (String candidate : anyOf) {
-			if (Context.hasPrivilege(candidate)) { return; }
+			if (ModulePrivileges.own(candidate)) { return; }
 		}
 		proxy(proxied, privilege);
 	}
@@ -645,7 +685,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private static void proxyRead(List<String> proxied, String privilege) {
 		List<String> held = heldReads.get();
 		if (held != null) {
-			if (!Context.hasPrivilege(privilege) && !held.contains(privilege)) {
+			if (!ModulePrivileges.own(privilege) && !held.contains(privilege)) {
 				Context.addProxyPrivilege(privilege);
 				held.add(privilege);
 			}
@@ -685,7 +725,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	}
 
 	private static boolean isEncounterRead(String name) {
-		return "getEncounter".equals(name) || "getEncounterByUuid".equals(name) || name.startsWith("getEncounters");
+		return "getEncounter".equals(name) || "getEncounterByUuid".equals(name) || name.startsWith("getEncounters")
+		        || "getCountOfEncounters".equals(name);
 	}
 
 	private static boolean isObservationRead(String name) {

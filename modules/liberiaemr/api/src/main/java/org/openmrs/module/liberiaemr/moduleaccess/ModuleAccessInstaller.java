@@ -247,33 +247,34 @@ public final class ModuleAccessInstaller {
 	 * form, and waits for the answer. The vitals widgets search FHIR Observations. See {@link FhirReadableRecords}.
 	 */
 	private static void adviseFormReads() {
-		try {
-			adviseFhirRecords("org.openmrs.module.fhir2.api.dao.FhirEncounterDao", PrivilegeConstants.GET_ENCOUNTERS);
-			adviseFhirRecords("org.openmrs.module.fhir2.api.dao.FhirObservationDao", PrivilegeConstants.GET_OBS);
-			adviseFhirRecords("org.openmrs.module.fhir2.api.dao.FhirDiagnosticReportDao", null);
-		}
-		catch (ClassNotFoundException e) {
-			log.info("FHIR form reads stay on their own privilege checks; FHIR is not installed");
-		}
-		catch (RuntimeException e) {
-			log.warn("FHIR form reads stay on their own privilege checks", e);
-		}
+		adviseFhirRecords("Encounter", PrivilegeConstants.GET_ENCOUNTERS);
+		adviseFhirRecords("Observation", PrivilegeConstants.GET_OBS);
+		adviseFhirRecords("DiagnosticReport", null);
 	}
 
-	private static void adviseFhirRecords(String daoName, String privilege) throws ClassNotFoundException {
-		List<?> beans = Context.getRegisteredComponents(Class.forName(daoName));
-		if (beans == null || beans.isEmpty()) { return; }
-		FhirReadableRecords advice = new FhirReadableRecords(privilege);
-		for (Object bean : beans) {
-			if (!(bean instanceof Advised)) { continue; }
-			((Advised) bean).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(advice) {
-				@Override
-				public boolean matches(Method method, Class<?> targetClass) {
-					return FhirReadableRecords.reads(method.getName());
-				}
-			});
+	/** Each on its own. One that cannot be advised is remembered, and the response filter then leaves out its records. */
+	private static void adviseFhirRecords(String resource, String privilege) {
+		boolean advised = false;
+		try {
+			advised = FhirReadableRecords.advise(Context.getRegisteredComponents(
+			    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), privilege);
+			if (!advised) { log.error("Module access could not advise FHIR " + resource + " reads"); }
 		}
+		catch (ClassNotFoundException e) {
+			log.info("FHIR " + resource + " reads are not advised; FHIR is not installed");
+			advised = true;
+		}
+		catch (RuntimeException e) {
+			log.error("Module access could not advise FHIR " + resource + " reads", e);
+		}
+		FhirReadableRecords.decided(resource, advised);
 	}
+
+	/**
+	 * Whether this FHIR resource is served without being decided before it is counted. A role without Get Encounters
+	 * is then given none of it.
+	 */
+	public static boolean undecided(String resource) { return FhirReadableRecords.undecided(resource); }
 
 	/** A visit is rendered with its encounters, which no guarded service returns. */
 	private static void adviseVisitReads() {
@@ -442,7 +443,7 @@ public final class ModuleAccessInstaller {
 				return invocation.proceed();
 			}
 			boolean added = false;
-			if (!Context.hasPrivilege(privilege)) {
+			if (!ModulePrivileges.own(privilege)) {
 				Context.addProxyPrivilege(privilege);
 				added = true;
 			}

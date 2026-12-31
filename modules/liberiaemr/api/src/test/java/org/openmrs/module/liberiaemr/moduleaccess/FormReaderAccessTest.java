@@ -25,6 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -40,6 +43,7 @@ import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
+import org.openmrs.api.context.UserContext;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
@@ -201,6 +205,81 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		catch (APIException e) { assertTrue(e.getMessage(), e.getMessage().contains("too many records")); }
 	}
 
+	/** FHIR counts a search, then asks for a page of it. */
+	@Test public void aSearchIsRunOnceForItsTotalAndItsPage() throws Exception {
+		List<Obs> answers = answers();
+		as("Physician Assistant");
+		RecordDao dao = observations(answers);
+		Search search = new Search();
+		ModuleAccessGuard.holdReads();
+		assertEquals(6, dao.getSearchResultsCount(search));
+		assertEquals(6, dao.getSearchResults(search).size());
+		assertEquals("1-1", search.counted + "-" + search.listed);
+		assertEquals("another search is another run", 6, dao.getSearchResultsCount(new Search()));
+		ModuleAccessGuard.releaseHeld();
+		assertEquals(6, dao.getSearchResultsCount(search));
+		assertEquals("nothing is kept after the response", "2-2", search.counted + "-" + search.listed);
+	}
+
+	@Test public void theLatestRecordsAreNotPickedBeforeTheyAreDecided() throws Exception {
+		List<Obs> answers = answers();
+		for (String handler : new String[] { "lastn.observation.search.handler", "lastn.encounters.search.handler" }) {
+			Search latest = new Search();
+			latest.handler = handler;
+			as("Physician Assistant");
+			try {
+				observations(answers).getSearchResultsCount(latest);
+				fail(handler);
+			}
+			catch (APIException e) { assertTrue(e.getMessage(), e.getMessage().contains("not available")); }
+			as("Nurse");
+			assertEquals(TYPES.length, observations(answers).getSearchResultsCount(latest));
+		}
+	}
+
+	@Test public void aDaoThatCannotBeAdvisedIsReported() {
+		assertFalse(FhirReadableRecords.advise(Collections.emptyList(), null));
+		assertFalse(FhirReadableRecords.advise(null, null));
+		assertFalse("one of two", FhirReadableRecords.advise(Arrays.asList(observations(new ArrayList<>()), new Object()), null));
+		assertTrue(FhirReadableRecords.advise(Arrays.asList(observations(new ArrayList<>())), null));
+		FhirReadableRecords.decided("Test", false);
+		assertTrue(ModuleAccessInstaller.undecided("Test"));
+		assertFalse(ModuleAccessInstaller.undecided("Observation"));
+		FhirReadableRecords.decided("Test", true);
+		assertFalse(ModuleAccessInstaller.undecided("Test"));
+	}
+
+	/** Two requests of one session share its user context. The first to finish must not end the other's privileges. */
+	@Test public void aRequestKeepsItsPrivilegesWhenAnotherOfTheSameSessionEnds() throws Exception {
+		as("Facility in-charge");
+		final UserContext session = Context.getUserContext();
+		// The roles of everybody are read once, here, and kept in the user context.
+		assertFalse(Context.hasPrivilege("No such privilege"));
+		final CountDownLatch firstHolds = new CountDownLatch(1);
+		final CountDownLatch secondHolds = new CountDownLatch(1);
+		FutureTask<Void> first = new FutureTask<>(() -> {
+			Context.setUserContext(session);
+			ModuleAccessGuard.holdReadsWithAnswers();
+			ModuleAccessGuard.holdAnswers();
+			firstHolds.countDown();
+			assertTrue(secondHolds.await(30, TimeUnit.SECONDS));
+			ModuleAccessGuard.releaseHeld();
+			Context.clearUserContext();
+			return null;
+		});
+		new Thread(first).start();
+		assertTrue(firstHolds.await(30, TimeUnit.SECONDS));
+		ModuleAccessGuard.holdReadsWithAnswers();
+		ModuleAccessGuard.holdAnswers();
+		secondHolds.countDown();
+		first.get(30, TimeUnit.SECONDS);
+		String[] rendered = { PrivilegeConstants.GET_ENCOUNTERS, PrivilegeConstants.GET_OBS, PrivilegeConstants.GET_DIAGNOSES,
+		        PrivilegeConstants.GET_ORDERS };
+		for (String name : rendered) { assertTrue(name, Context.hasPrivilege(name)); }
+		ModuleAccessGuard.releaseHeld();
+		for (String name : rendered) { assertFalse(name, Context.hasPrivilege(name)); }
+	}
+
 	/** Shape of the FHIR DAOs, and of their search parameters. */
 	public interface RecordDao {
 		Object get(String uuid);
@@ -211,6 +290,10 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 	public static class Search {
 		int from = 0;
 		int to = Integer.MAX_VALUE;
+		int counted;
+		int listed;
+		String handler = "";
+		public List<?> getParameters(String name) { return handler.equals(name) ? Arrays.asList(name) : Collections.emptyList(); }
 		public int getFromIndex() { return from; }
 		public int getToIndex() { return to; }
 		public void setFromIndex(int from) { this.from = from; }
@@ -229,11 +312,18 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		ProxyFactory factory = new ProxyFactory();
 		factory.setInterfaces(RecordDao.class);
 		factory.setTarget(new RecordDao() {
+			@Override
 			public Object get(String uuid) { return records.get(0); }
+			@Override
 			public List<?> getSearchResults(Search search) {
+				search.listed++;
 				return records.subList(search.from, Math.min(search.to, records.size()));
 			}
-			public int getSearchResultsCount(Search search) { return records.size(); }
+			@Override
+			public int getSearchResultsCount(Search search) {
+				search.counted++;
+				return records.size();
+			}
 		});
 		factory.addAdvice(new FhirReadableRecords(advised));
 		factory.addAdvice((MethodBeforeAdvice) (Method method, Object[] args, Object target) -> {

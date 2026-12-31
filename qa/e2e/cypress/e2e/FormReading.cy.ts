@@ -1,7 +1,7 @@
 import {
   type Context, formSchema, type FormSchema, now, obs, patientWithVisit, saveAs, savedObs, voidPatient,
 } from '../support/clinical-api';
-import { api, asAdmin, type Auth, createUser, REST, runPassword } from '../support/users';
+import { api, asAdmin, type Auth, createUser, loginAs, REST, runPassword } from '../support/users';
 
 /**
  * What the Physician Assistant and the Facility in-charge read when the chart opens a form, asked over HTTP
@@ -111,6 +111,24 @@ describe('Reading what the forms saved, as the roles that open them', () => {
           });
       });
 
+      it('is answered in full when the chart asks for the visit many times at once', () => {
+        const url = () => `${REST}/visit/${woman.visit}?v=custom:(uuid,encounters:(uuid,obs:(uuid)))`;
+        loginAs(user, 'form-reading');
+        cy.visit('/openmrs/spa/home');
+        cy.window().then({ timeout: 120000 }, (page) => {
+          const ask = (address: string) =>
+            page.fetch(address, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then((answer) => answer.json());
+          const other = `${REST}/encounter?patient=${woman.patient}&v=default&limit=50`;
+          const round = () => Promise.all(Array.from({ length: 6 }, () => [ask(url()), ask(other)]).flat()).then((all) => all.filter((_, index) => index % 2 === 0));
+          return round().then((first) => round().then((second) => [...first, ...second]));
+        }).then((visits) => {
+          visits.forEach((visit: { encounters?: Array<{ uuid: string; obs?: Array<Row> }> }, index: number) => {
+            const encounter = (visit.encounters ?? []).find(({ uuid }) => uuid === saved.consultation);
+            expect(uuids(encounter?.obs), `answer ${index + 1}`).to.deep.eq(answers.consultation);
+          });
+        });
+      });
+
       it('cannot record vitals', () => {
         formSchema('Triage Form').then((triage) =>
           saveAs(user, triage, woman, [obs(triage, 'temp', 38)]).its('status').should('be.at.least', 400));
@@ -138,6 +156,16 @@ describe('Reading what the forms saved, as the roles that open them', () => {
       asAdmin('GET', `${REST}/obs/${answers.screening[0]}?v=custom:(concept:(uuid))`).then(({ body }) =>
         api(user, 'GET', `${FHIR}/Observation?${observations}&code=${body.concept.uuid}`).then(({ body: bundle }) =>
           expect([bundle.total, ids(bundle)]).to.deep.eq([0, []])));
+    });
+  });
+
+  it('refuses a custom representation that is a path through a record, for every role', () => {
+    ['Physician Assistant', 'Facility in-charge', 'Nurse', 'Pharmacist'].forEach((role) => {
+      cy.then(() => [
+        `${REST}/visit/${woman.visit}?v=custom:(uuid,nonVoidedEncounters%5B0%5D.diagnoses:(display))`,
+        `${REST}/visit/${woman.visit}?v=custom:(nonVoidedEncounters%5B0%5D.encounterType.name)`,
+        `${REST}/encounter/${saved.consultation}?v=custom:(uuid,visit:(nonVoidedEncounters%5B0%5D.diagnoses:(display)))`,
+      ].forEach((path) => api(userFor(role), 'GET', path, undefined, false).its('status').should('eq', 400)));
     });
   });
 

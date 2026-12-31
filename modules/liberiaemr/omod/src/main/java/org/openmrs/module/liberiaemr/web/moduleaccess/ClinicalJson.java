@@ -18,6 +18,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -61,6 +62,12 @@ public final class ClinicalJson {
 
 	/** Observations that emrapi renders outside an encounter. */
 	private static final Set<String> LOOSE_OBSERVATIONS = new HashSet<>(Arrays.asList("visitNotes", "dispositionObsGroup"));
+
+	static final Set<String> ORDERS = new HashSet<>(Arrays.asList("order", "orders", "ordersWithoutOrderGroups",
+	        "previousOrder"));
+
+	private static final Pattern THROUGH_A_RECORD = Pattern.compile(
+	    "(?i)(encounter|visit|obs|observation|diagnos|order|groupmember|previousversion)[a-z]*(\\.|\\[)");
 
 	private static final Log log = LogFactory.getLog(ClinicalJson.class);
 
@@ -115,6 +122,7 @@ public final class ClinicalJson {
 		if (diagnosesOnly ? dropDiagnosis((ObjectNode) node, field, keeper) : drop((ObjectNode) node, field, keeper)) { return null; }
 		ObjectNode copy = MAPPER.createObjectNode();
 		node.fields().forEachRemaining(entry -> {
+			if (path(entry.getKey())) { return; }
 			JsonNode walked = walk(entry.getValue(), entry.getKey(), keeper, diagnosesOnly);
 			if (walked != null) { copy.set(entry.getKey(), walked); }
 		});
@@ -127,17 +135,14 @@ public final class ClinicalJson {
 		return text.contains("diagnoses") || text.contains("visitNotes") || text.contains("dispositionObsGroup");
 	}
 
-	/** A custom representation may write {@code visit.encounters} or {@code encounters[0]} for the same records. */
-	private static String property(String field) {
-		if (field == null) { return null; }
-		String name = field.substring(field.lastIndexOf('.') + 1);
-		int index = name.indexOf('[');
-		return index < 0 ? name : name.substring(0, index);
-	}
+	/**
+	 * Whether a property name is a path that leads through a record, such as {@code visit.encounters} or
+	 * {@code encounters[0].form}. Records are named one level at a time, so such a property is left out.
+	 */
+	static boolean path(String name) { return THROUGH_A_RECORD.matcher(name).find(); }
 
 	/** As with other nested records, one without a uuid cannot be decided and is dropped. */
-	private static boolean dropDiagnosis(ObjectNode node, String path, Keeper keeper) {
-		String field = property(path);
+	private static boolean dropDiagnosis(ObjectNode node, String field, Keeper keeper) {
 		String uuid = text(node, "uuid");
 		try {
 			if (LOOSE_OBSERVATIONS.contains(field)) { return !keeper.keep("looseObs", uuid, null, null); }
@@ -259,6 +264,10 @@ public final class ClinicalJson {
 			while (fields.hasNext()) {
 				Map.Entry<String, JsonNode> entry = fields.next();
 				String name = entry.getKey();
+				if (path(name)) {
+					changed = true;
+					continue;
+				}
 				JsonNode walked = walk(entry.getValue(), name, (decided || known) && !OTHER_ENCOUNTERS.contains(name));
 				// A bundle entry is only its resource, so it goes with it.
 				if (walked == null && "resource".equals(name) && "entry".equals(field)) { return null; }
@@ -281,8 +290,7 @@ public final class ClinicalJson {
 		}
 	}
 
-	private static boolean drop(ObjectNode node, String path, Keeper keeper) {
-		String field = property(path);
+	private static boolean drop(ObjectNode node, String field, Keeper keeper) {
 		String uuid = text(node, "uuid");
 		String form = text(node.get("form"), "uuid");
 		String type = text(node.get("encounterType"), "uuid");
@@ -301,7 +309,8 @@ public final class ClinicalJson {
 			if ("encounter".equals(field) && !node.has("reference")) {
 				return !keeper.keep("encounterReference", uuid, null, null);
 			}
-			if ("orders".equals(field) || "order".equals(field)) {
+			if (LOOSE_OBSERVATIONS.contains(field)) { return !keeper.keep("looseObs", uuid, null, null); }
+			if (ORDERS.contains(field)) {
 				return uuid == null || !keeper.keep("order", uuid, form, type);
 			}
 			if ("entry".equals(field) && node.has("resource")) {
@@ -309,6 +318,7 @@ public final class ClinicalJson {
 			}
 			if (node.has("resourceType")) {
 				String resource = text(node, "resourceType");
+				if ("DiagnosticReport".equals(resource)) { return !keeper.keep(resource, text(node, "id"), null, null); }
 				if ("Encounter".equals(resource) || "Observation".equals(resource) || "MedicationRequest".equals(resource)
 				        || "MedicationDispense".equals(resource) || "ServiceRequest".equals(resource)
 				        || "Immunization".equals(resource) || "Condition".equals(resource)) {

@@ -83,6 +83,8 @@ public final class EncounterViewPrivilege {
 		return refused;
 	}
 
+	static boolean refusesAny() { return !refusedTypes().isEmpty(); }
+
 	/** Uuids of the encounter types whose view privilege the caller does not hold. Usually empty. */
 	public static Set<String> refusedTypes() {
 		if (!applies()) { return Collections.emptySet(); }
