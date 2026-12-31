@@ -121,6 +121,24 @@ The answer holds `available`, `totalCount`, `withoutDate` (open pregnancies with
 `403`, `503` and central: as for the open referrals. `403` means that the caller could not open the antenatal
 contacts or the follow-up attempts in the chart.
 
+### End of day takings
+**GET** `/ws/rest/v1/liberiaemr/takings` and `/ws/rest/v1/liberiaemr/takings/export` (CSV)
+
+The payments of one day, read from the billing module's tables
+([billing.md](../../docs/metadata-specs/billing.md#end-of-day)). Nothing is stored.
+
+| Parameter | Meaning |
+|---|---|
+| `date` | `yyyy-MM-dd` on the server's clock. Today by default. A later day is `400` |
+| `cashier` | The UUID of one cashier's user. Without it, all that the caller may read |
+
+The answer holds `available`, `date`, `today`, `readAt`, `scope` (`own` or `all`), `facility`, `currency`,
+`cashier`, `cashiers[]`, `total`, `groups[]` (cash point, cashier and mode), `byMode[]`, `byCashier[]`,
+`payments[]`, `voided[]` and `refunds[]` with their totals. No client is named.
+
+- `403`: the caller does not take payments, or asked for another cashier without `View All Cashier Takings`.
+- At central: `available: false`, and `404` for the file. Bills are not sent there.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

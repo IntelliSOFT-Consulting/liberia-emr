@@ -262,7 +262,7 @@ antenatal contacts list (LE-671) use it.
 | Module | Mechanism |
 |---|---|
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
-| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup is described below. |
+| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup and the end of day takings are described below. |
 | TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
@@ -280,6 +280,21 @@ database write of these records. This applies to every user, not only to the nin
   through the content packages, or by a System Developer account. Granting the privilege to a role is
   a change to the access matrix.
 - It covers the setup records only, not bills or their lines.
+
+## End of day takings
+
+The takings of a day (LE-34) are read with SQL by `TakingsStore`, which decides before the query and limits the
+query itself. The page, the CSV file and every total come from the same rows, and nothing is stored.
+
+| The user's own roles hold | Takings they read |
+|---|---|
+| `View All Cashier Takings` | Every cashier's at the facility, or one that they choose |
+| `Manage Cashier Bills` only | Their own. Naming another cashier is refused |
+| Neither | None |
+
+`View All Cashier Takings` is a separate privilege, held by the Facility in-charge. Finance and the Systems
+Administrator read their own. Giving it to another role is one word in that role's row, with the review that a
+change of roles needs.
 
 ## Frontend
 

@@ -15,7 +15,7 @@ Initializer 2.12.0. Not yet run end to end on a server.
 | Take payment, cash or mobile money, in full or in part | Works. The reference number typed for a payment is **not saved** by the app |
 | Balance on a part payment | Works. The bill stays `POSTED` and the receipt shows the amount due |
 | Print a receipt | Works, once something has been paid. It lacks the client identifier |
-| Reconcile at end of day | **Not available.** See [End of day](#end-of-day) |
+| Reconcile at end of day | Works, on paper: the takings of the day are shown and printed, and the count is written on the print. See [End of day](#end-of-day) |
 
 ## What billing reads
 
@@ -114,38 +114,61 @@ decides what must be shown.
 
 ## End of day
 
-The pinned module has no usable reconciliation report:
+**Home > End of day takings** shows what was taken on a day, to compare with the cash counted. The pinned module
+has no usable report of its own: it keeps settings for one but ships none, its timesheets have no screen, and the
+cards on the billing page add up all bills, not the day's.
 
-- It keeps settings for shift and daily reports (`billing.reports.*`, `billing.defaultShiftReportId`)
-  but ships no report and no code that runs one.
-- It has timesheets (clock in and out per cashier and cash point), but only over REST. The app has no
-  screen for them, and no production role holds the timesheet privileges.
-- The cards on the billing page add up **all** bills, not the day's, and leave out part-paid bills
-  from both *pending* and *paid*.
+### Steps for the cashier
 
-**Smallest option, not built:** one daily takings report in the existing `liberiaemrreports` module,
-by cashier, cash point and payment mode, to compare with the cash counted. It needs a decision on who
-may run it, because that module's privilege is for national reports. The figures are all in the
-module's tables:
+1. Finish the last payment of the day. Open **Home > End of day takings**. It opens on today and shows only the
+   payments that you recorded.
+2. Count the cash. Compare it with the **Cash** line under *By payment mode*. Leave out the change float.
+3. Compare **Mobile Money** with the messages or statement of the operator.
+4. If they differ, go through *List of payments* with your receipts. Look at *Voided payments* and *Refunds* too:
+   they are not in the total.
+5. Press **Print**. Write the cash counted and the difference, sign, and give it to the supervisor. **Download CSV**
+   gives the same rows for a spreadsheet.
 
-```sql
-SELECT cp.name AS cash_point, p.provider_id AS cashier, pm.name AS payment_mode,
-       COUNT(*) AS payments, SUM(p.amount_tendered) AS taken
-FROM cashier_bill_payment p
-JOIN cashier_bill b ON b.bill_id = p.bill_id AND b.voided = 0
-JOIN cashier_cash_point cp ON cp.cash_point_id = b.cash_point_id
-JOIN cashier_payment_mode pm ON pm.payment_mode_id = p.payment_mode_id
-WHERE p.voided = 0 AND p.date_created >= :day AND p.date_created < :day + INTERVAL 1 DAY
-GROUP BY cp.name, p.provider_id, pm.name;
-```
+If the page says that the takings could not be loaded, it does not mean that nothing was taken. Press **Refresh**.
 
-Use `amount_tendered`: the app sends the whole bill total as `amount`. Refunds are separate records
-and must be taken off once refunds are in use.
+### Steps for the supervisor
+
+1. Open **Home > End of day takings**. It shows every cashier at the facility.
+2. Choose each cashier in turn, and compare with the print and the cash that they hand over. Sign the print.
+3. Choose **All cashiers** and print it for the facility's record.
+4. For an earlier day, change the date. If a figure is now lower than on the signed print, a payment was voided
+   later: it is listed under *Voided payments* with the date.
+
+### Who sees what
+
+A cashier (Finance) sees their own takings. The Facility in-charge sees every cashier's, through a privilege of its
+own, `View All Cashier Takings`. The Systems Administrator can take payments, so sees their own. No other role sees
+any. The server decides this, also for the file: see
+[module-access-enforcement.md](../security/module-access-enforcement.md#end-of-day-takings).
+
+### What is counted
+
+| Case | Rule |
+| --- | --- |
+| Amount | `amount_tendered`. The app sends the whole bill total as `amount`, and does not accept more than is due, so no change is included |
+| Cashier | The user who recorded the payment (`creator`), which the server writes. Not the bill's cashier, who made the bill, and not the payment's provider, which is optional. A user without a provider record is shown too |
+| Day | Midnight to midnight on the server's clock (Africa/Monrovia), whatever the browser's clock says |
+| Part payments, two modes on one bill | Each payment is a row, with the same receipt number |
+| Voided payment, or payment on a voided bill | Not counted. Listed on the day it was recorded and on the day it was voided. The reason is left out, because it is free text |
+| Refund | Listed on the day it was completed, under the user who completed it. Not taken off, because the module does not record how it was paid out |
+| Adjusted bill | Its payments are counted as recorded, and marked. If a payment was entered again on the new bill, both rows are shown |
+| Retired cash point or payment mode | Counted |
+| Reference | Shown when the payment holds one. The app does not save it today |
+| Cash point | The bill's. The module does not record where a payment was taken |
+| Central | Bills are not sent to central, so the page is hidden there |
+
+Figures come from the billing tables at the moment of asking, not from the nightly reporting data. No client is
+named. Nothing is stored: neither the count nor that a day was closed.
 
 ## Access
 
 The Finance role holds `View Cashier Bills`, `Manage Cashier Bills` and `View Cashier Metadata`. That
-covers billing, finalising, payment and receipts. No production role holds the following, so only a
+covers billing, finalising, payment, receipts and their own end of day takings. No production role holds the following, so only a
 super user can do them. None is granted here; each needs a line in the approved matrix.
 
 | To | Privilege |
@@ -162,5 +185,6 @@ super user can do them. None is granted here; each needs a line in the approved 
 - Medicines: whether a charge applies to each, and the price.
 - Exemptions and waivers (Q14), unpaid bills at discharge (Q15), receipt content (Q25).
 - The mobile money reference number, needed to match payments with the operator's statement.
-- Who runs and signs the daily reconciliation.
+- End of day: whether to store the count and close the day (a possible next step), and who signs with the cashier.
+- How a refund is paid out should be recorded before refunds are switched on, so that it can be taken off the cash.
 - Insurance schemes and claims (EMR.J.FXNREQ.N1 to N3) are not covered.

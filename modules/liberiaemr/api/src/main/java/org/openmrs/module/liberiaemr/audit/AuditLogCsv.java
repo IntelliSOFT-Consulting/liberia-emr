@@ -69,7 +69,8 @@ public final class AuditLogCsv {
 		return value == null ? "" : value.toString();
 	}
 
-	static String line(String[] cells) {
+	/** One CSV line, also for the other exports of this module. */
+	public static String line(String[] cells) {
 		StringBuilder line = new StringBuilder();
 		for (int i = 0; i < cells.length; i++) {
 			if (i > 0) {
