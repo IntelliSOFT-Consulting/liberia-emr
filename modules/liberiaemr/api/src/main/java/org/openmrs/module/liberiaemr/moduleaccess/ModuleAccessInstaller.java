@@ -63,6 +63,8 @@ public final class ModuleAccessInstaller {
 		adviseDispense();
 		adviseFhirWrites();
 		advisePharmacyReads();
+		adviseFormReads();
+		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		installed = true;
 	}
@@ -237,6 +239,65 @@ public final class ModuleAccessInstaller {
 		}
 		catch (RuntimeException e) {
 			log.info("Pharmacy reads stay on their own privilege checks");
+		}
+	}
+
+	/**
+	 * The form engine looks for the patient's previous encounter with a FHIR Encounter search each time it opens a
+	 * form, and waits for the answer. The vitals widgets search FHIR Observations. See {@link FhirReadableRecords}.
+	 */
+	private static void adviseFormReads() {
+		try {
+			adviseFhirRecords("org.openmrs.module.fhir2.api.dao.FhirEncounterDao", PrivilegeConstants.GET_ENCOUNTERS);
+			adviseFhirRecords("org.openmrs.module.fhir2.api.dao.FhirObservationDao", PrivilegeConstants.GET_OBS);
+			adviseFhirRecords("org.openmrs.module.fhir2.api.dao.FhirDiagnosticReportDao", null);
+		}
+		catch (ClassNotFoundException e) {
+			log.info("FHIR form reads stay on their own privilege checks; FHIR is not installed");
+		}
+		catch (RuntimeException e) {
+			log.warn("FHIR form reads stay on their own privilege checks", e);
+		}
+	}
+
+	private static void adviseFhirRecords(String daoName, String privilege) throws ClassNotFoundException {
+		List<?> beans = Context.getRegisteredComponents(Class.forName(daoName));
+		if (beans == null || beans.isEmpty()) { return; }
+		FhirReadableRecords advice = new FhirReadableRecords(privilege);
+		for (Object bean : beans) {
+			if (!(bean instanceof Advised)) { continue; }
+			((Advised) bean).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(advice) {
+				@Override
+				public boolean matches(Method method, Class<?> targetClass) {
+					return FhirReadableRecords.reads(method.getName());
+				}
+			});
+		}
+	}
+
+	/** A visit is rendered with its encounters, which no guarded service returns. */
+	private static void adviseVisitReads() {
+		Object proxy = Context.getService(VisitService.class);
+		if (!(proxy instanceof Advised)) {
+			log.warn("Module access could not advise visit reads");
+			return;
+		}
+		((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new VisitRead()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) {
+				String name = method.getName();
+				return "getVisit".equals(name) || "getVisitByUuid".equals(name) || name.startsWith("getVisits")
+				        || "getAllVisits".equals(name) || name.startsWith("getActiveVisits");
+			}
+		});
+	}
+
+	static final class VisitRead implements MethodInterceptor {
+		@Override
+		public Object invoke(MethodInvocation invocation) throws Throwable {
+			Object result = invocation.proceed();
+			ModuleAccessGuard.holdAnswers();
+			return result;
 		}
 	}
 

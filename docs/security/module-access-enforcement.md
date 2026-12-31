@@ -96,6 +96,34 @@ problem-list Condition is not a module record and is not decided here. On the
 diagnosis resources, the emrapi patient visit list, and any other REST resource
 whose representation can reach an encounter, only the nested diagnoses are decided.
 
+### Roles that open forms
+
+Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get
+Encounters. `Get Encounter Roles` marks a matrix role that opens forms (LE-662): the form engine lists the
+encounter roles before it shows a form. For such a role:
+
+* An encounter or a visit over REST is rendered with the encounters, answers, diagnoses, and orders of the
+  modules that role may read. `ModuleAccessGuard.holdAnswers` adds the privileges that REST checks while it
+  renders, only for these two resources and only until the response is written. The filter then decides
+  each nested record, also when a custom representation leaves out the form or uses another name for the
+  same records.
+* `FhirReadableRecords` serves the FHIR Encounter search that the engine makes each time it opens a form,
+  to find the previous encounter. It decides each record before FHIR counts and pages the results, so a total
+  and a page hold only what the role may read.
+
+`Get Observations` without `Get Encounters` adds Triage and Vitals observations to the role's modules, and
+nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645). An observation in an
+encounter that belongs to no module stays closed, and so does a FHIR DiagnosticReport. The FHIR Observation
+search is decided, counted, and paged in the same way. A search that finds more than 10,000 records, which is
+one without a patient, is refused.
+
+| Role | Encounters | Observations |
+|---|---|---|
+| Physician Assistant | Its modules | Its modules, Triage and Vitals |
+| Facility in-charge | Its modules | Its modules |
+
+A role that holds Get Encounters is not affected by this section.
+
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
 

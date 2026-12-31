@@ -48,7 +48,7 @@ import org.openmrs.util.PrivilegeConstants;
 public class FormWorkflowSupportTest extends BaseModuleContextSensitiveTest {
 	private static final String PASSWORD = "Module-access-password1";
 	private static final String[] GENERIC = { PrivilegeConstants.GET_ENCOUNTERS, PrivilegeConstants.ADD_ENCOUNTERS,
-	        PrivilegeConstants.EDIT_ENCOUNTERS, PrivilegeConstants.GET_OBS, PrivilegeConstants.ADD_OBS,
+	        PrivilegeConstants.EDIT_ENCOUNTERS, PrivilegeConstants.ADD_OBS,
 	        PrivilegeConstants.EDIT_OBS, PrivilegeConstants.GET_ORDERS, PrivilegeConstants.ADD_ORDERS,
 	        PrivilegeConstants.EDIT_ORDERS };
 	private EncounterType consultation;
@@ -144,6 +144,7 @@ public class FormWorkflowSupportTest extends BaseModuleContextSensitiveTest {
 			public void run() { Context.getEncounterService().getEncounterByUuid(hidden.getUuid()); }
 		});
 		for (String privilege : GENERIC) { assertFalse(privilege, Context.hasPrivilege(privilege)); }
+		assertTrue("reads vitals (LE-645)", Context.hasPrivilege(PrivilegeConstants.GET_OBS));
 	}
 
 	@Test public void systemsAdministratorAndFacilityInChargeSaveEveryWritableForm() throws Exception {
@@ -161,6 +162,7 @@ public class FormWorkflowSupportTest extends BaseModuleContextSensitiveTest {
 				public void run() { save(pnc, labor); }
 			});
 			for (String privilege : GENERIC) { assertFalse(role + " " + privilege, Context.hasPrivilege(privilege)); }
+			assertFalse(role, Context.hasPrivilege(PrivilegeConstants.GET_OBS));
 		}
 	}
 

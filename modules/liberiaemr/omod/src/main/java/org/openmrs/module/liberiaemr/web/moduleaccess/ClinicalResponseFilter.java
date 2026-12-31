@@ -66,6 +66,8 @@ public class ClinicalResponseFilter implements Filter {
 	/** Resources whose usual representation names an encounter or holds a visit. */
 	private static final Pattern NAMES_ENCOUNTER = Pattern.compile("/ws/rest/.*/(order|ordergroup|medicationdispense|"
 	        + "procedure|queue|queue-entry|visit-queue-entry|bedPatientAssignment|emrapi)([/.]|$)", Pattern.CASE_INSENSITIVE);
+	/** The two resources whose nested encounters, observations, and orders are all decided here. */
+	private static final Pattern ANSWERS = Pattern.compile("/ws/rest/v1/(encounter|visit)(/|$)");
 	/** The service decides this resource's observations. Their representation has no uuid. */
 	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
@@ -83,10 +85,11 @@ public class ClinicalResponseFilter implements Filter {
 		boolean diagnosis = !clinical && (isDiagnosis(http.getRequestURI()) || isDiagnosis(resolved(http)));
 		boolean hold = clinical || diagnosis;
 		// Any other REST resource can reach an encounter's diagnoses through its representation.
-		boolean diagnosesOnly = diagnosis
+		boolean diagnosesOnly = diagnosis || (!clinical && (namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http))))
 		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http.getQueryString()));
 		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
-		if (hold) { ModuleAccessGuard.holdReads(); }
+		if (hasAnswers(http.getRequestURI()) || hasAnswers(resolved(http))) { ModuleAccessGuard.holdReadsWithAnswers(); }
+		else if (hold) { ModuleAccessGuard.holdReads(); }
 		try {
 		if (!clinical && !diagnosesOnly && !namesEncounter) {
 			chain.doFilter(request, response);
@@ -101,7 +104,7 @@ public class ClinicalResponseFilter implements Filter {
 		}
 		boolean compressed = isGzip(body);
 		byte[] plain = compressed ? gunzip(body) : body;
-		if (diagnosesOnly && !new String(plain, StandardCharsets.UTF_8).contains("\"diagnoses\"")) {
+		if (diagnosesOnly && !ClinicalJson.mayNestRecords(plain)) {
 			write((HttpServletResponse) response, body);
 			return;
 		}
@@ -124,6 +127,8 @@ public class ClinicalResponseFilter implements Filter {
 		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
+
+	static boolean hasAnswers(String uri) { return uri != null && ANSWERS.matcher(uri).find(); }
 
 	static boolean namesEncounter(String uri) { return uri != null && NAMES_ENCOUNTER.matcher(uri).find(); }
 
@@ -229,8 +234,15 @@ public class ClinicalResponseFilter implements Filter {
 			boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
 			boolean hadObservations = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
 			boolean hadOrders = ModulePrivileges.own(PrivilegeConstants.GET_ORDERS);
+			// Two kinds that matter only to a role without Get Encounters of its own. It may read the record around
+			// this one and not the encounter that this one names or was recorded in.
+			if ("encounterReference".equals(kind) || "looseObs".equals(kind)) {
+				if (hadEncounters) { return true; }
+				return uuid != null && keep("looseObs".equals(kind) ? "obs" : "encounter", uuid, null, null);
+			}
 			if ("encounter".equals(kind) || "Encounter".equals(kind)) {
-				if (formUuid != null || typeUuid != null) {
+				// The payload may leave out the form, and then its type alone does not say which module it is.
+				if ((formUuid != null || typeUuid != null) && (hadEncounters || uuid == null)) {
 					Encounter probe = new Encounter();
 					if (formUuid != null) {
 						org.openmrs.Form form = new org.openmrs.Form();

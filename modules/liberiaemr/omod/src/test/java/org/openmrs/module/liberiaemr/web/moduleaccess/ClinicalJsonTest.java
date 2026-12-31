@@ -348,4 +348,38 @@ public class ClinicalJsonTest {
 			assertFalse(path, ClinicalResponseFilter.namesEncounter("/openmrs/ws/rest/v1/" + path));
 		}
 	}
+
+	/** A custom representation can name any getter. A new one that leads to these records has to be decided too. */
+	@Test public void everyNameUnderWhichRestCanNestAnEncounterOrObservationIsDecided() {
+		for (Class<?> type : new Class<?>[] { org.openmrs.Visit.class, org.openmrs.Encounter.class, org.openmrs.Obs.class,
+		        org.openmrs.Order.class, org.openmrs.Diagnosis.class }) {
+			for (java.lang.reflect.Method method : type.getMethods()) {
+				if (method.getParameterTypes().length > 0 || !method.getName().startsWith("get")) { continue; }
+				String name = java.beans.Introspector.decapitalize(method.getName().substring(3));
+				String returned = method.getGenericReturnType().getTypeName();
+				if (returned.matches(".*\\borg\\.openmrs\\.Encounter(?![\\w$]).*")) {
+					assertTrue(type + " " + name, "encounter".equals(name) || ClinicalJson.ENCOUNTER_LISTS.contains(name));
+				}
+				if (returned.matches(".*\\borg\\.openmrs\\.Obs(?![\\w$]).*")) {
+					assertTrue(type + " " + name, ClinicalJson.OBSERVATIONS.contains(name));
+				}
+			}
+		}
+	}
+
+	@Test public void otherNamesForTheSameRecordsAreDecidedAsWell() {
+		ClinicalJson.Keeper keeper = (kind, uuid, form, type) -> uuid != null && !uuid.startsWith("hidden");
+		String kept = "{\"uuid\":\"shown\",\"display\":\"a\"}";
+		String hidden = "{\"uuid\":\"hidden\",\"display\":\"b\"}";
+		String unnamed = "{\"display\":\"c\"}";
+		for (String name : new String[] { "encounters", "nonVoidedEncounters", "obs", "allObs", "groupMembers", "relatedObservations",
+		        "visit.nonVoidedEncounters" }) {
+			assertEquals(name, "{\"" + name + "\":[" + kept + "]}",
+			    ClinicalJson.filter("{\"" + name + "\":[" + kept + "," + hidden + "," + unnamed + "]}", keeper));
+		}
+		for (String name : new String[] { "encounter", "obsGroup", "previousVersion", "order.encounter", "encounters[0]" }) {
+			assertEquals(name, "{}", ClinicalJson.filter("{\"" + name + "\":" + hidden + "}", keeper));
+			assertEquals(name, "{\"" + name + "\":" + kept + "}", ClinicalJson.filter("{\"" + name + "\":" + kept + "}", keeper));
+		}
+	}
 }

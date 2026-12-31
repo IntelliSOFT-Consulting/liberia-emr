@@ -19,6 +19,7 @@ import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
+import org.openmrs.util.PrivilegeConstants;
 
 /** Effective module privileges, and whether this user is inside the nine-role matrix. */
 public final class ModulePrivileges {
@@ -63,6 +64,15 @@ public final class ModulePrivileges {
 		if (!Context.isAuthenticated()) { return false; }
 		User user = Context.getAuthenticatedUser();
 		return user != null && user.hasPrivilege(privilege);
+	}
+
+	/**
+	 * A matrix role that opens forms in the chart, which the form engine does only for a user who reads
+	 * encounter roles. It also reads the answers of the encounters it may read, so that a saved form does
+	 * not reopen empty.
+	 */
+	static boolean opensForms() {
+		return own(PrivilegeConstants.GET_ENCOUNTER_ROLES) && matrixRole() && anyClinicalRead(current());
 	}
 
 	public static boolean anyClinicalRead(Collection<String> privileges) {

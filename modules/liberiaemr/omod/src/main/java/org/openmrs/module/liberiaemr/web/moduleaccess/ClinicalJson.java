@@ -52,6 +52,16 @@ public final class ClinicalJson {
 	private static final Set<String> OTHER_ENCOUNTERS = new HashSet<>(Arrays.asList("visit", "order", "orders",
 	        "encounters"));
 
+	/** The names under which REST can render the encounters of a visit. */
+	static final Set<String> ENCOUNTER_LISTS = new HashSet<>(Arrays.asList("encounters", "nonVoidedEncounters"));
+
+	/** The names under which REST can render an encounter's observations, or those an observation leads to. */
+	static final Set<String> OBSERVATIONS = new HashSet<>(Arrays.asList("obs", "allObs", "groupMembers", "obsGroup",
+	        "relatedObservations", "previousVersion"));
+
+	/** Observations that emrapi renders outside an encounter. */
+	private static final Set<String> LOOSE_OBSERVATIONS = new HashSet<>(Arrays.asList("visitNotes", "dispositionObsGroup"));
+
 	private static final Log log = LogFactory.getLog(ClinicalJson.class);
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -111,12 +121,27 @@ public final class ClinicalJson {
 		return copy;
 	}
 
+	/** Whether {@link #filterDiagnoses} has anything to decide. */
+	static boolean mayNestRecords(byte[] body) {
+		String text = new String(body, StandardCharsets.UTF_8);
+		return text.contains("diagnoses") || text.contains("visitNotes") || text.contains("dispositionObsGroup");
+	}
+
+	/** A custom representation may write {@code visit.encounters} or {@code encounters[0]} for the same records. */
+	private static String property(String field) {
+		if (field == null) { return null; }
+		String name = field.substring(field.lastIndexOf('.') + 1);
+		int index = name.indexOf('[');
+		return index < 0 ? name : name.substring(0, index);
+	}
+
 	/** As with other nested records, one without a uuid cannot be decided and is dropped. */
-	private static boolean dropDiagnosis(ObjectNode node, String field, Keeper keeper) {
-		if (!"diagnoses".equals(field)) { return false; }
+	private static boolean dropDiagnosis(ObjectNode node, String path, Keeper keeper) {
+		String field = property(path);
 		String uuid = text(node, "uuid");
 		try {
-			return uuid == null || !keeper.keep("diagnosis", uuid, null, null);
+			if (LOOSE_OBSERVATIONS.contains(field)) { return !keeper.keep("looseObs", uuid, null, null); }
+			return "diagnoses".equals(field) && (uuid == null || !keeper.keep("diagnosis", uuid, null, null));
 		}
 		catch (RuntimeException e) {
 			return true;
@@ -256,7 +281,8 @@ public final class ClinicalJson {
 		}
 	}
 
-	private static boolean drop(ObjectNode node, String field, Keeper keeper) {
+	private static boolean drop(ObjectNode node, String path, Keeper keeper) {
+		String field = property(path);
 		String uuid = text(node, "uuid");
 		String form = text(node.get("form"), "uuid");
 		String type = text(node.get("encounterType"), "uuid");
@@ -264,13 +290,16 @@ public final class ClinicalJson {
 			type = text(node.get("orderType"), "uuid");
 		}
 		try {
-			if (node.has("encounterType") || (node.has("form") && node.has("obs")) || "encounters".equals(field)) {
+			if (node.has("encounterType") || (node.has("form") && node.has("obs")) || ENCOUNTER_LISTS.contains(field)) {
 				return !keeper.keep("encounter", uuid, form, type);
 			}
 			// Nested records are decided on their own. A custom representation can leave out uuid, so a
 			// nested record without one cannot be decided and is dropped.
-			if ("obs".equals(field) || "groupMembers".equals(field)) {
+			if (OBSERVATIONS.contains(field)) {
 				return uuid == null || !keeper.keep("obs", uuid, form, type);
+			}
+			if ("encounter".equals(field) && !node.has("reference")) {
+				return !keeper.keep("encounterReference", uuid, null, null);
 			}
 			if ("orders".equals(field) || "order".equals(field)) {
 				return uuid == null || !keeper.keep("order", uuid, form, type);
