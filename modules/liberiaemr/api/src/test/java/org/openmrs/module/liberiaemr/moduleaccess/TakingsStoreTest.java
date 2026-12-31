@@ -321,13 +321,10 @@ public class TakingsStoreTest extends BaseModuleContextSensitiveTest {
 		Map<String, Object> day = store.day(DAY, null);
 		assertTotal(0, "0.00", day.get("total"));
 		assertEquals("the cashier is still named", 1, list(day, "cashiers").size());
-		sql("ALTER TABLE cashier_bill_payment RENAME TO cashier_bill_payment_away");
-		try {
-			assertThrows(RuntimeException.class, () -> store.day(DAY, null));
-		}
-		finally {
-			sql("ALTER TABLE cashier_bill_payment_away RENAME TO cashier_bill_payment");
-		}
+		// A row that cannot be read. Changing a table instead would make H2 commit the users and roles of this test.
+		bill(1, "R-1", 1, "PAID");
+		pay(1, CASH, "NULL", mary, "2026-12-30 08:15:00");
+		assertThrows(RuntimeException.class, () -> store.day(DAY, null));
 	}
 
 	@Test public void theFileHoldsTheSameRowsAndNoFormula() {
