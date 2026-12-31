@@ -2,8 +2,9 @@
 -- reading (LE-333; NCD-007).
 --
 -- BP is recorded on several encounter types: Triage and the OPD Consultation Form, the O3
--- vitals app (Vitals), and all three ANC forms. The ANC forms use local concepts that duplicate
--- CIEL 5085/5086 (LE-346), so this fact UNIONS both pairs:
+-- vitals app (Vitals), and all three ANC forms. ANC Initial v1.0 to v1.5, ANC Follow-up v1.0 to v1.4
+-- and the withdrawn national form saved local concepts that duplicate CIEL 5085/5086 (LE-346). Later
+-- versions save CIEL, and saved records are not converted, so this fact UNIONS both pairs for good:
 --
 --   systolic   CIEL 5085 or local "Blood Pressure (Systolic)"  (national.blood-pressure-systolic)
 --   diastolic  CIEL 5086 or local "Blood Pressure (Diastolic)" (national.blood-pressure-diastolic)
@@ -15,7 +16,7 @@
 -- corrected reading replaces the voided one. SBP and DBP are paired by encounter.
 --
 --   reading_at     the later obs_datetime of the pair
---   bp_source      ciel, anc_local, or mixed
+--   bp_source      ciel, anc_local, or mixed: which concepts, not which form. A new ANC reading is ciel
 --   is_raised      SBP >= 140 or DBP >= 90 (either may be NULL)
 --   encounter_type_id  kept so a report can exclude ANC encounters (pregnancy) if the MOH asks
 --

@@ -122,10 +122,12 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-2", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-3", "anc-initial");
 		form(ModuleAccess.ANC, "anc-initial-visit.v1-4", "anc-initial");
+		form(ModuleAccess.ANC, "anc-initial-visit.v1-5", "anc-initial");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-0", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-1", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-2", "anc-followup");
 		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-3", "anc-followup");
+		form(ModuleAccess.ANC, "anc-follow-up-visit.v1-4", "anc-followup");
 		form(ModuleAccess.ANC, "1-anc-form.v1-1", "consultation");
 		form(ModuleAccess.ANC, "anc-form.v1-0", "consultation");
 		form(ModuleAccess.ANC, "anc-form.v1-1", "consultation");

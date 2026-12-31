@@ -379,7 +379,7 @@
               "type": "obs",
               "questionOptions": {
                 "rendering": "number",
-                "concept": "${var.concept.national.blood-pressure-systolic.uuid}",
+                "concept": "${var.concept.ciel.systolic-bp.uuid}",
                 "min": "0",
                 "max": "250"
               },
@@ -404,7 +404,7 @@
               "type": "obs",
               "questionOptions": {
                 "rendering": "number",
-                "concept": "${var.concept.national.blood-pressure-diastolic.uuid}",
+                "concept": "${var.concept.ciel.diastolic-bp.uuid}",
                 "min": "0",
                 "max": "150"
               },
@@ -989,7 +989,7 @@
   "referencedForms": [],
   "uuid": "${var.form.anc-followup.uuid}",
   "description": "Captures clinical information for a pregnant woman’s follow-up antenatal care visit, including physical examination, maternal and fetal assessment, danger signs, the contact schedule, preventive interventions, tetanus doses, treatment notes, and the return date.",
-  "version": "1.4",
+  "version": "1.5",
   "published": true,
   "retired": false
 }
