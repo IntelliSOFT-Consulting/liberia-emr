@@ -33,7 +33,7 @@ No form and no eligibility rule changes. Visits already saved without a route ar
 
 - The message under a field that has become valid stays until the user presses Save.
 - A question with a comment or a date of its own (`showComment`, `showDate`) loses that comment or date if its value was refused first. Only the demo cookbook form uses them.
-- An answer in a group that is hidden after it was entered is still sent, as before. Library `5.0.1-pre.2871` leaves it out.
+- An answer in a group that is hidden after it was entered is still sent by this patch alone. [Patch 0018](0018-esm-form-engine-app-blank-answers.md) leaves it out (LE-677).
 
 ## Build safety
 
