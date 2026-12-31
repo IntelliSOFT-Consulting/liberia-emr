@@ -10,7 +10,7 @@ uses exactly version Y"*, while the content packages answer *"I require version 
 | [`distro.properties`](distro.properties) | **The pin list.** Exact versions, no exceptions |
 | [`backend/`](backend/) | OpenMRS WAR + OMODs + the in-tree `liberiaemr` OMOD + Initializer + resolved content config |
 | [`frontend/`](frontend/) | O3 app shell + pinned ESMs + runtime config + branding, plus pinned patches to three upstream ESMs |
-| [`gateway/`](gateway/) | TLS termination and routing; blocks the legacy admin UI unless `LEGACY_ADMIN_UI=true` |
+| [`gateway/`](gateway/) | TLS termination and routing; passes on only [the addresses that the system needs](../docs/runbooks/gateway-addresses.md) unless `LEGACY_ADMIN_UI=true` |
 | [`sync/`](sync/) | dbsync sender (facility) and receiver (central), built from source |
 | [`broker/`](broker/) | The mutual-TLS Artemis broker at central that facilities push to |
 | [`monitoring/`](monitoring/) | Prometheus and Alertmanager configuration, alert rules, the certificate expiry exporter |
@@ -132,9 +132,8 @@ Besides the database, release and sync settings, the facility and central templa
   carry sync to central over HTTPS on 443 through the `sync-tunnel` service (ADR 0014). Empty
   `SYNC_CENTRAL_URL` leaves it idle.
 - `LEGACY_ADMIN_UI` (facility and demo, commented out): one variable drives both the
-  gateway block and the backend switch, and unset means false. Only a dev, staging or local
-  box sets it true; CI's dev deploy passes it on the command line. Central hard-codes
-  false.
+  addresses that the gateway passes on and the backend switch, and unset means false. Only a
+  dev, staging or local box sets it true; CI's two dev deploys pass it on the command line.
 
 ## Two ordering constraints that fail silently
 

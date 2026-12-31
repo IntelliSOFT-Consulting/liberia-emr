@@ -292,11 +292,12 @@ email, not a person attribute.
 
 ## 6. Reaching the legacy admin UI
 
-Logging in at `https://localhost/openmrs/` redirects to `/openmrs/admin/index.htm`, which
-answers with a bare **404 from nginx**. That is the stack working correctly, not a broken
-deploy: MOH ICT SOP control D5 disables the legacy admin UI, both at the gateway and in
-the backend. Day to day, use the SPA at `https://localhost/openmrs/spa/` — its System
-Administration app covers most of what the legacy UI did — or the REST API, which is not
+`https://localhost/openmrs/` opens the application. `/openmrs/admin/index.htm`, and any other
+address that the system does not need, answers with a bare **404 from nginx**. That is the stack
+working correctly, not a broken deploy: MOH ICT SOP control D5 disables the legacy admin UI, both
+at the gateway and in the backend ([gateway-addresses.md](gateway-addresses.md) has the list of
+addresses, and how to add one for a new component). Day to day, use the SPA at
+`https://localhost/openmrs/spa/` — its System Administration app covers most of what the legacy UI did — or the REST API, which is not
 blocked.
 
 For the parts that have no O3 equivalent yet (Manage Modules, the legacy scheduler,
@@ -370,6 +371,10 @@ docker compose --env-file <env> restart backend
 
 It only has to be done once per instance; a later clean install picks the value up from
 the environment on its own.
+
+When you are done, remove the line from the env file and recreate the two containers again. With
+`true` the gateway passes on every address, so a new component that uses an address outside the list
+works on your machine and fails in production: test it with the variable unset.
 
 The same variable is what `deploy-dev` sets on the dev server, so dev behaves like your
 local box. Production sets nothing and stays blocked; see
