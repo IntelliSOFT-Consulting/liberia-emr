@@ -16,9 +16,7 @@ import org.junit.Test;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
-import org.springframework.test.context.ContextConfiguration;
 
-@ContextConfiguration(locations = "classpath:anc-lookup-test-context.xml")
 public class PasswordResetTokenDaoTest extends BaseModuleContextSensitiveTest {
 	
 	/** The accounts and passwords are those of the OpenMRS test data. */
