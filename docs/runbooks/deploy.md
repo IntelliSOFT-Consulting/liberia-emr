@@ -150,16 +150,40 @@ WHERE p.property = 'forcePassword' AND LOWER(p.property_value) = 'true' AND u.re
 Run it before setting `liberiaemr.passwordChange.enforced` to `true`. An account that a service signs in with must not
 be on the list, because a service cannot choose a password.
 
-If nobody can get in, for example because every administrator is marked and the passwords are not known: first use the
-reset link on the login page. Without mail, remove the mark from one administrator account in the database, sign in
-with it, and set the other passwords from there. No restart is needed:
+An administrator without the mark can turn the waiting off with `liberiaemr.passwordChange.enforced` set to `false`. That
+applies at once. A marked administrator cannot: the server answers `403` until the password is changed.
+
+**Nobody can get in, because the administrators' passwords are not known.** First use "Forgot password?" on the login
+page. It needs [mail](#password-reset-email) and an email address on the account. Without them, make the same link in
+the database, on the server itself. The new password is then typed in the browser only, the password rules apply, and
+the mark ends with it. Find the account first:
+
+```sql
+SELECT DISTINCT u.system_id, u.username FROM users u JOIN user_role r ON r.user_id = u.user_id
+WHERE r.role = 'System Developer' AND u.retired = 0;
+```
+
+Then make a link that works once, for 15 minutes:
+
+```sql
+SET @token = LOWER(HEX(RANDOM_BYTES(32)));
+INSERT INTO liberiaemr_password_reset_token (user_id, token, date_created, date_expires, voided)
+SELECT user_id, @token, NOW(), NOW() + INTERVAL 15 MINUTE, 0 FROM users WHERE system_id = '<system id>' AND retired = 0;
+SELECT ROW_COUNT() AS links, @token AS token;
+```
+
+`links` must be `1`. Open `https://<server>/openmrs/spa/login/reset-password?token=<token>` and choose the new password.
+Who has the link has the account: do not send it or write it down. Afterwards sign in and set the other passwords from
+there. Record why it was done.
+
+**The setting is on, and the login app has no page for the new password** (an older pin). Turn the setting off as above.
+If every administrator is marked, but one knows the password, remove the mark from that account. This does not help
+when the password is not known. No restart is needed; sign in again afterwards:
 
 ```sql
 DELETE p FROM user_property p JOIN users u ON u.user_id = p.user_id
-WHERE p.property = 'forcePassword' AND u.username = '<administrator>';
+WHERE p.property = 'forcePassword' AND u.system_id = '<system id>';
 ```
-
-An administrator who can sign in can also set `liberiaemr.passwordChange.enforced` to `false`. That applies at once.
 
 ### Sync to central
 

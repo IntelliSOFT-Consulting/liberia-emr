@@ -86,6 +86,24 @@ describe('ChangePassword page', () => {
   });
 
   it.each([
+    [{ username: 'nurse', systemId: '3-4' }, 'nurse'],
+    [{ username: '', systemId: 'admin' }, 'admin'],
+    [{ username: null, systemId: 'admin' }, 'admin'],
+  ])('tells a password manager whose password it is (%#)', (names, expected) => {
+    mockUseSession.mockReturnValue(
+      session(true, { user: { uuid: 'user-a', userProperties: { forcePassword: 'true' }, ...names } }),
+    );
+    render(page());
+    const field = screen.getByDisplayValue(expected);
+    expect(field).toHaveAttribute('autocomplete', 'username');
+    expect(field).toHaveAttribute('readonly');
+    expect(field).toHaveAttribute('tabindex', '-1');
+    // Before the passwords, where password managers look for it.
+    const password = screen.getByLabelText(/^old password$/i);
+    expect(field.compareDocumentPosition(password)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each([
     [OLD, OLD, OLD, /must be different from the old one/i],
     [OLD, 'Short1', 'Short1', /at least 13 characters long/i],
     [OLD, 'all-lower-case-1', 'all-lower-case-1', /one uppercase letter/i],

@@ -31,21 +31,18 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ close }) => {
     .string({
       required_error: t('oldPasswordRequired', 'Old password is required'),
     })
-    .trim()
     .min(1, t('oldPasswordRequired', 'Old password is required'));
 
   const newPasswordValidation = z
     .string({
       required_error: t('newPasswordRequired', 'New password is required'),
     })
-    .trim()
     .min(1, t('newPasswordRequired', 'New password is required'));
 
   const passwordConfirmationValidation = z
     .string({
       required_error: t('passwordConfirmationRequired', 'Password confirmation is required'),
     })
-    .trim()
     .min(1, t('passwordConfirmationRequired', 'Password confirmation is required'));
 
   const changePasswordFormSchema = z

@@ -27,6 +27,7 @@ import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.User;
@@ -38,13 +39,17 @@ import org.openmrs.module.liberiaemr.moduleaccess.PasswordChange;
  * A user who must change the password is served after changing it. Until then the web services answer 403 with a
  * code that the login app knows, except for {@link #SERVED}.
  *
- * <p>The mark is read at the sign-in, so an administrator who sets it does not interrupt work that is under way.
+ * <p>A mark that is set while the user is signed in counts from the next sign-in, so that it does not interrupt work
+ * that is under way. OpenMRS reads the user again when somebody saves their own account, so the session remembers
+ * that the user signed in without it.
  *
  * <p>A request that brings its own user name and password is signed in by the filters of the REST and FHIR modules,
  * which are inside this one. {@link RequestUserContext} then ends it here.
  */
 public class PasswordChangeFilter implements Filter {
 	static final String CODE = "liberiaemr.passwordChangeRequired";
+	/** The uuid of the user who signed in to the session without the mark. */
+	static final String UNMARKED = PasswordChangeFilter.class.getName() + ".unmarked";
 	private static final String PASSWORD = "/ws/rest/v1/password";
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 	/** What signing in, signing out and changing the password need, and what needs no account at all. */
@@ -71,6 +76,8 @@ public class PasswordChangeFilter implements Filter {
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
 		FilterMarks.ran(request, PasswordChangeFilter.class);
+		User user = Context.isAuthenticated() ? Context.getAuthenticatedUser() : null;
+		remember(http.getSession(false), user);
 		String path = ClinicalResponseFilter.resolved(http);
 		if (!webService(path) && !webService(http.getRequestURI()) || ClinicalResponseFilter.describesTheServer(http)) {
 			chain.doFilter(request, response);
@@ -78,8 +85,7 @@ public class PasswordChangeFilter implements Filter {
 		}
 		boolean served = served(http, path);
 		// Also for what is served, so that the session no longer says it once the password is changed.
-		boolean waiting = Context.isAuthenticated() && waiting(Context.getAuthenticatedUser());
-		if (waiting && !served) {
+		if (waiting(user) && !notYet(http, user) && !served) {
 			refuse(http, (HttpServletResponse) response);
 			return;
 		}
@@ -122,6 +128,21 @@ public class PasswordChangeFilter implements Filter {
 	private static boolean served(HttpServletRequest http, String path) {
 		String context = http.getContextPath() == null ? "" : http.getContextPath();
 		return SERVED.contains(http.getMethod() + " " + path) && (context + path).equals(http.getRequestURI());
+	}
+
+	/** For each request, because any of them can read the user again. Without a user, the next one signs in. */
+	private static void remember(HttpSession session, User user) {
+		if (session == null) { return; }
+		if (user == null) { session.removeAttribute(UNMARKED); }
+		else if (!PasswordChange.asked(user) && !user.getUuid().equals(session.getAttribute(UNMARKED))) {
+			session.setAttribute(UNMARKED, user.getUuid());
+		}
+	}
+
+	/** Whether this user signed in to this session before the account was marked. */
+	public static boolean notYet(HttpServletRequest http, User user) {
+		HttpSession session = http.getSession(false);
+		return user != null && session != null && user.getUuid().equals(session.getAttribute(UNMARKED));
 	}
 
 	/** Costs nothing for a user without the mark. */

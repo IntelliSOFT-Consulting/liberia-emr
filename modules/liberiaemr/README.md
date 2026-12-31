@@ -175,11 +175,14 @@ user page). A user who must change the password is asked to at sign-in. The logi
 With the global property `liberiaemr.passwordChange.enforced` set to `true`, the web services wait for the new
 password: `PasswordChangeFilter` answers `403` with the code `liberiaemr.passwordChangeRequired` to everything but
 the session, signing out and `POST /ws/rest/v1/password`. This holds for a session and for a request that brings its
-own user name and password, so do not mark an account that a service uses. The property is `false` by default. Turn it
-on together with a pinned login app that has the page: an older one shows such a user the location page without
+own user name and password, so do not mark an account that a service uses.
+
+The property is `false` by default. The server then refuses nothing, but the login app asks marked users all the same,
+and a refused password gets a clear reason for everybody. Turn it on together with a pinned login app that has the page: an older one shows such a user the location page without
 locations.
 
-- The mark is read at the sign-in. Setting it does not interrupt work that is under way.
+- A mark that is set while the user is signed in counts from the next sign-in, so that it does not interrupt work that is
+  under way. The session remembers that the user signed in without it.
 - It ends when the user changes the password with the old one, or chooses another one through the reset link. A password
   that an administrator sets for somebody else leaves it as it is.
 - Saving one's own account does not change it.

@@ -233,6 +233,17 @@ const ChangePassword: React.FC = () => {
           </>
         ) : (
           <Form onSubmit={handleSubmit(onSubmit)}>
+            {/* Tells a password manager whose password this is. */}
+            <input
+              aria-hidden
+              autoComplete="username"
+              className={styles.visuallyHidden}
+              name="username"
+              readOnly
+              tabIndex={-1}
+              type="text"
+              value={session.user?.username || session.user?.systemId || ''}
+            />
             {field('oldPassword', t('oldPassword', 'Old password'), 'current-password')}
             <p className={styles.explanation}>
               {t(

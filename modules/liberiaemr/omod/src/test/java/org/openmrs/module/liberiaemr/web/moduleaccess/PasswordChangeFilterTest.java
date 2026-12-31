@@ -41,6 +41,7 @@ import org.openmrs.util.OpenmrsConstants;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ContextConfiguration;
 
 /** The filter with the services of OpenMRS and the sign-in filter of the REST module, for made-up accounts. */
@@ -251,17 +252,61 @@ public class PasswordChangeFilterTest extends BaseModuleContextSensitiveTest {
 		assertFalse(PasswordChange.stored(user));
 	}
 
-	/** Work that is under way goes on. The user is asked at the next sign-in. */
+	/** Work that is under way goes on, also after OpenMRS has read the user again. Then the next sign-in asks. */
 	@Test public void aMarkSetDuringASessionWaitsForTheNextSignIn() throws Exception {
 		User user = user(false);
 		signIn(user, FIRST);
-		User signedIn = Context.getAuthenticatedUser();
-		Context.evictFromSession(signedIn);
-		marked(stored(user), true);
-		assertNull(signedIn.getUserProperties().get(MARK));
-		assertEquals(200, send(request(RECORDS[0])).getStatus());
+		MockHttpSession session = new MockHttpSession();
+		assertEquals(200, send(in(session, RECORDS[0])).getStatus());
+		markInTheMeantime(user);
+		assertEquals(200, send(in(session, RECORDS[0])).getStatus());
+
+		// As REST does after somebody saves their own account, with the privileges for it.
+		Context.addProxyPrivilege(PrivilegeConstants.GET_USERS);
+		try { Context.refreshAuthenticatedUser(); }
+		finally { Context.removeProxyPrivilege(PrivilegeConstants.GET_USERS); }
+		assertTrue(PasswordChange.asked(Context.getAuthenticatedUser()));
+		assertEquals(200, send(in(session, RECORDS[0])).getStatus());
+		assertTrue(PasswordChangeFilter.notYet(in(session, RECORDS[0]), Context.getAuthenticatedUser()));
+		assertTrue("the mark itself stays", PasswordChange.stored(user));
+
 		signIn(user, FIRST);
-		assertEquals(403, send(request(RECORDS[0])).getStatus());
+		assertEquals("a new session", 403, send(in(new MockHttpSession(), RECORDS[0])).getStatus());
+	}
+
+	/** The server can keep the session of the browser from one sign-in to the next. */
+	@Test public void theNextSignInInTheSameSessionIsAskedToo() throws Exception {
+		User user = user(false);
+		signIn(user, FIRST);
+		MockHttpSession session = new MockHttpSession();
+		assertEquals(200, send(in(session, RECORDS[0])).getStatus());
+		markInTheMeantime(user);
+
+		Context.logout();
+		assertEquals("signs in with the request", 403, send(basic(in(session, RECORDS[0]), user, FIRST)).getStatus());
+		assertEquals(200, send(in(session, "GET /index.htm")).getStatus());
+		signIn(user, FIRST);
+		assertEquals(403, send(in(session, RECORDS[0])).getStatus());
+	}
+
+	@Test public void anotherUserOfTheSameSessionIsAsked() throws Exception {
+		User marked = user(true);
+		signIn(user(false), FIRST);
+		MockHttpSession session = new MockHttpSession();
+		assertEquals(200, send(in(session, RECORDS[0])).getStatus());
+		signIn(marked, FIRST);
+		assertEquals(403, send(in(session, RECORDS[0])).getStatus());
+	}
+
+	/** Somebody who signed in with the mark never becomes one who signed in without it. */
+	@Test public void aMarkedSignInStaysOne() throws Exception {
+		signIn(user(true), FIRST);
+		MockHttpSession session = new MockHttpSession();
+		for (String request : new String[] { "GET /ws/rest/v1/session", "GET /index.htm", RECORDS[0], "GET /ws/rest/v1/session" }) {
+			send(in(session, request));
+			assertNull(request, session.getAttribute(PasswordChangeFilter.UNMARKED));
+		}
+		assertEquals(403, send(in(session, RECORDS[0])).getStatus());
 	}
 
 	// --- helpers --------------------------------------------------------------------------------------
@@ -321,6 +366,21 @@ public class PasswordChangeFilterTest extends BaseModuleContextSensitiveTest {
 	private static MockHttpServletRequest basic(MockHttpServletRequest request, User user, String password) {
 		request.addHeader("Authorization", "Basic "
 		        + Base64.getEncoder().encodeToString((user.getUsername() + ":" + password).getBytes(StandardCharsets.UTF_8)));
+		return request;
+	}
+
+	/** As an administrator does it on another computer: the user object of the session does not see it. */
+	private static void markInTheMeantime(User user) {
+		Context.evictFromSession(Context.getAuthenticatedUser());
+		marked(stored(user), true);
+		assertFalse(PasswordChange.asked(Context.getAuthenticatedUser()));
+	}
+
+	private static MockHttpServletRequest in(MockHttpSession session, String methodAndPath) {
+		MockHttpServletRequest request = request(methodAndPath);
+		request.setSession(session);
+		request.setRequestedSessionId(session.getId());
+		request.setRequestedSessionIdValid(true);
 		return request;
 	}
 

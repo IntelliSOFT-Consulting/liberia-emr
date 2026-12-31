@@ -80,6 +80,7 @@ public class PasswordResetController {
 			return new ResponseEntity<>("Token and newPassword are required", HttpStatus.BAD_REQUEST);
 		}
 		
+		// The password is kept as it was typed: the login page does not trim it either.
 		// The token is a BEARER SECRET: whoever holds it can set this account's password until it
 		// expires, without access to the mailbox it was sent to. Audit logs are retained for at
 		// least three months (MOH ICT SOP) and shipped to the SIEM, so a raw token written here
@@ -89,7 +90,7 @@ public class PasswordResetController {
 		
 		try {
 			log.info("AUDIT: Password reset confirmation initiated for token fingerprint: {}", tokenRef);
-			liberiaEMRService.confirmPasswordReset(token.trim(), newPassword.trim());
+			liberiaEMRService.confirmPasswordReset(token.trim(), newPassword);
 			log.info("AUDIT: Password reset confirmation successful for token fingerprint: {}", tokenRef);
 			return new ResponseEntity<>("Password reset successful", HttpStatus.OK);
 		}

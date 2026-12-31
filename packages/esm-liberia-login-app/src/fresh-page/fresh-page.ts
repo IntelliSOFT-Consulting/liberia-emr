@@ -1,4 +1,4 @@
-import { openmrsFetch, restBaseUrl, type Session } from '@openmrs/esm-framework';
+import { interpolateUrl, openmrsFetch, restBaseUrl, type Session } from '@openmrs/esm-framework';
 
 /**
  * Signing out changes the route but keeps the document. These helpers load the page again after
@@ -34,9 +34,14 @@ export function wasUsedByAnother(userUuid: string | undefined) {
   return documentUser !== undefined && documentUser !== userUuid;
 }
 
+/** Another user signed in from another tab. The page that is open here is not theirs, so they get the start page. */
+export function openStartPage() {
+  window.location.replace(interpolateUrl('${openmrsSpaBase}/home'));
+}
+
 /**
  * Asks the server who is signed in, and loads the page again if that is no longer the user of this
- * document. The address, its query and the history state stay the same.
+ * document. The address, its query and the history state stay the same, except when another user has signed in.
  *
  * Nothing happens without a clear answer: with the server out of reach, loading the page again
  * would leave the user with a browser error page.
@@ -55,7 +60,13 @@ export async function reloadIfUserLeft(canReload: () => boolean = () => true) {
   if (typeof session?.authenticated !== 'boolean') {
     return;
   }
-  if (wasUsedByAnother(session.authenticated ? session.user?.uuid : undefined) && canReload()) {
+  if (!wasUsedByAnother(session.authenticated ? session.user?.uuid : undefined) || !canReload()) {
+    return;
+  }
+  const isLoginPage = window.location.pathname === interpolateUrl('${openmrsSpaBase}/login');
+  if (session.authenticated && !isLoginPage) {
+    openStartPage();
+  } else {
     window.location.reload();
   }
 }

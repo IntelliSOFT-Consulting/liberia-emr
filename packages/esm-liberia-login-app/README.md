@@ -42,8 +42,8 @@ time. Afterwards the user goes where a sign-in goes: to the location page, or to
 - Offline, a page that is open stays, and the change waits for the connection.
 - When the password was changed in another window, the page goes on by itself as soon as it is used again.
 - With a server that keeps the mark after the change, the user is asked once for each sign-in.
-- The server waits for the change only when `liberiaemr.passwordChange.enforced` is `true`
-  ([module README](../../modules/liberiaemr/README.md#a-password-that-must-be-changed)).
+- The page asks whatever the server's setting is. The server refuses other requests until the change only when
+  `liberiaemr.passwordChange.enforced` is `true` ([module README](../../modules/liberiaemr/README.md#a-password-that-must-be-changed)).
 
 ## Where it is mounted
 
@@ -79,6 +79,7 @@ server, and another tab. It keeps the address, its query and the history state.
 - If somebody has already started to type, the page stays too, and the next page after the sign-in is loaded in full.
 - A page that was just loaded remembers no user, so it does not load itself again.
 - A page that the browser kept in memory and brings back (its Back button) is checked in the same way.
+- When another user has signed in from another tab, an open page goes to the start page instead of its address.
 - With an `oauth2` or `custom` provider the login page does nothing extra: the provider's page is loaded in full.
 
 ### The page after signing in
