@@ -378,7 +378,7 @@ salt; so a password change is not audited.
 | D2 | Mutual TLS on sync | — | `distribution/broker/`: per-facility client certificate required, identity from the certificate subject, no passwords; see [sync architecture](../architecture/sync-eip.md) §1.4 and §7.8 | **Partial**: built and proven by refusal tests. Open items: MOH ICT Unit certificate lifecycle, and the §7.2 check that a payload's facility code matches the sending certificate |
 | D3 | Encrypted backups | — | `docs/runbooks/backup-restore.md` | **Open** |
 | D4 | No secrets in the repository | — | Only `.env.example` templates committed; enforced by `scripts/validate/no-secrets.sh` in CI | Enforced |
-| D5 | Legacy admin UI disabled | production only | `LEGACY_ADMIN_UI` drives both `OMRS_CONFIG_MODULE_WEB_ADMIN` and the gateway `/openmrs/admin/` block | Enforced in production — see the note below |
+| D5 | Legacy admin UI disabled | production only | `LEGACY_ADMIN_UI` drives both `OMRS_CONFIG_MODULE_WEB_ADMIN` and [the addresses that the gateway passes on](../runbooks/gateway-addresses.md); the list is tested by `qa/gateway/verify-addresses.sh` | Enforced in production — see the note below |
 | D6 | Per-facility broker authorisation: send-only, own address only | — | `scripts/security/render-broker-config.sh`; see [sync architecture](../architecture/sync-eip.md) §7.3 | **Partial**: built and proven by refusal tests (other addresses, topic, subscriptions); not yet deployed |
 | D7 | Full-disk encryption on facility servers | — | Facility host build | **Open**; not previously in this register |
 | D8 | Facility certificate revocation enforced at central | — | Broker CRL, reloaded when replaced; `distribution/broker/README.md` | **Partial**: built and proven by refusal tests; the MOH ICT Unit must publish and refresh the CRL |
@@ -391,10 +391,10 @@ The legacy admin UI is off by default and on only where it is deliberately switc
 A single variable, `LEGACY_ADMIN_UI`, drives both layers, so neither can be flipped
 without the other:
 
-| | Value | Gateway `/openmrs/admin/` | Backend `module.allow_web_admin` |
+| | Value | Gateway | Backend `module.allow_web_admin` |
 | --- | --- | --- | --- |
-| Facility / central production | unset → `false` | 404 at the edge | `false` |
-| Dev, staging, local | `true` | proxied to the backend | `true` |
+| Facility / central production | unset → `false` | only the addresses that the system needs; 404 at the edge for the rest | `false` |
+| Dev, staging, local | `true` | every address proxied to the backend | `true` |
 
 The default is `false` in four independent places — the gateway image (`ENV
 LEGACY_ADMIN_UI=false`), the facility and central compose files (`${LEGACY_ADMIN_UI:-false}`)

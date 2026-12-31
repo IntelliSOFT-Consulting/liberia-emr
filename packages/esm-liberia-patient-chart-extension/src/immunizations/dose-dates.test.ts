@@ -190,6 +190,14 @@ describe('what counts as unchanged', () => {
     assert.equal(vaccineRowChanged('other', values, fields), true);
   });
 
+  it('compares the route and return date of a stored row that never had a vaccine', () => {
+    const without = [stored('vaccine_name'), stored('route', { uuid: 'oral' }), stored('return_date')];
+    assert.equal(vaccineRowChanged('route', { route: 'oral' }, without), false);
+    assert.equal(vaccineRowChanged('route', { route: 'other' }, without), true);
+    assert.equal(vaccineRowChanged('route', { route: 'oral', vaccine_name: 'opv1' }, without), true);
+    assert.equal(vaccineRowChanged('return_date', { route: 'oral' }, without), true);
+  });
+
   it('counts an entered visit date, or a form without one, as a change', () => {
     assert.equal(vaccineRowOrDateChanged('route_1', values, fields, 'visitDate'), false);
     assert.equal(vaccineRowOrDateChanged('route_1', values, fields, 'missing'), true);

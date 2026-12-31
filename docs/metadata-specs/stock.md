@@ -82,7 +82,8 @@ happens where the server is off at night. Running hourly does not repeat an aler
 - **Stock home page, *Inventory alerts*:** batches expiring within 180 days. The app works this out
   itself and needs no job. The 180 days are fixed.
 - **OpenMRS alerts:** both jobs write here, for 7 days. **No pinned O3 app shows them.** They can be
-  read at `/ws/rest/v1/alert`. So a low-stock alert fires but staff do not see it; until a screen is
+  read at `/ws/rest/v1/alert`, where a user reads their own alerts and a user with *Manage Alerts* reads
+  all of them. So a low-stock alert fires but staff do not see it; until a screen is
   built, use the Stock-Out Report.
 - **Email: off.** OpenMRS sets `mail.smtp_host` to `localhost`, which the module takes as working
   email, and the expiry job then writes to every recipient with an address. Content sets it empty.

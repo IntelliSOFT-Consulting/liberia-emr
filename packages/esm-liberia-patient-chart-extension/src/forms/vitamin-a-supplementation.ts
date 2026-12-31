@@ -378,6 +378,25 @@ function historyForDecision(
   return history.administrations.filter((dose) => dose.encounterUuid !== current);
 }
 
+/**
+ * Whether the visit being edited already holds this strength with the same Date received and visit
+ * date (LE-682). When a dose was saved in two visits, each repeats the other, so an unchanged dose is
+ * not refused as a repeat or as too early. A new dose, or a changed one, is checked in full.
+ */
+function savedInThisVisit(
+  history: VitaminAHistoryRead,
+  dose: { strength: VitaminAStrength; dateGiven: string; visitDate: string },
+  mode: unknown,
+  currentEncounterUuid: unknown,
+): boolean {
+  const current = typeof currentEncounterUuid === 'string' ? currentEncounterUuid.trim() : '';
+  return mode === 'edit' && current !== '' && history.administrations.some((saved) =>
+    saved.encounterUuid === current &&
+    saved.strength === dose.strength &&
+    saved.administeredDate === dose.dateGiven &&
+    saved.encounterDate === dose.visitDate);
+}
+
 function latestOnOrBefore(history: readonly VitaminAAdministration[], dateGiven: string): string | null {
   let latest: string | null = null;
   for (const dose of history) {
@@ -478,17 +497,20 @@ export function evaluateVitaminADose(input: {
   }
   const history = historyForDecision(parsed, input.mode, input.currentEncounterUuid);
   const minimumIntervalSatisfied = !withinMinimumInterval(history, dateGiven);
-  if (selected === 'blue' && history.some((dose) => dose.strength === 'blue')) {
+  const isSaved = savedInThisVisit(
+    parsed, { strength: selected, dateGiven, visitDate: asOf }, input.mode, input.currentEncounterUuid,
+  );
+  if (!isSaved && selected === 'blue' && history.some((dose) => dose.strength === 'blue')) {
     return { ...empty, block: 'blue-repeat', minimumIntervalSatisfied };
   }
-  if (!minimumIntervalSatisfied) {
+  if (!isSaved && !minimumIntervalSatisfied) {
     return { ...empty, block: 'minimum-interval', minimumIntervalSatisfied: false };
   }
 
   const previous = latestOnOrBefore(history, dateGiven);
   const routineAnchor = previous ? addCalendarMonths(previous, VITAMIN_A_RED_ROUTINE_MONTHS) : null;
   const routinelyDue = selected === 'blue' || routineAnchor === null || dateGiven >= routineAnchor;
-  if (selected === 'red' && !routinelyDue && !VITAMIN_A_RED_REPEAT_ALLOWED_BEFORE_ROUTINE) {
+  if (!isSaved && selected === 'red' && !routinelyDue && !VITAMIN_A_RED_REPEAT_ALLOWED_BEFORE_ROUTINE) {
     return {
       block: 'red-before-routine',
       canAdminister: false,
@@ -502,7 +524,7 @@ export function evaluateVitaminADose(input: {
     block: '',
     canAdminister: true,
     routinelyDue,
-    minimumIntervalSatisfied: true,
+    minimumIntervalSatisfied,
     currentStrength,
     returnDate: vitaminAReturnDate(birth, dateGiven, selected, input.asOf),
   };

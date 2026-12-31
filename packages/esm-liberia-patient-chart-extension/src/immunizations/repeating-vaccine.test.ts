@@ -114,7 +114,7 @@ describe('pinned repeating obs group', () => {
     assert.equal(probe.rendering, 'repeating');
     assert.equal(probe.addText, 'Add Another Vaccine');
     assert.deepEqual(probe.childIds, [
-      'vaccine_name', 'td_gate', 'pediatric_pfizer_gate', 'pediatric_pfizer_status', 'hpv_gate', 'hpv_status', 'already_captured_gate', 'dose_note', 'route', 'return_date',
+      'vaccine_name', 'td_gate', 'pediatric_pfizer_gate', 'pediatric_pfizer_status', 'hpv_gate', 'hpv_status', 'hpv_age_note', 'already_captured_gate', 'dose_note', 'route', 'return_date',
     ]);
     assert.equal(probe.cloneId, 'vaccine_administration_1');
     assert.equal(probe.source.addText, true);

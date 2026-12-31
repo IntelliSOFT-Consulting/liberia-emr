@@ -3,10 +3,10 @@ import { createRequire, register } from 'node:module';
 import { isMainThread } from 'node:worker_threads';
 
 /**
- * Gives the form engine library in node_modules the rules that four patches in distribution/frontend
+ * Gives the form engine library in node_modules the rules that five patches in distribution/frontend
  * give the compiled app: patch-form-engine-repeat-rows.cjs (LE-650), patch-form-engine-reopened-rows.cjs
- * (LE-663), patch-form-engine-refused-values.cjs (LE-675) and patch-form-engine-blank-answers.cjs (LE-676,
- * LE-677).
+ * (LE-663), patch-form-engine-refused-values.cjs (LE-675), patch-form-engine-blank-answers.cjs (LE-676,
+ * LE-677) and patch-form-engine-visit-date.cjs (LE-684).
  * Load it with --import, after the loader that stubs the framework. Two rules of the LE-663 patch are in
  * React components, which the probes do not draw.
  */
@@ -15,6 +15,7 @@ const { calculateRow } = createRequire(import.meta.url)(`${patches}-reopened-row
 const { boundElsewhere } = createRequire(import.meta.url)(`${patches}-repeat-rows.cjs`);
 const { acceptValue, isChecked, prepareSave, refuseValue } = createRequire(import.meta.url)(`${patches}-refused-values.cjs`);
 const { voidHidden } = createRequire(import.meta.url)(`${patches}-blank-answers.cjs`);
+const { readVisitDate, sendVisitDate } = createRequire(import.meta.url)(`${patches}-visit-date.cjs`);
 
 const rules = {
   'processors/encounter/encounter-form-processor.js': [
@@ -35,6 +36,11 @@ const rules = {
             return gracefullySetSubmission(field, constructObs(`, `if (!isEmpty(value)) {
             if (context?.sessionMode === 'edit' && field.meta.initialValue?.omrsObject) return null;
             return gracefullySetSubmission(field, constructObs(`],
+  ],
+  'adapters/encounter-datetime-adapter.js': [
+    ['gracefullySetSubmission(field, value, null);', `gracefullySetSubmission(field, (${sendVisitDate})(field, value), null);`],
+    ['return sourceObject?.encounterDatetime ? new Date(sourceObject.encounterDatetime) : context.sessionDate;',
+      `return (${readVisitDate})(field, sourceObject?.encounterDatetime ? new Date(sourceObject.encounterDatetime) : context.sessionDate);`],
   ],
   'provider/form-factory-helper.js': [
     ['!field.isDisabled && !field.meta.submission?.unspecified', '!field.isDisabled && !field.meta.submission?.unspecified && !field.meta.repeat?.wasDeleted'],

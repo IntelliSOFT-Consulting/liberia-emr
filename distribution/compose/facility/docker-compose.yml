@@ -217,8 +217,9 @@ services:
     restart: unless-stopped
     depends_on: [frontend, backend]
     environment:
-      # Same variable as the backend above: false blocks /openmrs/admin/ at the edge,
-      # true lets it through to the backend. The image itself defaults to false, so
+      # Same variable as the backend above: false passes on only the addresses that the system
+      # needs (docs/runbooks/gateway-addresses.md), true passes on every address to the backend.
+      # The image itself defaults to false, so
       # this line changes nothing in production — it exists so dev/staging can opt out.
       LEGACY_ADMIN_UI: "${LEGACY_ADMIN_UI:-false}"
     ports:

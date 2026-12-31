@@ -1,7 +1,7 @@
 {
   "name": "Immunization",
   "uuid": "${var.form.immunization.uuid}",
-  "version": "1.17",
+  "version": "1.18",
   "published": true,
   "retired": false,
   "processor": "EncounterFormProcessor",
@@ -53,7 +53,7 @@
                 "rendering": "text",
                 "isTransient": true,
                 "calculate": {
-                  "calculateExpression": "hpvAdministrationGate(patient.id, patient.gender, patient.birthDate, tdEncounterDate, '${var.concept.national.hpv2.uuid}', vitaminAEditingEncounterUuid(), '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}').then(code => code)"
+                  "calculateExpression": "hpvAdministrationGate(patient.id, patient.gender, patient.birthDate, tdEncounterDate, '${var.concept.national.hpv2.uuid}', vitaminAEditingEncounterUuid(), '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}', true).then(code => code)"
                 }
               }
             },
@@ -229,14 +229,14 @@
                         "concept": "${var.concept.national.hpv1.uuid}",
                         "label": "HPV1",
                         "hide": {
-                          "hideWhenExpression": "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || age < 9 || age >= 14"
+                          "hideWhenExpression": "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || ((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) ? age > 18 : (age < 9 || age >= 14))"
                         }
                       },
                       {
                         "concept": "${var.concept.national.hpv2.uuid}",
                         "label": "HPV2",
                         "hide": {
-                          "hideWhenExpression": "hpv2_offer !== 'due' && hpv2_offer !== 'overdue'"
+                          "hideWhenExpression": "hpv2_offer !== 'due' && hpv2_offer !== 'overdue' && !((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) && age <= 18 && (hpv2_offer === 'not-eligible' || hpv2_offer === 'age-estimated'))"
                         }
                       },
                       {
@@ -364,7 +364,7 @@
                     "rendering": "text",
                     "isTransient": true,
                     "calculate": {
-                      "calculateExpression": "hpvAdministrationGate(patient.id, patient.gender, patient.birthDate, tdEncounterDate, vaccine_name, vitaminAEditingEncounterUuid(), '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}').then(code => code)"
+                      "calculateExpression": "hpvAdministrationGate(patient.id, patient.gender, patient.birthDate, tdEncounterDate, vaccine_name, vitaminAEditingEncounterUuid(), '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}', true).then(code => code)"
                     }
                   }
                 },
@@ -380,6 +380,23 @@
                     "isTransient": true,
                     "calculate": {
                       "calculateExpression": "hpvStatusLabel(hpv_gate)"
+                    }
+                  }
+                },
+                {
+                  "label": "Estimated age",
+                  "type": "control",
+                  "id": "hpv_age_note",
+                  "readonly": true,
+                  "hide": {
+                    "hideWhenExpression": "!((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) && isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}'))"
+                  },
+                  "questionOptions": {
+                    "rendering": "textarea",
+                    "rows": 2,
+                    "isTransient": true,
+                    "calculate": {
+                      "calculateExpression": "(isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) && isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}') ? 'The age is estimated. Confirm it with the girl or her caregiver before you give HPV.' : ''"
                     }
                   }
                 },
@@ -532,17 +549,32 @@
                     },
                     {
                       "type": "js_expression",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}') && hpv_gate === 'not-yet-due' && (isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false)",
+                      "message": "HPV cannot be given. By the estimated birth date, the patient is under 9 years. If the date is wrong, correct it in registration and open this form again."
+                    },
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}') && hpv_gate === 'not-eligible' && (isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false)",
+                      "message": "HPV cannot be given. By the estimated birth date, the patient is 14 years or older. If the date is wrong, correct it in registration and open this form again."
+                    },
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}', '${var.concept.national.hpv2.uuid}') && hpv_gate === 'age-estimated'",
+                      "message": "HPV cannot be given on an estimated birth date. Enter the birth date in registration, then open this form again."
+                    },
+                    {
+                      "type": "js_expression",
                       "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && hpv_gate === 'not-female'",
                       "message": "HPV1 cannot be given. The patient is not eligible by sex."
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && hpv_gate === 'not-yet-due'",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && hpv_gate === 'not-yet-due' && !(isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false)",
                       "message": "HPV1 cannot be given. The patient is too young."
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && hpv_gate === 'not-eligible'",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && hpv_gate === 'not-eligible' && !(isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false)",
                       "message": "HPV1 cannot be given. The patient is too old."
                     },
                     {
@@ -552,7 +584,7 @@
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && !isEmpty(hpv_gate) && hpv_gate !== 'due' && hpv_gate !== 'overdue' && hpv_gate !== 'unresolved' && hpv_gate !== 'not-female' && hpv_gate !== 'not-yet-due' && hpv_gate !== 'not-eligible' && hpv_gate !== 'already-given' && hpv_gate !== 'saved'",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv1.uuid}') && !isEmpty(hpv_gate) && hpv_gate !== 'due' && hpv_gate !== 'overdue' && hpv_gate !== 'unresolved' && hpv_gate !== 'not-female' && hpv_gate !== 'not-yet-due' && hpv_gate !== 'not-eligible' && hpv_gate !== 'already-given' && hpv_gate !== 'saved' && hpv_gate !== 'age-estimated'",
                       "message": "HPV1 cannot be given."
                     },
                     {
@@ -562,12 +594,12 @@
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv2.uuid}') && hpv_gate === 'not-yet-due'",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv2.uuid}') && hpv_gate === 'not-yet-due' && !(isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false)",
                       "message": "HPV2 cannot be given. The patient is too young."
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv2.uuid}') && hpv_gate === 'not-eligible'",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv2.uuid}') && hpv_gate === 'not-eligible' && !(isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false)",
                       "message": "HPV2 cannot be given. The patient is too old."
                     },
                     {
@@ -587,7 +619,7 @@
                     },
                     {
                       "type": "js_expression",
-                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv2.uuid}') && !isEmpty(hpv_gate) && hpv_gate !== 'due' && hpv_gate !== 'overdue' && hpv_gate !== 'unresolved' && hpv_gate !== 'not-female' && hpv_gate !== 'not-yet-due' && hpv_gate !== 'not-eligible' && hpv_gate !== 'waiting-for-prerequisite' && hpv_gate !== 'waiting-for-interval' && hpv_gate !== 'already-given' && hpv_gate !== 'saved'",
+                      "failsWhenExpression": "isHpvDose(vaccine_name, '${var.concept.national.hpv2.uuid}') && !isEmpty(hpv_gate) && hpv_gate !== 'due' && hpv_gate !== 'overdue' && hpv_gate !== 'unresolved' && hpv_gate !== 'not-female' && hpv_gate !== 'not-yet-due' && hpv_gate !== 'not-eligible' && hpv_gate !== 'waiting-for-prerequisite' && hpv_gate !== 'waiting-for-interval' && hpv_gate !== 'already-given' && hpv_gate !== 'saved' && hpv_gate !== 'age-estimated'",
                       "message": "HPV2 cannot be given."
                     },
                     {

@@ -112,8 +112,10 @@ frozen as `var.form.immunization.v1-14.uuid`. v1.15
 (`e88dcee3-6f26-3d89-95ff-7019e336aa68`) is frozen as
 `var.form.immunization.v1-15.uuid`. v1.16
 (`cdf3c0ca-d662-304f-8762-ca2268a0ab36`) is frozen as
-`var.form.immunization.v1-16.uuid`. The current form is v1.17
-(`9e89eb4a-f3c1-3737-a953-56e5211ee82b`), stored as
+`var.form.immunization.v1-16.uuid`. v1.17
+(`9e89eb4a-f3c1-3737-a953-56e5211ee82b`) is frozen as
+`var.form.immunization.v1-17.uuid`. The current form is v1.18
+(`86639847-a351-3eeb-8fac-a64ba27540d2`), stored as
 `var.form.immunization.uuid`. v1.11 repeats one vaccine administration group per
 vaccine inside the same encounter. The stored questions are the same as v1.10.
 v1.11 changes the dose 1 history-unavailable warning only. v1.12 keeps that
@@ -121,3 +123,4 @@ behavior and lists HPV1 and HPV2. v1.13 adds HPV eligibility and does not change
 the Pediatric Pfizer validators. v1.14 adds the generic duplicate gate and does
 not change the Pediatric Pfizer validators. v1.15 adds the missing DE47 routes only.
 v1.16 adds micronutrient powder and nets only. v1.17 adds infant feeding only.
+v1.18 changes the HPV checks for an estimated birth date only.

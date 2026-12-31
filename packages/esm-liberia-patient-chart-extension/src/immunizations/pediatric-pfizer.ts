@@ -1,4 +1,4 @@
-import { clinicalDate } from './clinical-date.ts';
+import { clinicalDate, formDateText } from './clinical-date.ts';
 import { encountersOmittingEditingVaccine, type FhirImmunization, type NationalEncounter } from './history.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
 import { onlyConflictingDates, SAVED_ROW, vaccineSavedInVisit } from './saved-row.ts';
@@ -136,14 +136,14 @@ type HistoryPage = {
 };
 
 /**
- * The hidden encounter date is a form-engine Date instant, not a date string.
- * Read that instant on the Monrovia calendar. A missing or unreadable value
- * still fails closed. This does not accept a history timestamp.
+ * The form engine holds the encounter date as a Date: the day the user sees, so
+ * it is read as shown (LE-684). A missing or unreadable value still fails
+ * closed. This does not accept a history timestamp.
  */
 function formClinicalDate(value: unknown): string {
   if (value instanceof Date) {
     if (!Number.isFinite(value.getTime())) throw new Error('Invalid timestamp');
-    return clinicalDate(value.toISOString());
+    return clinicalDate(formDateText(value));
   }
   if (typeof value !== 'string') throw new Error('Missing clinical date');
   return clinicalDate(value);

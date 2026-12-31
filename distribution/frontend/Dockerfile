@@ -175,6 +175,13 @@ RUN node /app/patch-form-engine-refused-values.cjs
 COPY patch-form-engine-blank-answers.cjs /app/patch-form-engine-blank-answers.cjs
 RUN node /app/patch-form-engine-blank-answers.cjs
 
+# Form engine app 12.3.4 sends a visit date without a time as a moment in the browser's time zone, so on
+# a computer in another zone than the server the visit can be saved a day early or late (LE-684). The
+# patch sends the day that was picked. Runs after the blank-answers patch above, whose -liberia6
+# directory it renames to -liberia7.
+COPY patch-form-engine-visit-date.cjs /app/patch-form-engine-visit-date.cjs
+RUN node /app/patch-form-engine-visit-date.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------

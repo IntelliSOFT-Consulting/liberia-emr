@@ -60,6 +60,8 @@ export interface RoutineConfig {
   ancFormUuids: string[];
   ancTtConceptUuids: Record<string, string>;
   supplementaryImmunization?: SupplementaryImmunizationConfig;
+  /** Give HPV on an estimated birth date, with a note to confirm the age. Otherwise refuse it. */
+  hpvOnEstimatedAge?: boolean;
 }
 
 /** Sequencing and the routine schedule share this one runtime object. */
@@ -114,6 +116,11 @@ export const routineConfigSchema = {
     _type: Type.Object,
     _description: 'Canonical TD dose ID to the ANC Date-of-TT concept that counts as that dose. TD1 is the unsuffixed TD concept.',
     ...ancTtConceptUuidFields,
+  },
+  hpvOnEstimatedAge: {
+    _type: Type.Boolean,
+    _default: false,
+    _description: 'True: the HPV check uses an estimated birth date, and the form asks to confirm the age. False: HPV is refused when the birth date is estimated.',
   },
   supplementaryImmunization: {
     _type: Type.Object,

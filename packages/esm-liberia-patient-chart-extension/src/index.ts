@@ -44,7 +44,7 @@ import {
 import { alreadyCapturedVaccineGate, doseRecordedTwice } from './immunizations/already-captured-gate';
 import { recordedTetanusDoses, ttAdministrationGate } from './immunizations/anc-tt-gate';
 import { hpvAdministrationGate } from './immunizations/hpv-gate';
-import { hpvDoseId, hpvStatusLabel, isHpvDose } from './immunizations/hpv';
+import { hpvDoseId, hpvStatusLabel, isBirthDateEstimated, isHpvDose } from './immunizations/hpv';
 import { pediatricPfizerAdministrationGate } from './immunizations/pediatric-pfizer-gate';
 import { isPediatricPfizerDose, pediatricPfizerDoseId, pediatricPfizerStatusLabel } from './immunizations/pediatric-pfizer';
 import { savedVaccineCleared, vaccineRowChanged, vaccineRowOrDateChanged } from './immunizations/saved-row';
@@ -101,6 +101,7 @@ export function startupApp() {
   registerFormEngineExpressionHelper('pediatricPfizerStatusLabel', pediatricPfizerStatusLabel);
   registerFormEngineExpressionHelper('hpvAdministrationGate', hpvAdministrationGate);
   registerFormEngineExpressionHelper('isHpvDose', isHpvDose);
+  registerFormEngineExpressionHelper('isBirthDateEstimated', isBirthDateEstimated);
   registerFormEngineExpressionHelper('hpvDoseId', hpvDoseId);
   registerFormEngineExpressionHelper('hpvStatusLabel', hpvStatusLabel);
   registerFormEngineExpressionHelper('vitaminACurrentStrength', vitaminACurrentStrength);

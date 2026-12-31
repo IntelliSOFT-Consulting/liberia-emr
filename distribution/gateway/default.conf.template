@@ -57,13 +57,7 @@ server {
         proxy_set_header X-Forwarded-Proto https;
     }
 
-    location /openmrs/ {
-        proxy_pass http://backend:8080/openmrs/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_read_timeout 300s;
-    }
+    # The other addresses under /openmrs/ are in the LEGACY_ADMIN_UI snippet at the end.
 
     # Printed PDFs (patient card / identifier sticker, encounter forms). The label-printing app
     # loads the PDF into a hidden same-origin iframe and calls print() on it; under the
@@ -94,10 +88,12 @@ server {
     # snippet, apart from the web routes above.
     include /etc/nginx/snippets/sync-broker-path.conf;
 
-    # Legacy admin UI. MOH ICT SOP control D5 keeps this off in production; dev and
-    # staging turn it on to reach Manage Modules and the legacy scheduler, which have no
-    # O3 equivalent yet. LEGACY_ADMIN_UI is true|false and defaults to false in the
-    # Dockerfile, so an environment that never sets it stays blocked.
+    # What the gateway passes on to the backend. With LEGACY_ADMIN_UI=false it is only the
+    # addresses that the system needs, and everything else under /openmrs/ is answered with 404
+    # (MOH ICT SOP control D5, docs/runbooks/gateway-addresses.md). Dev and staging set true to
+    # reach Manage Modules and the legacy scheduler, which have no O3 equivalent yet.
+    # LEGACY_ADMIN_UI is true|false and defaults to false in the Dockerfile, so an environment
+    # that never sets it gets the short list.
     #
     # An unrecognised value names a snippet that does not exist and nginx refuses to
     # start. That is deliberate: a typo must not quietly fall through to "allowed".
