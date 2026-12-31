@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button, PasswordInput, Tile, InlineNotification } from '@carbon/react';
 import { openmrsFetch } from '@openmrs/esm-framework';
-import { z } from 'zod';
+import { newPasswordSchema } from '../change-password/password-rules';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
 import styles from '../login/login.scss';
@@ -21,11 +21,7 @@ const ResetPassword = () => {
   const [token, setToken] = useState<string | null>(null);
   const [isTokenInvalid, setIsTokenInvalid] = useState(false);
 
-  const passwordSchema = z.string()
-    .min(13, { message: t('passwordTooShort', 'Password must be at least 13 characters long.') })
-    .regex(/[A-Z]/, { message: t('passwordRequiresUpper', 'Password must contain at least one uppercase letter.') })
-    .regex(/[a-z]/, { message: t('passwordRequiresLower', 'Password must contain at least one lowercase letter.') })
-    .regex(/[0-9]/, { message: t('passwordRequiresDigit', 'Password must contain at least one number.') });
+  const passwordSchema = newPasswordSchema(t);
 
   useEffect(() => {
     if (password) {

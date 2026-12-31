@@ -13,6 +13,7 @@ import org.hibernate.criterion.Restrictions;
 import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.liberiaemr.PasswordResetToken;
+import org.openmrs.util.Security;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -61,5 +62,18 @@ public class PasswordResetTokenDao {
 		getSession()
 		        .createQuery("UPDATE PasswordResetToken SET voided = true WHERE user.userId = :userId AND voided = false")
 		        .setParameter("userId", userId).executeUpdate();
+	}
+	
+	/**
+	 * Whether this is the password that the user has now.
+	 * 
+	 * @param userId the user ID
+	 * @param password the password to compare
+	 * @return true if it is the same
+	 */
+	public boolean isCurrentPassword(Integer userId, String password) {
+		Object[] stored = (Object[]) getSession().createSQLQuery("select password, salt from users where user_id = :userId")
+		        .setParameter("userId", userId).uniqueResult();
+		return stored != null && stored[0] != null && Security.hashMatches((String) stored[0], password + stored[1]);
 	}
 }
