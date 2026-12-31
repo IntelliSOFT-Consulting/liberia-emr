@@ -83,6 +83,8 @@ public final class EncounterViewPrivilege {
 		return refused;
 	}
 
+	static boolean refusesAny() { return !refusedTypes().isEmpty(); }
+
 	/** Uuids of the encounter types whose view privilege the caller does not hold. Usually empty. */
 	public static Set<String> refusedTypes() {
 		if (!applies()) { return Collections.emptySet(); }
@@ -109,9 +111,9 @@ public final class EncounterViewPrivilege {
 		return viewable;
 	}
 
-	/** Every privilege check passes for a super user. With no user there is nobody to decide for, as in the module guard. */
+	/** Every privilege check passes for a super user. Without a signed-in user only a proxy for the privilege does. */
 	private static boolean applies() {
-		if (!Context.isAuthenticated()) { return false; }
+		if (!Context.isAuthenticated()) { return true; }
 		User user = Context.getAuthenticatedUser();
 		return user == null || !user.isSuperUser();
 	}

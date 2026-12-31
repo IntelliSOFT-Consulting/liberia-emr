@@ -28,6 +28,10 @@
         "defaultOpen": true
       },
       {
+        "conceptUuid": "${var.concept.lab.cervical-screening-results.uuid}",
+        "defaultOpen": true
+      },
+      {
         "conceptUuid": "${var.concept.lab.other-results.uuid}",
         "defaultOpen": false
       }

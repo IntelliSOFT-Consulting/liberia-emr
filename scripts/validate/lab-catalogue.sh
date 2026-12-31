@@ -5,7 +5,8 @@
 #
 # Always: every member is a ${var.*} declared for the lab layer, no set lists a concept twice,
 # config-lab.json names sets that exist, everything orderable has a place in the results viewer,
-# and the tests the indicators read are orderable.
+# and the tests the indicators read are orderable. A member that is not a CIEL concept has a row in
+# an earlier layer's concepts/ CSV that the result form can use, loaded before the sets.
 #
 # With the OCL exports: every member exists under the CIEL id its variable names, is not retired,
 # and can hold a result in the lab app's result form; a coded test needs answers, and a panel
@@ -97,6 +98,49 @@ for cid in INDICATOR_TESTS:
         problems.append(f"CIEL {cid} feeds an indicator and is not orderable")
 shown = {u for s in viewer for _, u in sets.get(s, [])}
 
+# Local tests: rows of these layers' own concepts/ CSVs. Initializer loads the files by _order,
+# those without one last.
+def order_of(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        header = next(csv.reader(f), [])
+    return next((int(h.split(":")[1]) for h in header if h.lower().startswith("_order:")), 2**31 - 1)
+
+rows = {}      # uuid -> (file, _order, row)
+for layer in ("content-common", "content-liberia-national", "content-liberia-mch", "content-liberia-lab"):
+    for path in sorted(glob.glob(os.path.join(pkgs, layer, "configuration/backend_configuration/concepts/*.csv"))):
+        order = order_of(path)
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                u = (row.get("Uuid") or "").strip()
+                rows[variables.get(token(u), u)] = (os.path.basename(path), order, row)
+
+local_answers = {}   # uuid of a local coded test -> uuids of its answers
+for key, members in sets.items():
+    for mk, u in members:
+        if mk.startswith("var.concept.ciel."):
+            continue
+        where = f"{key} -> {mk}"
+        if u not in rows:
+            problems.append(f"{where}: no row in a concepts/ CSV of common, national, mch or lab")
+            continue
+        name, order, row = rows[u]
+        if order >= order_of(CSV):
+            problems.append(f"{where}: {name} does not load before {os.path.basename(CSV)}")
+        if (row.get("Void/Retire") or "").strip().lower() == "true":
+            problems.append(f"{where}: retired in {name}")
+        if row["Data class"].strip() != "Test":
+            problems.append(f"{where}: class {row['Data class']} is not orderable")
+        kind = row["Data type"].strip()
+        if kind not in ("Numeric", "Coded", "Text"):
+            problems.append(f"{where}: {kind}, which the result form cannot record")
+        elif kind == "Coded":
+            listed = [a.strip() for a in (row.get("Answers") or "").split(";") if a.strip()]
+            if not listed:
+                problems.append(f"{where}: coded, with no answers in {name}")
+            local_answers[u] = {variables.get(token(a), a) for a in listed}
+        if key == CATALOGUE and u not in shown:
+            problems.append(f"orderable but in no results group: {mk}")
+
 if ocl:
     zips = sorted(glob.glob(os.path.join(ocl, "*.zip")))
     if not zips:
@@ -143,6 +187,11 @@ if zips:
         for mk, u in members:
             where = f"{key} -> {mk}"
             c = concepts.get(u)
+            if u in rows and not mk.startswith("var.concept.ciel."):
+                for a in sorted(local_answers.get(u, ())):
+                    if a not in concepts and a not in rows:
+                        problems.append(f"{where}: answer {a} is in no export and no concepts/ CSV")
+                continue
             if not c:
                 problems.append(f"{where}: {u} is not in the exports")
                 continue

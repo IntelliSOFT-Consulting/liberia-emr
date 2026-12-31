@@ -55,7 +55,7 @@ public class BillingVisitFilter implements Filter {
 		boolean added = false;
 		if (Context.isAuthenticated()
 		        && ModuleAccess.BILLING.allows(ModulePrivileges.current(), Access.WRITE)
-		        && !Context.hasPrivilege(MANAGE_CASHIER_METADATA)) {
+		        && !ModulePrivileges.own(MANAGE_CASHIER_METADATA)) {
 			Context.addProxyPrivilege(MANAGE_CASHIER_METADATA);
 			added = true;
 		}

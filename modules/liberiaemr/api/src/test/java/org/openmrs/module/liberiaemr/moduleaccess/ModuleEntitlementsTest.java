@@ -170,16 +170,17 @@ public class ModuleEntitlementsTest {
 		assertTrue(midwife.containsAll(Arrays.asList("Get Patient Programs", "Add Patient Programs", "Edit Patient Programs")));
 		for (String role : new String[] { "Registrar", "Physician Assistant", "Finance", "Systems Administrator", "Facility in-charge" }) {
 			Set<String> configured = grants(role, rows, new HashSet<String>());
-			for (String p : Arrays.asList("Get Encounters", "Add Encounters", "Edit Encounters", "Get Observations", "Add Observations")) {
+			for (String p : Arrays.asList("Get Encounters", "Add Encounters", "Edit Encounters", "Add Observations")) {
 				assertFalse(role + " unexpectedly gains generic clinical access", configured.contains(p));
 			}
+			assertEquals(role + " Get Observations", "Physician Assistant".equals(role), configured.contains("Get Observations"));
 		}
 	}
 
 	@Test public void formLauncherPrivilegesDoNotGrantGenericClinicalAccess() throws Exception {
 		Map<String, String[]> rows = roles();
 		String[] supporting = { "Get Visits", "Add Visits", "Get Visit Attribute Types", "Get Forms", "Get Concepts" };
-		String[] generic = { "Get Encounters", "Add Encounters", "Edit Encounters", "Get Observations", "Add Observations",
+		String[] generic = { "Get Encounters", "Add Encounters", "Edit Encounters", "Add Observations",
 		        "Edit Observations", "Get Orders", "Add Orders", "Edit Orders" };
 		for (String role : new String[] { "Physician Assistant", "Systems Administrator", "Facility in-charge" }) {
 			Set<String> privileges = grants(role, rows, new HashSet<String>());
@@ -328,8 +329,11 @@ public class ModuleEntitlementsTest {
 	/**
 	 * The pinned form engine lists encounter roles while saving an encounter, and OpenMRS
 	 * allows that read only with Get Encounter Roles (LE-617). Nurse, Clinician, and Midwife
-	 * are the roles that both open forms and add encounters. A role that cannot add an
-	 * encounter does not receive the privilege, and the three do not inherit a broader role.
+	 * are the roles that both open forms and add encounters, and they do not inherit a broader role.
+	 * Physician Assistant and Facility in-charge save the forms of their modules through the module's
+	 * call-scoped privileges, not Add Encounters. The engine lists the roles for them too before it shows
+	 * a form, so they hold Get Encounter Roles as well (LE-662). It names the roles a provider can have in
+	 * an encounter, and holds no patient data. The other roles still do not hold it.
 	 */
 	@Test public void encounterFormSubmittersCanReadEncounterRoles() throws Exception {
 		Map<String, String[]> rows = roles();
@@ -347,10 +351,29 @@ public class ModuleEntitlementsTest {
 		// These roles are in this CSV and cannot add an encounter. RefApp roles that inherit
 		// System Developer are not in the file, so they are not walked here.
 		for (String role : new String[] { "Records Officer", "Remote History Service", "Pharmacist", "Registrar",
-		        "Physician Assistant", "Facility in-charge", "Finance", "Systems Administrator" }) {
+		        "Finance", "Systems Administrator" }) {
 			Set<String> privileges = grants(role, rows, new HashSet<String>());
 			assertFalse(role + " Add Encounters", privileges.contains("Add Encounters"));
 			assertFalse(role + " must not gain Get Encounter Roles", privileges.contains("Get Encounter Roles"));
+		}
+	}
+
+	/**
+	 * The exact difference for LE-662 and LE-645. Get Observations is for the vitals of the Physician Assistant.
+	 * Neither role holds Get Encounters: the module reads the encounters of their modules for them, and with it
+	 * they would also read the encounters that belong to no module.
+	 */
+	@Test public void physicianAssistantAndFacilityInChargeOpenFormsWithoutWiderClinicalAccess() throws Exception {
+		Map<String, String[]> rows = roles();
+		for (String role : new String[] { "Physician Assistant", "Facility in-charge" }) {
+			Set<String> privileges = grants(role, rows, new HashSet<String>());
+			assertTrue(role, privileges.contains("Get Encounter Roles"));
+			assertEquals(role, "Physician Assistant".equals(role), privileges.contains("Get Observations"));
+			for (String refused : Arrays.asList("Get Encounters", "Add Encounters", "Edit Encounters", "Add Observations",
+			        "Edit Observations", "Get Orders", "Get Diagnoses", "Get Providers", "Manage Forms", "Add Patient Programs",
+			        "Edit Patient Programs")) {
+				assertFalse(role + " " + refused, privileges.contains(refused));
+			}
 		}
 	}
 
