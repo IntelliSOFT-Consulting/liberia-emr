@@ -30,14 +30,10 @@ export function vaccineSavedInVisit(input: {
     obs.concept?.uuid?.trim() === question && answerUuid(obs.value) === vaccine);
 }
 
-/** The form holds a Date: both are then the day the browser shows, so choosing the same day again is no change. */
+/** The form holds the day the visit was saved with, so choosing the same day again is no change. */
 function sameVisitDay(saved: string, entered: unknown): boolean {
-  if (typeof entered !== 'string') {
-    const day = formDateText(new Date(saved));
-    return day !== '' && day === formDateText(entered);
-  }
   try {
-    return clinicalDate(saved) === clinicalDate(entered);
+    return clinicalDate(saved) === clinicalDate(formDateText(entered));
   } catch {
     return false;
   }
