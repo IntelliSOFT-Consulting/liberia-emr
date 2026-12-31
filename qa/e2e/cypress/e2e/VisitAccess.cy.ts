@@ -90,10 +90,7 @@ describe('A visit whose type names a view privilege (LE-657, LE-660)', () => {
         expect((body.obs ?? []).map((row: { uuid: string }) => row.uuid).sort(), JSON.stringify(body).slice(0, 300)).to.deep.eq([...hiddenObs].sort()));
       cy.then(() => api(user, 'GET', lists()[1].url)).then(({ body }) => expect(found(body).hidden, 'in the visit').to.eq(true));
     };
-    if (role === 'Nurse') it('is in the visit for the Nurse, with its answers', givesAnswers);
-    // Skipped because the product fails it: a role without Get Encounters and Get Observations of its own is
-    // answered with no `obs` in the encounter and no encounter in the visit (CI run 52905182184).
-    else it.skip(`is in the visit for the ${role}, with its answers`, givesAnswers);
+    it(`is in the visit for the ${role}, with its answers`, givesAnswers);
   });
 
   it('is recorded by the Nurse in the chart, and read back', () => {
@@ -218,11 +215,8 @@ describe('Antenatal visits by the Physician Assistant and the Facility in-charge
     cy.then(() => openForm(woman.patient, 'ANC Initial Visit', 'gestationalAge'));
     cy.then(() => voidPatient(woman.patient));
   };
-  it('opens for the Midwife in the chart', () => opens('Midwife'));
-  // Skipped because the product fails it: the form engine reads the encounter roles before it shows a form,
-  // the server refuses these two roles (Get Encounter Roles), and the form stays on "Loading"
-  // (CI run 52905182184). Enable them with the fix.
-  ['Physician Assistant', 'Facility in-charge'].forEach((role) => {
-    it.skip(`opens for the ${role} in the chart`, () => opens(role));
+  // No form opened for the last two until 31 December 2026: they could not read the encounter roles.
+  ['Midwife', 'Physician Assistant', 'Facility in-charge'].forEach((role) => {
+    it(`opens for the ${role} in the chart`, () => opens(role));
   });
 });

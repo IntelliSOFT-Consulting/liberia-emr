@@ -84,13 +84,9 @@ describe('Facility work as the real roles', () => {
     });
   };
 
-  ['Clinician', 'Nurse', 'Midwife'].forEach((role) => {
+  ['Clinician', 'Nurse', 'Midwife', 'Physician Assistant'].forEach((role) => {
     it(`shows recorded vitals on the chart to the ${role}, with no server error (LE-645)`, () => showsVitals(role));
   });
-
-  // Skipped because the product fails it: once vitals exist, the FHIR Observation search answers 500 to
-  // a Physician Assistant and the chart shows none (CI run 52698385540). Enable it with the fix.
-  it.skip('shows recorded vitals on the chart to the Physician Assistant, with no server error (LE-645)', () => showsVitals('Physician Assistant'));
 
   it('gives each role the lists its screens read (LE-645)', () => {
     const reads: Array<[string, Array<string>]> = [
