@@ -77,7 +77,8 @@ One property for each level. The first that is not blank decides:
 With separate names the order of files does not matter, and new content never undoes a choice (fact 1). A change
 applies to the next request. Any value other than `false` means on.
 
-Off, responses are the same bytes as today, with the same headers.
+Off, responses are the same bytes as today. Their headers are those of every REST and FHIR response, on or off:
+`Cache-Control: no-store`, and no `ETag` or `Last-Modified` (LE-670).
 
 ### 2. The list
 
@@ -114,8 +115,9 @@ Everybody gets the hidden form, administrators too, until they show the values.
   the values, or after `liberiaemr.sensitiveValues.revealMinutes` (5 for the trial).
 - Each time is in the audit log: who, which patient, when. Never the value. If it cannot be logged, nothing is shown.
 - When it ends the page loads again, because the apps of the chart keep what they read in caches of their own.
-  Responses are marked `no-store`, and the browser's "has this changed" question is not passed on (fact 3). We
-  build without offline support, so there is no service worker cache.
+  Clinical responses are not kept by the browser: every REST and FHIR response is marked `no-store`, and the
+  browser's "has this changed" question is not passed on (fact 3). We build without offline support, so there is
+  no service worker cache.
 
 ### 5. A user without the privilege
 
@@ -135,7 +137,27 @@ Switched on with rules that cannot be used, every value is hidden, the banner sa
 needed, and the reason is in the log. Sign-in, lists of forms and concepts, and registration go on. A response
 that cannot be checked is refused with a message, not emptied: an empty list looks like "not recorded".
 
-### 8. What still gets the real value
+### 8. The order of the response filters is fixed
+
+Our response filters are outside the filters of the REST and FHIR modules, so that they work on the finished
+response. OpenMRS 2.8.8 puts the filters of the module that starts last on the outside
+(`Listener.performWebStartOfModules`, `WebModuleUtil.loadFilters`), and sorts modules by what they require or are
+aware of (`ModuleFactory.getModulesInStartupOrder`). Since LE-670 our module names both,
+so the order no longer follows from what other modules declare.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **Declare it: `config.xml` requires `webservices.rest` and is aware of `fhir2` (chosen)** | OpenMRS promises this order at every start. One line | Does not cover a module that is started again while the server runs |
+| Require `fhir2` | Stopping it also stops our module | Our module would then need `fhir2` to start, which it does not otherwise |
+| Add the filter to the server itself (`web.xml`) | Always outside | We would have to change the OpenMRS WAR |
+| **Check on each request, and correct (chosen as well)** | Covers a module that is started again | A comparison of about 20 names for each request |
+
+The check moves our filters back outside and logs an error. If it cannot, it logs that, and records are refused
+with a message until the server is restarted. Sign-in, definitions and the administration of the server go on. The
+status endpoint shows an administrator what happened. `FilterOrderTest` works the order out with the classes of
+OpenMRS and the modules of the distribution, in some hundreds of start orders.
+
+### 9. What still gets the real value
 
 Everything that uses OpenMRS services or the database: calculations on the server, the reporting ETL, sync,
 reports, scheduled tasks. Rules that run in the browser get the placeholder. **Such a rule must treat hidden as
@@ -172,12 +194,13 @@ have to be checked on a running system. *Same mechanism*: goes through the same 
 - **Sync conflict review, external records and notifications** show or send values by other ways.
 - **Searches.** A search that filters by a hidden value still finds the record.
 - **Hiding says that there is something to hide.** With a short list, the marker itself is a hint.
-- **The order of module filters.** Hiding needs our filter to run before those of the FHIR and REST modules. It
-  does in the present set of modules, but OpenMRS does not promise it. The status endpoint warns an
-  administrator when it is not so. The full job needs a check that stops the release.
 
 ## Consequences
 
+- No REST or FHIR response is kept by the browser, so none is answered with "not changed" (304). The number of
+  requests is the same as before, because REST responses already had to be confirmed each time and FHIR reads
+  already said `no-store`. A repeated REST answer is sent whole. Forms and pictures are the largest of these. The
+  files of the frontend are served elsewhere and stay cached.
 - With the switch on, each covered response is read and looked up once more. The trial measures the cost.
 - A user who may record a listed form but not show sensitive values cannot correct it afterwards.
 - A new screen in the browser that decides from recorded answers must handle the placeholder.

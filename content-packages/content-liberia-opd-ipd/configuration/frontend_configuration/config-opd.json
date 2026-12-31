@@ -11,6 +11,25 @@
   "@liberiaemr/esm-liberia-patient-chart-extension": {
     "growthChart": {
       "headCircumferenceConceptUuid": "${var.concept.sick-child.head-circumference.uuid}"
+    },
+    "printLetters": {
+      "dischargeSummary": {
+        "encounterTypeUuid": "${var.encountertypes.inpatient-note.uuid}",
+        "formUuids": ["${var.form.discharge-summary.v1-0.uuid}", "${var.form.discharge-summary.uuid}"],
+        "keyQuestions": ["dischargeType", "finalDiagnosis", "admissionResults"],
+        "keyQuestionsWhen": [
+          {
+            "question": "dischargeType",
+            "answers": ["${var.concept.ipd.discharge-home.uuid}", "${var.concept.ipd.discharge-ama.uuid}"],
+            "keyQuestions": ["conditionAtDischarge", "homeMedicines", "homeCareInstructions", "followupDate"]
+          },
+          {
+            "question": "dischargeType",
+            "answers": ["${var.concept.ipd.discharge-transferred.uuid}"],
+            "keyQuestions": ["transferDestination", "conditionAtDischarge"]
+          }
+        ]
+      }
     }
   },
   "liberia-rbs-history": {

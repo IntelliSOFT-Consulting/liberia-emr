@@ -193,6 +193,7 @@ describe('runtime identifiers', () => {
       'var.form.immunization.v1-13.uuid',
       'var.form.immunization.v1-14.uuid',
       'var.form.immunization.v1-15.uuid',
+      'var.form.immunization.v1-16.uuid',
       'var.form.immunization.uuid',
     ];
     assert.deepEqual(raw.nationalFormUuids, formVariables.map((name) => `\${${name}}`));

@@ -1,6 +1,7 @@
 import { clinicalDate } from './clinical-date.ts';
 import { encountersOmittingEditingVaccine, type FhirImmunization, type NationalEncounter } from './history.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
+import { onlyConflictingDates, SAVED_ROW, vaccineSavedInVisit } from './saved-row.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 import { evaluateSequence, type SequenceStatus } from './sequence.ts';
 
@@ -19,6 +20,7 @@ export type PediatricPfizerGateCode =
   | 'due'
   | 'overdue'
   | 'already-given'
+  | typeof SAVED_ROW
   | 'history-unavailable-dose1'
   | 'unresolved';
 
@@ -70,6 +72,7 @@ export function pediatricPfizerStatusLabel(code: string | null | undefined): str
     case 'history-unavailable-dose1':
       return 'Immunization history could not be checked. Verify prior vaccination history before administration.';
     case 'unresolved': return 'History could not be checked';
+    case SAVED_ROW: return 'Already saved in this visit';
     case 'allowed': return '';
     default: return code ? 'History could not be checked' : 'Checking immunization history…';
   }
@@ -204,7 +207,15 @@ export async function evaluatePediatricPfizerAdministration(input: {
       encounters,
       config: input.config,
     });
-    return gateCode(result.status);
+    const code = gateCode(result.status);
+    if (result.canAdminister || (code === 'unresolved' && !onlyConflictingDates(result.issues))) return code;
+    return vaccineSavedInVisit({
+      encounters: loaded.encounters,
+      editingEncounterUuid: editing,
+      vaccineQuestionUuid: input.config.vaccineQuestionUuid,
+      vaccineConceptUuid: vaccine,
+      evaluationDate: input.evaluationDate,
+    }) ? SAVED_ROW : code;
   } catch (error) {
     if (error instanceof Error && error.message === HISTORY_REQUEST_CHANGED_PATIENT) return 'unresolved';
     if (doseId !== 'PediatricPfizer1') return 'unresolved';

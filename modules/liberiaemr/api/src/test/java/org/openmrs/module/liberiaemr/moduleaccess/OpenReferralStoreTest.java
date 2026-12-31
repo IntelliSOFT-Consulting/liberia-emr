@@ -41,6 +41,7 @@ import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.ContentUuids;
+import org.openmrs.module.liberiaemr.facilitylist.FacilityList;
 import org.openmrs.module.liberiaemr.referral.OpenReferralStore;
 import org.openmrs.module.liberiaemr.referral.OpenReferralStore.Sort;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
@@ -204,7 +205,7 @@ public class OpenReferralStoreTest extends BaseModuleContextSensitiveTest {
 				total();
 				fail("listed with '" + value + "'");
 			}
-			catch (OpenReferralStore.UnknownFacilityException expected) { /* fails closed */ }
+			catch (FacilityList.UnknownFacilityException expected) { /* fails closed */ }
 		}
 	}
 

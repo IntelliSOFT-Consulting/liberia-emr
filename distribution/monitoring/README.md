@@ -1,22 +1,24 @@
 # Monitoring
 
-Prometheus and Alertmanager for the sync layer: one pair per stack, watching the sender at a
-facility and the receiver, broker and sync certificates at central. Design:
+Prometheus and Alertmanager: one pair per stack, watching the sender at a facility, the receiver,
+broker and sync certificates at central, and the `liberiaemr` module in both. Design:
 [sync-eip.md](../../docs/architecture/sync-eip.md). The compose files mount this directory
 read-only; only the two exporters are built into images.
 
 | File | Purpose |
 | --- | --- |
 | `prometheus-facility.yml` | Scrapes the sender (`sync:8080/actuator/prometheus`) and the capture exporter (`sync-capture:9102`) every 30 s and sends alerts to `alertmanager:9093` |
-| `rules-facility.yml` | Facility alert rules, groups `sync-sender` and `sync-capture` |
+| `rules-facility.yml` | Facility alert rules, groups `sync-sender`, `sync-capture` and `application` |
 | `prometheus-central.yml` | Scrapes the receiver (`sync-receiver:8080/actuator/prometheus`), reconciliation beside it (`sync-receiver:9103`), the broker (`artemis:8161/metrics/`) and the exporter (`cert-expiry:9101`) |
-| `rules-central.yml` | Central alert rules, groups `sync-receiver`, `sync-broker`, `sync-certificates` and `sync-reconciliation` |
+| `rules-central.yml` | Central alert rules, groups `sync-receiver`, `sync-broker`, `sync-certificates`, `sync-reconciliation` and `application` |
 | `alertmanager-entrypoint.sh` | Renders Alertmanager's configuration from `ALERT_*` and starts it |
+| `module-check.sh` | Whether the `liberiaemr` module and its filters are running, checked from outside OpenMRS |
 | `cert-expiry/` | `liberia-emr-cert-expiry`: certificate and revocation list expiry as metrics |
 | `sync-capture/` | `liberia-emr-sync-capture`: whether the facility sender is still capturing changes |
 | `tests/rules-central-test.yml` | promtool unit tests for `rules-central.yml` |
 | `tests/rules-facility-test.yml` | promtool unit tests for the capture rules in `rules-facility.yml` |
 | `tests/sync-capture-test.sh` | Unit test for the capture exporter, with a stand-in database client |
+| `tests/module-check-test.sh` | Unit test for the module check, with a stand-in server |
 
 ## How the stacks wire it
 
@@ -26,6 +28,7 @@ read-only; only the two exporters are built into images.
 | `alertmanager` (`prom/alertmanager:v0.27.0`) | `sync` profile | always |
 | `cert-expiry` | — | always |
 | `sync-capture` | `sync` profile | — |
+| `module-check` | always | always |
 
 Each stack mounts its own `prometheus-<stack>.yml` as `/etc/prometheus/prometheus.yml` and
 `rules-<stack>.yml` as `/etc/prometheus/rules.yml`, and keeps history in the `prom-data`
@@ -74,6 +77,14 @@ Central (`rules-central.yml`):
 | `SyncReconDown` | reconciliation at central is not running, or has not run for an hour | warning |
 | `SyncPlaceholderMetadata` | central holds a placeholder row dbsync inserted for metadata a synced record referenced and central lacked | critical |
 
+Both (`rules-facility.yml` and `rules-central.yml`):
+
+| Alert | Fires when | Severity |
+| --- | --- | --- |
+| `LiberiaEmrModuleNotRunning` | the module check has failed three times in a row, for 1 minute | critical |
+| `LiberiaEmrModuleCheckBlind` | the module check is down, has stopped checking, or has waited over two hours for a server that is not ready, for 15 minutes | warning |
+
+What to do about these two is in [docs/runbooks/module-check.md](../../docs/runbooks/module-check.md).
 Operating procedures for the sync alerts are in
 [docs/runbooks/sync-operations.md](../../docs/runbooks/sync-operations.md) and
 [broker/README.md](../broker/README.md#operating-it).
@@ -146,6 +157,33 @@ and exits.
 A facility where nothing is being recorded is never stalled, however long the position stands
 still. A sender that is stopped leaves the alert to `SyncSenderDown`.
 
+## Module check
+
+`module-check.sh`, run in the gateway image, which every stack already has, so there is no image of
+its own to build or pull. Every `INTERVAL_SECONDS` (60) it asks the `liberiaemr` module for its health
+at `http://backend:8080/openmrs/ws/liberiaemr/health`. The module answers `{"status":"UP"}` only when it
+is started and every one of its filters ran on that same request
+([contract](../../modules/liberiaemr/README.md#health)).
+
+- **A start does not alert.** A missing `UP` counts only while the server says that it has started and
+  answers REST or FHIR. Until then the check waits, however long that takes.
+- **It does not flap.** It takes three misses in a row (`FAIL_AFTER`) to report a failure. After that only
+  an `UP` clears it; a restart in between does not.
+- **It changes nothing.** It only reads. A failure makes the `module-check` container unhealthy, and
+  neither Docker nor any script here acts on that. No service may depend on it, and the health check of
+  `backend` stays as it is.
+
+The result is in three places, none of which needs the module: the container's health (`docker compose ps
+module-check`), its log, and `:9104/metrics` for Prometheus. At a facility Prometheus and Alertmanager run
+with the `sync` profile, so without that profile the first two are the only ones. `--once` prints the
+metrics and exits.
+
+| Metric | Meaning |
+| --- | --- |
+| `liberiaemr_module_running` | 1 or 0; absent until there is a first result |
+| `liberiaemr_module_check_unanswered_seconds` | How long the check has waited for a server that is not ready |
+| `liberiaemr_module_check_last_run_seconds` | When it last ran |
+
 ## Reconciliation metrics
 
 Served on `sync-receiver:9103/metrics` by reconciliation at central (`distribution/sync/recon/`,
@@ -167,11 +205,12 @@ docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
 docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
   prom/prometheus:v2.53.4 test rules /m/tests/rules-facility-test.yml
 distribution/monitoring/tests/sync-capture-test.sh
+distribution/monitoring/tests/module-check-test.sh
 ```
 
-The tests cover the broker, certificate, capture and reconciliation rules; the receiver group,
+The tests cover the broker, certificate, capture, reconciliation and module check rules; the receiver group,
 `SyncBrokerDown` and the `sync-sender` group have none. CI's `sync-hardening` job runs them, together with
 `qa/sync/verify-alert-delivery.sh` (email over STARTTLS and webhook, and the entrypoint's
-refusals), the expiry exporter against freshly issued material and the capture exporter's unit test, whenever anything under
+refusals), the expiry exporter against freshly issued material and the unit tests of the capture exporter and the module check, whenever anything under
 `distribution/monitoring/` changes. `qa/sync/verify-alerting.sh` exercises a real push
 failure end to end.

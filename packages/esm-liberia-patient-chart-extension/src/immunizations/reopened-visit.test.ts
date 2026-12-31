@@ -126,12 +126,11 @@ describe('a saved visit with several vaccines, with the patch of the frontend im
     refuses(refused.changedToHpv2, { route_1: 'HPV2 is not yet due.' });
   });
 
-  it('refuses a dose that another visit holds', () => {
+  it('refuses a dose that another visit holds, when the date is changed', () => {
     refuses(refused.routineGivenBefore, { route_1: GIVEN });
     refuses(refused.changedToGiven, { route_1: GIVEN });
-    // Two dates for one dose are a conflict in the history, which stops the other row as well.
-    refuses(refused.tdGivenBefore, { route: NOT_CHECKED, route_1: 'This Td dose is already recorded.' });
-    refuses(refused.hpvGivenBefore, { route: NOT_CHECKED, route_1: 'HPV1 is already given.' });
+    refuses(refused.tdGivenBefore, { route_1: 'This Td dose is already recorded.' });
+    refuses(refused.hpvGivenBefore, { route_1: 'HPV1 is already given.' });
   });
 
   it('refuses the same vaccine in two rows', () => {

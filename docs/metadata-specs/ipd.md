@@ -91,6 +91,23 @@ the Inpatient Admission Form or the visit.
 `distro.properties` pins a version that has them, the three questions do not appear and the rest of the
 form works and saves as version 1.0 did.
 
+### 1.2 Printed summary (LE-673)
+
+A saved Discharge Summary is printed from the **Visits** page of the chart, versions 1.0 and 1.1. The way it is
+printed, and the rules for hidden and missing values, are those of the referral letter
+([referral.md](referral.md) §5). The layout is a **draft**. Notices and next steps on the form are not printed.
+
+| Question | When blank |
+| --- | --- |
+| Discharge type, final diagnosis, laboratory results | *Not recorded* |
+| Condition at discharge | *Not recorded* for *Home*, *Against medical advice* and *Transferred*; otherwise left out |
+| Medicines to continue at home, home-care instructions, follow-up date | *Not recorded* for *Home* and *Against medical advice*; otherwise left out |
+| Facility transferred to | *Not recorded* for *Transferred*; otherwise left out |
+| Other diagnosis, procedures, medicines prescribed during the admission | Left out |
+
+Version 1.0 did not ask for results or medicines, so its print does not mention them. Diagnoses are printed
+without *provisional*. Settings are in `printLetters` of `config-opd.json`.
+
 ## 2. Concepts
 
 | Question | Variable | Source |
@@ -178,7 +195,14 @@ About results and medicines on the Discharge Summary (LE-668):
 12. Should point-of-care tests recorded on forms be listed as well?
 13. When a medicine is stopped after the summary was saved, should anyone be told to correct the summary?
 
+About the printed summary (LE-673), with questions 13 to 16 of [referral.md](referral.md) §8:
+
+14. Is the summary given to the client, sent to a facility, or both? Should the client get laboratory results and
+    diagnoses on paper?
+15. Should it say that a diagnosis is provisional?
+16. Are the admission date and a summary of the stay needed on it? The form does not ask for them.
+
 ## 6. Not included
 
-A printed summary, medication administration charting, nursing care plans, bed assignment roles, ward requests (§3),
+Medication administration charting, nursing care plans, bed assignment roles, ward requests (§3),
 and inpatient indicators.

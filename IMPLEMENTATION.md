@@ -121,7 +121,7 @@ liberia-emr/
 │   ├── compose/central/                   # central aggregation stack
 │   ├── sync/                              # dbsync sender + receiver images
 │   ├── broker/                            # ActiveMQ Artemis sync broker (central)
-│   ├── monitoring/                        # Prometheus/Alertmanager config + rules, cert-expiry
+│   ├── monitoring/                        # Prometheus/Alertmanager config + rules, module check, cert-expiry
 │   ├── env/                               # .env templates (NO real secrets)
 │   └── ci/                                # pipeline notes (workflows: .github/workflows/)
 │

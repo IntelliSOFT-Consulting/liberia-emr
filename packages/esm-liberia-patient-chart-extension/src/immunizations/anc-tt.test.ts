@@ -161,6 +161,22 @@ describe('ANC Date-of-TT save gate', () => {
     }), 'history-conflict');
   });
 
+  it('lets a visit that holds one of two dates be corrected, and still refuses a changed date (LE-672)', () => {
+    const here = ttEncounter(tt('TD1'), '2024-01-01', 'editing');
+    const others = [ttEncounter(tt('TD1'), '2024-02-01'), tdEncounter(td('TD1'), '2024-03-01T10:00:00.000Z')];
+    for (const encounters of [[here, others[0]], [here, others[1]], [here, ...others]]) {
+      const run = (ttDate: string, extra = {}) =>
+        gate({ canonicalDoseId: 'TD1', ttDate, encounters, editingEncounterUuid: 'editing', ...extra });
+      assert.equal(run('2024-01-01'), 'allowed');
+      assert.equal(run('2024-01-02'), 'history-conflict');
+      assert.equal(run('2024-01-01', { editingEncounterUuid: '' }), 'history-conflict');
+    }
+    const unreadable = { ...ttEncounter(tt('TD1'), '2024-02-01', 'bad'), obs: [{ uuid: 'x', concept: { uuid: tt('TD1') }, value: 'not-a-date' }] };
+    assert.equal(gate({
+      canonicalDoseId: 'TD1', ttDate: '2024-01-01', encounters: [here, unreadable], editingEncounterUuid: 'editing',
+    }), 'unresolved');
+  });
+
   it('is unresolved when history itself cannot be reconciled', () => {
     const badDate: NationalEncounter = {
       uuid: 'bad', patient: { uuid: patientUuid },
@@ -197,8 +213,8 @@ describe('MCH ANC forms in the tetanus sequence', () => {
     const nationalList = frontendConfig[moduleName].routineImmunizations.ancFormUuids;
     assert.deepEqual(mchConfig.ancFormUuids, [
       ...nationalList,
-      '${var.form.anc-initial-visit.v1-4.uuid}', '${var.form.anc-initial.uuid}',
-      '${var.form.anc-follow-up-visit.v1-3.uuid}', '${var.form.anc-followup.uuid}',
+      '${var.form.anc-initial-visit.v1-4.uuid}', '${var.form.anc-initial-visit.v1-5.uuid}', '${var.form.anc-initial.uuid}',
+      '${var.form.anc-follow-up-visit.v1-3.uuid}', '${var.form.anc-follow-up-visit.v1-4.uuid}', '${var.form.anc-followup.uuid}',
     ]);
     assert.deepEqual(Object.keys(mchConfig), ['ancFormUuids']);
   });

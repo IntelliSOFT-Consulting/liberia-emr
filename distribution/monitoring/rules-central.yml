@@ -175,3 +175,25 @@ groups:
         annotations:
           summary: "Sync reconciliation is not running at central"
           description: "Digests wait on the broker and no gap is found or cleared. It runs inside the sync-receiver container; see its logs for lines starting [recon]."
+
+  # From module-check.sh, which already waits for three misses in a row and for a server that is
+  # starting. docs/runbooks/module-check.md.
+  - name: application
+    rules:
+      - alert: LiberiaEmrModuleNotRunning
+        expr: liberiaemr_module_running == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The liberiaemr module or its filters are not running"
+          description: "The health check of the application has failed several times in a row while the server answers. An administrator should act now: docs/runbooks/module-check.md."
+
+      - alert: LiberiaEmrModuleCheckBlind
+        expr: up{job="module-check"} == 0 or (time() - liberiaemr_module_check_last_run_seconds) > 600 or liberiaemr_module_check_unanswered_seconds > 7200
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The health check of the liberiaemr module has no result"
+          description: "The module-check service is down, has stopped checking, or has waited over two hours for a server that is not ready. See docs/runbooks/module-check.md."

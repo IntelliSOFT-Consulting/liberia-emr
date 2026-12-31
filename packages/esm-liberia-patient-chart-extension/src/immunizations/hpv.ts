@@ -2,6 +2,7 @@ import { clinicalDate, formDateText } from './clinical-date.ts';
 import { encountersOmittingEditingVaccine, type FhirImmunization, type NationalEncounter } from './history.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
 import { historyBelongsToPatient } from './pediatric-pfizer.ts';
+import { onlyConflictingDates, SAVED_ROW, vaccineSavedInVisit } from './saved-row.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 import { evaluateSequence, type SequenceStatus } from './sequence.ts';
 
@@ -23,6 +24,7 @@ export type HpvGateCode =
   | 'due'
   | 'overdue'
   | 'already-given'
+  | typeof SAVED_ROW
   | 'unresolved';
 
 export type HpvDoseId = 'HPV1' | 'HPV2';
@@ -85,6 +87,7 @@ export function hpvStatusLabel(code: string | null | undefined): string {
     case 'waiting-for-interval': return 'HPV2 not yet due';
     case 'already-given': return 'Already given';
     case 'unresolved': return 'History could not be resolved';
+    case SAVED_ROW: return 'Already saved in this visit';
     case 'allowed': return '';
     default: return code ? 'History could not be resolved' : 'Checking immunization history…';
   }
@@ -193,7 +196,15 @@ export async function evaluateHpvAdministration(input: {
       encounters,
       config: input.config,
     });
-    return gateCode(result.status);
+    const code = gateCode(result.status);
+    if (result.canAdminister || (code === 'unresolved' && !onlyConflictingDates(result.issues))) return code;
+    return vaccineSavedInVisit({
+      encounters: loaded.encounters,
+      editingEncounterUuid: editing,
+      vaccineQuestionUuid: input.config.vaccineQuestionUuid,
+      vaccineConceptUuid: vaccine,
+      evaluationDate: input.evaluationDate,
+    }) ? SAVED_ROW : code;
   } catch (error) {
     if (error instanceof Error && error.message === HISTORY_REQUEST_CHANGED_PATIENT) return 'unresolved';
     if (doseId !== 'HPV1') return 'unresolved';

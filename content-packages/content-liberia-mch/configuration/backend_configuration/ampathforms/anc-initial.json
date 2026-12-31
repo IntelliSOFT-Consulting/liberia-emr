@@ -561,7 +561,7 @@
               "type": "obs",
               "questionOptions": {
                 "rendering": "number",
-                "concept": "${var.concept.national.blood-pressure-systolic.uuid}",
+                "concept": "${var.concept.ciel.systolic-bp.uuid}",
                 "min": "50",
                 "max": "250"
               },
@@ -586,7 +586,7 @@
               "type": "obs",
               "questionOptions": {
                 "rendering": "number",
-                "concept": "${var.concept.national.blood-pressure-diastolic.uuid}",
+                "concept": "${var.concept.ciel.diastolic-bp.uuid}",
                 "min": "30",
                 "max": "150"
               },
@@ -1201,7 +1201,7 @@
     }
   ],
   "uuid": "${var.form.anc-initial.uuid}",
-  "version": "1.5",
+  "version": "1.6",
   "published": true,
   "retired": false,
   "encounter": "ANC Initial Visit",

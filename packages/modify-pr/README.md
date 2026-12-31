@@ -52,13 +52,15 @@ The sidecar records:
 | `esm-extensions` in the app shell (`spa.core=10.0.0`) | `distribution/frontend/patch-extension-slot-state.cjs` | [`0012-esm-extensions-slot-state.md`](.patches/0012-esm-extensions-slot-state.md) | none needed: fixed upstream in `11.0.0` |
 | `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-repeat-rows.cjs` | [`0014-esm-form-engine-app-repeat-rows.md`](.patches/0014-esm-form-engine-app-repeat-rows.md) | none needed: fixed upstream in library `5.0.1-pre.2871` |
 | `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-reopened-rows.cjs` | [`0015-esm-form-engine-app-reopened-rows.md`](.patches/0015-esm-form-engine-app-reopened-rows.md) | **none yet** (sidecar says TODO) |
+| `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-refused-values.cjs` | [`0016-esm-form-engine-app-refused-values.md`](.patches/0016-esm-form-engine-app-refused-values.md) | **none yet** (sidecar says TODO) |
 | `esm-patient-registration-app` (`11.1.0`) | `distribution/frontend/patch-patient-registration.cjs` | **none** | **none recorded** |
 | `esm-patient-registration-app` (`11.1.0`) | `distribution/frontend/patch-patient-registration.cjs` (skip logic and radio entries) | [`0009-esm-patient-registration-app-skip-logic.md`](.patches/0009-esm-patient-registration-app-skip-logic.md) | [openmrs/openmrs-esm-patient-management#2741](https://github.com/openmrs/openmrs-esm-patient-management/pull/2741) |
 | `esm-patient-orders-app` (`12.3.4`) | `distribution/frontend/patch-patient-orders.cjs` | **none** | **none recorded** |
 | `esm-dispensing-app` (`1.11.1`) | `distribution/frontend/patch-dispensing-pharmacy.cjs` | [`0013-esm-dispensing-app-pharmacy.md`](.patches/0013-esm-dispensing-app-pharmacy.md) | **none yet** (sidecar says TODO) |
+| `esm-patient-vitals-app` (`12.3.4`) | `distribution/frontend/patch-vitals-row-actions.cjs` | [`0017-esm-patient-vitals-app-row-actions.md`](.patches/0017-esm-patient-vitals-app-row-actions.md) | **none yet** (sidecar says TODO) |
 | `esm-patient-orders-app` and `esm-patient-medications-app` (`12.3.4`) | `distribution/frontend/patch-order-server-time.cjs` | [`0010-esm-patient-chart-order-server-time.md`](.patches/0010-esm-patient-chart-order-server-time.md) | [openmrs/openmrs-esm-patient-chart#3507](https://github.com/openmrs/openmrs-esm-patient-chart/pull/3507) (merged; same fix for 12.3.4) |
 
-The two service-queues patches, the form-engine schema and reopened-rows patches, the dispensing patch and the rows without a sidecar
+The two service-queues patches, the form-engine schema and reopened-rows patches, the dispensing patch, the vitals patch and the rows without a sidecar
 break [the rule](#the-rule) as things stand: no upstream PR link, and two have no sidecar at all.
 
 ## Before adding a patch

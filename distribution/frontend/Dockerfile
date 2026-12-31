@@ -93,6 +93,12 @@ RUN node /app/patch-patient-orders.cjs
 COPY patch-order-server-time.cjs /app/patch-order-server-time.cjs
 RUN node /app/patch-order-server-time.cjs
 
+# Vitals app 12.3.4 offers Edit and Delete on every row, and both act on the encounter the row comes
+# from, such as a whole antenatal visit. The patch keeps them only on encounters the vitals form
+# saved (LE-346).
+COPY patch-vitals-row-actions.cjs /app/patch-vitals-row-actions.cjs
+RUN node /app/patch-vitals-row-actions.cjs
+
 # Dispensing 1.11.1 lists prescriptions through a generic encounter query and gates the
 # Dispense button on a task privilege outside the module access matrix. The patch reads
 # MedicationRequest, newest first and searchable by patient, and opens Dispense, the quantity and
@@ -154,6 +160,14 @@ RUN node /app/patch-form-engine-repeat-rows.cjs
 # to -liberia4.
 COPY patch-form-engine-reopened-rows.cjs /app/patch-form-engine-reopened-rows.cjs
 RUN node /app/patch-form-engine-reopened-rows.cjs
+
+# Form engine app 12.3.4 does not send a value that was refused when it was entered and became valid
+# when another field changed, although the form shows it and saves without an error (LE-675). It also
+# loses answers entered while a check is still loading, and sends a new row that was removed. The
+# patch makes the save send what the form shows, or refuse. Runs after the reopened-rows patch above,
+# whose -liberia4 directory it renames to -liberia5.
+COPY patch-form-engine-refused-values.cjs /app/patch-form-engine-refused-values.cjs
+RUN node /app/patch-form-engine-refused-values.cjs
 
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding

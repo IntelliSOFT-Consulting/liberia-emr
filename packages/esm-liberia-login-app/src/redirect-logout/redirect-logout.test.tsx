@@ -15,6 +15,7 @@ import {
   useConnectivity,
   useSession,
 } from '@openmrs/esm-framework';
+import { HUMAN_ACTIVITY_STORAGE_KEY } from '../session-idle/idle-timeout';
 import RedirectLogout from './redirect-logout.component';
 
 vi.mock('swr', () => ({
@@ -64,6 +65,15 @@ describe('RedirectLogout', () => {
       sessionId: '',
     });
     expect(mockNavigate).toHaveBeenCalledWith({ to: '${openmrsSpaBase}/login' });
+  });
+
+  it('tells the other tabs once the session has ended', async () => {
+    localStorage.setItem(HUMAN_ACTIVITY_STORAGE_KEY, '1');
+
+    render(<RedirectLogout />);
+    expect(localStorage.getItem(HUMAN_ACTIVITY_STORAGE_KEY)).toBe('1');
+
+    await waitFor(() => expect(localStorage.getItem(HUMAN_ACTIVITY_STORAGE_KEY)).toBeNull());
   });
 
   it('should not redirect if the configured provider is `oauth2`', async () => {

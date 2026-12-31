@@ -75,7 +75,9 @@ needed. The engine's save gate (`validateForm`) filters on
 `required` check is itself a validator (`form_field`, appended to every non-group field by the
 schema processor). So while Gravida is 1 and Parity is disabled, the mandatory check is never
 evaluated and no spurious "Field is mandatory" appears — yet the obs is still submitted,
-because obs collection filters only on `isHidden`. From Gravida 2 the field is enabled and a
+because obs collection filters only on `isHidden`. A disabled field that has a new value to send is
+checked since LE-675 (`patch-form-engine-refused-values.cjs`), so the calculated 0 must still agree
+with FT + P. From Gravida 2 the field is enabled and a
 blank Parity blocks Save with the error attributed to Parity.
 
 The form holds Parity to `Parity >= 0`, `Parity = FT + P` and `Parity <= Gravida - 1`. The
@@ -312,7 +314,7 @@ chart, so a report on v1.0 must not assume the patient is the baby.
 | `newbornPostnatalComplications` | Newborn Postnatal Complications | Checkbox-searchable | `var.concept.mch.newborn-pnc-complications.uuid` | Required. 17 answers in DAK order. |
 | `jaundice_urgent_alert` | Pathological Jaundice Alert | Markdown | N/A (non-obs) | Shown when `jaundice-first-24hrs` selected. |
 | `otherNewbornComplicationDetails` | Other newborn complication details | Textarea | `var.concept.mch.other-newborn-complication-details.uuid` | Shown only when CIEL 5622 (`Other`) selected. |
-| `infantFeeding` | Infant feeding | Coded (radio) | `var.concept.mch.infant-feeding.uuid` | Optional, from v1.1. Exclusive breastfeeding / Partial breastfeeding / Not breastfed. |
+| `infantFeeding` | Infant feeding | Coded (radio) | `var.concept.mch.infant-feeding.uuid` | Optional, from v1.1. Exclusive breastfeeding / Partial breastfeeding / Not breastfed. Also on Immunization: [nutrition.md](nutrition.md), section 7. |
 | `receivedKangarooCare` | Received Kangaroo care | Coded (radio) | `var.concept.national.received-kangaroo-care.uuid` | Shown only when birth weight < 2.5 kg. Answers: Yes/No. |
 | `chlorhexidineAdministration` | Chlorhexidine administration | Coded (radio) | `var.concept.national.chlorhexidine-administration.uuid` | Answers: Before 24hrs / After 24hrs. |
 | `nevirapineStartDate` | Nevirapine start date | Date | `var.concept.national.nevirapine-start-date.uuid` | Date picker. |
@@ -328,7 +330,7 @@ chart, so a report on v1.0 must not assume the patient is the baby.
 | Physical exam abnormality descriptions (ANC Initial) | One local MCH Text question per finding (`var.concept.mch.<finding>-abnormality-description.uuid`), placed directly under that finding, shown and required only while it is Abnormal, `maxLength` 2000. No DAK source: the DAK has only the generic `DE.17` Explain abnormalities, which ANC Initial no longer captures. The generic national concept is unchanged and still used by ANC Follow-up. |
 | Heart / Lungs / Breasts / Nipples / Abdomen / Extremities / Pelvic examination / Explain abnormalities | Existing national questions + CIEL Normal / Abnormal. Abdomen uses the Liberia coded Question, not CIEL 1808 (an Anatomy concept with N/A datatype); its fully specified name is `Abdomen examination`, since CIEL 1808 already holds `Abdomen` in locale `en` and a duplicate fully specified name is rejected. |
 | Colour (HGT) (`DE.25`) | National Text — prenatal/HGT only; do not use for physical-exam Colour |
-| SBP / DBP | National Blood Pressure (Systolic / Diastolic). Highest value 250 and 150 on both MCH forms, the concepts' own limits, above which the server refuses the record. Lowest value 50 and 30 on Initial, 0 on Follow-up |
+| SBP / DBP | CIEL 5085 / 5086 since Initial v1.6 and Follow-up v1.5, the national Blood Pressure (Systolic / Diastolic) before. See *Blood pressure* below. Highest value 250 and 150 on both MCH forms, the limits of both pairs of concepts, above which the server refuses the record. Lowest value 50 and 30 on Initial, 0 on Follow-up |
 | Weight | CIEL 5089 Weight (kg), ANC Initial form range **20–300** kg. CIEL 5089 `ConceptNumeric.hi_absolute` remains **250**. Liberia adds an always-matching Weight ConceptReferenceRange (`criteria` `true`, absolute 0–300) in `weightreferenceranges-national.csv`; ObsValidator therefore uses the CRR as the effective backend persistence range. Narrower form-level limits in other workflows remain unchanged. |
 | Gestational age / Fundal height / Fetal heart tone | CIEL 1438 / 1439 / 1440. All ANC forms use these, Follow-up since v1.3; the national local equivalents are superseded (see *Converged ANC concepts* below) |
 | Other findings / Routine drugs / Treatment remarks | Existing national text (drugs/remarks supplemental only) |
@@ -388,6 +390,42 @@ permanently. What reads them today:
 | History shown to another facility, `RemoteHistoryService` | Both gestational age concepts, and both next-visit concepts (CIEL 5096 and the national scheduled date) |
 | Fundal height | Nothing reads it yet |
 
+#### Blood pressure (LE-346)
+
+`DE.20` was the last measurement on a national duplicate. The Vitals page and header, Triage, OPD, NCD and
+the labour forms all use CIEL 5085 / 5086.
+
+| ANC Initial from v1.6, ANC Follow-up from v1.5 | Initial v1.0 to v1.5, Follow-up v1.0 to v1.4, and the withdrawn "ANC Form" |
+| --- | --- |
+| `var.concept.ciel.systolic-bp.uuid` (5085) | `var.concept.national.blood-pressure-systolic.uuid` |
+| `var.concept.ciel.diastolic-bp.uuid` (5086) | `var.concept.national.blood-pressure-diastolic.uuid` |
+
+As above, saved records are not converted, and an earlier visit opens on the version it was saved with. Readers
+take both pairs, permanently:
+
+| Reader | Reads |
+| --- | --- |
+| Blood pressure table, `mamba_fact_ncd_blood_pressure` (NCD-007) | Both pairs. One row per encounter, and NCD-007 counts a person once, by the latest row |
+| *High Systolic* and *High Diastolic Blood Pressure (ANC)* flags, `flags-mch.csv` | Both pairs. Only the latest reading decides |
+| Risk flags in the history shown to another facility | The same two flags |
+| Vitals page and header (`esm-patient-vitals-app` 12.3.4) | CIEL only. **Readings from the earlier versions still do not show there** |
+
+- **What the Vitals page shows.** It asks for the concepts, not for an encounter type, so a new antenatal
+  reading shows in its table, chart and header, for users who may see antenatal records. The table has one row
+  for each encounter: a reading on the Vitals form and one on the ANC form in the same visit are two rows, with
+  their own times, and neither replaces the other. The header shows the latest encounter only.
+- **Edit and Delete.** Only a row that the vitals form saved has them
+  ([patch 0017](../../packages/modify-pr/.patches/0017-esm-patient-vitals-app-row-actions.md)). They act on the
+  whole encounter, so they would change or remove a complete ANC, Triage or OPD visit. A reading from another
+  form is corrected on that form.
+- **What can be entered is the same.** Both pairs refuse less than 0 and more than 250 or 150, at every age.
+- **Colours can differ.** 5085 / 5086 also have ranges by age (`vitalsreferenceranges-national.csv`), which the
+  national pair never had. From 19 years a reading is marked high above 120 or 80, and critical from 180 or 110.
+  The warnings on the ANC forms and the flags stay at 140 and 90.
+- **The national pair is not mapped to CIEL.** `Same as` on it would give CIEL:5085 two concepts that are
+  not retired, and OpenMRS then refuses to look the code up (`getConceptByMapping`). Every reader here uses
+  UUIDs, so a mapping would add nothing. If one is wanted for exports, use a map type other than `SAME-AS` after checking the consumer.
+
 ⚠ **Still divergent — needs a clinical value-set decision, not a code change.**
 
 - `DE.24` **Presentation.** "ANC Form" uses national `Presentation` (Vertex-only); "ANC
@@ -426,7 +464,8 @@ concepts, messages and check.
 - **One dose, one date.** TT*n* and Td*n* are the same dose
   ([td-pregnancy-eligibility.md](../architecture/td-pregnancy-eligibility.md)). A date that differs from the one on file, on
   any ANC form or in Immunization, is refused, and so is any date when the history cannot be read.
-  A wrong date is corrected on the record that holds it.
+  A wrong date is corrected on the record that holds it. When two records already disagree, a date
+  that is not changed no longer stops the correction of the rest of that visit (LE-672).
 - **Earlier doses are shown, not copied.** *Tetanus doses already recorded* lists the dates on file
   above the questions. They are not filled in, because that would save the same dose again at every
   visit. The same date entered again still counts as one dose.
@@ -566,6 +605,7 @@ client presents with. Automatic conversion of the next-contact observation into 
 | --- | --- | --- |
 | ANC Initial Visit | Antenatal Care | Midwife |
 | ANC Follow-up Visit | Antenatal Care | Midwife / Nurse |
+| Antenatal Follow-up Attempt | None, see [antenatal-followup.md](antenatal-followup.md) | Midwife / Nurse |
 | Labor & Delivery (national) | Maternity | Midwife. All four labour forms and the partograph, many per visit |
 | Labour Admission | Maternity | Reserved, no form writes it |
 | Partograph Observation | Maternity | Reserved, no form writes it |
@@ -937,7 +977,7 @@ Updated against the DAK read on 2026-08-06 — see
     versus exact 1st–8th; live sheet id `LBR.EMR.DE.49`). See *Converged ANC concepts*. Until they land, any indicator on
     those two elements must read both concepts.
 22. **Retirement and migration analysis for the national ANC concepts superseded by the CIEL
-    convergence** (LMP, FT/P/A/LN, gestational age, fundal height, FHT), including whether
+    convergence** (LMP, FT/P/A/LN, gestational age, fundal height, FHT, blood pressure), including whether
     PNC fundal height (`EMR.PND.DE27`) should also move to CIEL 1439. They stay declared
     until that analysis is done. `national.fundal-height-cm` is still live in
     `pnc-national.json`.
@@ -948,6 +988,11 @@ Updated against the DAK read on 2026-08-06 — see
     - Is the return date required at every follow-up contact, also at term or after a referral?
     - What are the highest blood pressures to accept? The concepts stop at 250 and 150, and no form
       can record more.
+    - Should the Vitals page use pregnancy limits (140 / 90) for these women? It marks readings above
+      120 / 80 as high, as for every adult.
+    - Should a visit saved before Initial v1.6 or Follow-up v1.5 also show its blood pressure on the Vitals
+      page? That needs its records converted, which is a decision for the MOH.
+    - *Edit* and *Delete* on the Vitals and Biometrics pages: **done (LE-346)**, see *Blood pressure*.
     - May the system count the ANC visit number (`DE.43`) instead of asking staff? Should contacts
       elsewhere count?
     - Is the haemoglobin colour scale (`DE.25`) still used?

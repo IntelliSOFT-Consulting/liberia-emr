@@ -31,3 +31,8 @@ scrape_configs:
     metrics_path: /metrics/
     static_configs:
       - targets: ["artemis:8161"]
+
+  # Whether the liberiaemr module and its filters are running (module-check.sh).
+  - job_name: module-check
+    static_configs:
+      - targets: ["module-check:9104"]

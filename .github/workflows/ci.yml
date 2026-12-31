@@ -909,6 +909,11 @@ jobs:
         run: |
           docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint sh \
             lemr-sync-capture:ci /m/tests/sync-capture-test.sh /usr/local/bin/sync-capture.sh
+      # In the image it runs in: the shell there is busybox, and it needs that image's curl and nginx.
+      - name: Module check tells a module that is not running from a server that is starting
+        run: |
+          docker run --rm --user nginx -v "$PWD/distribution/monitoring:/m:ro" --entrypoint sh lemr-gateway:ci \
+            -ec 'command -v curl nginx; /m/tests/module-check-test.sh'
       - name: Expiry exporter reads issued material
         run: |
           set -euo pipefail
@@ -1035,7 +1040,8 @@ jobs:
 
       - name: Wait for the backend to become healthy
         run: |
-          deadline=$(( SECONDS + 1800 ))
+          # A normal start takes 9 to 25 minutes, depending on the runner.
+          deadline=$(( SECONDS + 2700 ))
           until docker compose \
                   -f distribution/compose/facility/docker-compose.yml \
                   -f distribution/compose/facility/docker-compose.demo.yml \
@@ -1043,7 +1049,7 @@ jobs:
                   --env-file "$RUNNER_TEMP/e2e.env" exec -T backend \
                   curl -fs http://localhost:8080/openmrs/health/started >/dev/null 2>&1; do
             if (( SECONDS > deadline )); then
-              echo "FAIL: backend did not become healthy within 30 minutes" >&2
+              echo "FAIL: backend did not become healthy within 45 minutes" >&2
               docker compose \
                 -f distribution/compose/facility/docker-compose.yml \
                 -f distribution/compose/facility/docker-compose.demo.yml \
@@ -1059,6 +1065,7 @@ jobs:
             fi
             sleep 10
           done
+          echo "Backend healthy after $(( SECONDS / 60 )) minutes"
 
       # LE-367: the reporting ETL gets its database user only when ETL_DB_PASSWORD is set
       # (initdb/20-etl-db-user.sh). Without it every boot logged "Access denied for user
@@ -1137,6 +1144,26 @@ jobs:
       # answer 404 for the admin UI and never redirect to plain http.
       - name: A logged-out request is never redirected to plain http
         run: qa/gateway/check-login-redirect.sh --base-url https://localhost --admin-ui off
+
+      # The real module, its filters and the check together (docs/runbooks/module-check.md).
+      - name: The module check finds the module and its filters running
+        run: |
+          set -euo pipefail
+          dc="docker compose -f distribution/compose/facility/docker-compose.yml -f distribution/compose/facility/docker-compose.demo.yml -f qa/api/mfl-stub/docker-compose.mfl-stub.yml --env-file $RUNNER_TEMP/e2e.env"
+          status="$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/openmrs/ws/liberiaemr/health)"
+          [[ "$status" == 404 ]] || { echo "FAIL: the gateway passes the health address on: HTTP $status" >&2; exit 1; }
+          $dc up -d --no-deps module-check
+          deadline=$(( SECONDS + 240 ))
+          until [[ "$($dc exec -T module-check sh /etc/liberiaemr-monitoring/module-check.sh --status 2>/dev/null)" == running ]]; do
+            if (( SECONDS > deadline )); then
+              echo "FAIL: the module check did not find the module running" >&2
+              $dc logs --no-color module-check >&2
+              $dc exec -T backend curl -si http://localhost:8080/openmrs/ws/liberiaemr/health >&2 || true
+              exit 1
+            fi
+            sleep 5
+          done
+          $dc exec -T module-check curl -fsS http://localhost:9104/metrics
 
       # Before Cypress, on a stack no spec has touched, so the first-sync expectations hold.
       # The script creates test users and locations and restores the facility root it borrows.
@@ -1590,6 +1617,8 @@ jobs:
             if LIBERIAEMR_VERSION=latest docker compose --env-file facility.env ps --services --status running | grep -qx prometheus; then
               LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env up -d --no-deps --force-recreate prometheus alertmanager
             fi
+            # Its script is mounted the same way, and it runs with or without the sync profile.
+            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env up -d --no-deps --force-recreate module-check
           '
 
   # ---------------------------------------------------------------------
@@ -1897,7 +1926,7 @@ jobs:
             REGISTRY='${{ env.REGISTRY }}' LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose -f docker-compose.yml --env-file '${CENTRAL_DEV_ENV_FILE:-../../env/central.env}' pull backend frontend gateway sync-receiver
             REGISTRY='${{ env.REGISTRY }}' LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose -f docker-compose.yml --env-file '${CENTRAL_DEV_ENV_FILE:-../../env/central.env}' up -d --no-deps backend frontend gateway sync-receiver
             # Their config and rules are single-file mounts from this checkout; only a new container sees the new files.
-            REGISTRY='${{ env.REGISTRY }}' LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose -f docker-compose.yml --env-file '${CENTRAL_DEV_ENV_FILE:-../../env/central.env}' up -d --no-deps --force-recreate prometheus alertmanager
+            REGISTRY='${{ env.REGISTRY }}' LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose -f docker-compose.yml --env-file '${CENTRAL_DEV_ENV_FILE:-../../env/central.env}' up -d --no-deps --force-recreate prometheus alertmanager module-check
           "
 
   # A central deploy is healthy only if the SPA answers AND it is the central build: a

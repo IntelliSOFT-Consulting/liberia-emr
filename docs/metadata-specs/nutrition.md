@@ -1,10 +1,10 @@
-# Metadata specification: Nutrition treatment (CMAM) and supplements
+# Metadata specification: Nutrition treatment (CMAM), supplements and infant feeding
 
 Treatment of acute malnutrition: a programme, an admission form and a follow-up/discharge form
 (LE-350, first part). Implemented in `content-packages/content-liberia-national/`.
 
 > Status: **first cut, not clinically approved.** Items marked ⚠ need the MOH nutrition unit or the
-> terminology owner. Section 6 covers the supplements on the Immunization form.
+> terminology owner. Sections 6 and 7 cover supplements and infant feeding on the Immunization form.
 
 DAK source: the *Nutrition* tab of the Liberia EMR data dictionary (an OTP chart), traced in
 [`../dak/traceability-nutrition.csv`](../dak/traceability-nutrition.csv). The tab gives no data
@@ -131,7 +131,29 @@ these two forms, so their weight and MUAC do not reach NUT-008 or NUT-009.
   form, not the concept, to tell an immunization visit from an ANC visit.
 - No report reads the new questions yet, and the Vitamin A fact reads only Blue from the form.
 
-## 7. ⚠ Open items
+## 7. Infant feeding on the Immunization form (v1.17)
+
+*Infant feeding*: exclusive breastfeeding, partial breastfeeding or not breastfed. For NUT-003, the
+percentage of children aged 0 to 5 months who are exclusively breastfed.
+
+- **Same concept and answers as Newborn PNC** (`var.concept.mch.infant-feeding.uuid`). The concepts
+  moved from the MCH package to `infant_feeding-national.csv`, because a national form may not use what
+  a later layer defines. The variable names and UUIDs are unchanged.
+- **Shown while the child is under 6 completed months on the visit date**, the age in NUT-003. The visit
+  date is used, not today, so a visit entered late or reopened later still shows the answer. Moving the
+  visit date past 6 months removes the answer.
+- **Optional**, in its own section, outside the vaccine rows. Vaccine and Vitamin A checks do not read it.
+- It uses only what the form engine provides, so any published chart extension version can open it.
+
+**No report reads it yet**, so no figure changes. When NUT-003 is built, the report must allow for this:
+
+- One child can have several answers in a period: Newborn PNC, each kangaroo care day and each vaccine
+  visit all save the same concept. **Count children, not answers**, with one answer per child.
+- Take the age at the visit. Newborn PNC and the kangaroo care record do not limit it.
+- Select by concept, and by form only to choose which contacts count. Do not read the mother's *Exclusive
+  Breastfeeding* on the Family Planning form.
+
+## 8. ⚠ Open items
 
 For the MOH nutrition unit:
 
@@ -153,6 +175,11 @@ For the MOH nutrition unit:
     does not, so the report must.
 11. Are nets given at immunization visits to adults who are not seen at ANC? They cannot be recorded
     on the Immunization form today.
+
+12. NUT-003: which answer counts when a child has several in a period, the latest or the first? Does
+    "exclusively" mean the day before the visit, as WHO surveys ask, or since birth? The form asks how
+    the child is fed at the time of the visit. Is the denominator every child under 6 months who was
+    seen, or only those with an answer? Do kangaroo care days in hospital count?
 
 For the terminology owner: should *LLIN received at ANC* get a name that does not mention ANC, now that
 the Immunization form uses it? The MNP and net quantity concepts are local: the public CIEL exports the

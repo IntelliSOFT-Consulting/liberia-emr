@@ -36,8 +36,8 @@ const read = (path) =>
     if (!vars.has(name)) throw new Error(`${path}: unresolved ${name}`);
     return vars.get(name);
   });
-const csv = (path) =>
-  read(`${backend}/${path}`)
+const csv = (path, from = backend) =>
+  read(`${from}/${path}`)
     .trim()
     .split('\n')
     .slice(1)
@@ -193,8 +193,11 @@ process.stdout.write(
     },
     newbornConcepts: Object.fromEntries(newborn.map((q) => [q.id, q.questionOptions.concept])),
     conceptAnswers: Object.fromEntries(
-      ['concepts/concepts-kmc-mch.csv', 'concepts/concepts-mch.csv']
-        .flatMap(csv)
+      [
+        ...csv('concepts/concepts-kmc-mch.csv'),
+        ...csv('concepts/concepts-mch.csv'),
+        ...csv('concepts/infant_feeding-national.csv', backend.replace('mch', 'national')),
+      ]
         .filter((row) => row[6] === 'Coded' && row[7])
         .map((row) => [row[0], row[7].split(';')]),
     ),

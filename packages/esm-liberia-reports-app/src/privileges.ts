@@ -35,3 +35,15 @@ const openReferralsLink = routes.extensions.find(
 export const REFERRAL_PRIVILEGE: string = openReferralsLink.privileges[0];
 
 export const OPEN_REFERRALS_DASHBOARD: string = openReferralsLink.meta.name;
+
+/**
+ * Overdue antenatal contacts (LE-671). As above: the read privilege of the module that owns the antenatal
+ * forms, checked by a test in modules/liberiaemr.
+ */
+const overdueAntenatalLink = routes.extensions.find(
+  (extension) => extension.name === 'overdue-antenatal-dashboard-link',
+) as { privileges: Array<string>; meta: { name: string } };
+
+export const ANTENATAL_PRIVILEGE: string = overdueAntenatalLink.privileges[0];
+
+export const OVERDUE_ANTENATAL_DASHBOARD: string = overdueAntenatalLink.meta.name;

@@ -329,8 +329,8 @@
 
   # sync-receiver and dhis2-export deliberately omitted — see the
   # ASSUMPTIONS note at the top of this file.
-  - name: Bring up db, backend, frontend, gateway
+  - name: Bring up db, backend, frontend, gateway, module-check
     ansible.builtin.command: >
-      docker compose -f docker-compose.yml --env-file {{ central_env_file }} up -d db backend frontend gateway
+      docker compose -f docker-compose.yml --env-file {{ central_env_file }} up -d db backend frontend gateway module-check
     args:
       chdir: "{{ repo_dest }}/distribution/compose/central"

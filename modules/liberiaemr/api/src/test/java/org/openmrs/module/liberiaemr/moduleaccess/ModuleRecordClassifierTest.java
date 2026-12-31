@@ -135,10 +135,21 @@ public class ModuleRecordClassifierTest {
 		assertTrue(classifier.assessStoredEncounter(encounter("srh-visit", "encountertype.vitals")).ambiguous);
 	}
 
+	@Test public void antenatalFollowupAttemptIsAncOnItsOwnTypeOnly() {
+		assertEquals(ModuleAccess.ANC,
+		    classifier.assessStoredEncounter(encounter("anc-followup-attempt", "encountertype.anc-followup-attempt")).module);
+		assertEquals(ModuleAccess.ANC,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.anc-followup-attempt")).module);
+		for (String type : new String[] { "anc-followup", "consultation", "vitals" }) {
+			assertTrue(type, classifier.assessStoredEncounter(encounter("anc-followup-attempt", "encountertype." + type)).ambiguous);
+		}
+	}
+
 	@Test public void frozenAncVersionsStayAnc() {
 		String[][] frozen = { { "anc-initial-visit.v1-0", "anc-initial" }, { "anc-initial-visit.v1-1", "anc-initial" },
 		        { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-initial-visit.v1-3", "anc-initial" },
 		        { "anc-initial-visit.v1-4", "anc-initial" }, { "anc-follow-up-visit.v1-3", "anc-followup" },
+		        { "anc-initial-visit.v1-5", "anc-initial" }, { "anc-follow-up-visit.v1-4", "anc-followup" },
 		        { "anc-follow-up-visit.v1-0", "anc-followup" }, { "anc-follow-up-visit.v1-1", "anc-followup" },
 		        { "anc-follow-up-visit.v1-2", "anc-followup" }, { "1-anc-form.v1-1", "consultation" },
 		        { "anc-form.v1-0", "consultation" }, { "anc-form.v1-1", "consultation" } };
@@ -148,7 +159,7 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void frozenImmunizationVersionsStayImmunization() {
-		for (int minor = 0; minor <= 15; minor++) {
+		for (int minor = 0; minor <= 16; minor++) {
 			String form = "immunization.v1-" + minor;
 			assertEquals(form, ModuleAccess.IMMUNIZATION,
 			    classifier.assessStoredEncounter(encounter(form, "encountertype.consultation")).module);

@@ -3,14 +3,16 @@ import { createRequire, register } from 'node:module';
 import { isMainThread } from 'node:worker_threads';
 
 /**
- * Gives the form engine library in node_modules the rules that
- * distribution/frontend/patch-form-engine-reopened-rows.cjs gives the compiled app (LE-663).
- * Load it with --import, after the loader that stubs the framework. The other two rules of that
- * patch are in React components, which the probes do not draw.
+ * Gives the form engine library in node_modules the rules that three patches in distribution/frontend
+ * give the compiled app: patch-form-engine-repeat-rows.cjs (LE-650), patch-form-engine-reopened-rows.cjs
+ * (LE-663) and patch-form-engine-refused-values.cjs (LE-675).
+ * Load it with --import, after the loader that stubs the framework. Two rules of the LE-663 patch are in
+ * React components, which the probes do not draw.
  */
-const { calculateRow } = createRequire(import.meta.url)(
-  '../../../../distribution/frontend/patch-form-engine-reopened-rows.cjs',
-);
+const patches = '../../../../distribution/frontend/patch-form-engine';
+const { calculateRow } = createRequire(import.meta.url)(`${patches}-reopened-rows.cjs`);
+const { boundElsewhere } = createRequire(import.meta.url)(`${patches}-repeat-rows.cjs`);
+const { acceptValue, isChecked, prepareSave, refuseValue } = createRequire(import.meta.url)(`${patches}-refused-values.cjs`);
 
 const rules = {
   'processors/encounter/encounter-form-processor.js': [
@@ -22,6 +24,9 @@ const rules = {
       await (${calculateRow})(clone, initialValues, context, evaluateCalculateExpression);`],
   ],
   'adapters/obs-adapter.js': [
+    ['findObsByFormField(flattenObsList(encounter.obs), assignedObsIds, field);\n        if', 'findObsByFormField(flattenObsList(encounter.obs), assignedObsIds, field, context.formFields);\n        if'],
+    ['function findObsByFormField(obsList, claimedObsIds, field)', 'function findObsByFormField(obsList, claimedObsIds, field, formFields)'],
+    ['obsList.filter((obs)=>obs.concept.uuid == field.questionOptions.concept);', `obsList.filter((obs)=>obs.concept.uuid == field.questionOptions.concept && !(${boundElsewhere})(obs, field, formFields));`],
     [`if (!isEmpty(value)) {
             return gracefullySetSubmission(field, constructObs(`, `if (!isEmpty(value)) {
             if (context?.sessionMode === 'edit' && field.meta.initialValue?.omrsObject) return null;
@@ -29,6 +34,17 @@ const rules = {
   ],
   'provider/form-factory-helper.js': [
     ['!field.isDisabled && !field.meta.submission?.unspecified', '!field.isDisabled && !field.meta.submission?.unspecified && !field.meta.repeat?.wasDeleted'],
+    ['const values = getValues();', `const values = getValues(); (${prepareSave})(context);`],
+    ['&& !field.isDisabled &&', `&& (${isChecked})(field, formFields) &&`],
+    ['.flatMap((field)=>field.validators?.flatMap(', `.flatMap((field)=>(${acceptValue})(field, field.validators?.flatMap(`],
+    ['})).filter((error)=>Boolean(error))', '}), values, context)).filter((error)=>Boolean(error))'],
+  ],
+  'components/renderer/field/fieldLogic.js': [
+    ['if (!errors.length) {', `dependent.meta.submission.refused = false;
+      if (errors.length) (${refuseValue})(dependent, result, context);
+      if (!errors.length) {`],
+    // The user's own changes are in a React component. The harness calls this instead.
+    ['export function validateFieldValue(', `export const refuseValue = ${refuseValue};\nexport function validateFieldValue(`],
   ],
 };
 
