@@ -4,6 +4,8 @@ import { recordFailedCalls } from './landing';
 /** Opening, filling and saving a form in the patient chart, for specs whose patient was made over REST. */
 
 const WAIT = 60000;
+/** A new encounter, or a correction of one by its uuid. */
+const ENCOUNTER = /\/ws\/rest\/v1\/encounter(\/|\?|$)/;
 const OPTION = '[role="option"], .cds--list-box__menu-item';
 
 const exactly = (text: string) => new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
@@ -49,7 +51,7 @@ const pressSave = () => cy.contains('button', /^Save$/, { timeout: 20000 }).shou
 
 /** Saves; yields the uuid of the encounter the server stored. A failure names the messages on the form. */
 export const saveForm = (): Cypress.Chainable<string> => {
-  cy.intercept('POST', '**/ws/rest/v1/encounter**').as('saveChartForm');
+  cy.intercept('POST', ENCOUNTER).as('saveChartForm');
   pressSave();
   cy.get('body', { timeout: 30000 }).should(($body) => {
     const messages = [...$body.find('.cds--form-requirement, [class*="errorMessage"], [class*="notification--error"]')]
@@ -65,7 +67,7 @@ export const saveForm = (): Cypress.Chainable<string> => {
 
 /** Presses Save and expects this message, the form still open, and nothing sent. */
 export const refusedWith = (message: string) => {
-  cy.intercept('POST', '**/ws/rest/v1/encounter**').as('mustNotSave');
+  cy.intercept('POST', ENCOUNTER).as('mustNotSave');
   pressSave();
   cy.contains(message, { timeout: 20000 }).should('exist');
   cy.contains('button', /^Save$/).should('exist');
