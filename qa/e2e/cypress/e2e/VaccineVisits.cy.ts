@@ -161,6 +161,9 @@ describe('Immunization visits in the chart', () => {
     cy.then(() => expect(Object.values(shown).sort(), 'each vaccine once').to.deep.eq(saved));
     // A danger button also holds the word "danger" for screen readers.
     cy.get('button').filter((_, element) => /Remove$/.test(element.textContent?.trim() ?? '')).should('have.length', 2).last().scrollIntoView().click();
+    // The chart asks before it removes a row.
+    cy.contains('Are you sure you want to delete this question?', { timeout: 15000 }).should('be.visible');
+    cy.contains('button', 'Delete question').click();
     // The rows need not be drawn in the order of their numbers, so see which one went.
     cy.get(rowIds).should(($rows) => expect([...$rows].map(({ id }) => id), 'two rows left').to.have.length(2)).then(($rows) => {
       kept = [...$rows].map(({ id }) => shown[id]);
