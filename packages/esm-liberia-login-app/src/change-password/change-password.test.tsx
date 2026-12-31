@@ -59,6 +59,26 @@ describe('ChangePasswordModal', () => {
     expect(mockChangeUserPassword).toHaveBeenCalledWith('P@ssw0rd123!', 'N3wP@ssw0rd456!');
   });
 
+  it('refuses a colon, and takes other characters', async () => {
+    const user = userEvent.setup();
+    mockChangeUserPassword.mockClear();
+    render(<ChangePasswordModal close={mockClose} />);
+    await user.type(screen.getByLabelText(/old password/i), 'Old:made-up1');
+    const next = screen.getByLabelText(/^new password$/i);
+    const again = screen.getByLabelText(/confirm new password/i);
+    await user.type(next, 'New:made-up2');
+    await user.type(again, 'New:made-up2');
+    await user.click(screen.getByRole('button', { name: /change/i }));
+    expect(await screen.findByText(/must not contain a colon \(:\)/i)).toBeInTheDocument();
+    expect(mockChangeUserPassword).not.toHaveBeenCalled();
+    await user.clear(next);
+    await user.clear(again);
+    await user.type(next, 'Néw made-up2 “ł”');
+    await user.type(again, 'Néw made-up2 “ł”');
+    await user.click(screen.getByRole('button', { name: /change/i }));
+    expect(mockChangeUserPassword).toHaveBeenCalledWith('Old:made-up1', 'Néw made-up2 “ł”');
+  });
+
   it('keeps the password as it is typed, as the login page does', async () => {
     const user = userEvent.setup();
     mockChangeUserPassword.mockClear();

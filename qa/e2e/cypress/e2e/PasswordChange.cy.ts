@@ -70,6 +70,45 @@ describe('A user who must change the password', () => {
     api({ ...user, password: second }, 'GET', PATIENTS).its('status').should('eq', 200);
   });
 
+  it('is refused a colon in the password, and signs in with any other character', () => {
+    const current = { ...user, password: second };
+    const withColon = runPassword('Third:');
+    const reason = /must not contain a colon/;
+
+    change(current, withColon).then(({ status, body }) => {
+      expect(status).to.eq(400);
+      expect(body.error.message).to.match(reason);
+    });
+    admin().then((auth) => {
+      api(auth, 'POST', `${REST}/password/${uuid}`, { newPassword: withColon }, false).then(({ status, body }) => {
+        expect(status).to.be.at.least(400);
+        expect(body.error.message).to.match(reason);
+      });
+      api(auth, 'POST', `${REST}/user/${uuid}`, { password: withColon }, false).then(({ status, body }) => {
+        expect(status).to.be.at.least(400);
+        expect(body.error.message).to.match(reason);
+      });
+    });
+    cy.request({
+      method: 'POST',
+      url: '/openmrs/ws/liberiaemr/passwordReset/confirm',
+      body: { token: 'made-up', newPassword: withColon },
+      failOnStatusCode: false,
+    }).then(({ status, body }) => {
+      expect(status).to.eq(400);
+      expect(body).to.match(reason);
+    });
+
+    const others = ` “é ñ ł 水 😀” ${runPassword('Fourth')} `;
+    change(current, others).its('status').should('eq', 200);
+    cy.then(() => {
+      const changed = { ...user, password: others };
+      api(changed, 'GET', `${REST}/session`).its('body.authenticated').should('eq', true);
+      api(changed, 'GET', LOCATIONS).its('status').should('eq', 200);
+      api(current, 'GET', `${REST}/session`).its('body.authenticated').should('eq', false);
+    });
+  });
+
   it('leaves other users alone', () => {
     enforce('true');
     admin().then((auth) => api(auth, 'GET', PATIENTS).its('status').should('eq', 200));
