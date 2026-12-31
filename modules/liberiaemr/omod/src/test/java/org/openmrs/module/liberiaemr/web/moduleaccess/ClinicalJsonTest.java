@@ -143,7 +143,11 @@ public class ClinicalJsonTest {
 		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ws/fhir2/R4/Observation"));
 		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encounter"));
 		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encounter/uuid"));
-		assertTrue(ClinicalResponseFilter.interesting("/openmrs/ms/fhir2Servlet/R4/Observation"));
+		for (String servlet : new String[] { "ms/fhir2Servlet", "ms/fhir2R3Servlet", "moduleServlet/fhir2Servlet", "moduleServlet/fhir2R3Servlet" }) {
+			assertTrue(servlet, ClinicalResponseFilter.interesting("/openmrs/" + servlet + "/Observation"));
+			assertTrue(servlet, NoStoreFilter.covered("/openmrs/" + servlet + "/Observation"));
+		}
+		assertFalse(ClinicalResponseFilter.interesting("/openmrs/ms/legacyui/quickReportServlet"));
 		assertFalse(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encountertype/uuid"));
 		assertFalse(ClinicalResponseFilter.interesting("/openmrs/ws/rest/v1/encounterrole"));
 		// REST checks Get Observations while rendering, after the service call (LE-39).

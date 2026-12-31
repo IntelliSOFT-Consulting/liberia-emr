@@ -51,6 +51,7 @@ import org.openmrs.util.PrivilegeConstants;
  */
 public class ClinicalResponseFilter implements Filter {
 	private static final Log log = LogFactory.getLog(ClinicalResponseFilter.class);
+	private static final Pattern FHIR = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:[/;]|$)");
 	/** The encounter resource and its subresources, not encountertype or encounterrole. */
 	private static final Pattern ENCOUNTER = Pattern.compile("/ws/rest/v1/encounter(/|$)");
 	/**
@@ -119,7 +120,7 @@ public class ClinicalResponseFilter implements Filter {
 	 */
 	static boolean interesting(String uri) {
 		if (uri == null) { return false; }
-		return uri.contains("/ws/fhir2/") || uri.contains("/ms/fhir2Servlet") || uri.contains("/ws/rest/v1/visit")
+		return FHIR.matcher(uri).find() || uri.contains("/ws/rest/v1/visit")
 		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
