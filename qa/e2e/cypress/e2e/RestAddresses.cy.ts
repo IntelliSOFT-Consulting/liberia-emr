@@ -60,6 +60,17 @@ describe('Who may use REST addresses', () => {
     upload().its('status').should('eq', 401);
   });
 
+  it('addresses below the value of a form resource are not served', () => {
+    cy.then(() => {
+      const value = `${REST}/form/${form}/resource/${resource}/value`;
+      ['patient', 'obs', 'taskdefinition', 'user'].forEach((address) => {
+        asVisitor('GET', `${value}/${address}`).its('status').should('eq', 404);
+        admin().then((auth) => api(auth, 'GET', `${value}/${address}`, undefined, false)).its('status').should('eq', 404);
+      });
+      asAdmin('GET', value).its('status').should('eq', 200);
+    });
+  });
+
   READERS.forEach((role) => {
     it(`${role}: reads the schema of a form, and does not write it`, () => {
       const user = userFor(role);

@@ -19,6 +19,8 @@ import javax.servlet.ServletRequest;
  * Which filters of this module ran on a request. Each marks the request as it starts, and the health check
  * ({@code ModuleHealthController}) answers that all is well only when every one of them did.
  *
+ * <p>{@link RestAddresses} is not a filter. Spring calls it, also for the health check, and it marks the request too.
+ *
  * <p>A filter added to config.xml has to be added here and has to call {@link #ran}; FilterOrderTest checks both.
  */
 public final class FilterMarks {
@@ -29,7 +31,7 @@ public final class FilterMarks {
 
 	private FilterMarks() { }
 
-	static void ran(ServletRequest request, Class<? extends Filter> filter) {
+	static void ran(ServletRequest request, Class<?> filter) {
 		request.setAttribute(MARK + filter.getName(), filter);
 	}
 
@@ -38,6 +40,6 @@ public final class FilterMarks {
 		for (Class<? extends Filter> filter : FILTERS) {
 			if (request.getAttribute(MARK + filter.getName()) != filter) { return false; }
 		}
-		return true;
+		return request.getAttribute(MARK + RestAddresses.class.getName()) == RestAddresses.class;
 	}
 }

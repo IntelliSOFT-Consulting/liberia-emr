@@ -119,9 +119,14 @@ except reading the session (`GET /ws/rest/v1/session`) and signing out (`DELETE`
 | `cleardbcache`, `searchindexupdate` | Every use. The sync receiver's role has it | Manage Search Index |
 | `databasechange` | Every use | Get Database Changes |
 | `taskdefinition`, `taskaction` | Every use, with Manage Scheduler, which OpenMRS asks for | Manage Global Properties |
+| `cohort/<uuid>?purge` | Purging. The other changes stay on the checks of OpenMRS. The cohort module's `cohortm` is not affected | Purge Cohorts |
+
+Each resource is served at one address. Addresses below a form resource's value (`form/<uuid>/resource/<uuid>/value/…`)
+are not served, and are answered with 404. The module check answers that the module is down when a request did not
+pass `RestAddresses`.
 
 `SettingResource` replaces the settings resource. A setting whose name says that it holds a credential, by the same
-rule as in the audit log, is shown to a user with Manage Global Properties and is not found for others. The server's
+rule as in the audit log, and the implementation id are shown to a user with Manage Global Properties and are not found for others. The server's
 own code reads settings as before.
 
 A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an

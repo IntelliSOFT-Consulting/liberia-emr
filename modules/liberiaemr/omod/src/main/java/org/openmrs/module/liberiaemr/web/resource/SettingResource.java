@@ -20,11 +20,12 @@ import org.openmrs.module.webservices.rest.web.annotation.Resource;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
 import org.openmrs.module.webservices.rest.web.v1_0.resource.openmrs1_9.SystemSettingResource1_9;
+import org.openmrs.util.OpenmrsConstants;
 import org.openmrs.util.PrivilegeConstants;
 
 /**
  * The settings resource of webservices.rest, which this one replaces through its lower order. The only difference is
- * that a setting with a credential, by the names that the audit log goes by, is for a user with Manage Global
+ * that a setting with a credential (by the names that the audit log goes by, and the implementation id) is for a user with Manage Global
  * Properties. The server's own code reads settings through the service, as before.
  */
 @Resource(name = RestConstants.VERSION_1 + "/systemsetting", supportedClass = GlobalProperty.class, order = 1, supportedOpenmrsVersions = {
@@ -56,6 +57,9 @@ public class SettingResource extends SystemSettingResource1_9 {
 	}
 
 	private static boolean readable(GlobalProperty setting) {
-		return !AuditLogRedaction.isSecretName(setting.getProperty()) || Context.hasPrivilege(PrivilegeConstants.MANAGE_GLOBAL_PROPERTIES);
+		// The implementation id is stored with its pass phrase.
+		boolean credential = AuditLogRedaction.isSecretName(setting.getProperty())
+		        || OpenmrsConstants.GLOBAL_PROPERTY_IMPLEMENTATION_ID.equalsIgnoreCase(setting.getProperty());
+		return !credential || Context.hasPrivilege(PrivilegeConstants.MANAGE_GLOBAL_PROPERTIES);
 	}
 }

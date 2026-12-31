@@ -14,6 +14,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,6 +29,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import javax.servlet.ServletException;
 import org.junit.After;
 import org.junit.Before;
@@ -45,11 +47,15 @@ import org.openmrs.api.DatatypeService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.ClobDatatypeStorage;
 import org.openmrs.customdatatype.datatype.FreeTextDatatype;
+import org.openmrs.module.Module;
+import org.openmrs.module.ModuleFactory;
+import org.openmrs.module.liberiaemr.web.controller.ModuleHealthController;
 import org.openmrs.module.liberiaemr.web.resource.SettingResource;
 import org.openmrs.module.webservices.rest.web.api.RestService;
 import org.openmrs.module.webservices.rest.web.filter.AuthorizationFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -61,9 +67,11 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver;
 
 /**
  * Who may use REST addresses. Each request goes through the sign-in filter of the REST module and Spring's own
@@ -75,6 +83,7 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 	private static final String SCHEMA = "{\"name\":\"a form\"}";
 	private static final String SETTING = "liberiaemr.email.password";
 	private static final ObjectMapper MAPPER = new ObjectMapper();
+	private static final Pattern BELOW_A_VALUE = Pattern.compile("/rest/v1/form/\\{\\w+}/resource/\\{\\w+}/value/\\{resource}.*");
 	private DispatcherServlet dispatcher;
 	private String clob;
 	private Form form;
@@ -102,6 +111,7 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 			resolver.setMessageConverters(converters);
 			return resolver;
 		});
+		web.registerBean(DefaultHandlerExceptionResolver.class);
 		web.registerBean(SimpleControllerHandlerAdapter.class);
 		web.refresh();
 		dispatcher = new DispatcherServlet(web);
@@ -122,6 +132,7 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 		type.setDatatypeClassname(FreeTextDatatype.class.getName());
 		Context.getProviderService().saveProviderAttributeType(type);
 		Context.getAdministrationService().saveGlobalProperty(new GlobalProperty(SETTING, "a value"));
+		Context.getAdministrationService().saveGlobalProperty(new GlobalProperty("implementation_id", "a value"));
 		Context.flushSession();
 	}
 
@@ -209,6 +220,101 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 		Context.flushSession();
 		assertNull(Context.getService(DatatypeService.class).getClobDatatypeStorageByUuid(clob));
 		assertEquals(1, Context.getFormService().getFormResourcesForForm(form).size());
+	}
+
+	/** Each module's controllers are found by this test if they are ever on its class path. */
+	@Test public void theGeneralResourcesAreServedAtOneAddress() throws Exception {
+		List<String> elsewhere = new ArrayList<>();
+		for (RequestMappingHandlerMapping mapping : BeanFactoryUtils.beansOfTypeIncludingAncestors(
+		    dispatcher.getWebApplicationContext(), RequestMappingHandlerMapping.class).values()) {
+			for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
+				for (String pattern : info.getPatternValues()) {
+					if (pattern.contains("{resource}") && !pattern.startsWith("/rest/v1/{resource}")) { elsewhere.add(pattern); }
+				}
+			}
+		}
+		assertFalse("REST has them below a form resource's value", elsewhere.isEmpty());
+		for (String pattern : elsewhere) { assertTrue(pattern, BELOW_A_VALUE.matcher(pattern).matches()); }
+
+		String user = Context.getAuthenticatedUser().getUuid();
+		String[] below = { "obs", "encounter", "patient", "taskdefinition", "providerattributetype", "session", "systemsetting", "user",
+		        "user/" + user, "taskdefinition/", "TASKDEFINITION", "taskdefinition;a=b", "%74askdefinition", "/taskdefinition",
+		        "user/" + user + "/", "providerattributetype/" + type.getUuid(), "providerattributetype/" + type.getUuid() + "?purge=true",
+		        "user/" + user + "/property", "taskdefinition?v=full&limit=1" };
+		for (boolean visitor : new boolean[] { false, true }) {
+			for (String value : new String[] { schema() + "/value/", "form/x/resource/y/value/", "form/x;a=b/resource/y/%76alue;c/" }) {
+				for (String address : below) {
+					for (String method : new String[] { "GET", "HEAD", "DELETE" }) {
+						if (visitor) { Context.logout(); }
+						else { Context.authenticate("admin", "test"); }
+						int status = send(method, value + address).getStatus();
+						// 405 comes from Spring, before any controller is chosen.
+						assertTrue(method + " " + value + address + " " + status, status == 404 || status == 405);
+					}
+				}
+				assertEquals(404, send("GET", value + "patient").getStatus());
+				assertEquals(404, send(json("POST", value + "providerattributetype", "{}")).getStatus());
+			}
+		}
+		unchanged();
+		Context.authenticate("admin", "test");
+		assertEquals(SCHEMA, send("GET", schema() + "/value").getContentAsString());
+		assertEquals(SCHEMA, send("GET", schema() + "/value/").getContentAsString());
+	}
+
+	@Test public void theResponseFilterDoesNotPassThemOnEither() throws Exception {
+		for (String address : new String[] { schema() + "/value/patient", "form/x/resource/y/value//obs/z" }) {
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			new ClinicalResponseFilter().doFilter(request("GET", address), response, (req, res) -> fail("passed on"));
+			assertEquals(404, response.getStatus());
+		}
+		List<Object> passed = new ArrayList<>();
+		for (String address : new String[] { schema() + "/value", schema() + "/value/", "form/x/resource/y" }) {
+			new ClinicalResponseFilter().doFilter(request("GET", address), new MockHttpServletResponse(), (req, res) -> passed.add(req));
+		}
+		assertEquals(3, passed.size());
+	}
+
+	/** Outside /ws/rest, open to the check that has no account, and only UP when this class was called. */
+	@Test public void theHealthCheckIsOpenAndKnowsThatThisRan() throws Exception {
+		assertEquals(1, applicationContext.getBeansOfType(ModuleHealthController.class).size());
+		Context.logout();
+		Module module = new Module("liberiaemr");
+		module.setModuleId("liberiaemr");
+		ModuleFactory.getStartedModulesMap().put("liberiaemr", module);
+		try {
+			MockHttpServletRequest request = new MockHttpServletRequest(dispatcher.getServletContext(), "GET", "/openmrs/ws/liberiaemr/health");
+			request.setContextPath("/openmrs");
+			request.setServletPath("/ws");
+			request.setPathInfo("/liberiaemr/health");
+			for (Class<?> filter : FilterMarks.FILTERS) { FilterMarks.ran(request, filter); }
+			assertFalse(FilterMarks.complete(request));
+			assertEquals("{\"status\":\"UP\"}", send(request).getContentAsString());
+			assertTrue(FilterMarks.complete(request));
+		}
+		finally { ModuleFactory.getStartedModulesMap().remove("liberiaemr"); }
+	}
+
+	@Test public void onlyPurgingACohortNeedsMoreThanBefore() throws Exception {
+		signIn(Arrays.asList(PrivilegeConstants.GET_PATIENT_COHORTS, PrivilegeConstants.ADD_COHORTS, PrivilegeConstants.EDIT_COHORTS,
+		    PrivilegeConstants.DELETE_COHORTS, PrivilegeConstants.GET_PATIENTS));
+		MockHttpServletResponse created = send(json("POST", "cohort", "{\"name\":\"a cohort\",\"description\":\"d\",\"memberIds\":[2]}"));
+		assertEquals(created.getContentAsString(), 201, created.getStatus());
+		String cohort = "cohort/" + MAPPER.readTree(created.getContentAsString()).get("uuid").asText();
+		MockHttpServletResponse edited = send(json("POST", cohort, "{\"name\":\"another name\"}"));
+		assertEquals(edited.getContentAsString(), 200, edited.getStatus());
+		assertEquals(403, send("DELETE", cohort + "?purge=true").getStatus());
+		assertEquals(403, send("DELETE", cohort + "/?purge=true").getStatus());
+		assertEquals(200, send("GET", cohort).getStatus());
+		assertEquals("another resource", 404, send("DELETE", "cohortm/cohort/x?purge=true").getStatus());
+		signIn(Arrays.asList(PrivilegeConstants.GET_PATIENT_COHORTS));
+		assertEquals("OpenMRS makes this check", 403, send("DELETE", cohort).getStatus());
+		Context.clearSession();
+		signIn(Arrays.asList(PrivilegeConstants.GET_PATIENT_COHORTS, PrivilegeConstants.EDIT_COHORTS, PrivilegeConstants.DELETE_COHORTS));
+		assertEquals(204, send("DELETE", cohort + "?reason=a").getStatus());
+		signIn(Arrays.asList(PrivilegeConstants.GET_PATIENT_COHORTS, PrivilegeConstants.PURGE_COHORTS));
+		assertEquals(204, send("DELETE", cohort + "?purge=true").getStatus());
+		assertEquals(404, send("GET", cohort).getStatus());
 	}
 
 	/** The address as the container hands it on: decoded, without parameters in the path or double slashes. */
@@ -307,11 +413,14 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 		for (String query : new String[] { "?v=full&limit=100", "?q=liberiaemr&v=full", "?q=" + SETTING + "&v=full" }) {
 			assertFalse(query, send("GET", "systemsetting" + query).getContentAsString().contains(SETTING));
 		}
+		assertEquals(404, send("GET", "systemsetting/implementation_id").getStatus());
+		assertFalse(send("GET", "systemsetting?q=implementation&v=full").getContentAsString().contains("implementation_id"));
 		assertEquals(200, send("GET", "systemsetting/locale.allowed.list").getStatus());
 		assertTrue(json(send("GET", "systemsetting?q=locale&v=full")).get("results").size() > 0);
 		assertEquals("the server's own code", "a value", Context.getAdministrationService().getGlobalProperty(SETTING));
 		signIn(Arrays.asList(PrivilegeConstants.GET_GLOBAL_PROPERTIES, PrivilegeConstants.MANAGE_GLOBAL_PROPERTIES));
 		assertEquals("a value", json(send("GET", "systemsetting/" + SETTING)).get("value").asText());
+		assertEquals(200, send("GET", "systemsetting/implementation_id").getStatus());
 		assertEquals(1, json(send("GET", "systemsetting?q=" + SETTING + "&v=full")).get("results").size());
 	}
 

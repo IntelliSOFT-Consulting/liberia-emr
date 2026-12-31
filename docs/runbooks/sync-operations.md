@@ -236,6 +236,9 @@ and `SYNC_REST_PASSWORD` in the env file, and apply it with `up -d`. A receiver 
 privilege logs `statusCode: 403` for `cleardbcache` or `searchindexupdate`, and synced patients
 then do not show up in search at central.
 
+At central, load the roles of a release together with its `liberiaemr` module, or before it, never after. The
+backend image holds both, so an ordinary upgrade does this.
+
 ## 7. Dead letters: `SyncDeadLetters`
 
 The receiver failed on a message 10 times, restarting each time, and the broker set it aside

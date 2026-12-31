@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.web.method.HandlerMethod;
@@ -32,6 +33,8 @@ import org.springframework.web.servlet.handler.MappedInterceptor;
 /**
  * Checks who may use REST addresses. All of them need a signed-in user, except {@link #OPEN}, and those in
  * {@link #RULES} also a privilege. The service or resource behind an address still makes its own checks.
+ *
+ * <p>A resource is served at one address. Addresses below a form resource's value are not served.
  *
  * <p>Spring calls this between its choice of a controller and the call itself. So it runs inside the filters of the
  * REST module, which sign in a request that brings its own user name and password, and it reads the address as Spring
@@ -61,11 +64,16 @@ public final class RestAddresses implements HandlerInterceptor {
 		return Pattern.compile("/rest/v1/" + name + "(/.*)?", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 	}
 
+	/** Purging a cohort. Core checks its other changes, and names this privilege without asking for it. */
+	private static final Pattern COHORT = address("cohort/[^/]+");
+
 	/** For webModuleApplicationContext.xml. Every handler mapping picks up a bean of this type. */
 	public static MappedInterceptor interceptor() { return new MappedInterceptor(null, new RestAddresses()); }
 
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
+		FilterMarks.ran(request, RestAddresses.class);
+		if (elsewhere(request, handler)) { return refuse(response, HttpServletResponse.SC_NOT_FOUND, "Not found"); }
 		String address = address(request);
 		if (address == null) { return true; }
 		if (!Context.isAuthenticated()) {
@@ -79,8 +87,22 @@ public final class RestAddresses implements HandlerInterceptor {
 		}
 		String privilege = privilege(RULES, address);
 		if (privilege == null && !READS.contains(request.getMethod())) { privilege = privilege(WRITE_RULES, address); }
+		if ("DELETE".equals(request.getMethod()) && request.getParameter("purge") != null && COHORT.matcher(address).matches()) {
+			privilege = PrivilegeConstants.PURGE_COHORTS;
+		}
 		return privilege == null || Context.hasPrivilege(privilege)
 		        || refuse(response, HttpServletResponse.SC_FORBIDDEN, "Privilege required: " + privilege);
+	}
+
+	/**
+	 * Whether a controller offers the general resources ({@code /rest/v1/{resource}}) below an address of its own. It does
+	 * when it extends the general controller and does not name its own namespace.
+	 */
+	private static boolean elsewhere(HttpServletRequest request, Object handler) {
+		Object bean = handler instanceof HandlerMethod ? ((HandlerMethod) handler).getBean() : null;
+		String pattern = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+		return bean instanceof BaseRestController && RestConstants.VERSION_1.equals(((BaseRestController) bean).getNamespace())
+		        && pattern.contains("{resource}") && !pattern.startsWith("/rest/v1/{resource}");
 	}
 
 	private static String privilege(Map<Pattern, String> rules, String address) {
@@ -110,7 +132,7 @@ public final class RestAddresses implements HandlerInterceptor {
 		return address.replaceAll("(\\.\\*)?/?$", "");
 	}
 
-	private static boolean refuse(HttpServletResponse response, int status, String message) throws IOException {
+	static boolean refuse(HttpServletResponse response, int status, String message) throws IOException {
 		// The REST module goes on after it has answered that a session ended.
 		if (response.isCommitted()) { return false; }
 		response.setStatus(status);

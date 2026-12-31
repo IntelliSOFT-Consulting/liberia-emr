@@ -161,7 +161,7 @@ is just `enabled: false`; if it exists but does not answer, `available: false`.
 **GET** `/ws/liberiaemr/health`
 
 Tells the module check ([distribution/monitoring](../../distribution/monitoring/README.md#module-check)) that this
-module is started and that every one of its filters ran on this request: `200 {"status":"UP"}`, otherwise
+module is started and that every one of its filters, and `RestAddresses`, ran on this request: `200 {"status":"UP"}`, otherwise
 `503 {"status":"DOWN"}`. It says nothing more, needs no account and reads nothing from the database. It is for
 callers on the server's own network: a request that came through the gateway gets `404`.
 
