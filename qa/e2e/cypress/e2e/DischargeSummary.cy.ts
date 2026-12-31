@@ -2,7 +2,7 @@ import {
   byName, type Context, formSchema, type FormSchema, now, obs, patientWithVisit, savedObs, valueOf, voidPatient,
 } from '../support/clinical-api';
 import { choose, field, openForm, saveForm } from '../support/chart-form';
-import { asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
+import { api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
 
 /**
  * LE-668: the Discharge Summary lists the results and medicines of the admission, for the clinician to
@@ -101,6 +101,11 @@ describe('Discharge Summary filled from the chart (LE-668)', () => {
   const choosesFromTheChart = (user: Auth) => {
     open(user);
     cy.contains('Admission date taken from the Inpatient Admission Form', { timeout: 60000 }).should('exist');
+    // A failure says what the form tells the clinician instead.
+    cy.get('body', { timeout: 30000 }).should(($body) => {
+      const shown = $body.find('#admissionResults').closest('[class*="container"]').text();
+      expect(shown, 'the results of the admission').to.contain(': 11.4 ');
+    });
     line(/: 11\.4 .*\d{4}\.$/).should('exist');
     line(/: 9\.9 .*Before this admission\.$/).should('exist');
     cy.contains('.cds--checkbox-label', /: 7\.7/).should('not.exist');
@@ -125,6 +130,20 @@ describe('Discharge Summary filled from the chart (LE-668)', () => {
       expect(saved('homeMedicines'), 'nothing chosen, nothing saved').to.eq(undefined);
     });
   };
+
+  it('gives the Physician Assistant the orders that the lists start from', () => {
+    // The same request as the form's, for tests and for medicines, compared with the administrator's answer.
+    ['Test', 'Drug'].forEach((kind) =>
+      asAdmin('GET', `${REST}/ordertype?v=custom:(uuid,display)`).then(({ body: types }) => {
+        const type = byName(types.results, `${kind} Order`);
+        const url = `${REST}/order?patient=${client.patient}&orderTypes=${type}&excludeDiscontinueOrders=true&v=custom:(uuid)&limit=100`;
+        const uuids = (body: { results: Array<{ uuid: string }> }) => body.results.map(({ uuid }) => uuid).sort();
+        asAdmin('GET', url).then(({ body: all }) => {
+          expect(all.results, `${kind} orders on file`).to.have.length.greaterThan(0);
+          api(assistant, 'GET', url).then(({ body }) => expect(uuids(body), `${kind} orders`).to.deep.eq(uuids(all)));
+        });
+      }));
+  });
 
   it('lists them to a Physician Assistant who is also a Nurse, and saves only what was chosen', () => choosesFromTheChart(both));
 
