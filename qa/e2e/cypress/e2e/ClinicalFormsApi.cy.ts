@@ -31,8 +31,8 @@ const FORMS: Array<FormCase> = [
   { ticket: 'LE-649', name: 'Kangaroo Mother Care Enrolment', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
   { ticket: 'LE-649', name: 'Kangaroo Mother Care Daily Record', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
   { ticket: 'LE-649', name: 'Kangaroo Mother Care End of Care', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
-  { ticket: 'LE-346, LE-662, LE-664', name: 'ANC Initial Visit', version: '1.5', patient: 'woman', writes: ['Midwife', 'Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Pharmacist' },
-  { ticket: 'LE-346, LE-662, LE-664', name: 'ANC Follow-up Visit', version: '1.4', patient: 'woman', writes: ['Midwife', 'Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Pharmacist' },
+  { ticket: 'LE-346, LE-662, LE-664', name: 'ANC Initial Visit', version: '1.6', patient: 'woman', writes: ['Midwife', 'Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Pharmacist' },
+  { ticket: 'LE-346, LE-662, LE-664', name: 'ANC Follow-up Visit', version: '1.5', patient: 'woman', writes: ['Midwife', 'Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Pharmacist' },
   { ticket: 'LE-657', name: 'HIV Testing', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Midwife' },
   { ticket: 'LE-657', name: 'HIV Care Visit', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Midwife' },
 ];
