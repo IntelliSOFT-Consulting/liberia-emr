@@ -101,5 +101,10 @@ describe('Antenatal visits in the chart (LE-664, LE-346)', () => {
       expect(rows.map(valueOf), 'the danger sign').to.include(answer(followUp, 'ancDangerSigns', 'Vaginal bleeding'));
       expect(rows.some(({ formFieldPath }) => /ancSchedule|ttRecorded|_gate/.test(formFieldPath ?? '')), 'helper text is not saved').to.eq(false);
     });
+
+    // LE-346: the reading is saved where the chart's vitals look for it.
+    loginAs(midwife, 'antenatal-schedule');
+    cy.then(() => cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/vitals-and-biometrics`));
+    cy.contains(/\b120\s*\/\s*80\b/, { timeout: 60000 }).should('exist');
   });
 });
