@@ -10,6 +10,7 @@
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -44,6 +45,7 @@ import javax.servlet.ServletContext;
 import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.After;
 import org.junit.Before;
@@ -54,6 +56,8 @@ import org.openmrs.module.ModuleFactory;
 import org.openmrs.module.web.WebModuleUtil;
 import org.openmrs.module.web.filter.ModuleFilterChain;
 import org.openmrs.module.web.filter.ModuleFilterMapping;
+import org.openmrs.module.liberiaemr.web.controller.ModuleHealthController;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
@@ -189,6 +193,67 @@ public class FilterOrderTest {
 			assertEquals(path, 200, send(path).getStatus());
 		}
 		assertTrue(FilterOrder.note(), FilterOrder.note().contains("restarted"));
+	}
+
+	// --- the health check --------------------------------------------------------------------------
+
+	/** config.xml, the list of the health check and the mark that each filter makes have to agree. */
+	@Test public void theHealthCheckNeedsEveryFilter() throws Exception {
+		List<Module> order = start(modules(null, config()));
+		assertEquals(all(config(), "filter-class"), FilterMarks.FILTERS.stream().map(Class::getName).collect(Collectors.toList()));
+
+		assertFalse("the module is not started", healthy(null));
+		ModuleFactory.getStartedModulesMap().put("liberiaemr", named(order, US));
+		try {
+			assertTrue(healthy(null));
+			for (Class<? extends Filter> left : FilterMarks.FILTERS) { assertFalse(left.getName(), healthy(left)); }
+
+			// The module alone is not enough.
+			WebModuleUtil.unloadFilters(named(order, US));
+			assertFalse(healthy(null));
+		}
+		finally { ModuleFactory.getStartedModulesMap().remove("liberiaemr"); }
+	}
+
+	/** Filters that could not be put in their place do not count, although each of them runs. */
+	@Test public void theHealthCheckNeedsTheRightOrder() throws Exception {
+		List<Module> order = start(modules(null, config()));
+		ModuleFactory.getStartedModulesMap().put("liberiaemr", named(order, US));
+		try {
+			WebModuleUtil.unloadFilters(named(order, REST));
+			WebModuleUtil.loadFilters(named(order, REST), context);
+			ModuleFactory.getModuleClassLoaderMap().remove(named(order, US));
+			assertFalse(healthy(null));
+		}
+		finally { ModuleFactory.getStartedModulesMap().remove("liberiaemr"); }
+	}
+
+	/** What the endpoint says after a request has passed the filters that are registered, without one of them. */
+	private boolean healthy(Class<? extends Filter> left) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest(context, "GET", "/openmrs/ws/liberiaemr/health");
+		request.setContextPath("/openmrs");
+		request.setServletPath("/ws");
+		request.setPathInfo("/liberiaemr/health");
+		List<Filter> filters = WebModuleUtil.getFiltersForRequest(request).stream()
+		        .filter(filter -> !filter.getClass().equals(left)).collect(Collectors.toList());
+		List<ResponseEntity<String>> answers = new ArrayList<>();
+		ModuleFilterChain.getInstance(filters, (req, res) -> answers.add(new ModuleHealthController().health((HttpServletRequest) req)))
+		        .doFilter(request, new MockHttpServletResponse());
+		ResponseEntity<String> answer = answers.get(0);
+		boolean up = answer.getStatusCodeValue() == 200;
+		assertEquals(up ? "{\"status\":\"UP\"}" : "{\"status\":\"DOWN\"}", answer.getBody());
+		assertEquals("no-store", answer.getHeaders().getCacheControl());
+		if (!up) { assertEquals(503, answer.getStatusCodeValue()); }
+		return up;
+	}
+
+	/** The gateway adds this header to every request, so nobody outside the server gets an answer. */
+	@Test public void theHealthCheckDoesNotAnswerThroughTheGateway() {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/openmrs/ws/liberiaemr/health");
+		request.addHeader("X-Forwarded-For", "192.0.2.1");
+		ResponseEntity<String> answer = new ModuleHealthController().health(request);
+		assertEquals(404, answer.getStatusCodeValue());
+		assertNull(answer.getBody());
 	}
 
 	// --- helpers ----------------------------------------------------------------------------------

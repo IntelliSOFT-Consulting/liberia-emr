@@ -79,6 +79,7 @@ public class ClinicalResponseFilter implements Filter {
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		FilterMarks.ran(request, ClinicalResponseFilter.class);
 		boolean clinical = interesting(http.getRequestURI()) || interesting(resolved(http));
 		boolean diagnosis = !clinical && (isDiagnosis(http.getRequestURI()) || isDiagnosis(resolved(http)));
 		boolean hold = clinical || diagnosis;

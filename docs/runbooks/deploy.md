@@ -221,6 +221,8 @@ so nothing is backfilled. Send them with section 11 of the sync runbook.
 ## Post-deploy checks
 
 - [ ] `/openmrs/health/started` returns healthy
+- [ ] `docker compose logs module-check` ends with `OK: the liberiaemr module and its filters are running`
+      ([module-check.md](module-check.md)); allow it two minutes after the start
 - [ ] `qa/gateway/check-login-redirect.sh --base-url https://<host> --admin-ui off` passes: the
       legacy admin UI is blocked and no redirect goes to plain `http://`
 - [ ] O3 loads and a test user can log in
