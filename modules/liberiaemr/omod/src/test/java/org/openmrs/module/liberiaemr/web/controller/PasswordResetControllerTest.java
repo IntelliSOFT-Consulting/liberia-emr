@@ -58,6 +58,17 @@ public class PasswordResetControllerTest {
 		verify(liberiaEMRService).requestPasswordReset("test@example.com");
 	}
 
+	/** The login page sends the password as it is typed, so a space at either end belongs to it. */
+	@Test
+	public void confirmReset_shouldKeepThePasswordAsTyped() {
+		Map<String, String> payload = new HashMap<>();
+		payload.put("token", " made-up-token ");
+		payload.put("newPassword", " Made-up password1 ");
+
+		assertEquals(HttpStatus.OK, controller.confirmReset(payload).getStatusCode());
+		verify(liberiaEMRService).confirmPasswordReset("made-up-token", " Made-up password1 ");
+	}
+
 	@Test
 	public void requestReset_shouldReturnBadRequestWhenEmailMissing() {
 		// Given

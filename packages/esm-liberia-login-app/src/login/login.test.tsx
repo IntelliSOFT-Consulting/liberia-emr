@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitFor, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router-dom';
 import {
   getSessionStore,
   refetchCurrentUser,
@@ -266,6 +267,29 @@ describe('Login', () => {
       localStorage.clear();
     },
   );
+
+  it.each([
+    ['true', '/change-password'],
+    ['false', '/login/location'],
+  ])('sends a user whose forcePassword is %s to %s', async (forcePassword, expected) => {
+    const session = { authenticated: true, sessionId: '1', user: { uuid: 'user-a', userProperties: { forcePassword } } };
+    mockLogin.mockResolvedValue({ loaded: true, session } as unknown as SessionStore);
+    mockUseConfig.mockReturnValue({ ...mockConfig, showPasswordOnSeparateScreen: false });
+    const Page = () => (
+      <>
+        <Login />
+        <p data-testid="where">{useLocation().pathname}</p>
+      </>
+    );
+    const user = userEvent.setup();
+
+    renderWithRouter(Page, {}, { route: '/login' });
+    await user.type(screen.getByRole('textbox', { name: /username/i }), 'yoshi');
+    await user.type(screen.getByLabelText(/^password$/i), 'no-tax-fraud');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(expected));
+  });
 
   it('should focus the username input', async () => {
     mockUseConfig.mockReturnValue({
