@@ -412,6 +412,10 @@ take both pairs, permanently:
   reading shows in its table, chart and header, for users who may see antenatal records. The table has one row
   for each encounter: a reading on the Vitals form and one on the ANC form in the same visit are two rows, with
   their own times, and neither replaces the other. The header shows the latest encounter only.
+- **Edit and Delete.** Only a row that the vitals form saved has them
+  ([patch 0017](../../packages/modify-pr/.patches/0017-esm-patient-vitals-app-row-actions.md)). They act on the
+  whole encounter, so they would change or remove a complete ANC, Triage or OPD visit. A reading from another
+  form is corrected on that form.
 - **What can be entered is the same.** Both pairs refuse less than 0 and more than 250 or 150, at every age.
 - **Colours can differ.** 5085 / 5086 also have ranges by age (`vitalsreferenceranges-national.csv`), which the
   national pair never had. From 19 years a reading is marked high above 120 or 80, and critical from 180 or 110.
@@ -986,9 +990,7 @@ Updated against the DAK read on 2026-08-06 — see
       120 / 80 as high, as for every adult.
     - Should a visit saved before Initial v1.6 or Follow-up v1.5 also show its blood pressure on the Vitals
       page? That needs its records converted, which is a decision for the MOH.
-    - *Edit* and *Delete* on a row of the Vitals and Biometrics pages act on the encounter the row comes from.
-      On an antenatal row, *Delete* is for the whole ANC visit, not only the reading. The Biometrics page
-      already does this through the weight. Should the two actions be limited to Vitals encounters?
+    - *Edit* and *Delete* on the Vitals and Biometrics pages: **done (LE-346)**, see *Blood pressure*.
     - May the system count the ANC visit number (`DE.43`) instead of asking staff? Should contacts
       elsewhere count?
     - Is the haemoglobin colour scale (`DE.25`) still used?
