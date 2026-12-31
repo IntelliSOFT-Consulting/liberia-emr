@@ -48,7 +48,7 @@ const store = getGlobalStore('forms-engine-store', { expressionHelpers: {} }).ge
 store.expressionHelpers = { ...store.expressionHelpers, ...helpers };
 
 const vars = new Map();
-for (const pkg of ['content-common', 'content-liberia-national', 'content-liberia-opd-ipd']) {
+for (const pkg of ['content-common', 'content-liberia-national', 'content-liberia-opd-ipd', 'content-liberia-mch', 'content-liberia-lab']) {
   for (const line of readFileSync(join(packages, pkg, 'configuration/variables.properties'), 'utf8').split('\n')) {
     const at = line.indexOf('=');
     if (!line.startsWith('#') && at > 0) vars.set(line.slice(0, at).trim(), line.slice(at + 1).trim());
