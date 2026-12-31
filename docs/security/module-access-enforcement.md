@@ -105,6 +105,28 @@ replace the two REST resources to show a user themself as the recipient. Schedul
 changing, and deleting need Manage Alerts, as OpenMRS has it. REST has no way to mark an alert as read; the older
 screens do that for the user's own alert.
 
+### REST addresses
+
+`RestAddresses` checks who may use an address under `/ws/rest`, before its controller is called and for every module
+that serves one. The service behind the address still makes its own checks. Every address needs a signed-in user,
+except reading the session (`GET /ws/rest/v1/session`) and signing out (`DELETE`). "Forgot password" is
+`/ws/liberiaemr/passwordReset`, which is not a REST address. A few need a privilege as well:
+
+| Address under `/ws/rest/v1/` | What needs it | Privilege |
+|---|---|---|
+| `clobdata`, `form/<uuid>/resource` | Creating, changing, deleting. Any signed-in user reads them, because the form engine does | Manage Forms |
+| `providerattributetype` | Creating, changing, deleting | Manage Providers |
+| `cleardbcache`, `searchindexupdate` | Every use. The sync receiver's role has it | Manage Search Index |
+| `databasechange` | Every use | Get Database Changes |
+| `taskdefinition`, `taskaction` | Every use, with Manage Scheduler, which OpenMRS asks for | Manage Global Properties |
+
+`SettingResource` replaces the settings resource. A setting whose name says that it holds a credential, by the same
+rule as in the audit log, is shown to a user with Manage Global Properties and is not found for others. The server's
+own code reads settings as before.
+
+A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an
+address to visitors, add it to `OPEN` with the reason. That needs a second reviewer.
+
 ### Roles that open forms
 
 Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get

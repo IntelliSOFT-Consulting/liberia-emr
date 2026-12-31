@@ -229,7 +229,7 @@ exist after the first boot; check they carry exactly these privileges:
 | Role | Privileges | Used by |
 | --- | --- | --- |
 | `Sync Sender` | View Administration Functions | the facility sender (platform version at start) |
-| `Sync Receiver` | View Administration Functions, Get People, Get Patients, Get Patient Identifiers, Get Users | the central receiver (platform version, cache and search index updates) |
+| `Sync Receiver` | View Administration Functions, Get People, Get Patients, Get Patient Identifiers, Get Users, Manage Search Index | the central receiver (platform version, cache and search index updates) |
 
 Create a user for each with a generated password and that role alone, set `SYNC_REST_USER`
 and `SYNC_REST_PASSWORD` in the env file, and apply it with `up -d`. A receiver missing a
