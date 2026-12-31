@@ -31,7 +31,7 @@ public final class BillingProviderAccess implements MethodInterceptor {
 			return invocation.proceed();
 		}
 		boolean added = false;
-		if (!Context.hasPrivilege(PrivilegeConstants.GET_PROVIDERS)) {
+		if (!ModulePrivileges.own(PrivilegeConstants.GET_PROVIDERS)) {
 			Context.addProxyPrivilege(PrivilegeConstants.GET_PROVIDERS);
 			added = true;
 		}

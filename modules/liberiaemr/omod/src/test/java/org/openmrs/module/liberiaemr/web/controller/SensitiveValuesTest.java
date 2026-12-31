@@ -14,6 +14,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -42,6 +43,7 @@ import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.UserContext;
 import org.openmrs.module.liberiaemr.audit.AuditLogWriter;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.sensitive.SensitiveSettings;
@@ -424,6 +426,22 @@ public class SensitiveValuesTest extends BaseModuleContextSensitiveTest {
 	}
 
 	// --- helpers ----------------------------------------------------------------------------------
+
+	/** Another request of the session signs the user out while this one is rendered. */
+	@Test public void aResponseForAUserWhoHasLeftIsNotSent() throws Exception {
+		on();
+		for (Filter[] filters : new Filter[][] { { new SensitiveValueFilter() }, { new SensitiveValueFilter(), new ClinicalResponseFilter() } }) {
+			as("Clinician");
+			UserContext user = Context.getUserContext();
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			chain(filters, 0, (req, res) -> {
+				res.getOutputStream().write(bytes("{\"uuid\":\"" + first.getUuid() + "\"}"));
+				user.logout();
+			}).doFilter(request("GET", ENCOUNTER + first.getUuid()), response);
+			assertEquals("401 ", response.getStatus() + " " + response.getContentAsString());
+			assertSame(user, Context.getUserContext());
+		}
+	}
 
 	private void on() { set(SensitiveSettings.ENABLED, "true"); }
 

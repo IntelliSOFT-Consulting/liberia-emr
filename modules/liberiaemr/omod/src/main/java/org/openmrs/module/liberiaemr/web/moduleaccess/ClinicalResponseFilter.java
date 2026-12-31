@@ -16,6 +16,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -39,6 +40,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.moduleaccess.EncounterViewPrivilege;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessGuard;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
 import org.openmrs.util.PrivilegeConstants;
 
@@ -66,8 +68,15 @@ public class ClinicalResponseFilter implements Filter {
 	/** Resources whose usual representation names an encounter or holds a visit. */
 	private static final Pattern NAMES_ENCOUNTER = Pattern.compile("/ws/rest/.*/(order|ordergroup|medicationdispense|"
 	        + "procedure|queue|queue-entry|visit-queue-entry|bedPatientAssignment|emrapi)([/.]|$)", Pattern.CASE_INSENSITIVE);
+	/** The two resources whose nested encounters, observations, and orders are all decided here. */
+	private static final Pattern ANSWERS = Pattern.compile("/ws/rest/v1/(encounter|visit)(/|$)");
 	/** The service decides this resource's observations. Their representation has no uuid. */
 	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
+	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
+	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
+	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
+	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
+	        + "\"code\":\"\",\"detail\":\"\"}}";
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 
 	@Override
@@ -80,38 +89,79 @@ public class ClinicalResponseFilter implements Filter {
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
 		FilterMarks.ran(request, ClinicalResponseFilter.class);
+		if (namesAPath(http)) {
+			((HttpServletResponse) response).setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			response.setContentType("application/json;charset=UTF-8");
+			write((HttpServletResponse) response, PATH_REFUSED.getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		RequestUserContext own = RequestUserContext.begin(resolved(http));
+		try { filter(http, response, chain); }
+		finally { RequestUserContext.end(own); }
+	}
+
+	/**
+	 * A custom representation names one property at a time, with its own properties in brackets. REST would also
+	 * accept {@code a.b} and {@code a[0]}. No app of the distribution asks for that, so it is refused for everyone.
+	 */
+	static boolean namesAPath(HttpServletRequest request) {
+		if (!isRest(request.getRequestURI()) && !isRest(resolved(request))) { return false; }
+		String[] representations = request.getParameterValues("v");
+		if (representations == null) { return false; }
+		for (String representation : representations) {
+			if (representation.startsWith("custom:") && (representation.indexOf('.') >= 0 || representation.indexOf('[') >= 0)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void filter(HttpServletRequest http, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		boolean clinical = interesting(http.getRequestURI()) || interesting(resolved(http));
 		boolean diagnosis = !clinical && (isDiagnosis(http.getRequestURI()) || isDiagnosis(resolved(http)));
 		boolean hold = clinical || diagnosis;
 		// Any other REST resource can reach an encounter's diagnoses through its representation.
-		boolean diagnosesOnly = diagnosis
+		boolean diagnosesOnly = diagnosis || (!clinical && (namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http))))
 		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http.getQueryString()));
 		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
-		if (hold) { ModuleAccessGuard.holdReads(); }
+		if (hasAnswers(resolved(http))) { ModuleAccessGuard.holdReadsWithAnswers(); }
+		else if (hold) { ModuleAccessGuard.holdReads(); }
 		try {
 		if (!clinical && !diagnosesOnly && !namesEncounter) {
-			chain.doFilter(request, response);
+			chain.doFilter(http, response);
 			return;
 		}
 		Buffer buffer = new Buffer((HttpServletResponse) response);
-		chain.doFilter(request, buffer);
-		byte[] body = applyViewPrivilege(http, buffer.bytes());
-		if (!matrix() || (!clinical && !diagnosesOnly)) {
-			write((HttpServletResponse) response, body);
-			return;
+		chain.doFilter(http, buffer);
+		byte[] rendered = buffer.bytes();
+		byte[] decided = RequestUserContext.readerLeft() ? null : decide(http, rendered, clinical, diagnosis, diagnosesOnly);
+		HttpServletResponse answer = (HttpServletResponse) response;
+		// Asked again, because every decision above was made for the user of the session at that moment.
+		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
+		else if (ModuleAccessGuard.foundTooMany()) {
+			answer.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			byte[] message = TOO_MANY.getBytes(StandardCharsets.UTF_8);
+			write(answer, isGzip(rendered) ? gzip(message) : message);
 		}
-		boolean compressed = isGzip(body);
-		byte[] plain = compressed ? gunzip(body) : body;
-		if (diagnosesOnly && !new String(plain, StandardCharsets.UTF_8).contains("\"diagnoses\"")) {
-			write((HttpServletResponse) response, body);
-			return;
-		}
-		byte[] filtered = authorize(plain, diagnosesOnly);
-		write((HttpServletResponse) response, compressed ? gzip(filtered) : filtered);
+		else { write(answer, decided); }
 		}
 		finally {
 			if (hold) { ModuleAccessGuard.releaseHeld(); }
 		}
+	}
+
+	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean diagnosis, boolean diagnosesOnly) {
+		byte[] body = applyViewPrivilege(http, rendered);
+		if (!matrix() || (!clinical && !diagnosesOnly)) { return body; }
+		// These two resources render records that their service did not decide one by one.
+		boolean every = diagnosis && withoutEncounters();
+		boolean compressed = isGzip(body);
+		byte[] plain = compressed ? gunzip(body) : body;
+		if (diagnosesOnly && !every && !ClinicalJson.mayNestRecords(plain)) { return body; }
+		if (undecided(http)) { plain = ClinicalJson.empty(plain); }
+		byte[] filtered = authorize(plain, diagnosesOnly);
+		if (every) { filtered = authorize(filtered, false); }
+		return compressed ? gzip(filtered) : filtered;
 	}
 
 	/**
@@ -125,6 +175,18 @@ public class ClinicalResponseFilter implements Filter {
 		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
+
+	/** A FHIR search that could not be decided before it was counted gives a role without Get Encounters nothing. */
+	private static boolean undecided(HttpServletRequest request) {
+		String uri = resolved(request);
+		Matcher resource = uri == null ? null : FHIR_RESOURCE.matcher(uri);
+		return resource != null && resource.find() && ModuleAccessInstaller.undecided(resource.group(1)) && withoutEncounters();
+	}
+
+	private static boolean withoutEncounters() { return !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS); }
+
+	/** Only for the path that the container dispatches on, because the renderer is given privileges for it. */
+	static boolean hasAnswers(String uri) { return uri != null && ANSWERS.matcher(uri).find(); }
 
 	static boolean namesEncounter(String uri) { return uri != null && NAMES_ENCOUNTER.matcher(uri).find(); }
 
@@ -230,8 +292,20 @@ public class ClinicalResponseFilter implements Filter {
 			boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
 			boolean hadObservations = ModulePrivileges.own(PrivilegeConstants.GET_OBS);
 			boolean hadOrders = ModulePrivileges.own(PrivilegeConstants.GET_ORDERS);
+			if ("DiagnosticReport".equals(kind)) { return hadEncounters; }
+			if (("Encounter".equals(kind) || "Observation".equals(kind)) && !hadEncounters
+			        && ModuleAccessInstaller.undecided(kind)) {
+				return false;
+			}
+			// Two kinds that matter only to a role without Get Encounters of its own. It may read the record around
+			// this one and not the encounter that this one names or was recorded in.
+			if ("encounterReference".equals(kind) || "looseObs".equals(kind)) {
+				if (hadEncounters) { return true; }
+				return uuid != null && keep("looseObs".equals(kind) ? "obs" : "encounter", uuid, null, null);
+			}
 			if ("encounter".equals(kind) || "Encounter".equals(kind)) {
-				if (formUuid != null || typeUuid != null) {
+				// The payload may leave out the form, and then its type alone does not say which module it is.
+				if ((formUuid != null || typeUuid != null) && (hadEncounters || uuid == null)) {
 					Encounter probe = new Encounter();
 					if (formUuid != null) {
 						org.openmrs.Form form = new org.openmrs.Form();

@@ -30,7 +30,7 @@ public class OrderProviderAccess implements MethodInterceptor {
 			Set<String> privileges = ModulePrivileges.current();
 			boolean writer = ModuleAccess.LABORATORY.allows(privileges, Access.WRITE)
 			        || ModuleAccess.PHARMACY.allows(privileges, Access.WRITE);
-			if (writer && !Context.hasPrivilege(PrivilegeConstants.GET_PROVIDERS)) {
+			if (writer && !ModulePrivileges.own(PrivilegeConstants.GET_PROVIDERS)) {
 				Context.addProxyPrivilege(PrivilegeConstants.GET_PROVIDERS);
 				added = true;
 			}

@@ -21,6 +21,8 @@ import static org.mockito.Mockito.when;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import javax.servlet.FilterChain;
@@ -46,7 +48,8 @@ public class BillingVisitFilterTest {
 	private static final String META = BillingVisitFilter.MANAGE_CASHIER_METADATA;
 	private static final String[] BILLING = { "View Cashier Bills", "Manage Cashier Bills", "View Cashier Metadata" };
 
-	private final Set<String> proxies = new HashSet<String>();
+	/** Counts, as in OpenMRS: each add is undone by one remove. */
+	private final List<String> proxies = new ArrayList<String>();
 
 	private User user;
 

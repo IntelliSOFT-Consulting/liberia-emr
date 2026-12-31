@@ -32,7 +32,7 @@ public final class BillingMetadataAccess implements MethodInterceptor {
 			return invocation.proceed();
 		}
 		boolean added = false;
-		if (!Context.hasPrivilege(MANAGE_CASHIER_METADATA)) {
+		if (!ModulePrivileges.own(MANAGE_CASHIER_METADATA)) {
 			Context.addProxyPrivilege(MANAGE_CASHIER_METADATA);
 			added = true;
 		}
