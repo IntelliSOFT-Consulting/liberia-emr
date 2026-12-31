@@ -11,10 +11,12 @@
  * a dose now, not recording when a past one happened), and it does not require
  * pregnancy status (the ANC encounter already establishes that context). It
  * blocks only a provable conflict with existing history, or a history that
- * cannot be read at all, never clinical timing.
+ * cannot be read at all, never clinical timing. A date that this visit already
+ * holds unchanged does not block the correction of its other answers (LE-672).
  */
 import { clinicalDate, formDateText } from './clinical-date.ts';
 import { CONFLICTING_DATES_ISSUE, consolidateHistory, type FhirImmunization, type NationalEncounter } from './history.ts';
+import { onlyConflictingDates } from './saved-row.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 import { ruleById, sequenceRules } from './sequence-rules.ts';
 
@@ -102,6 +104,15 @@ export function decideTtGate(input: {
   const editing = input.editingEncounterUuid?.trim() ?? '';
   const encounters = editing ? input.encounters.filter((encounter) => encounter?.uuid !== editing) : input.encounters;
   try {
+    const vaccineConceptUuid = input.config.vaccineConceptUuids?.[rule.id]?.trim() ?? '';
+    const holdsDose = (dose: { vaccineConceptUuid: string; sequenceNumber: number }) =>
+      dose.vaccineConceptUuid === vaccineConceptUuid && dose.sequenceNumber === rule.sequenceNumber;
+    const savedHere = !!editing && consolidateHistory({
+      patientUuid,
+      fhir: [],
+      encounters: input.encounters.filter((encounter) => encounter?.uuid === editing),
+      config: input.config,
+    }).doses.some((dose) => holdsDose(dose) && dose.administeredDate === administeredDate);
     const history = consolidateHistory({
       patientUuid,
       fhir: input.fhir ?? [],
@@ -110,15 +121,14 @@ export function decideTtGate(input: {
     });
     const blocking = history.issues.filter((issue) => !issue.series || issue.series === rule.series);
     if (blocking.length) {
+      if (savedHere && onlyConflictingDates(blocking.map((issue) => issue.message))) return 'allowed';
       return blocking.some((issue) => issue.message === CONFLICTING_DATES_ISSUE) ? 'history-conflict' : 'unresolved';
     }
-    const vaccineConceptUuid = input.config.vaccineConceptUuids?.[rule.id]?.trim() ?? '';
     if (!vaccineConceptUuid) {
       return 'unresolved';
     }
-    const existing = history.doses.find((dose) =>
-      dose.vaccineConceptUuid === vaccineConceptUuid && dose.sequenceNumber === rule.sequenceNumber);
-    if (existing && existing.administeredDate !== administeredDate) {
+    const existing = history.doses.find(holdsDose);
+    if (existing && !savedHere && existing.administeredDate !== administeredDate) {
       return 'history-conflict';
     }
     return 'allowed';

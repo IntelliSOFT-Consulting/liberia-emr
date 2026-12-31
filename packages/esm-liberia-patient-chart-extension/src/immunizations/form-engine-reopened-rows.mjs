@@ -4,13 +4,14 @@ import { isMainThread } from 'node:worker_threads';
 
 /**
  * Gives the form engine library in node_modules the rules that
- * distribution/frontend/patch-form-engine-reopened-rows.cjs gives the compiled app (LE-663).
+ * distribution/frontend/patch-form-engine-reopened-rows.cjs gives the compiled app (LE-663), and the
+ * rule of patch-form-engine-repeat-rows.cjs, on which it builds (LE-650).
  * Load it with --import, after the loader that stubs the framework. The other two rules of that
  * patch are in React components, which the probes do not draw.
  */
-const { calculateRow } = createRequire(import.meta.url)(
-  '../../../../distribution/frontend/patch-form-engine-reopened-rows.cjs',
-);
+const patches = '../../../../distribution/frontend/patch-form-engine';
+const { calculateRow } = createRequire(import.meta.url)(`${patches}-reopened-rows.cjs`);
+const { boundElsewhere } = createRequire(import.meta.url)(`${patches}-repeat-rows.cjs`);
 
 const rules = {
   'processors/encounter/encounter-form-processor.js': [
@@ -22,6 +23,9 @@ const rules = {
       await (${calculateRow})(clone, initialValues, context, evaluateCalculateExpression);`],
   ],
   'adapters/obs-adapter.js': [
+    ['findObsByFormField(flattenObsList(encounter.obs), assignedObsIds, field);\n        if', 'findObsByFormField(flattenObsList(encounter.obs), assignedObsIds, field, context.formFields);\n        if'],
+    ['function findObsByFormField(obsList, claimedObsIds, field)', 'function findObsByFormField(obsList, claimedObsIds, field, formFields)'],
+    ['obsList.filter((obs)=>obs.concept.uuid == field.questionOptions.concept);', `obsList.filter((obs)=>obs.concept.uuid == field.questionOptions.concept && !(${boundElsewhere})(obs, field, formFields));`],
     [`if (!isEmpty(value)) {
             return gracefullySetSubmission(field, constructObs(`, `if (!isEmpty(value)) {
             if (context?.sessionMode === 'edit' && field.meta.initialValue?.omrsObject) return null;

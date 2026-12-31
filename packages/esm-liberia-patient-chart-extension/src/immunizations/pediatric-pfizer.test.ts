@@ -260,6 +260,9 @@ describe('Pediatric Pfizer save decision', () => {
     }), 'due');
     assert.equal(await code({
       evaluationDate: dose1Date, vaccineConceptUuid: dose1Concept, encounters: [current, other], editingEncounterUuid: current.uuid,
+    }), 'saved');
+    assert.equal(await code({
+      evaluationDate: '2025-12-21', vaccineConceptUuid: dose1Concept, encounters: [current, other], editingEncounterUuid: current.uuid,
     }), 'already-given');
     assert.equal(await code({
       evaluationDate: dose1Date, vaccineConceptUuid: dose1Concept, encounters: [current, other],

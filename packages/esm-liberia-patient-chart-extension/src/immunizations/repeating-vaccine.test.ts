@@ -8,6 +8,7 @@ import { evaluateAsync } from '@openmrs/esm-expression-evaluator';
 import { isPediatricPfizerDose } from './pediatric-pfizer.ts';
 import { pediatricPfizerStatusLabel } from './pediatric-pfizer.ts';
 import { sameSubmissionVaccineDuplicate } from './same-submission-vaccine.ts';
+import { savedVaccineCleared } from './saved-row.ts';
 import { isTdVaccine } from './td-pregnancy.ts';
 import { vitaminARouteValue, vitaminASharedReturnValue } from '../forms/vitamin-a-supplementation.ts';
 
@@ -113,7 +114,7 @@ describe('pinned repeating obs group', () => {
     assert.equal(probe.rendering, 'repeating');
     assert.equal(probe.addText, 'Add Another Vaccine');
     assert.deepEqual(probe.childIds, [
-      'vaccine_name', 'td_gate', 'pediatric_pfizer_gate', 'pediatric_pfizer_status', 'hpv_gate', 'hpv_status', 'already_captured_gate', 'route', 'return_date',
+      'vaccine_name', 'td_gate', 'pediatric_pfizer_gate', 'pediatric_pfizer_status', 'hpv_gate', 'hpv_status', 'already_captured_gate', 'dose_note', 'route', 'return_date',
     ]);
     assert.equal(probe.cloneId, 'vaccine_administration_1');
     assert.equal(probe.source.addText, true);
@@ -258,12 +259,14 @@ describe('repeated vaccine expressions stay on their own row', () => {
     assert.equal(status, pediatricPfizerStatusLabel('already-given'));
     assert.notEqual(status, pediatricPfizerStatusLabel('due'));
 
+    const stored = { node: { value: { id: 'route_1' } }, allFieldValues: {}, allFields: [], savedVaccineCleared };
     const route = await evaluateAsync(substitute(cloned('route_1').calculate), {
       vaccine_name: bcg,
       vaccine_name_1: '',
       supp_activities: blue,
       myValue: '',
       vitaminARouteValue,
+      ...stored,
     });
     assert.equal(route, oral);
 
@@ -277,6 +280,7 @@ describe('repeated vaccine expressions stay on their own row', () => {
       myValue: currentReturn,
       today: () => '2023-06-15',
       vitaminASharedReturnValue,
+      ...stored,
     });
     assert.equal(returnDate, currentReturn);
   });

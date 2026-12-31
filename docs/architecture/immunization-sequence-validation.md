@@ -62,7 +62,7 @@ The Td and HPV checks read it with `formDateText` as the day shown in the browse
 
 Timestamps are converted to the `Africa/Monrovia` calendar date. The same
 canonical dose on the same date, from both sources or from TT and TD, counts
-once. Two dates for one dose are unresolved for that series. A missing or invalid
+once. Two dates for one dose are unresolved for that series, and only for it. A missing or invalid
 administration date on a record already mapped to a dose blocks only that series.
 An unknown code is unresolved for every series, because it might be the predecessor. Concept UUIDs
 configured in `vaccineConceptUuids` without a sequence rule, including BCG and MCV, do not block
@@ -140,6 +140,28 @@ exceptions recorded on the national Immunization form, whose validators reject
 a second save. See
 [Pediatric Pfizer COVID-19 vaccination](pediatric-pfizer-covid-vaccination.md).
 O3 remains warning-only for every other vaccine.
+
+### The same dose already saved in two visits (LE-672)
+
+Each of the two visits repeats a dose of the other, so the check used to refuse both, whatever was
+corrected. Now, for every vaccine on the Immunization form:
+
+- A row that this visit already holds, with the same vaccine and visit date, gives `saved` in place of a
+  duplicate, order, interval or age refusal. The row can stay. Changing its route or return date is
+  refused until the wrong record is gone. A new row, another vaccine or another visit date is checked in full.
+- `saved` needs a history that was read completely. If it was not, or it holds hidden values, the save
+  is refused as before. Pregnancy (Td) and sex (HPV) are still checked on every row.
+- *Same dose on another date* on the row names the other dates and says how to remove a record. It is
+  filled in when the visit is opened.
+- A stored return date that has passed is accepted while it, the vaccine and the visit date are unchanged.
+
+To remove a record, open its visit. **Remove** voids a second or later row. The first row has no Remove
+button: set its Vaccine Name to "Choose an option", and the form empties the route and return date too.
+The save voids the three answers. The empty group stays on the visit; no reader counts it, and the row
+can be used again. The ANC TT dates follow the same rule (`decideTtGate`). Vitamin A has its own check,
+which is not changed.
+
+The form needs the chart extension of the same release.
 
 ## HPV on the national form
 

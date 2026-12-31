@@ -590,13 +590,13 @@ describe('form and concept metadata', () => {
     const routeFailures = JSON.stringify(route?.validators ?? []);
     assert.equal(
       routeCalculate,
-      "vitaminARouteValue(vaccine_name, supp_activities, myValue, '${var.concept.ciel.oral.uuid}')",
+      "(savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false) ? null : vitaminARouteValue(vaccine_name, supp_activities, myValue, '${var.concept.ciel.oral.uuid}')",
     );
     assert.match(routeFailures, /vitaminARouteRejected\(vaccine_name, supp_activities, myValue/);
     assert.doesNotMatch(routeCalculate ?? '', /isEmpty\(supp_activities\) && isEmpty\(myValue\)/);
     assert.equal(
       (returnDate?.questionOptions as { calculate?: { calculateExpression: string } }).calculate?.calculateExpression,
-      "vitaminASharedReturnValue(vaccine_name, patient.birthDate, vitamin_a_date_received, supp_activities, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', today(), myValue)",
+      "(savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false) ? null : vitaminASharedReturnValue(vaccine_name, patient.birthDate, vitamin_a_date_received, supp_activities, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', today(), myValue)",
     );
     assert.match(failures, /vitaminAEditingEncounterUuid\(\)/);
   });
