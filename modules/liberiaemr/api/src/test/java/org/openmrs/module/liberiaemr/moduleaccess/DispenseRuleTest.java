@@ -108,6 +108,38 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 		assertNotNull(save(paused()).getId());
 	}
 
+	@Test public void anEarlierDispenseCanBeCorrectedStepByStep() throws Exception {
+		Concept other = Context.getConceptService().getConcept(5497);
+		MedicationDispense earlier = asOrdered(50.0);
+		earlier.setDrug(Context.getConceptService().getDrug(2));
+		earlier.setConcept(earlier.getDrug().getConcept());
+		earlier.setDose(500.0);
+		earlier.setDoseUnits(other);
+		earlier.setRoute(other);
+		earlier.setFrequency(Context.getOrderService().getOrderFrequency(2));
+		earlier.setQuantityUnits(other);
+		save(earlier);
+		as("Pharmacist");
+		earlier.setQuantity(20.0);
+		assertNotNull(save(earlier));
+		earlier.setDose(ordered.getDose());
+		assertNotNull(save(earlier));
+		// Away from the prescription again, or up, is a change. The edit is not yet in the database.
+		earlier.setDose(500.0);
+		assertRefused("Not the same as the prescription: dose. A change needs a new prescription.", earlier);
+		earlier.setDose(ordered.getDose());
+		earlier.setQuantity(21.0);
+		assertRefused("More than is left on the prescription.", earlier);
+		earlier.setQuantity(20.0);
+		earlier.setDrug(ordered.getDrug());
+		earlier.setConcept(ordered.getConcept());
+		assertNotNull(save(earlier));
+		// Moved to another prescription it is a new dispense.
+		earlier.setDrugOrder((DrugOrder) Context.getOrderService().getOrder(111));
+		assertRefused("Not the same as the prescription: dose unit, route, frequency, dispensing unit."
+		        + " A change needs a new prescription.", earlier);
+	}
+
 	/** The page sends the text instructions as edited, and "as needed" as false for every prescription. */
 	@Test public void theInstructionsMayDiffer() throws Exception {
 		as("Pharmacist");
@@ -209,13 +241,18 @@ public class DispenseRuleTest extends BaseModuleContextSensitiveTest {
 
 	private static MethodInvocation createOrUpdate(final MedicationDispense given) {
 		return new MethodInvocation() {
+			@Override
 			public Method getMethod() {
 				try { return Dao.class.getMethod("createOrUpdate", MedicationDispense.class); }
 				catch (NoSuchMethodException e) { throw new IllegalStateException(e); }
 			}
+			@Override
 			public Object[] getArguments() { return new Object[] { given }; }
+			@Override
 			public Object proceed() { return "saved"; }
+			@Override
 			public Object getThis() { return null; }
+			@Override
 			public AccessibleObject getStaticPart() { return getMethod(); }
 		};
 	}

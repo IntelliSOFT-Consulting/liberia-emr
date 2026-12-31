@@ -48,6 +48,7 @@ days, no location filter.
   requires `Manage Pharmacy` for the dispense.
 - **The patient search works again.** A term with a digit searches the identifier (whole number); any
   other term searches the names.
+- **A refusal shows its reason**, when dispensing, pausing or closing. The app showed a general error.
 - **The list is newest first.** `fhir2` returns the oldest prescriptions first and has no sort for
   them, so new ones were on the last page.
 
@@ -66,7 +67,8 @@ prescription, for FHIR (used by the page) and REST:
 - A value that is left out is not a change, so pause and close work. Voided dispenses do not count.
 - The text instructions are not compared, because the page lets the pharmacist write in them. So for a
   **free-text prescription** the dose in the text can still be edited while dispensing.
-- Records saved earlier are read as before. Correcting one must also match the prescription.
+- Records saved earlier are read as before. When one is corrected, a value that is not changed, or a quantity
+  that is not raised, is accepted even if it differs from the prescription.
 
 ## Substitution: interim rule
 
