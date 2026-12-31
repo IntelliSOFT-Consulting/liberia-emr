@@ -6,7 +6,7 @@
 | Upstream PR | TODO for rules 1, 4 and 5 below. Rules 2 and 3 are fixed in `@openmrs/esm-form-engine-lib` `5.0.1-pre.2871` (`src/hooks/useInitialValues.ts`, `src/adapters/obs-adapter.ts`). |
 | Component version patched | `@openmrs/esm-form-engine-app` `12.3.4` (pinned in `distribution/distro.properties`), which bundles library 4.2.2 |
 | Why not configuration | A form cannot make the engine calculate a row, and its checks cannot wait for a history request. |
-| Removal condition | Bump `@openmrs/esm-form-engine-app` to a release whose library has all five rules. Then delete this file, `distribution/frontend/patch-form-engine-reopened-rows.cjs`, its test, the `COPY` + `RUN` lines in `distribution/frontend/Dockerfile`, and `form-engine-reopened-rows.mjs` in `packages/esm-liberia-patient-chart-extension/src/immunizations/`. If patch 0014 goes first, change `fromDir` here. |
+| Removal condition | Bump `@openmrs/esm-form-engine-app` to a release whose library has all five rules. Then delete this file, `distribution/frontend/patch-form-engine-reopened-rows.cjs`, its test, the `COPY` + `RUN` lines in `distribution/frontend/Dockerfile`, and `form-engine-reopened-rows.mjs` in `packages/esm-liberia-patient-chart-extension/src/immunizations/`. If patch 0014 goes first, change `fromDir` here. If this one goes first, change `fromDir` in patch 0016, and the `wasDeleted` part of its `validateForm` rule. |
 | Owner | Ken Omondi, until another is named |
 
 ## What goes wrong (LE-663)

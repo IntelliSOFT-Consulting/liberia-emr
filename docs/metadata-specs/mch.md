@@ -75,7 +75,9 @@ needed. The engine's save gate (`validateForm`) filters on
 `required` check is itself a validator (`form_field`, appended to every non-group field by the
 schema processor). So while Gravida is 1 and Parity is disabled, the mandatory check is never
 evaluated and no spurious "Field is mandatory" appears — yet the obs is still submitted,
-because obs collection filters only on `isHidden`. From Gravida 2 the field is enabled and a
+because obs collection filters only on `isHidden`. A disabled field that has a new value to send is
+checked since LE-675 (`patch-form-engine-refused-values.cjs`), so the calculated 0 must still agree
+with FT + P. From Gravida 2 the field is enabled and a
 blank Parity blocks Save with the error attributed to Parity.
 
 The form holds Parity to `Parity >= 0`, `Parity = FT + P` and `Parity <= Gravida - 1`. The

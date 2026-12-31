@@ -12,7 +12,7 @@ const { ObsAdapter } = await import(`${engine}/adapters/obs-adapter.js`);
 const { EncounterFormProcessor } = await import(`${engine}/processors/encounter/encounter-form-processor.js`);
 const { getMutableSessionProps, prepareEncounter } = await import(`${engine}/processors/encounter/encounter-processor-helper.js`);
 const { validateForm } = await import(`${engine}/provider/form-factory-helper.js`);
-const { handleFieldLogic, validateFieldValue } = await import(`${engine}/components/renderer/field/fieldLogic.js`);
+const { handleFieldLogic, refuseValue, validateFieldValue } = await import(`${engine}/components/renderer/field/fieldLogic.js`);
 const { cloneRepeatField } = await import(`${engine}/components/repeat/helpers.js`);
 const { evaluateAsyncExpression, evaluateExpression } = await import(`${engine}/utils/expression-runner.js`);
 
@@ -144,7 +144,7 @@ export async function openForm({ patient, history = [], historyDown = false, ope
     sessionDate: opened, domainObjectValue: editing ? structuredClone(editing) : null, deletedFields: [],
     location: { uuid: 'location-uuid' }, currentProvider: { uuid: 'provider-uuid' }, customDependencies: {},
     methods: { getValues: () => ({ ...values }), setValue: (id, value) => { values[id] = value; }, trigger: () => {} },
-    updateFormField: (item) => inGroup(item), setForm: () => {}, addInvalidField: () => {},
+    updateFormField: (item) => inGroup(item), setForm: () => {}, addInvalidField: () => {}, removeInvalidField: () => {},
   };
   const field = (id) => formFields.find((item) => item.id === id);
   // As updateFormField does: the save reads a row's answers from its group.
@@ -164,7 +164,10 @@ export async function openForm({ patient, history = [], historyDown = false, ope
     const { errors } = validateFieldValue(field(id), value, formFieldValidators, {
       formFields, values: { ...values }, expressionContext: { patient: who, mode },
     });
+    if (field(id).meta.submission) field(id).meta.submission.refused = false;
     if (!errors.length) formFieldAdapters[field(id).type].transformFieldValue(field(id), value, context);
+    // Only with the rules of the image's patch (LE-675). The library as published drops the value.
+    else refuseValue?.(field(id), value, context);
     handleFieldLogic(field(id), context);
     inGroup(field(id));
     await settle();

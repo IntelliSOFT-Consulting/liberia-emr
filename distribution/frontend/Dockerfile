@@ -161,6 +161,14 @@ RUN node /app/patch-form-engine-repeat-rows.cjs
 COPY patch-form-engine-reopened-rows.cjs /app/patch-form-engine-reopened-rows.cjs
 RUN node /app/patch-form-engine-reopened-rows.cjs
 
+# Form engine app 12.3.4 does not send a value that was refused when it was entered and became valid
+# when another field changed, although the form shows it and saves without an error (LE-675). It also
+# loses answers entered while a check is still loading, and sends a new row that was removed. The
+# patch makes the save send what the form shows, or refuse. Runs after the reopened-rows patch above,
+# whose -liberia4 directory it renames to -liberia5.
+COPY patch-form-engine-refused-values.cjs /app/patch-form-engine-refused-values.cjs
+RUN node /app/patch-form-engine-refused-values.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------
