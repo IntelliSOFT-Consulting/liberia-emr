@@ -25,7 +25,7 @@ The edit and delete task checks are not changed.
 
 ## What the server checks
 
-`ModuleAccessGuard.authorizeDispense` requires write access to the Pharmacy module, `Manage Pharmacy`, for every dispense by a role in the access matrix. Quantity and formulation are part of dispensing.
+`ModuleAccessGuard.authorizeDispense` requires write access to the Pharmacy module, `Manage Pharmacy`, for every dispense by a role in the access matrix. `DispenseRule` then accepts only what was prescribed: the same medicine, dose, route, frequency and units, and no more than is left. If `allowModifyingPrescription` is ever turned on, that class must change with it.
 
 ## Build safety
 

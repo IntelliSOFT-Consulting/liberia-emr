@@ -1,0 +1,112 @@
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+ *
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
+ */
+package org.openmrs.module.liberiaemr.moduleaccess;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import org.hibernate.FlushMode;
+import org.hibernate.SessionFactory;
+import org.openmrs.Concept;
+import org.openmrs.ConceptMap;
+import org.openmrs.ConceptMapType;
+import org.openmrs.DrugOrder;
+import org.openmrs.MedicationDispense;
+import org.openmrs.OrderFrequency;
+import org.openmrs.api.ValidationException;
+import org.openmrs.api.context.Context;
+import org.springframework.validation.BindException;
+import org.springframework.validation.Errors;
+
+/**
+ * What is dispensed is what was prescribed: the same medicine, dose, route, and frequency, and no more than is left.
+ * Anything else needs a new prescription. The Dispensing page works the same way. See docs/metadata-specs/pharmacy.md
+ * for the interim rule on substitution, and for why no other product is accepted yet.
+ *
+ * <p>A value that the dispense leaves out is not a change: pause and close send no dose or quantity. The text
+ * instructions are not compared, because the page lets the pharmacist write in them.
+ */
+final class DispenseRule {
+	private static final double ROUNDING = 1e-6;
+
+	private DispenseRule() { }
+
+	static void require(MedicationDispense given) {
+		DrugOrder ordered = given.getDrugOrder();
+		if (ordered == null) { throw refusal(given, "A dispense names the prescription it is for."); }
+		List<String> changed = new ArrayList<>();
+		// A prescription may name a medicine without a product. Medicines are compared exactly, never by a shared code.
+		if (!Objects.equals(given.getDrug(), ordered.getDrug())
+		        || (given.getConcept() != null && !given.getConcept().equals(ordered.getConcept()))) {
+			changed.add("medicine");
+		}
+		if (given.getDose() != null && (ordered.getDose() == null || Math.abs(given.getDose() - ordered.getDose()) > ROUNDING)) {
+			changed.add("dose");
+		}
+		if (differs(given.getDoseUnits(), ordered.getDoseUnits())) { changed.add("dose unit"); }
+		if (differs(given.getRoute(), ordered.getRoute())) { changed.add("route"); }
+		if (differs(concept(given.getFrequency()), concept(ordered.getFrequency()))) { changed.add("frequency"); }
+		if (differs(given.getQuantityUnits(), ordered.getQuantityUnits())) { changed.add("dispensing unit"); }
+		if (!changed.isEmpty()) {
+			throw refusal(given, "Not the same as the prescription: " + String.join(", ", changed)
+			        + ". A change needs a new prescription.");
+		}
+		requireQuantity(given, ordered);
+	}
+
+	/** The page counts in the same way: quantity ordered, once more for each refill, less all that was dispensed. */
+	private static void requireQuantity(MedicationDispense given, DrugOrder ordered) {
+		if (given.getQuantity() == null) { return; }
+		if (given.getQuantity() < 0) { throw refusal(given, "The quantity dispensed cannot be below zero."); }
+		if (ordered.getQuantity() == null) { return; }
+		int refills = ordered.getNumRefills() == null ? 0 : ordered.getNumRefills();
+		double left = ordered.getQuantity() * (1 + refills) - dispensedBefore(given, ordered);
+		if (given.getQuantity() > left + ROUNDING) { throw refusal(given, "More than is left on the prescription."); }
+	}
+
+	/** REST answers 400 and lists the errors object, so the reason has to be in it as well as in the message. */
+	private static ValidationException refusal(MedicationDispense given, String reason) {
+		Errors errors = new BindException(given, "dispense");
+		errors.reject("liberiaemr.dispense.notAsPrescribed", reason);
+		return new ValidationException(reason, errors);
+	}
+
+	private static double dispensedBefore(MedicationDispense given, DrugOrder ordered) {
+		Number sum = (Number) Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession()
+		        .createQuery("select sum(d.quantity) from MedicationDispense d where d.drugOrder.uuid = :order"
+		                + " and d.voided = false and d.uuid <> :given")
+		        .setParameter("order", ordered.getUuid()).setParameter("given", given.getUuid())
+		        .setFlushMode(FlushMode.MANUAL).uniqueResult();
+		return sum == null ? 0 : sum.doubleValue();
+	}
+
+	private static Concept concept(OrderFrequency frequency) { return frequency == null ? null : frequency.getConcept(); }
+
+	/** For units, routes, and frequencies. */
+	private static boolean differs(Concept given, Concept ordered) {
+		return given != null && !given.equals(ordered) && (ordered == null || !sameAs(given, ordered));
+	}
+
+	/** FHIR sends a unit as its SNOMED CT code, which can come back as another concept with that code. */
+	private static boolean sameAs(Concept given, Concept ordered) {
+		for (ConceptMap one : given.getConceptMappings()) {
+			for (ConceptMap other : ordered.getConceptMappings()) {
+				if (exact(one) && exact(other) && one.getConceptReferenceTerm().equals(other.getConceptReferenceTerm())) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean exact(ConceptMap map) {
+		return map.getConceptMapType() != null && ConceptMapType.SAME_AS_MAP_TYPE_UUID.equals(map.getConceptMapType().getUuid());
+	}
+}
