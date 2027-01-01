@@ -33,6 +33,10 @@ const FORMS: Array<FormCase> = [
   { ticket: 'LE-709', name: 'Birth Record', version: '1.0', patient: 'woman', writes: ['Midwife', 'Nurse'], refused: 'Physician Assistant' },
   { ticket: 'LE-709', name: 'Death Notification', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-649', name: 'Kangaroo Mother Care End of Care', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
+  { ticket: 'LE-346, LE-662, LE-664', name: 'ANC Initial Visit', version: '1.6', patient: 'woman', writes: ['Midwife', 'Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Pharmacist' },
+  { ticket: 'LE-346, LE-662, LE-664', name: 'ANC Follow-up Visit', version: '1.5', patient: 'woman', writes: ['Midwife', 'Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Pharmacist' },
+  { ticket: 'LE-657', name: 'HIV Testing', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Midwife' },
+  { ticket: 'LE-657', name: 'HIV Care Visit', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant', 'Facility in-charge'], refused: 'Midwife' },
 ];
 
 type ConceptRow = {
@@ -192,6 +196,17 @@ describe('Clinical forms on the server', () => {
       const names = (body.results as Array<{ name: string }>).map((form) => form.name);
       expect(names).to.include('Newborn PNC');
       ['3. Third Stage of Labor and Delivery', 'Cervical and Breast Cancer Screening'].forEach((name) => expect(names).not.to.include(name));
+    });
+  });
+
+  it('has one pair of antenatal forms, which record a shared question under one concept (LE-346)', () => {
+    const [initial, followUp] = [schemas['ANC Initial Visit'], schemas['ANC Follow-up Visit']];
+    ['gestationalAge', 'fundalHeight', 'fetalHeartTone', 'systolicBloodPressure', 'diastolicBloodPressure', 'iptDoseAdministered', 'returnDate', 'tt1', 'tt2', 'tt3', 'tt4', 'tt5']
+      .forEach((id) => expect(question(followUp, id).questionOptions.concept, id).to.eq(question(initial, id).questionOptions.concept));
+    asAdmin('GET', `${REST}/form?q=ANC&v=custom:(uuid,name,published,retired)&limit=100`).then(({ body }) => {
+      const live = (body.results as Array<{ name: string; published: boolean; retired: boolean }>)
+        .filter((form) => form.published && !form.retired && /\bANC\b/.test(form.name)).map((form) => form.name);
+      expect(live.sort(), 'antenatal forms in use').to.deep.eq(['ANC Follow-up Visit', 'ANC Initial Visit']);
     });
   });
 
