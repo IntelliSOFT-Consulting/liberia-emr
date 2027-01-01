@@ -59,16 +59,26 @@ public class ReminderText {
 	 * @throws IllegalStateException when the wording or the facility is not usable; then nothing may be sent
 	 */
 	public String forAppointment(Appointment appointment) {
-		String facilityUuid = FacilityList.facilityLocationUuid();
-		Location facility = facilityUuid == null ? null : Context.getLocationService().getLocationByUuid(facilityUuid);
-		if (facility == null) {
-			throw new IllegalStateException("This server does not know which facility it is");
-		}
+		Location facility = facility();
 		if (appointment.getLocation() != null && !isIn(appointment.getLocation(), facility)) {
 			throw new IllegalStateException("The appointment is not at this facility");
 		}
 		return build(Context.getAdministrationService().getGlobalProperty(GP_TEMPLATE), facility.getName(),
 		    appointment.getStartDateTime());
+	}
+
+	/** @throws IllegalStateException when no reminder can be written on this server; it names the setting, not a client */
+	public void check() {
+		build(Context.getAdministrationService().getGlobalProperty(GP_TEMPLATE), facility().getName(), new Date());
+	}
+
+	private static Location facility() {
+		String facilityUuid = FacilityList.facilityLocationUuid();
+		Location facility = facilityUuid == null ? null : Context.getLocationService().getLocationByUuid(facilityUuid);
+		if (facility == null) {
+			throw new IllegalStateException("This server does not know which facility it is");
+		}
+		return facility;
 	}
 
 	private static boolean isIn(Location place, Location facility) {

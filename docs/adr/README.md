@@ -77,7 +77,7 @@ owner accepted the approach on 30 December 2026, pending the results of a trial.
 does not replace it. The list, and the roles that may show the values, are for the clinical team and the MOH.
 
 0017 gives the `liberiaemr` module a way to send an SMS through a provider chosen by a setting (LE-16). It is off,
-and it sends nothing to patients: reminders and their consent rules are separate. Which server sends them is open.
+and so is the job that sends appointment reminders through it, from facility servers only.
 
 Background for 0005, 0007, 0008, 0013 and 0014: [Sync & EIP architecture](../architecture/sync-eip.md), the
 [module evaluation](../architecture/sync-module-evaluation.md) and

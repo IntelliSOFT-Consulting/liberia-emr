@@ -12,8 +12,8 @@ The **indicator report runner** for the MOH reports built by `modules/liberiaemr
 
 The reports are aggregates only; nothing patient-level.
 
-The package also holds two lists that are not reports: [open referrals](#open-referrals) and
-[overdue antenatal contacts](#overdue-antenatal-contacts).
+The package also holds three pages that are not MOH reports: [open referrals](#open-referrals),
+[overdue antenatal contacts](#overdue-antenatal-contacts) and [end of day takings](#end-of-day-takings).
 
 Why this is not `@openmrs/esm-reports-app` (which stays pinned for administrators):
 [ADR 0010](../../docs/adr/0010-indicator-reporting-mamba-etl.md) decision 8a.
@@ -40,6 +40,19 @@ The rules are in [antenatal-followup.md](../../docs/metadata-specs/antenatal-fol
 - **Record attempt** opens the *Antenatal Follow-up Attempt* form in the patient forms app's
   `exportedPatientFormEntryWorkspace`, registered in `routes.json` as the Wards app does. It is given no visit, so
   none is started. The server names the form, so no UUID is written here.
+
+## End of day takings
+
+LE-34. A home dashboard at `/home/takings`, next to *Billing*: what a cashier took on one day, to compare with the
+cash counted. What is counted and who sees it: [billing.md](../../docs/metadata-specs/billing.md#end-of-day).
+
+- It reads `GET /ws/rest/v1/liberiaemr/takings`. The server decides whose takings the user reads and adds them up.
+- The link is shown to holders of `Manage Cashier Bills` or `View All Cashier Takings`. `routes.json` asks for all of
+  a list of privileges, so there it is a `displayExpression`.
+- Dates and times are the server's and are shown as sent. When a load fails, no figure, print or file is offered.
+- *Cancel payment*, for holders of `Cancel Cashier Payments` (`mayCancel` in the answer), asks for a reason and voids
+  the payment through the billing module (LE-693). It is not printed.
+- *Print* copies the report into a frame of its own (`src/takings/print.ts`), so that the app's menus are not printed.
 
 ## Backend calls
 

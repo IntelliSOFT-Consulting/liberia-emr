@@ -563,7 +563,7 @@ def privileges(c):
     admin = make_user(c, "syncadmin", [sync_admin]) if sync_admin else None
 
     unauth = c.http.call("GET", MFL + "/status")
-    R.check("GET /status without credentials answers 403", unauth.status == 403, unauth)
+    R.check("GET /status without credentials answers 401", unauth.status == 401, unauth)
     for method, path, body in [("GET", "/status", None), ("GET", "/runs", None),
                                ("PUT", "/config", {"enabled": False}),
                                ("POST", "/runs", {"dryRun": True}), ("POST", "/test-connection", None)]:

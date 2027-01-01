@@ -106,6 +106,52 @@ replace the two REST resources to show a user themself as the recipient. Schedul
 changing, and deleting need Manage Alerts, as OpenMRS has it. REST has no way to mark an alert as read; the older
 screens do that for the user's own alert.
 
+### REST addresses
+
+`RestAddresses` checks who may use an address under `/ws/rest`, before its controller is called and for every module
+that serves one. The service behind the address still makes its own checks. Every address needs a signed-in user,
+except reading the session (`GET /ws/rest/v1/session`) and signing out (`DELETE`). "Forgot password" is
+`/ws/liberiaemr/passwordReset`, which is not a REST address. A few need a privilege as well:
+
+| Address under `/ws/rest/v1/` | What needs it | Privilege |
+|---|---|---|
+| `clobdata`, `form/<uuid>/resource` | Creating, changing, deleting. Any signed-in user reads them, because the form engine does | Manage Forms |
+| `providerattributetype` | Creating, changing, deleting | Manage Providers |
+| `cleardbcache`, `searchindexupdate` | Every use. The sync receiver's role has it | Manage Search Index |
+| `databasechange` | Every use | Get Database Changes |
+| `taskdefinition`, `taskaction` | Every use, with Manage Scheduler, which OpenMRS asks for | Manage Global Properties |
+| `cohort/<uuid>?purge` | Purging. The other changes stay on the checks of OpenMRS. The cohort module's `cohortm` is not affected | Purge Cohorts |
+
+Each resource is served at one address. Addresses below a form resource's value (`form/<uuid>/resource/<uuid>/value/…`)
+are not served, and are answered with 404. The module check answers that the module is down when a request did not
+pass `RestAddresses`.
+
+`SettingResource` replaces the settings resource. A setting whose name says that it holds a credential, by the same
+rule as in the audit log, and the implementation id are shown to a user with Manage Global Properties and are not found for others. The server's
+own code reads settings as before.
+
+A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an
+address to visitors, add it to `OPEN` with the reason. That needs a second reviewer.
+
+### Allergies
+
+Allergies are not a module. The privileges of OpenMRS decide them, for every user (LE-690):
+
+| Role | View | Add, correct, *no known allergies* | Remove | Privileges |
+|---|---|---|---|---|
+| Clinician, Physician Assistant, Nurse, Midwife | Yes | Yes | Yes | Get, Add and Remove Allergies |
+| Pharmacist | Yes | No | No | Get Allergies |
+
+* Add Allergies covers a correction as well: OpenMRS accepts it, or Edit Allergies, for both. The roles hold only one.
+* The chart does not change the allergen of a saved entry. To correct a wrong one, the user removes the entry and adds
+  the right one. So the roles that record allergies also hold Remove Allergies.
+* To remove is to void. The entry stays in the database with who removed it, when, and why. REST offers no purge, and
+  a FHIR delete voids as well.
+* A correction changes the entry itself. The audit log keeps the change.
+* `AllergyListWrites` asks for Add or Edit Allergies when the whole list is saved, which is how REST records *no known
+  allergies*. REST and FHIR check the other writes through OpenMRS.
+* The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
+
 ### Roles that open forms
 
 Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get
@@ -121,7 +167,8 @@ encounter roles before it shows a form. For such a role:
   to find the previous encounter. See "FHIR searches" below.
 
 `Get Observations` without `Get Encounters` adds Triage and Vitals observations to the role's modules, and
-nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645). An observation in an
+nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645), and the Facility in-charge for the
+laboratory results (LE-694). An observation in an
 encounter that belongs to no module stays closed. If one of the FHIR Encounter, Observation, or DiagnosticReport
 reads cannot be advised when the module starts, that is logged as an error, and the response filter gives these
 roles none of its records.
@@ -129,14 +176,14 @@ roles none of its records.
 | Role | Encounters | Observations |
 |---|---|---|
 | Physician Assistant | Its modules | Its modules, Triage and Vitals |
-| Facility in-charge | Its modules | Its modules |
+| Facility in-charge | Its modules | Its modules, Triage and Vitals |
 
 A role that holds Get Encounters is not affected by this section.
 
 ### Orders of a patient
 
 `Read Module Orders` shows a matrix role without Get Orders the laboratory and medicine orders of a patient, if it
-reads those modules (LE-668). The Physician Assistant holds it. The Discharge Summary lists results and medicines
+reads those modules (LE-668). The Physician Assistant and the Facility in-charge (LE-694) hold it. The Discharge Summary lists results and medicines
 from the orders.
 
 * It applies to `GET /order?patient=`, `GET /order/{uuid}`, and `GET /obs`, where a result names its order. It does
@@ -148,6 +195,10 @@ from the orders.
 * An order names the encounter it was placed in. If the role may not read that encounter, only its uuid and its visit
   are left. The order pages of the chart need the visit.
 * It is not Get Orders. The laboratory work list on the home page asks for Get Orders and stays closed.
+
+The privilege changes no write. What a role may write follows from its modules: the Facility in-charge holds Manage
+Laboratory and Manage Pharmacy, which allow orders, results and dispensing. The buttons on the chart do not follow
+privileges.
 
 An app cannot tell from an empty list that the user may not read orders. It asks for Get Orders or Read Module Orders
 as well as the privilege of the module.
@@ -282,7 +333,7 @@ antenatal contacts list (LE-671) use it.
 | Module | Mechanism |
 |---|---|
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
-| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup is described below. |
+| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup, saved payments and the end of day takings are described below. |
 | TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
@@ -299,7 +350,44 @@ database write of these records. This applies to every user, not only to the nin
 - No national role holds `Manage Cashier Metadata`, the Systems Administrator included. Setup changes
   through the content packages, or by a System Developer account. Granting the privilege to a role is
   a change to the access matrix.
-- It covers the setup records only, not bills or their lines.
+- It covers the setup records only, not bills or their lines. Payments have the rule below.
+
+## Saved payments
+
+A saved payment stays as it was recorded (LE-693). `PaymentWriteInterceptor` checks each database write of a payment,
+so the rule is the same for every page, service and request.
+
+| Action | Who |
+|---|---|
+| Record a payment, in full or in part | `Manage Cashier Bills`. The amount is more than 0. The server writes the user and the time |
+| Cancel (void) a payment | `Cancel Cashier Payments`, held by the Facility in-charge, with a reason. The server writes who and when |
+| Delete a payment, change its amount, mode, cashier, user or date, or change or undo a cancellation | Nobody |
+| Void a bill that has payments | `Delete Cashier Bills` of the billing module, which no national role holds, and also `Cancel Cashier Payments` and a reason |
+| Delete a bill that has payments | Nobody |
+
+- The privilege must be in the user's own roles. One lent to a call does not count.
+- A bill without payments follows the billing module's own privileges.
+- Super users and daemon threads keep what OpenMRS and the billing module allow. Use such an account only for
+  technical work. The audit log records what it does.
+- `BillPaymentStatus` puts a paid bill back to `POSTED` when a cancelled payment leaves it short, so that it can be
+  paid again.
+- The audit log has a row for each payment that is recorded, cancelled or deleted, with the changed values. Who and
+  when are in the row itself.
+
+## End of day takings
+
+The takings of a day (LE-34) are read with SQL by `TakingsStore`, which decides before the query and limits the
+query itself. The page, the CSV file and every total come from the same rows, and nothing is stored.
+
+| The user's own roles hold | Takings they read |
+|---|---|
+| `View All Cashier Takings` | Every cashier's at the facility, or one that they choose |
+| `Manage Cashier Bills` only | Their own. Naming another cashier is refused |
+| Neither | None |
+
+`View All Cashier Takings` is a separate privilege, held by the Facility in-charge. Finance and the Systems
+Administrator read their own. Giving it to another role is one word in that role's row, with the review that a
+change of roles needs.
 
 ## Frontend
 

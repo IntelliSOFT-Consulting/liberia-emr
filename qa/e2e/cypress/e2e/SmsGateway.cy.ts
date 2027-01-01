@@ -44,6 +44,8 @@ describe('The SMS gateway', () => {
     asAdmin('GET', `${SMS}/status`).its('body').should('include', { enabled: false, sendsNothing: true });
     asAdmin('GET', `${SMS}/status`).its('body.problems').should('have.length', 1);
     refused({ to: NUMBER }, 503).its('body.reason').should('eq', 'SWITCHED_OFF');
+    asAdmin('GET', `${SMS}/reminders`).its('body').should('include', { enabled: false, sendsNothing: true, daysBefore: 1 });
+    asAdmin('GET', `${SMS}/reminders`).its('body.days').should('have.length', 0);
   });
 
   it('records a test message through the log provider, and allows one a minute', () => {
@@ -65,7 +67,7 @@ describe('The SMS gateway', () => {
 
   ROLES.forEach((role) => {
     it(`${role}: refused`, () => {
-      ['status', 'balance', 'messages'].forEach((path) =>
+      ['status', 'balance', 'messages', 'reminders'].forEach((path) =>
         api(userFor(role), 'GET', `${SMS}/${path}`, undefined, false).its('status').should('eq', 403));
       api(userFor(role), 'POST', `${SMS}/test`, { to: NUMBER }, false).its('status').should('eq', 403);
     });

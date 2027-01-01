@@ -66,7 +66,7 @@ public class NoStoreFilter implements Filter {
 			SensitiveValueFilter.refuse(unkept, record, 503, FilterOrder.MESSAGE, false);
 			return;
 		}
-		chain.doFilter(new Unconditional(http), unkept);
+		chain.doFilter(unconditional(http), unkept);
 	}
 
 	static boolean covered(String path) { return path != null && COVERED.matcher(path).find(); }
@@ -78,15 +78,18 @@ public class NoStoreFilter implements Filter {
 	}
 
 	/**
-	 * A read without the browser's "has this changed" question. A change keeps its conditions, because there
-	 * they protect what is stored.
+	 * A read without the browser's "has this changed" question. A change is passed on as it is: its conditions protect
+	 * what is stored, and the XSSFilter of the Legacy UI module takes an upload only as the request that Spring made of it.
 	 */
-	static final class Unconditional extends HttpServletRequestWrapper {
+	static HttpServletRequest unconditional(HttpServletRequest request) {
+		return "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()) ? new Unconditional(request) : request;
+	}
+
+	private static final class Unconditional extends HttpServletRequestWrapper {
 		Unconditional(HttpServletRequest request) { super(request); }
 
-		private boolean conditional(String name) {
-			return ("GET".equals(getMethod()) || "HEAD".equals(getMethod()))
-			        && ("If-None-Match".equalsIgnoreCase(name) || "If-Modified-Since".equalsIgnoreCase(name));
+		private static boolean conditional(String name) {
+			return "If-None-Match".equalsIgnoreCase(name) || "If-Modified-Since".equalsIgnoreCase(name);
 		}
 
 		@Override

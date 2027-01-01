@@ -9,8 +9,6 @@
  */
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -31,7 +29,6 @@ import javax.servlet.http.HttpSession;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.User;
-import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.PasswordChange;
 
@@ -50,8 +47,7 @@ public class PasswordChangeFilter implements Filter {
 	static final String CODE = "liberiaemr.passwordChangeRequired";
 	/** The uuid of the user who signed in to the session without the mark. */
 	static final String UNMARKED = PasswordChangeFilter.class.getName() + ".unmarked";
-	private static final String PASSWORD = "/ws/rest/v1/password";
-	private static final ObjectMapper MAPPER = new ObjectMapper();
+	static final String PASSWORD = "/ws/rest/v1/password";
 	/** What signing in, signing out and changing the password need, and what needs no account at all. */
 	static final Set<String> SERVED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("GET /ws/rest/v1/session",
 	    "DELETE /ws/rest/v1/session", "POST " + PASSWORD, "POST /ws/liberiaemr/passwordReset/request",
@@ -91,10 +87,7 @@ public class PasswordChangeFilter implements Filter {
 		}
 		RequestUserContext own = served ? null : RequestUserContext.begin(path);
 		if (own != null) { own.endWhenWaiting(); }
-		try {
-			if (served && path.equals(PASSWORD)) { change(http, (HttpServletResponse) response, chain); }
-			else { chain.doFilter(request, response); }
-		}
+		try { chain.doFilter(request, response); }
 		catch (RequestUserContext.Waiting signedIn) {
 			if (LOGGED.add(signedIn.user)) {
 				log.warn("User " + signedIn.user + " must change the password. Until then its requests are refused");
@@ -103,23 +96,6 @@ public class PasswordChangeFilter implements Filter {
 			refuse(http, (HttpServletResponse) response);
 		}
 		finally { RequestUserContext.end(own); }
-	}
-
-	/**
-	 * REST 3.5.0 cannot render the reason why a password was refused, and the request then ends in an error page. The
-	 * reason is sent here instead, in the form of a REST error.
-	 */
-	private static void change(HttpServletRequest http, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-		try { chain.doFilter(http, response); }
-		catch (ServletException e) {
-			if (!(e.getRootCause() instanceof ValidationException) || response.isCommitted()) { throw e; }
-			response.reset();
-			ObjectNode body = MAPPER.createObjectNode();
-			body.putObject("error").put("message", e.getRootCause().getMessage()).put("code", "liberiaemr.passwordRefused").put("detail", "");
-			response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-			response.setContentType("application/json;charset=UTF-8");
-			ClinicalResponseFilter.write(response, MAPPER.writeValueAsBytes(body));
-		}
 	}
 
 	private static boolean webService(String path) { return path != null && WEB_SERVICES.matcher(path).find(); }

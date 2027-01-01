@@ -104,9 +104,17 @@ export function useLoginLocations(
   return memoizedLocations;
 }
 
+/**
+ * The text as the browser's `btoa` needs it to send UTF-8, which is what the server reads: one character for each byte.
+ * `refetchCurrentUser` hands the user name and password to `btoa` as they are. That sends "é" as another character, and
+ * fails on "ł" or an emoji. Plain letters, digits and signs stay the same.
+ */
+export const asUtf8 = (text: string) =>
+  Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join('');
+
 export async function performLogin(username: string, password: string): Promise<{ data: Session }> {
   const abortController = new AbortController();
-  const token = window.btoa(`${username}:${password}`);
+  const token = window.btoa(asUtf8(`${username}:${password}`));
   const url = `${restBaseUrl}/session`;
 
   return openmrsFetch(url, {

@@ -77,6 +77,8 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
 	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
+	/** Not served, see {@link RestAddresses}. The records there would not be recognised here. */
+	private static final Pattern BELOW_A_VALUE = Pattern.compile("/rest/v1/form/[^/]+/resource/[^/]+/value/+[^/]");
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
 	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
@@ -97,6 +99,10 @@ public class ClinicalResponseFilter implements Filter {
 			((HttpServletResponse) response).setStatus(HttpServletResponse.SC_BAD_REQUEST);
 			response.setContentType("application/json;charset=UTF-8");
 			write((HttpServletResponse) response, PATH_REFUSED.getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		if (BELOW_A_VALUE.matcher(String.valueOf(resolved(http))).find()) {
+			RestAddresses.refuse((HttpServletResponse) response, HttpServletResponse.SC_NOT_FOUND, "Not found");
 			return;
 		}
 		if (describesTheServer(http)) {

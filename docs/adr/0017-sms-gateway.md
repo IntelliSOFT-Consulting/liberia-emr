@@ -9,7 +9,7 @@ Appointment reminders (EMR.K) need a way to send an SMS. The product owner asked
 what the community has, and choose any of the popular African providers by configuration or by an adapter.
 
 This decision is about sending only. Who may be sent a message, what it says and when it goes are decided
-elsewhere. Nothing in this change sends a message to a patient.
+in [appointments.md](../metadata-specs/appointments.md), section 5.
 
 ## Options
 
@@ -62,9 +62,12 @@ The two unused settings `liberiaemr.sms.provider.url` and `liberiaemr.sms.provid
 sign-in codes, are removed: a key does not belong in a setting. A later sign-in code uses this gateway with a
 purpose of its own.
 
-## Which server sends: open
+## Which server sends: the facility, for now
 
-The gateway works the same at a facility and at central. The reminder job has to choose, and only one of them
+Decided by the product owner on 1 January 2027, interim until the Ministry confirms. The reminder job runs on facility
+servers only, and is off until a facility turns it on.
+
+The gateway works the same at a facility and at central. Only one of them
 may send: each server knows only its own keys, so if both did, a client would get two messages.
 
 | | Facility sends | Central sends |
@@ -78,8 +81,8 @@ may send: each server knows only its own keys, so if both did, a client would ge
 A third way is that the facility decides and central passes the message on. It needs a new, secured path
 between them and is not built.
 
-**Suggestion for the job:** start at the facility, because the appointments and the current consent are there,
-and give a message a last useful time after which it is dropped. This is for the product owner and MOH ICT.
+**Why the facility:** the appointments and the current consent are there. A message that cannot go out in time
+is dropped.
 
 ## Consequences
 

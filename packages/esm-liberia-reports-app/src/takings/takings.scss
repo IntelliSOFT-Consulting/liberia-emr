@@ -1,0 +1,67 @@
+@use '@carbon/react/scss/spacing';
+@use '@carbon/react/scss/type';
+
+.container {
+  margin: spacing.$spacing-05;
+}
+
+.heading {
+  @include type.type-style('heading-04');
+  margin-bottom: spacing.$spacing-03;
+}
+
+.explainer {
+  @include type.type-style('body-01');
+  margin-bottom: spacing.$spacing-05;
+}
+
+.controls {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: spacing.$spacing-05;
+  margin-bottom: spacing.$spacing-05;
+}
+
+.controls > :global(.cds--form-item) {
+  flex: 0 0 auto;
+}
+
+.report h1 {
+  @include type.type-style('heading-03');
+  margin-bottom: spacing.$spacing-03;
+}
+
+.report h2 {
+  @include type.type-style('heading-compact-02');
+  margin: spacing.$spacing-06 0 spacing.$spacing-03;
+}
+
+.report table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.report caption {
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.report th,
+.report td {
+  @include type.type-style('body-compact-01');
+  border-bottom: 1px solid #e0e0e0;
+  padding: spacing.$spacing-03;
+  text-align: left;
+}
+
+.report th {
+  font-weight: 600;
+}
+
+.report [data-amount] {
+  text-align: right;
+  white-space: nowrap;
+}

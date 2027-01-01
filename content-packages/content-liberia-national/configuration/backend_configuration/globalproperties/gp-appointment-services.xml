@@ -1,0 +1,19 @@
+<!--
+  LE-16. The appointment service that a next-visit date on a form books, by the encounter type of
+  the form, so that it holds for every version of a form. An encounter type that is not listed books
+  liberiaemr.defaultAppointmentServiceUuid, Outpatient Department. HIV, cancer screening, sexual
+  health and, for now, family planning stay there: the service is shown on lists that other staff read. The table and the reasons:
+  docs/metadata-specs/appointments.md, section 4. Checked by scripts/validate/appointment-services.sh.
+
+  Listed: ANC Initial Visit, ANC Follow-up Visit and Antenatal Follow-up Attempt (Antenatal Care);
+  Postnatal Visit, which is Mother PNC and Newborn PNC (Postnatal Care).
+-->
+<config>
+    <globalProperties>
+        <globalProperty>
+            <property>liberiaemr.appointmentServiceByEncounterType</property>
+            <value>{"${var.encountertype.anc-initial.uuid}":"${var.appointmentservicedefinitions.antenatal-care.uuid}","${var.encountertype.anc-followup.uuid}":"${var.appointmentservicedefinitions.antenatal-care.uuid}","${var.encountertype.anc-followup-attempt.uuid}":"${var.appointmentservicedefinitions.antenatal-care.uuid}","${var.encountertype.mch-pnc.uuid}":"${var.appointmentservicedefinitions.postnatal-care.uuid}"}</value>
+            <description>Appointment service that a form's next-visit date books, by encounter type. Others book the default service.</description>
+        </globalProperty>
+    </globalProperties>
+</config>

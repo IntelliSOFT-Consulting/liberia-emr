@@ -64,6 +64,7 @@ public final class ModuleAccessInstaller {
 		adviseBillingProviders();
 		adviseOrderProviders();
 		adviseCashPointReads();
+		adviseBillSaves();
 		adviseDispense();
 		adviseDispenseService();
 		adviseFhirWrites();
@@ -74,16 +75,21 @@ public final class ModuleAccessInstaller {
 		advisePasswordChanges();
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
+		AllergyListWrites.install();
 		installed = true;
 	}
 
-	/** See {@link PasswordChange}. Both run inside the transaction of the call, so they come last. */
+	/** See {@link PasswordCharacters} and {@link PasswordChange}. They run inside the transaction of the call, so they come last. */
 	private static void advisePasswordChanges() {
 		Object proxy = Context.getService(UserService.class);
 		if (!(proxy instanceof Advised)) {
 			log.error("A password change could not be followed");
 			return;
 		}
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordCharacters.Checked()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return PasswordCharacters.SETTERS.contains(method.getName()); }
+		});
 		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordChange.Changed()) {
 			@Override
 			public boolean matches(Method method, Class<?> targetClass) { return "changePassword".equals(method.getName()); }
@@ -245,6 +251,29 @@ public final class ModuleAccessInstaller {
 		}
 		catch (RuntimeException e) {
 			log.info("Cash-point reads stay on their own privilege checks");
+		}
+	}
+
+	/** A paid bill whose payment was cancelled waits for payment again. See {@link BillPaymentStatus}. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void adviseBillSaves() {
+		try {
+			Class type = Class.forName("org.openmrs.module.billing.api.BillService");
+			Object proxy = Context.getService(type);
+			if (!(proxy instanceof Advised)) {
+				log.warn("Module access could not advise bill saves");
+				return;
+			}
+			((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new BillPaymentStatus()) {
+				@Override
+				public boolean matches(Method method, Class<?> targetClass) { return "saveBill".equals(method.getName()); }
+			});
+		}
+		catch (ClassNotFoundException e) {
+			log.info("Bill saves are not advised; billing is not installed");
+		}
+		catch (RuntimeException e) {
+			log.warn("Module access could not advise bill saves", e);
 		}
 	}
 

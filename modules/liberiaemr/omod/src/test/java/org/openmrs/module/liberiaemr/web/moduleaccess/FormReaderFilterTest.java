@@ -34,6 +34,7 @@ import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
+import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -95,7 +96,7 @@ public class FormReaderFilterTest extends BaseModuleContextSensitiveTest {
 		String filtered = get(VISIT, encounters("encounters", "obs"));
 		assertEquals("[anc-initial, hiv-care-visit, mch-family-planning, srh-visit]", with(filtered, true));
 		assertTrue(rendersAnswers);
-		assertFalse(Context.hasPrivilege(PrivilegeConstants.GET_OBS));
+		assertFalse(Context.hasPrivilege(PrivilegeConstants.GET_ENCOUNTERS));
 	}
 
 	@Test public void hivAndSrhStayHiddenOnEveryPathFromAReaderOfObservationsWhoMayNotSeeThem() throws Exception {
@@ -261,7 +262,8 @@ public class FormReaderFilterTest extends BaseModuleContextSensitiveTest {
 
 	private void facilityInCharge() throws Exception {
 		as("Facility in-charge", "Manage ANC", "Manage Laboratory", "Manage Pharmacy", "Manage PNC", "Manage Family Planning",
-		    CONSULTATION, PrivilegeConstants.GET_VISITS, PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_ENCOUNTER_ROLES);
+		    CONSULTATION, PrivilegeConstants.GET_VISITS, PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_ENCOUNTER_ROLES,
+		    PrivilegeConstants.GET_OBS, ModulePrivileges.READ_MODULE_ORDERS);
 	}
 
 	private void as(String roleName, String... privileges) throws Exception {

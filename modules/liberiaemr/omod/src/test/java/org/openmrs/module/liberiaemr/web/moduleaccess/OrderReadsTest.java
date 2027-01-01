@@ -22,7 +22,9 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.DrugOrder;
@@ -39,7 +41,9 @@ import org.openmrs.Role;
 import org.openmrs.TestOrder;
 import org.openmrs.User;
 import org.openmrs.Visit;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
@@ -51,7 +55,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 
 /**
- * Orders as the REST module renders them for each role, through the response filter (LE-668). Three orders are of a
+ * Orders as the REST module renders them for each role, through the response filter (LE-668, LE-694). Three orders are of a
  * module: a test, a medicine, and a test ordered in a postnatal visit. The plain one belongs to none.
  */
 @ContextConfiguration(locations = "classpath:anc-lookup-test-context.xml")
@@ -62,7 +66,6 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 	private static final String DRUG_TYPE = "131168f4-15f5-102d-96e4-000c29c2a5d7";
 	/** What the medicines page of the chart asks of the encounter. */
 	private static final String WITH_ENCOUNTER = "custom:(uuid,encounter:(uuid,display,encounterType:(uuid),visit:(uuid)))";
-	private static final String[] MODULES = { "Manage Laboratory", "Manage Pharmacy", "Manage ANC", "Manage General Consultation" };
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 	private final Map<String, String> orders = new LinkedHashMap<>();
 	private Patient patient;
@@ -97,15 +100,7 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 		Order test = save("test", new TestOrder(), 2, 5497, ward);
 		save("postnatal test", new TestOrder(), 2, 5089, postnatal);
 		save("plain", new Order(), 17, 5089, ward);
-		DrugOrder drug = new DrugOrder();
-		drug.setDose(1.0);
-		drug.setDoseUnits(Context.getConceptService().getConcept(50));
-		drug.setQuantity(1.0);
-		drug.setQuantityUnits(Context.getConceptService().getConcept(51));
-		drug.setNumRefills(0);
-		drug.setFrequency(Context.getOrderService().getOrderFrequency(1));
-		drug.setRoute(Context.getConceptService().getConcept(22));
-		save("drug", drug, 1, 88, ward);
+		save("drug", medicine(), 1, 88, ward);
 		result = new Obs(patient, Context.getConceptService().getConcept(5497), new Date(), ward.getLocation());
 		result.setValueNumeric(90.0);
 		result.setOrder(test);
@@ -190,14 +185,139 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 	 * webservices.rest 3.5.0 leaves these out while it renders, and 3.0.0 did not ask. Neither is given a privilege here.
 	 */
 	@Test public void aRoleWithoutTheNewPrivilegeIsGivenNothing() throws Exception {
-		for (String role : new String[] { "Facility in-charge", "Systems Administrator" }) {
-			as(role, MODULES);
-			for (String path : new String[] { "order", "order/" + orders.get("test"), "obs" }) { assertFalse(path, renders("GET", path, true)); }
-		}
+		ShippedRoles.signIn("Systems Administrator", ShippedRoles.all().get("Systems Administrator"));
+		for (String path : new String[] { "order", "order/" + orders.get("test"), "obs" }) { assertFalse(path, renders("GET", path, true)); }
 		as("Physician Assistant", ModulePrivileges.READ_MODULE_ORDERS, "Manage ANC", PrivilegeConstants.GET_OBS);
 		assertFalse("no module with orders", renders("GET", "obs", true));
 		as("Clinician", ModulePrivileges.READ_MODULE_ORDERS, PrivilegeConstants.GET_OBS);
 		assertFalse("outside the matrix", renders("GET", "obs", true));
+	}
+
+	@Test public void theFacilityInChargeReadsTheOrdersResultsAndMedicinesOfAPatient() throws Exception {
+		facilityInCharge();
+		for (String representation : new String[] { "custom:(uuid)", "default", "full", WITH_ENCOUNTER }) {
+			assertEquals("[drug, postnatal test, test]", listed(orders(representation)));
+			assertEquals("[drug]", listed(orders(representation, "orderTypes", DRUG_TYPE)));
+		}
+		assertEquals(3, MAPPER.readTree(orders("custom:(uuid)", "totalCount", "true")).get("totalCount").asInt());
+		TreeSet<String> tests = new TreeSet<>();
+		for (JsonNode row : MAPPER.readTree(results()).get("results")) { tests.add(row.path("order").path("uuid").asText("none")); }
+		assertEquals(new TreeSet<>(Arrays.asList(orders.get("test"), "none")), tests);
+		// It writes postnatal care, so it reads that encounter. Of the ward round it gets the visit alone.
+		for (JsonNode order : MAPPER.readTree(orders("custom:(uuid,encounter:(uuid,encounterType:(uuid),visit:(uuid)))")).get("results")) {
+			boolean readable = order.get("uuid").asText().equals(orders.get("postnatal test"));
+			assertEquals(order.toString(), readable, order.get("encounter").has("encounterType"));
+			assertEquals(visit.getUuid(), order.get("encounter").path("visit").path("uuid").asText());
+		}
+		assertTrue("an order of no module", get("order", orders.get("plain"), "custom:(uuid)").getStatus() >= 400);
+		assertFalse("a work list over all patients", renders("GET", "order", false));
+		assertNothingKept();
+	}
+
+	/** What the results page asks for. This resource needs the reference ranges of core 2.7. */
+	@Test public void theFacilityInChargeReadsTheResultsPage() throws Exception {
+		Assume.assumeTrue(Arrays.stream(Obs.class.getMethods()).anyMatch(method -> "getReferenceRange".equals(method.getName())));
+		facilityInCharge();
+		MockHttpServletRequest tree = request("GET", "obstree", null);
+		tree.addParameter("patient", patient.getUuid());
+		tree.addParameter("concept", result.getConcept().getUuid());
+		String shown = listOf(tree, "obstree");
+		assertTrue(shown, shown.contains("\"value\":\"90\"") && shown.contains("\"value\":\"91\""));
+	}
+
+	/**
+	 * The role already wrote laboratory and pharmacy records (ModuleEntitlementsTest). Its two reading privileges
+	 * open no write: every outcome is the same without them.
+	 */
+	@Test public void theReadingPrivilegesOfTheFacilityInChargeChangeNoWrite() throws Exception {
+		Set<String> shipped = ShippedRoles.all().get("Facility in-charge");
+		Set<String> before = new TreeSet<>(shipped);
+		assertTrue(before.removeAll(Arrays.asList(ModulePrivileges.READ_MODULE_ORDERS, PrivilegeConstants.GET_OBS)));
+		assertEquals(shipped.size() - 2, before.size());
+		Map<String, Boolean> expected = new LinkedHashMap<>();
+		for (String allowed : new String[] { "order a test", "order a medicine", "stop a medicine", "update a test", "record a result" }) {
+			expected.put(allowed, true);
+		}
+		for (String refused : new String[] { "order of no module", "stop an order of no module", "void a medicine", "purge a test",
+		        "record vitals", "correct vitals", "void vitals", "record on the ward" }) {
+			expected.put(refused, false);
+		}
+		assertEquals("before", expected, writes(before));
+		assertEquals("now", expected, writes(shipped));
+	}
+
+	private interface Write { void run() throws Exception; }
+
+	private Map<String, Boolean> writes(Set<String> privileges) throws Exception {
+		Map<String, Boolean> outcomes = new LinkedHashMap<>();
+		Context.authenticate("admin", "test");
+		EncounterType type = Context.getEncounterService().getEncounterTypeByUuid(ContentUuids.get("var.encountertype.vitals.uuid"));
+		String vitalsUuid = encounter("vitals", type == null ? ContentUuids.get("var.encountertype.vitals.uuid") : null, type).getUuid();
+		for (int step = 0; step < 13; step++) {
+			// A refused change stays in the session of this test, so each step starts with what is stored.
+			Context.flushSession();
+			Context.clearSession();
+			Context.authenticate("admin", "test");
+			patient = Context.getPatientService().getPatient(8);
+			ward = Context.getEncounterService().getEncounterByUuid(ward.getUuid());
+			results = Context.getEncounterService().getEncounterByUuid(results.getUuid());
+			Encounter vitals = Context.getEncounterService().getEncounterByUuid(vitalsUuid);
+			for (Order order : Context.getOrderService().getAllOrdersByPatient(patient)) {
+				if (!order.getVoided()) { Context.getOrderService().voidOrder(order, "next step"); }
+			}
+			Order test = save("a test", new TestOrder(), 2, 5497, ward);
+			Order drug = save("a medicine", medicine(), 1, 88, ward);
+			Order plain = save("no module", new Order(), 17, 5089, ward);
+			Obs reading = Context.getObsService().saveObs(reading(vitals), null);
+			Context.flushSession();
+			ShippedRoles.signIn("Facility in-charge", privileges);
+			Write[] all = {
+			        () -> Context.getOrderService().saveOrder(order(new TestOrder(), 2, 5089, ward), null),
+			        () -> { DrugOrder other = medicine(); other.setDrug(null); Context.getOrderService().saveOrder(order(other, 1, 792, ward), null); },
+			        () -> Context.getEncounterService().saveEncounter(stopping(drug)),
+			        () -> Context.getOrderService().updateOrderFulfillerStatus(test, Order.FulfillerStatus.IN_PROGRESS, "seen"),
+			        () -> Context.getObsService().saveObs(reading(results), null),
+			        () -> Context.getOrderService().saveOrder(order(new Order(), 17, 792, ward), null),
+			        () -> Context.getOrderService().discontinueOrder(plain, "stop", new Date(), plain.getOrderer(), ward),
+			        () -> Context.getOrderService().voidOrder(drug, "no"),
+			        () -> Context.getOrderService().purgeOrder(test),
+			        () -> Context.getObsService().saveObs(reading(vitals), null),
+			        () -> { reading.setValueNumeric(51.0); Context.getObsService().saveObs(reading, "no"); },
+			        () -> Context.getObsService().voidObs(reading, "no"),
+			        () -> Context.getObsService().saveObs(reading(ward), null) };
+			String[] names = { "order a test", "order a medicine", "stop a medicine", "update a test", "record a result",
+			        "order of no module", "stop an order of no module", "void a medicine", "purge a test", "record vitals",
+			        "correct vitals", "void vitals", "record on the ward" };
+			assertEquals(names.length, all.length);
+			boolean allowed = true;
+			try { all[step].run(); }
+			catch (ContextAuthenticationException | APIAuthenticationException refused) {
+				allowed = false;
+				Context.clearSession();
+			}
+			outcomes.put(names[step], allowed);
+		}
+		return outcomes;
+	}
+
+	/** As the order basket of the chart does it: a new encounter that holds the stop order. */
+	private Encounter stopping(Order order) {
+		Order stop = order.cloneForDiscontinuing();
+		stop.setOrderer(order.getOrderer());
+		Encounter encounter = new Encounter();
+		encounter.setPatient(patient);
+		encounter.setEncounterType(ward.getEncounterType());
+		encounter.setEncounterDatetime(new Date());
+		encounter.setLocation(ward.getLocation());
+		encounter.addOrder(stop);
+		return encounter;
+	}
+
+	private Obs reading(Encounter encounter) {
+		Obs obs = new Obs(patient, Context.getConceptService().getConcept(5089), new Date(), encounter.getLocation());
+		obs.setValueNumeric(50.0);
+		obs.setEncounter(encounter);
+		return obs;
 	}
 
 	/** Not for a work list over all patients, a change, a subresource, or another resource. */
@@ -301,8 +421,10 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 		return response;
 	}
 
-	private Encounter encounter(String name, String typeUuid) {
-		EncounterType type = new EncounterType("orders " + name, name);
+	private Encounter encounter(String name, String typeUuid) { return encounter(name, typeUuid, null); }
+
+	private Encounter encounter(String name, String typeUuid, EncounterType existing) {
+		EncounterType type = existing != null ? existing : new EncounterType("orders " + name, name);
 		if (typeUuid != null) { type.setUuid(typeUuid); }
 		Encounter encounter = new Encounter();
 		encounter.setPatient(patient);
@@ -315,15 +437,20 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 		return encounter;
 	}
 
+	private static DrugOrder medicine() {
+		DrugOrder drug = new DrugOrder();
+		drug.setDose(1.0);
+		drug.setDoseUnits(Context.getConceptService().getConcept(50));
+		drug.setQuantity(1.0);
+		drug.setQuantityUnits(Context.getConceptService().getConcept(51));
+		drug.setNumRefills(0);
+		drug.setFrequency(Context.getOrderService().getOrderFrequency(1));
+		drug.setRoute(Context.getConceptService().getConcept(22));
+		return drug;
+	}
+
 	private Order save(String name, Order order, int type, int concept, Encounter encounter) {
-		order.setPatient(patient);
-		order.setEncounter(encounter);
-		order.setOrderType(Context.getOrderService().getOrderType(type));
-		order.setConcept(Context.getConceptService().getConcept(concept));
-		order.setOrderer(Context.getProviderService().getProvider(1));
-		order.setCareSetting(Context.getOrderService().getCareSetting(1));
-		order.setDateActivated(encounter.getEncounterDatetime());
-		order.setUrgency(Order.Urgency.ROUTINE);
+		order(order, type, concept, encounter);
 		if ("test".equals(name) || "plain".equals(name)) {
 			order.setOrderGroup(group);
 			group.getOrders().add(order);
@@ -334,6 +461,18 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 		return saved;
 	}
 
+	private Order order(Order order, int type, int concept, Encounter encounter) {
+		order.setPatient(patient);
+		order.setEncounter(encounter);
+		order.setOrderType(Context.getOrderService().getOrderType(type));
+		order.setConcept(Context.getConceptService().getConcept(concept));
+		order.setOrderer(Context.getProviderService().getProvider(1));
+		order.setCareSetting(Context.getOrderService().getCareSetting(1));
+		order.setDateActivated(encounter.getEncounterDatetime());
+		order.setUrgency(Order.Urgency.ROUTINE);
+		return order;
+	}
+
 	private static org.hibernate.SessionFactory sessionFactory() {
 		return Context.getRegisteredComponents(org.hibernate.SessionFactory.class).get(0);
 	}
@@ -342,6 +481,10 @@ public class OrderReadsTest extends BaseModuleContextSensitiveTest {
 	private void physicianAssistant() throws Exception {
 		as("Physician Assistant", "Manage Laboratory", "Manage Pharmacy", "Manage ANC", "Manage General Consultation",
 		    PrivilegeConstants.GET_OBS, PrivilegeConstants.GET_ENCOUNTER_ROLES, "Get Order Frequencies", ModulePrivileges.READ_MODULE_ORDERS);
+	}
+
+	private static void facilityInCharge() throws Exception {
+		ShippedRoles.signIn("Facility in-charge", ShippedRoles.all().get("Facility in-charge"));
 	}
 
 	private void as(String roleName, String... privileges) throws Exception {

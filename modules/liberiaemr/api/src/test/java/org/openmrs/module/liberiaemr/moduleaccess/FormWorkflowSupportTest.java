@@ -162,7 +162,7 @@ public class FormWorkflowSupportTest extends BaseModuleContextSensitiveTest {
 				public void run() { save(pnc, labor); }
 			});
 			for (String privilege : GENERIC) { assertFalse(role + " " + privilege, Context.hasPrivilege(privilege)); }
-			assertFalse(role, Context.hasPrivilege(PrivilegeConstants.GET_OBS));
+			assertEquals(role, "Facility in-charge".equals(role), Context.hasPrivilege(PrivilegeConstants.GET_OBS));
 		}
 	}
 

@@ -99,6 +99,11 @@ RUN node /app/patch-order-server-time.cjs
 COPY patch-vitals-row-actions.cjs /app/patch-vitals-row-actions.cjs
 RUN node /app/patch-vitals-row-actions.cjs
 
+# Billing app 1.3.1 adds up voided payments too, so a bill whose payment was cancelled cannot be paid
+# again. The patch leaves them out of the bill page (LE-693).
+COPY patch-billing-cancelled-payments.cjs /app/patch-billing-cancelled-payments.cjs
+RUN node /app/patch-billing-cancelled-payments.cjs
+
 # Dispensing 1.11.1 lists prescriptions through a generic encounter query and gates the
 # Dispense button on a task privilege outside the module access matrix. The patch reads
 # MedicationRequest, newest first and searchable by patient, and opens Dispense, the quantity and
