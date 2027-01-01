@@ -198,6 +198,15 @@ locations.
 The way back for an administrator is in the
 [deployment runbook](../../docs/runbooks/deploy.md#passwords-that-must-be-changed).
 
+#### A colon in a password
+The REST and FHIR modules (3.5.0 and 4.2.0) read the user name and the password of a sign-in from one text that a colon
+divides, and split it at every colon. A password with a colon was therefore saved, but could not sign in. `PasswordCharacters`
+refuses it wherever `UserService` is given a new password: one's own, an administrator's for somebody else, a new user, and
+the reset links. A password that is already stored is left alone.
+
+All other characters can be used: accents, other alphabets, emoji and spaces at either end. The two modules read UTF-8, so
+a client has to send UTF-8. The login app does.
+
 ### Sensitive values (trial)
 Hides the values that content lists as sensitive in REST and FHIR responses, until a permitted user shows them.
 Off by default. The design, what it covers and its limits are in
@@ -375,7 +384,7 @@ The module exposes the following endpoints (bypassing standard OpenMRS REST auth
 2. **Confirm Password Reset**
    - **URL:** `POST /ws/liberiaemr/passwordReset/confirm`
    - **Payload:** `{"token": "uuid-token", "newPassword": "NewStrongPassword1!"}`
-   - **Response:** `200 OK` on success, or `400 Bad Request` if token is invalid/expired or if the password fails complexity rules.
+   - **Response:** `200 OK` on success, or `400 Bad Request` if token is invalid/expired or if the password fails complexity rules. A colon in the password is refused with its reason, before the token is looked at.
 
 #### Security Considerations
 The password reset implementation adheres strictly to security best practices:

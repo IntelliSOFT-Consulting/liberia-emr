@@ -77,13 +77,17 @@ public final class ModuleAccessInstaller {
 		installed = true;
 	}
 
-	/** See {@link PasswordChange}. Both run inside the transaction of the call, so they come last. */
+	/** See {@link PasswordCharacters} and {@link PasswordChange}. They run inside the transaction of the call, so they come last. */
 	private static void advisePasswordChanges() {
 		Object proxy = Context.getService(UserService.class);
 		if (!(proxy instanceof Advised)) {
 			log.error("A password change could not be followed");
 			return;
 		}
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordCharacters.Checked()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return PasswordCharacters.SETTERS.contains(method.getName()); }
+		});
 		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordChange.Changed()) {
 			@Override
 			public boolean matches(Method method, Class<?> targetClass) { return "changePassword".equals(method.getName()); }

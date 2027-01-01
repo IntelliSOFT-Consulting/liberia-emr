@@ -15,6 +15,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Map;
 
 import org.openmrs.module.liberiaemr.api.LiberiaEMRService;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordCharacters;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,6 +79,11 @@ public class PasswordResetController {
 		if (token == null || newPassword == null || token.trim().isEmpty() || newPassword.trim().isEmpty()) {
 			log.warn("AUDIT: Password reset confirmation failed. Reason: Token or new password missing.");
 			return new ResponseEntity<>("Token and newPassword are required", HttpStatus.BAD_REQUEST);
+		}
+		
+		// Looked at before the token, so the answer says nothing about the link, which can still be used.
+		if (!PasswordCharacters.canSignIn(newPassword)) {
+			return new ResponseEntity<>(PasswordCharacters.REFUSED, HttpStatus.BAD_REQUEST);
 		}
 		
 		// The password is kept as it was typed: the login page does not trim it either.

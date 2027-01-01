@@ -29,7 +29,7 @@ setting() {
   printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"; log "added $1"
 }
 value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -1; }
-policy_ok() { [ ${#1} -ge 13 ] && [[ "$1" =~ [A-Z] ]] && [[ "$1" =~ [a-z] ]] && [[ "$1" =~ [0-9] ]]; }
+policy_ok() { [ ${#1} -ge 13 ] && [[ "$1" =~ [A-Z] ]] && [[ "$1" =~ [a-z] ]] && [[ "$1" =~ [0-9] ]] && [[ "$1" != *:* ]]; }
 # Replaces a setting's value; only ever used on the receiver's account, below.
 replace() { sed -i "/^$1=/d" "$ENV_FILE"; setting "$1" "$2"; }
 healthy() { # container seconds
