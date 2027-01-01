@@ -399,6 +399,24 @@ It reads the table through JDBC with bound parameters, not the auditlog module's
 against without requiring auditlog. Liquibase adds three indexes to the table (date, type,
 parent entry), skipped and retried on each start until the table exists.
 
+### Opened records
+Who opened a client's record (LE-717, [ADR 0018](../../docs/adr/0018-opened-records.md)). `ViewLogFilter` notes each
+answer that REST, FHIR or an older page gives to a signed-in user, and `ViewLogWriter` writes the lines on a thread of its
+own to `liberiaemr_view_log`: one for each user, client and sitting, and one for each record whose encounter type has a
+view privilege.
+
+**POST** `/ws/rest/v1/liberiaemr/viewlog/search` needs **Get Audit Logs**, otherwise `403`. All of the body is optional:
+`{client, user, from, to, startIndex, limit}`, with `client` a UUID or a whole identifier. It answers
+`{startIndex, limit, hasMore, writing, results[]}`, newest first. A line is `{uuid, user, patientUuid, encounterUuid, record,
+module, roles, location, facility, ways[], answers, first, last}`. A line with an encounter is given only to a caller who
+holds the view privilege of its type. There is no total, and nothing tells that a line was left out. Each call is written to
+the audit log first; if that fails the answer is `503`. There is no address that changes or removes a line.
+
+| Setting | Default | |
+|---|---|---|
+| `liberiaemr.viewLog.sittingMinutes` | `15` | Minutes without an opening that end a sitting |
+| `liberiaemr.viewLog.retentionDays` | empty | Lines older than this are removed once a day; empty removes none |
+
 ### Password Reset Flow
 The module introduces a secure, automated password reset flow for users. It integrates with an external SMTP server (e.g., Gmail) to send time-limited password reset tokens to registered users.
 

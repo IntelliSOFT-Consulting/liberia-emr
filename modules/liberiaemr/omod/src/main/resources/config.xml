@@ -39,6 +39,15 @@
 		<filter-name>passwordChangeFilter</filter-name>
 		<url-pattern>/*</url-pattern>
 	</filter-mapping>
+	<!-- Notes who opened which record (LE-717). Outside the ones below, so that it sees the answer as it is sent. -->
+	<filter>
+		<filter-name>viewLogFilter</filter-name>
+		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.ViewLogFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>viewLogFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
 	<!-- Outside the ones below: it hides values in what they let through (ADR 0016). -->
 	<filter>
 		<filter-name>sensitiveValueFilter</filter-name>
@@ -134,6 +143,22 @@
 			Central only: comma-separated concept UUIDs the MOH names as sensitive.
 			A condition, allergy, medication, immunisation or programme coded with one is never sent to
 			another facility.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.viewLog.sittingMinutes</property>
+		<defaultValue>15</defaultValue>
+		<description>
+			The log of opened records: what one user opens of one client makes one line, until nothing was opened
+			for this many minutes. A whole number above zero.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.viewLog.retentionDays</property>
+		<defaultValue></defaultValue>
+		<description>
+			The log of opened records: lines older than this many days are removed once a day. Empty or 0: nothing
+			is removed.
 		</description>
 	</globalProperty>
 	<globalProperty>

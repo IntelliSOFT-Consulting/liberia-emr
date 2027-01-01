@@ -115,7 +115,8 @@ Know these before you conclude from an empty result:
   with no user (nobody was signed in yet), whose `userProperties` change
   `lastLoginTimestamp`. A failed sign-in to an existing account shows the same way with
   `loginAttempts` going up; one with an unknown username leaves nothing.
-- **Reads.** Who *viewed* a chart is not recorded. Only creates, updates and deletes are.
+- **Reads.** This log holds creates, updates and deletes. Who opened a client's record is in the log of opened
+  records, section 8.
 - **Passwords.** A password change leaves no entry: `LoginCredential` is excluded, because its
   rows would hold password hashes.
 - **Writes that bypass OpenMRS's data layer**: direct SQL, Liquibase migrations, the reporting
@@ -144,3 +145,79 @@ running. Check **System Administration → Manage Modules** for *Audit Log*; its
 the backend image was built without it (`distribution/backend/Dockerfile`, stage 2b), and
 nothing has been recorded since. Escalate: control C1 is failing on that server, not only the
 viewer.
+
+## 8. Who opened a client's record
+
+**Opened records**, the second view of the **Audit log** page, answers "who opened this client's record, and when"
+(LE-717). The same people read it: the **ICT Auditor** role (`Get Audit Logs`). How it works and why is in
+[ADR 0018](../adr/0018-opened-records.md).
+
+**Rehearsal status:** tested in CI and, for its table, on a local MariaDB. Not yet rehearsed on a live server.
+
+### What a line says
+
+One line covers what **one user** opened of **one client** in **one sitting**. A sitting ends when that user has opened
+nothing of that client for 15 minutes.
+
+| Column | Meaning |
+| --- | --- |
+| **First / Last** | The first and the last answer of the sitting, in the server's time |
+| **User**, **Roles at that time**, **Location and facility** | Who, with the roles and the sign-in location of that moment |
+| **Client** | The client's UUID. Names are not shown, and not kept in the log |
+| **Record** | *Client's record*, or one record of a kind that has lines of its own |
+| **How** | *Application page*, *Server, REST* or *Server, FHIR* (another program), *Export or print*, *Older page* |
+| **Answers** | How many answers the server gave in the sitting |
+
+Read **Answers** before you conclude. Opening a chart makes dozens of answers. A page that lists clients can ask for one
+or two details of each, so a line with one or two answers often means that the client was only in a list.
+
+### Search
+
+1. Type at least one of these, then **Search**: the client's whole identifier or UUID, the user, the dates.
+2. **Older** and **Newer** turn the page. There are 50 lines on each.
+3. To see who the client is, ask somebody who may read client records. The ICT Auditor role does not.
+
+**Each search is written to the audit log**, as type `ViewLogRead`, with who searched and for which client and user.
+
+**Some kinds of records have lines of their own**: HIV, SRH and Private Consultation. The server shows such a line only to
+a reader who may view such a record. For everybody else the page says, in the same words for every client, that some kinds
+are left out. That note tells nothing about the client. Do not ask a colleague with more rights to look for you: a request
+about such a record goes to the person in charge, in writing.
+
+### What is not in it
+
+Searches for clients and working lists are not opened records. Background jobs, sync and the answers that central gives
+to a facility's *External records* are not in it either; those last ones are in the audit log, as `RemoteHistoryAccess`.
+
+### Settings
+
+An administrator changes them over REST (`systemsetting`) or in the older administration pages. The change is in the audit log.
+
+| Setting | Shipped | |
+| --- | --- | --- |
+| `liberiaemr.viewLog.sittingMinutes` | `15` | Minutes without an opening that end a sitting |
+| `liberiaemr.viewLog.retentionDays` | empty: nothing is removed | Lines older than this many days are removed once a day. Set it only on a written decision of the MOH (control C2: at least three months) |
+
+Each clean-up is written to the audit log, as type `ViewLogCleanup`. Nothing else changes or removes a line: no page, no
+REST address and no role.
+
+### Size
+
+A line takes about 300 bytes with its indexes, measured with 1.5 million lines on MariaDB. A facility where 60 users
+open 2,000 records a day writes about 220 MB in a year. It is in the database backup.
+
+### When lines may be missing
+
+A line is written within a second or two after the answer, and a failure to write never stops the work. What cannot be
+written is tried again until it can. If anything is lost all the same, you are told how much:
+
+- the page says **The latest lines may be missing** while writing fails;
+- the backend log has an `ERROR` that names *the log of opened records*;
+- the administrators get an OpenMRS alert, and the audit log an entry of type `ViewLogGap`.
+
+Look at the disk space and the database first (`docker compose logs --tail 200 backend`). After a power cut, the last
+seconds before it can be missing.
+
+### To go back to an earlier release
+
+The earlier release ignores the table. It can stay, and the log goes on after the next upgrade.
