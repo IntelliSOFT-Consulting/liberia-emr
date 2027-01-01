@@ -11,16 +11,25 @@ package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.hibernate.FlushMode;
 import org.hibernate.SessionFactory;
+import org.hibernate.engine.spi.EntityEntry;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.openmrs.Allergy;
+import org.openmrs.Condition;
 import org.openmrs.Diagnosis;
 import org.openmrs.Encounter;
+import org.openmrs.EncounterProvider;
 import org.openmrs.Obs;
 import org.openmrs.OpenmrsObject;
+import org.openmrs.Person;
 import org.openmrs.User;
+import org.openmrs.Visit;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.api.context.Daemon;
@@ -28,7 +37,8 @@ import org.openmrs.api.context.Daemon;
 /**
  * A save keeps every record with the encounter in which it is stored (LE-708): the answers, with their groups and earlier
  * versions, and the diagnoses, conditions, allergies, orders, and providers. A new encounter has new records only. A stored
- * encounter keeps its client; a merge of two clients moves it. This holds for every user except a super user.
+ * encounter keeps its client and its recorders; a merge of two clients moves it. A visit, and a condition, allergy, or
+ * diagnosis that FHIR writes, keeps its client too. This holds for every user except a super user.
  */
 final class EncounterContents {
 	private static final String REFUSED = "Module access denied";
@@ -37,13 +47,28 @@ final class EncounterContents {
 
 	/** Before anything is written. The rows are compared, because the record in memory already has the caller's edit. */
 	static void require(String method, Object[] arguments) {
-		if (arguments == null || arguments.length == 0 || !applies()) { return; }
-		if ("saveEncounter".equals(method) && arguments[0] instanceof Encounter) { require((Encounter) arguments[0]); }
-		else if ("saveObs".equals(method) && arguments[0] instanceof Obs) { require((Obs) arguments[0]); }
-		else if ("save".equals(method) && arguments[0] instanceof Diagnosis) {
-			Encounter encounter = ((Diagnosis) arguments[0]).getEncounter();
-			stay("encounter_diagnosis", "diagnosis_id", Collections.singleton((Diagnosis) arguments[0]), encounter == null ? null : encounter.getEncounterId());
-		}
+		if (!"saveEncounter".equals(method) && !"saveObs".equals(method) && !"save".equals(method)) { return; }
+		if (arguments == null || arguments.length == 0) { return; }
+		if ("save".equals(method) && !(arguments[0] instanceof Diagnosis)) { return; }
+		require(arguments[0]);
+	}
+
+	/** The same for a record that FHIR writes, where a visit is an Encounter and a diagnosis a Condition. */
+	static void require(Object record) {
+		boolean kept = record instanceof Encounter || record instanceof Obs || record instanceof Diagnosis || record instanceof Condition
+		        || record instanceof Allergy || record instanceof Visit;
+		if (!kept || !applies()) { return; }
+		if (record instanceof Encounter) { require((Encounter) record); }
+		else if (record instanceof Obs) { require((Obs) record); }
+		else if (record instanceof Visit) { keepClient("visit", "visit_id", "patient_id", (Visit) record, ((Visit) record).getPatient()); }
+		else if (record instanceof Diagnosis) { require("encounter_diagnosis", "diagnosis_id", (Diagnosis) record, ((Diagnosis) record).getPatient(), ((Diagnosis) record).getEncounter()); }
+		else if (record instanceof Condition) { require("conditions", "condition_id", (Condition) record, ((Condition) record).getPatient(), ((Condition) record).getEncounter()); }
+		else { require("allergy", "allergy_id", (Allergy) record, ((Allergy) record).getPatient(), ((Allergy) record).getEncounter()); }
+	}
+
+	private static void require(String table, String key, OpenmrsObject record, Person client, Encounter encounter) {
+		keepClient(table, key, "patient_id", record, client);
+		stay(table, key, Collections.singleton(record), encounter == null ? null : encounter.getEncounterId());
 	}
 
 	private static boolean applies() {
@@ -55,10 +80,8 @@ final class EncounterContents {
 
 	private static void require(Encounter encounter) {
 		Integer id = encounter.getEncounterId();
-		if (id != null && encounter.getPatient() != null && !rows("select e.encounter_id from encounter e where e.encounter_id in (:keys) "
-		        + "and e.patient_id <> " + encounter.getPatient().getPatientId(), Collections.singleton(id)).isEmpty()) {
-			refuse();
-		}
+		keepClient("encounter", "encounter_id", "patient_id", encounter, encounter.getPatient());
+		keepRecorders();
 		Set<Obs> answers = new HashSet<>();
 		if (encounter.getAllObs(true) != null) { for (Obs answer : encounter.getAllObs(true)) { collect(answer, answers); } }
 		stay("obs", "obs_id", answers, id);
@@ -73,7 +96,38 @@ final class EncounterContents {
 	private static void require(Obs answer) {
 		Set<Obs> answers = new HashSet<>();
 		collect(answer, answers);
+		keepClient("obs", "obs_id", "person_id", answer, answer.getPerson());
 		stay("obs", "obs_id", answers, answer.getEncounter() == null ? null : answer.getEncounter().getEncounterId());
+	}
+
+	/** A record without a client is left to the checks of OpenMRS. */
+	private static void keepClient(String table, String key, String column, OpenmrsObject record, Person client) {
+		if (record.getId() == null || client == null || client.getPersonId() == null) { return; }
+		if (!rows("select r." + key + " from " + table + " r where r." + key + " in (:keys) and r." + column + " <> " + client.getPersonId(),
+		    Collections.singleton(record.getId())).isEmpty()) {
+			refuse();
+		}
+	}
+
+	/** A stored recorder stays the same provider in the same encounter. Whoever corrects the form gets a row of their own. */
+	private static void keepRecorders() {
+		Map<Object, EncounterProvider> recorders = new HashMap<>();
+		// All that this session would write, in the encounter or not.
+		for (Map.Entry<Object, EntityEntry> entity : Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession()
+		        .unwrap(SharedSessionContractImplementor.class).getPersistenceContext().reentrantSafeEntityEntries()) {
+			if (!(entity.getKey() instanceof EncounterProvider)) { continue; }
+			EncounterProvider recorder = (EncounterProvider) entity.getKey();
+			if (recorder.getEncounterProviderId() != null) { recorders.put(recorder.getEncounterProviderId(), recorder); }
+		}
+		for (Object row : rows("select r.encounter_provider_id, r.provider_id, r.encounter_id from encounter_provider r where r.encounter_provider_id in (:keys)",
+		    recorders.keySet())) {
+			Object[] stored = (Object[]) row;
+			EncounterProvider recorder = recorders.get(((Number) stored[0]).intValue());
+			if (recorder.getProvider() == null || !Integer.valueOf(((Number) stored[1]).intValue()).equals(recorder.getProvider().getProviderId())
+			        || recorder.getEncounter() == null || !Integer.valueOf(((Number) stored[2]).intValue()).equals(recorder.getEncounter().getEncounterId())) {
+				refuse();
+			}
+		}
 	}
 
 	/** The answer, the groups around it, everything below, and the version that each of them replaces. */

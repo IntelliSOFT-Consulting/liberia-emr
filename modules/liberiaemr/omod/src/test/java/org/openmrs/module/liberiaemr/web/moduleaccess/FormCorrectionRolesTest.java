@@ -259,6 +259,31 @@ public class FormCorrectionRolesTest extends BaseModuleContextSensitiveTest {
 		assertEquals("", String.join("\n", wrong));
 	}
 
+	/** The recorders of a form stay, in the encounter that is saved and in any other. */
+	@Test public void aSaveKeepsTheStoredRecorders() throws Exception {
+		Map<String, Set<String>> roles = ShippedRoles.all();
+		List<String> wrong = new ArrayList<>();
+		for (String role : new String[] { "Nurse", "Clinician" }) {
+			for (String form : new String[] { "triage", "ncd-visit" }) {
+				Context.authenticate("admin", "test");
+				String mine = recorded(form, false);
+				String theirs = another(form);
+				signIn(role, roles);
+				String before = contents(mine) + contents(theirs);
+				String row = "select uuid from encounter_provider where encounter_id = (select encounter_id from encounter where uuid = :uuid)";
+				String[][] sent = { { "its own", one(row, mine), current }, { "another", one(row, theirs), first }, { "another, new", one(row, theirs), current } };
+				for (String[] recorder : sent) {
+					JsonNode body = body("encounterProviders", MAPPER.createObjectNode().put("uuid", recorder[1]).put("provider", recorder[2]).put("encounterRole", clinician.getUuid()));
+					int status = send("POST", "encounter", mine, ENGINE, body).getStatus();
+					if (status < 400 || !before.equals(contents(mine) + contents(theirs))) { wrong.add(role + " " + form + " " + recorder[0] + " " + status); }
+				}
+				correct(role + " " + form, mine, 54);
+				assertEquals(first + "," + current, recorders(mine));
+			}
+		}
+		assertEquals("", String.join("\n", wrong));
+	}
+
 	/** What a payload can name of another client's encounter. */
 	private Map<String, JsonNode> attempts(String theirs) throws Exception {
 		String of = " where encounter_id = (select encounter_id from encounter where uuid = :uuid)";

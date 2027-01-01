@@ -360,8 +360,10 @@ for a user with List Records of All Patients only.
 
 A save keeps every record with the encounter for which it was stored: the answers with their groups and earlier
 versions, and the diagnoses, conditions, allergies, orders, and providers. A new encounter takes new records only, and a
-stored encounter keeps its client. `EncounterContents` checks the stored rows, for every user except a super user
-(LE-708). Merging two clients still moves their encounters.
+stored encounter keeps its client and its recorders; whoever corrects a form gets a row of their own.
+`EncounterContents` checks the stored rows, for every user except a super user (LE-708). FHIR writes are checked in the
+same way: an Encounter (a visit too), Observation, Condition, and AllergyIntolerance keep their client. Merging two
+clients still moves their records.
 
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
