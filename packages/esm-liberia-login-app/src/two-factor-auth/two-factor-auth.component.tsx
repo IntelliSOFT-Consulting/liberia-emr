@@ -1,79 +1,67 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Tile, Tag } from '@carbon/react';
-import {
-  PageHeader,
-  PageHeaderContent,
-  useConfig,
-  showModal,
-  useSession,
-} from '@openmrs/esm-framework';
+import { Button, Tag, Tile } from '@carbon/react';
+import { PageHeader, PageHeaderContent, showModal, useConfig, useSession } from '@openmrs/esm-framework';
 import type { ConfigSchema } from '../config-schema';
+import { secondStepOf } from './two-factor-auth.resource';
 import styles from './two-factor-auth.scss';
 
 interface TwoFactorAuthProps {
   title?: string | JSX.Element;
 }
 
+const launch = (purpose: 'setup' | 'replace' | 'recovery') => showModal('totp-enrollment-modal', { purpose, size: 'md' });
+
+/** Whether the second step is on is a setting of the server, which tells it in the session. */
 const TwoFactorAuth: React.FC<TwoFactorAuthProps> = ({ title }) => {
   const { t } = useTranslation();
-  const config = useConfig<ConfigSchema>();
-  const { dashboardTitle } = config.twoFactorAuth;
-  const session = useSession();
+  const { dashboardTitle } = useConfig<ConfigSchema>().twoFactorAuth;
+  const secondStep = secondStepOf(useSession());
 
-  const userProperties = session.user?.userProperties;
-  const secondaryAuthTypes = userProperties?.['authentication.secondaryType'] || '';
-  const isTotpEnabled = secondaryAuthTypes.split(',').includes('totp');
-
-  const launchTotpModal = useCallback(() => {
-    showModal('totp-enrollment-modal', {
-      size: 'md',
-    });
-  }, []);
-
-  if (!config.twoFactorAuth.enabled) {
+  if (!secondStep?.available) {
     return null;
   }
 
   return (
     <div>
       <PageHeader className={styles.header}>
-        <PageHeaderContent
-          title={title ?? t(dashboardTitle.key, dashboardTitle.value)}
-          illustration={null}
-        />
+        <PageHeaderContent title={title ?? t(dashboardTitle.key, dashboardTitle.value)} illustration={null} />
       </PageHeader>
 
       <main className={styles.pageContainer}>
         <div className={styles.mainCard}>
           <div className={styles.descriptionText}>
             <h3>{t('protectAccountTitle', 'Protect your account with an extra verification step.')}</h3>
-            <p>
-              {t('protectAccountDescription', 'After signing in, you will verify your identity with a second method.')}
-            </p>
-            <p>{t('protectAccountReason', 'This helps keep your account secure.')}</p>
+            <p>{t('protectAccountDescription', 'After your password, you enter a code that your phone shows.')}</p>
           </div>
           <Tile className={styles.methodTile}>
-            <div className={styles.iconContainer} />
             <div className={styles.textContainer}>
               <div className={styles.titleRow}>
                 <h4>{t('authenticatorApp', 'Authenticator App')}</h4>
-                {isTotpEnabled && (
+                {secondStep.enrolled && (
                   <Tag type="green" size="sm">
                     {t('enabled', 'Enabled')}
                   </Tag>
                 )}
               </div>
-              <p>{t('authenticatorAppDescription', 'Use an authentication app to generate one-time codes')}</p>
+              <p>
+                {secondStep.enrolled
+                  ? t('authenticatorAppRemoval', 'An administrator can take it away if you lose your phone and your recovery codes.')
+                  : t('authenticatorAppDescription', 'Use an authentication app to generate one-time codes')}
+              </p>
             </div>
             <div>
-              {isTotpEnabled ? (
-                // The removal flow for TOTP will be implemented in a follow-up PR
-                <Button kind="danger--ghost" disabled>
-                  {t('remove', 'Remove')}
-                </Button>
+              {secondStep.enrolled ? (
+                <>
+                  <Button kind="ghost" onClick={() => launch('replace')}>
+                    {t('useAnotherPhone', 'Use another phone')}
+                  </Button>
+                  <Button kind="ghost" onClick={() => launch('recovery')}>
+                    {t('newRecoveryCodes', 'New recovery codes')}
+                  </Button>
+                </>
               ) : (
-                <Button kind="ghost" onClick={launchTotpModal}>
+                <Button kind="ghost" onClick={() => launch('setup')}>
                   {t('setup', 'Set up')}
                 </Button>
               )}

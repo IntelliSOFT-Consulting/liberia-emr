@@ -160,7 +160,7 @@ public class PasswordChangeFilter implements Filter {
 		return due != null && due.passed;
 	}
 
-	private static <T> T inSession(Supplier<T> ask) {
+	static <T> T inSession(Supplier<T> ask) {
 		boolean opened = !Context.isSessionOpen();
 		if (opened) { Context.openSession(); }
 		try { return ask.get(); }

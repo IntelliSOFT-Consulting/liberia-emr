@@ -34,7 +34,6 @@ export const mockConfig: ConfigSchema = {
     idleTimeoutMinutes: '10',
   },
   twoFactorAuth: {
-    enabled: true,
     dashboardTitle: {
       key: 'twoFactorAuth',
       value: 'Two Factor Authentication',

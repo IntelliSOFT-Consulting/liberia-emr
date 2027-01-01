@@ -1314,11 +1314,11 @@ for f in "$ROOT"/distribution/sync/*.template "$ROOT"/distribution/sync/*.proper
   if grep -iE '^[[:space:]]*eip\.watchedTables[[:space:]]*=' "$f" | grep -iqE 'liberiaemr_sms'; then
     err "${f#$ROOT/}: eip.watchedTables names the SMS send record, which must not sync"
   fi
-  if grep -iE '^[[:space:]]*eip\.watchedTables[[:space:]]*=' "$f" | grep -iqE 'liberiaemr_password'; then
-    err "${f#$ROOT/}: eip.watchedTables names a liberiaemr_password table, which must not sync"
+  if grep -iE '^[[:space:]]*eip\.watchedTables[[:space:]]*=' "$f" | grep -iqE 'liberiaemr_(password|second_step|recovery_code)'; then
+    err "${f#$ROOT/}: eip.watchedTables names a table of passwords or sign-in codes, which must not sync"
   fi
 done
-ok "no liberiaemr_remote_history, liberiaemr_sms or liberiaemr_password table in eip.watchedTables"
+ok "no liberiaemr_remote_history, liberiaemr_sms, liberiaemr_password, liberiaemr_second_step or liberiaemr_recovery_code table in eip.watchedTables"
 
 section "pulse absolute ceiling (LE-615)"
 # Fourth Stage accepts pulse 250. OpenMRS 2.8.8 ObsValidator.validateAbsoluteRanges rejects a

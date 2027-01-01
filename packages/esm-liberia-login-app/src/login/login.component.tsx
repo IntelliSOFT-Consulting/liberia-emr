@@ -9,6 +9,7 @@ import {
   interpolateUrl,
   refetchCurrentUser,
   navigate as openmrsNavigate,
+  type Session,
   useConfig,
   useConnectivity,
   useSession,
@@ -21,6 +22,8 @@ import Footer from '../footer.component';
 import { forgetTabUser, reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
 import { forgetLogout, ownerOf, returnPage, type ReturnState } from '../return-address/return-address';
 import { recordHumanActivity } from '../session-idle/idle-timeout';
+import { signInWithCode, stoppedAtCode, type Stopped } from '../two-factor-auth/two-factor-auth.resource';
+import CodeStep from './code-step.component';
 import { pageAfterSignIn } from './page-after-sign-in';
 import styles from './login.scss';
 
@@ -46,6 +49,8 @@ const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [showPasswordField, setShowPasswordField] = useState(false);
+  /** The password was right, and the code of the authenticator app is asked for. */
+  const [codeStep, setCodeStep] = useState<Stopped | null>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const formInUse = useRef(false);
@@ -120,6 +125,63 @@ const Login: React.FC = () => {
     return undefined;
   }, [background]);
 
+  const finish = useCallback(
+    (session: Session) => {
+      // Signing in is human activity. A timestamp left by an earlier session in this browser
+      // (tab closed without logging out) would otherwise end the new session at once.
+      recordHumanActivity(Date.now());
+      const isAnotherUser = wasUsedByAnother(session.user?.uuid);
+      rememberDocumentUser(session.user?.uuid);
+      forgetPasswordChange();
+      forgetLogout();
+      const page = returnPage(location.state, session.user?.uuid);
+      const own: ReturnState | null = page ? { referrer: page, owner: session.user.uuid } : null;
+      // This entry stays in the history of the tab, so from now on the page in it is this user's.
+      navigate(location.pathname, { replace: true, state: own });
+      const { route, to } = pageAfterSignIn(session, page, loginLinks?.loginSuccess);
+      if (isAnotherUser) {
+        window.location.replace(interpolateUrl(to));
+      } else if (route) {
+        navigate(route, { state: own });
+      } else {
+        openmrsNavigate({ to });
+      }
+    },
+    [location, loginLinks, navigate],
+  );
+
+  const leaveCodeStep = useCallback(() => {
+    setCodeStep(null);
+    setUsername('');
+    setPassword('');
+    setShowPasswordField(false);
+  }, []);
+
+  const handleCode = useCallback(
+    async (code: string) => {
+      setIsLoggingIn(true);
+      try {
+        const answer = await signInWithCode(username, password, code);
+        const stopped = stoppedAtCode(answer);
+        if (answer?.authenticated) {
+          finish((await refetchCurrentUser()).session);
+        } else if (stopped) {
+          setCodeStep(stopped);
+        } else {
+          // The password is no longer right, or the account is locked.
+          leaveCodeStep();
+          setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
+        }
+      } catch (error: unknown) {
+        leaveCodeStep();
+        setErrorMessage(error instanceof Error ? error.message : t('invalidCredentials', 'Invalid username or password'));
+      } finally {
+        setIsLoggingIn(false);
+      }
+    },
+    [finish, leaveCodeStep, password, t, username],
+  );
+
   const handleSubmit = useCallback(
     async (evt: React.FormEvent<HTMLFormElement>) => {
       evt.preventDefault();
@@ -146,26 +208,15 @@ const Login: React.FC = () => {
         const session = sessionStore.session;
         const authenticated = sessionStore?.session?.authenticated;
 
+        const stopped = stoppedAtCode(session);
+
         if (authenticated) {
-          // Signing in is human activity. A timestamp left by an earlier session in this browser
-          // (tab closed without logging out) would otherwise end the new session at once.
-          recordHumanActivity(Date.now());
-          const isAnotherUser = wasUsedByAnother(session.user?.uuid);
-          rememberDocumentUser(session.user?.uuid);
-          forgetPasswordChange();
-          forgetLogout();
-          const page = returnPage(location.state, session.user?.uuid);
-          const own: ReturnState | null = page ? { referrer: page, owner: session.user.uuid } : null;
-          // This entry stays in the history of the tab, so from now on the page in it is this user's.
-          navigate(location.pathname, { replace: true, state: own });
-          const { route, to } = pageAfterSignIn(session, page, loginLinks?.loginSuccess);
-          if (isAnotherUser) {
-            window.location.replace(interpolateUrl(to));
-          } else if (route) {
-            navigate(route, { state: own });
-          } else {
-            openmrsNavigate({ to });
-          }
+          finish(session);
+        } else if (stopped) {
+          setErrorMessage('');
+          setUsername(currentUsername);
+          setPassword(currentPassword);
+          setCodeStep(stopped);
         } else {
           setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
           setUsername('');
@@ -194,11 +245,9 @@ const Login: React.FC = () => {
     [
       username,
       password,
-      navigate,
+      finish,
       showPasswordOnSeparateScreen,
       showPasswordField,
-      loginLinks,
-      location,
       t,
       continueLogin,
     ],
@@ -235,7 +284,8 @@ const Login: React.FC = () => {
           <div className={styles.center}>
             <Logo t={t} />
           </div>
-          <form onSubmit={handleSubmit} onKeyDown={() => (formInUse.current = true)}>
+          {codeStep && <CodeStep stopped={codeStep} isBusy={isLoggingIn} onBack={leaveCodeStep} onSubmit={handleCode} />}
+          <form hidden={Boolean(codeStep)} onSubmit={handleSubmit} onKeyDown={() => (formInUse.current = true)}>
             <div className={styles.inputGroup}>
               <TextInput
                 id="username"

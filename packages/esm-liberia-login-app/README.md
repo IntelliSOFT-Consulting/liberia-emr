@@ -21,7 +21,9 @@ and adds a self-service **forgot / reset password** flow backed by `modules/libe
 | `login/forgot-password` | Takes an email address, rejects a malformed one locally, and `POST`s `{"email"}` to `/ws/liberiaemr/passwordReset/request`. A successful request always answers "If an account exists with that email, a reset link has been sent."; a failed one shows an error. Reached from the **Forgot password?** link under the login button. |
 | `login/reset-password?token=…` | The page the emailed link opens (the backend builds it as `LIBERIAEMR_FRONTEND_URL` + `/login/reset-password?token=…`). `POST`s `{"token", "newPassword"}` to `/ws/liberiaemr/passwordReset/confirm`. With no token, or one the backend rejects, it offers a new link. |
 | `login/reset-success` | Confirmation, with a link back to login. |
-| `login/mfa` | **Placeholder.** Takes a 6-digit code and always answers "MFA verification is currently a placeholder." It calls no backend. |
+
+For a user with an authenticator app, `login` asks for its code after the password (see
+[below](#a-code-after-the-password)).
 
 Before submitting, the reset page requires the new password to be at least 13 characters with
 an upper-case letter, a lower-case letter and a digit, and to match its confirmation. The
@@ -64,20 +66,19 @@ upgrade changes that; `asUtf8` then has to go.
 ## Where it is mounted
 
 Pages (all rendered by one `root` router): `login`, `login/confirm`, `login/location`,
-`logout`, `change-password`, `two-factor-auth`, plus the four above.
+`logout`, `change-password`, `two-factor-auth`, plus the three above.
 
 | Extension | Slot |
 | --- | --- |
 | `location-picker` | `location-picker` |
 | `logout-button` | `user-panel-bottom-slot` |
 | `password-changer` | `user-panel-slot` |
-| `two-factor-authentication` | `user-panel-slot` (online only) |
+| `second-step-link` | `user-panel-slot` (online only; only when the server says that it can be set up) |
 | `location-changer` | `top-nav-info-slot` |
 | `session-idle-watcher` | `top-nav-info-slot` (no visible UI; human-idle logout) |
 | `password-notice` | `top-nav-info-slot` (the notice before a password ends) |
 
-Modals: `change-password-modal`, `totp-enrollment-modal`. The two-factor page and modal call
-`/ws/rest/v1/auth/totp/enrollment` and `…/enrollment/verify`.
+Modals: `change-password-modal`, `totp-enrollment-modal`.
 
 `session-idle-watcher` renders nothing. It stays mounted with the top navigation while the
 user is signed in, and after the configured human-idle period it calls `performLogout()`
@@ -85,6 +86,17 @@ user is signed in, and after the configured human-idle period it calls `performL
 it. Activity in any tab updates one `localStorage` timestamp, `liberiaemr.lastHumanActivityAt`.
 A successful sign-in updates it too, so a timestamp left by an earlier session does not end the new one.
 Signing out in one tab removes it, and the other tabs then sign out too.
+
+### A code after the password
+
+Off unless the server has `liberiaemr.secondStep.enabled` (LE-712,
+[how it works](../../modules/liberiaemr/README.md#a-code-after-the-password)). This app has no setting of its own for it: the
+session tells in `secondStep` what to show.
+
+- **Setting it up**: user menu, Two-Factor Authentication. The page shows a QR code and the key to type, asks for one code,
+  and then shows the recovery codes once. The same page is for another phone and for new recovery codes.
+- **Signing in**: when the server asks for the code, the login page shows a field for it, and keeps the password in memory until
+  the code is right or the user goes back. Each refusal has its own text. The one for a code of another time shows the time of the server.
 
 ### A fresh page after signing out
 
@@ -137,7 +149,6 @@ both site `config-site.json` files), which this module does not read.
 | `session.idleTimeoutMinutes` | `10` | Minutes of human inactivity before logout. Unit: minutes, not milliseconds. Above 10 is clamped to 10. Missing or invalid becomes 10. A shorter positive value is honored. The built config is a string such as `"10"`. While the person is active the watcher also refreshes the server session at most once a minute, so a long form does not outlive the 10-minute servlet session. |
 | `background.image` / `background.color` | `''` / `''` | The image wins if both are set |
 | `announcements` | `[]` | `{title, text, kind}` banners above the form |
-| `twoFactorAuth.enabled` | `false` | Shows the two-factor link |
 | `twoFactorAuth.dashboardTitle` | `{key: twoFactorAuth, value: Two-Factor Authentication}` | |
 
 ### Facility switcher (central)
@@ -183,7 +194,7 @@ yarn build
 `../../distribution/frontend/config/config-*.json`, a directory that does not exist; the
 config files live under `content-packages/*/configuration/frontend_configuration/`.
 
-Tests live beside the code (`*.test.tsx`). None yet cover the forgot / reset / MFA pages.
+Tests live beside the code (`*.test.tsx`). None yet cover the forgot page.
 
 ## Build and publish
 

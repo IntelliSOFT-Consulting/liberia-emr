@@ -97,6 +97,10 @@ services:
       LIBERIAEMR_SMTP_PASSWORD_FILE: ${LIBERIAEMR_SMTP_PASSWORD_FILE:-}
       LIBERIAEMR_SMTP_FROM: ${LIBERIAEMR_SMTP_FROM:-}
       LIBERIAEMR_FRONTEND_URL: ${LIBERIAEMR_FRONTEND_URL:-}
+      # The key that encrypts the secrets of authenticator apps (docs/runbooks/second-step.md). Unset
+      # means nobody can set up a second step of signing in.
+      LIBERIAEMR_SECOND_STEP_KEY: ${LIBERIAEMR_SECOND_STEP_KEY:-}
+      LIBERIAEMR_SECOND_STEP_KEY_FILE: ${LIBERIAEMR_SECOND_STEP_KEY_FILE:-}
       # MOH Master Facility List sync (liberiaemr module, ADR 0009). The credentials are
       # deployment secrets: mount the password file and leave the plain variable empty. Unset
       # means the MFL sync is unavailable on this instance and its page hides itself.

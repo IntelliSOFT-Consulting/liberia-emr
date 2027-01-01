@@ -14,7 +14,7 @@ on this schedule, not only on the audit module's own settings.
 | MariaDB database | all patient data; at central also the `openmrs_mgmt` sync schema and the `openmrs_identity` schema (CPIs and links, which nothing else holds). Every instance also holds `liberiaemr_etl`, the reporting ETL schema: a **full flattened copy of the clinical record**, so a dump that includes it needs the same encryption. It can be rebuilt from `openmrs`, so a backup may leave it out ([reporting-etl.md](reporting-etl.md)) | daily, plus before every upgrade |
 | `openmrs-data` volume | attachments, uploaded files | daily |
 | `sync-queue` volume | undelivered sync messages | daily |
-| `facility.env` | connection secrets | on change — **store in the MOH secret store, never in git** |
+| `facility.env` | connection secrets | on change — **store in the MOH secret store, never in git**. Keep it apart from the database backup: it also holds the key for the codes of authenticator apps ([second-step.md](second-step.md)) |
 
 Configuration is **not** backed up: it is reproducible from the release tag. That is the
 point of the two-artefact model.

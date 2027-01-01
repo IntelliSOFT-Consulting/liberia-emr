@@ -205,7 +205,7 @@ public final class PasswordAge {
 		        || systemId != null && services.contains(systemId.toLowerCase(Locale.ROOT));
 	}
 
-	private static String setting(String property) {
+	static String setting(String property) {
 		Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
 		try {
 			String value = Context.getAdministrationService().getGlobalProperty(property, "");
@@ -383,10 +383,10 @@ public final class PasswordAge {
 		Stored kept;
 	}
 
-	private interface Work<T> { T in(Connection connection) throws SQLException; }
+	interface Work<T> { T in(Connection connection) throws SQLException; }
 
 	/** In the transaction of the caller, or in one of its own. Reads and writes without flushing the caller's edits. */
-	private static <T> T inTransaction(Work<T> work) {
+	static <T> T inTransaction(Work<T> work) {
 		PlatformTransactionManager manager = Context.getRegisteredComponent("transactionManager", PlatformTransactionManager.class);
 		SessionFactory factory = Context.getRegisteredComponents(SessionFactory.class).get(0);
 		return new TransactionTemplate(manager).execute(status -> factory.getCurrentSession().doReturningWork(work::in));
@@ -487,7 +487,7 @@ public final class PasswordAge {
 		    user, password.hash, password.salt, setNow ? new Timestamp(from) : null, new Timestamp(from));
 	}
 
-	private static void update(Connection connection, String sql, Object... values) throws SQLException {
+	static void update(Connection connection, String sql, Object... values) throws SQLException {
 		try (PreparedStatement update = connection.prepareStatement(sql)) {
 			for (int i = 0; i < values.length; i++) {
 				if (values[i] == null) { update.setNull(i + 1, sql.startsWith("INSERT") && i == 2 ? java.sql.Types.VARCHAR : java.sql.Types.TIMESTAMP); }

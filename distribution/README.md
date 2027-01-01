@@ -119,6 +119,9 @@ Besides the database, release and sync settings, the facility and central templa
 - `LIBERIAEMR_SMTP_*` and `LIBERIAEMR_FRONTEND_URL`: the password reset relay for the
   `liberiaemr` module, passed through to `backend` by both compose files. Prefer
   `LIBERIAEMR_SMTP_PASSWORD_FILE` to the plain variable. Unset means no reset mail.
+- `LIBERIAEMR_SECOND_STEP_KEY` or `LIBERIAEMR_SECOND_STEP_KEY_FILE`: the key that encrypts the secrets of
+  authenticator apps, passed through to `backend` by both compose files. Unset means nobody can set one up
+  ([runbook](../docs/runbooks/second-step.md)).
 - `LIBERIAEMR_MFL_*`: the MOH Master Facility List account and the hosts it may be sent to
   (ADR 0009), passed through to `backend` by both compose files. Central sets the account;
   a facility leaves it empty, and the sync is then unavailable there. Prefer

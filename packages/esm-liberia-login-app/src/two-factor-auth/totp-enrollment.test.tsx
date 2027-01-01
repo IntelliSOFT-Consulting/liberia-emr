@@ -1,130 +1,76 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { vi, describe, beforeEach, it, expect } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { showSnackbar, refetchCurrentUser, OpenmrsFetchError } from '@openmrs/esm-framework';
-
-vi.mock('@openmrs/esm-framework', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  
-  class MockOpenmrsFetchError extends Error {
-    responseBody: any;
-    constructor(url: string, response: Response, responseBody: any, error: Error) {
-      super();
-      this.name = 'OpenmrsFetchError';
-      this.responseBody = responseBody;
-    }
-  }
-
-  return {
-    ...actual,
-    OpenmrsFetchError: MockOpenmrsFetchError,
-  };
-});
-import { initiateTotpEnrollment, verifyTotpEnrollment } from './two-factor-auth.resource';
+import { openmrsFetch, refetchCurrentUser } from '@openmrs/esm-framework';
 import TotpEnrollment from './totp-enrollment.modal';
 
-const mockT = (key: string, defaultText: string) => defaultText;
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: mockT,
-  }),
-}));
+const mockFetch = vi.mocked(openmrsFetch);
+const CODES = ['AAAAA-BBBBB', 'CCCCC-DDDDD'];
+const answers = (data: object) => mockFetch.mockResolvedValueOnce({ data } as Awaited<ReturnType<typeof openmrsFetch>>);
+const refuses = (responseBody: object) => mockFetch.mockRejectedValueOnce(Object.assign(new Error('400'), { responseBody }));
+const sent = (call: number) => [String(mockFetch.mock.calls[call][0]).split('/').pop(), mockFetch.mock.calls[call][1].body];
+const offer = { secret: 'ABCDEFGH', qrCodeUri: 'data:image/png;base64,x' };
 
-vi.mock('./two-factor-auth.resource', () => ({
-  initiateTotpEnrollment: vi.fn(),
-  verifyTotpEnrollment: vi.fn(),
-}));
-
-describe('TotpEnrollment', () => {
-  const mockInitiateTotpEnrollment = vi.mocked(initiateTotpEnrollment);
-  const mockVerifyTotpEnrollment = vi.mocked(verifyTotpEnrollment);
-  const mockShowSnackbar = vi.mocked(showSnackbar);
-  const mockRefetchCurrentUser = vi.mocked(refetchCurrentUser);
-  const mockClose = vi.fn();
-
+describe('Setting up an authenticator app', () => {
+  const close = vi.fn();
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockRefetchCurrentUser.mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof refetchCurrentUser>>);
-    mockInitiateTotpEnrollment.mockResolvedValue({
-      data: { qrCodeUri: 'data:image/png;base64,mock' },
-    } as unknown as Awaited<ReturnType<typeof initiateTotpEnrollment>>);
+    mockFetch.mockReset();
+    close.mockClear();
+    vi.mocked(refetchCurrentUser).mockResolvedValue({} as Awaited<ReturnType<typeof refetchCurrentUser>>);
   });
 
-  it('should verify the totp code successfully and show a success snackbar', async () => {
-    render(<TotpEnrollment close={mockClose} />);
-
+  it('shows the picture and the key, takes a code, and shows the recovery codes until they are kept', async () => {
     const user = userEvent.setup();
-    const input = await screen.findByRole('textbox', { name: /Enter 6-digit code from your app/i });
+    answers(offer);
+    render(<TotpEnrollment close={close} />);
+    expect(await screen.findByAltText(/scan the qr code/i)).toHaveAttribute('src', offer.qrCodeUri);
+    expect(screen.getByText('ABCD EFGH')).toBeInTheDocument();
+    expect(sent(0)).toEqual(['start', {}]);
 
-    mockVerifyTotpEnrollment.mockResolvedValueOnce({ data: { isValidCode: true } } as unknown as Awaited<
-      ReturnType<typeof verifyTotpEnrollment>
-    >);
+    const confirm = screen.getByRole('button', { name: /confirm and enable/i });
+    await user.type(screen.getByLabelText(/6-digit code/i), '12345');
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText(/6-digit code/i), '6');
+    refuses({ outcome: 'wrong' });
+    await user.click(confirm);
+    expect(await screen.findByText(/this code is not right/i)).toBeInTheDocument();
 
-    await user.type(input, '123456');
-
-    const enableButton = await screen.findByRole('button', { name: /Confirm and Enable authenticator app/i });
-    await user.click(enableButton);
-
-    await waitFor(() => {
-      expect(mockShowSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
-    });
-    expect(mockClose).toHaveBeenCalled();
+    answers({ recoveryCodes: CODES });
+    await user.click(confirm);
+    expect(await screen.findByText(/AAAAA-BBBBB/)).toBeInTheDocument();
+    expect(sent(2)).toEqual(['confirm', { code: '123456' }]);
+    const done = screen.getByRole('button', { name: /^done$/i });
+    expect(done).toBeDisabled();
+    await user.click(screen.getByLabelText(/written the codes down/i));
+    await user.click(done);
+    expect(close).toHaveBeenCalled();
   });
 
-  it('should display the error message if the verification fails', async () => {
-    render(<TotpEnrollment close={mockClose} />);
-
+  it('starts again when the offer has ended', async () => {
     const user = userEvent.setup();
-    const input = await screen.findByRole('textbox', { name: /Enter 6-digit code from your app/i });
-
-    mockVerifyTotpEnrollment.mockRejectedValueOnce(
-      new OpenmrsFetchError(
-        '/ws/rest/v1/auth/totp/enrollment/verify',
-        new Response(),
-        { error: { translatedMessage: 'Invalid code provided' } },
-        new Error(),
-      ),
-    );
-
-    await user.type(input, '000000');
-
-    const enableButton = await screen.findByRole('button', { name: /Confirm and Enable authenticator app/i });
-    await user.click(enableButton);
-
-    const errorMessage = await screen.findByText(/Invalid code provided/i);
-    expect(errorMessage).toBeInTheDocument();
+    answers(offer);
+    render(<TotpEnrollment close={close} />);
+    await user.type(await screen.findByLabelText(/6-digit code/i), '123456');
+    refuses({ outcome: 'expired' });
+    await user.click(screen.getByRole('button', { name: /confirm and enable/i }));
+    answers({ ...offer, secret: 'NEWNEWNE' });
+    await user.click(await screen.findByRole('button', { name: /try again/i }));
+    expect(await screen.findByText('NEWN EWNE')).toBeInTheDocument();
   });
 
-  it('should clear old QR code and show error if regenerating a new QR code fails', async () => {
-    render(<TotpEnrollment close={mockClose} />);
-
+  it.each([
+    ['replace', 'start', offer],
+    ['recovery', 'recoverycodes', { recoveryCodes: CODES }],
+  ] as const)('asks for a present code first: %s', async (purpose, path, answer) => {
     const user = userEvent.setup();
-    const input = await screen.findByRole('textbox', { name: /Enter 6-digit code from your app/i });
-
-    mockVerifyTotpEnrollment.mockRejectedValueOnce(
-      new OpenmrsFetchError(
-        '/ws/rest/v1/auth/totp/enrollment/verify',
-        new Response(),
-        { error: { translatedMessage: 'Invalid code provided' } },
-        new Error(),
-      ),
-    );
-
-    await user.type(input, '000000');
-
-    const enableButton = await screen.findByRole('button', { name: /Confirm and Enable authenticator app/i });
-    await user.click(enableButton);
-
-    const generateNewQr = await screen.findByRole('button', { name: /generate a new QR code/i });
-    mockInitiateTotpEnrollment.mockRejectedValueOnce(new Error('Network error'));
-    await user.click(generateNewQr);
-
-    const errorNotification = await screen.findByText(/Failed to initiate TOTP enrollment. Please try again./i);
-    expect(errorNotification).toBeInTheDocument();
-
-    const qrImage = screen.queryByAltText(/Scan the QR code/i);
-    expect(qrImage).not.toBeInTheDocument();
+    render(<TotpEnrollment close={close} purpose={purpose} />);
+    expect(mockFetch).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/present code/i), 'AAAAA-BBBBB');
+    answers(answer);
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    await waitFor(() => expect(sent(0)).toEqual([path, { code: 'AAAAA-BBBBB' }]));
+    expect(await screen.findByText(purpose === 'replace' ? 'ABCD EFGH' : /AAAAA-BBBBB/)).toBeInTheDocument();
   });
 });

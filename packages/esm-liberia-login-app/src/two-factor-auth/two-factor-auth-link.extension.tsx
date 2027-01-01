@@ -1,15 +1,15 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, SwitcherItem } from '@carbon/react';
-import { navigate as openmrsNavigate, useConfig } from '@openmrs/esm-framework';
-import type { ConfigSchema } from '../config-schema';
+import { navigate as openmrsNavigate, useSession } from '@openmrs/esm-framework';
+import { secondStepOf } from './two-factor-auth.resource';
 import styles from './two-factor-auth.scss';
 
 const TwoFactorAuthLink: React.FC = () => {
   const { t } = useTranslation();
-  const config = useConfig<ConfigSchema>();
+  const secondStep = secondStepOf(useSession());
 
-  if (!config.twoFactorAuth.enabled) {
+  if (!secondStep?.available) {
     return null;
   }
 

@@ -13,6 +13,7 @@
 #   username, password        the stub account; the password is random for every run and
 #                             contains '&', like the real one, so the leak checks look for a
 #                             value that the secret scan would not catch
+#   second-step-key           encrypts the secrets of authenticator apps (SecondStep.cy.ts)
 #
 # Nothing here is a real credential, and nothing here is committed: <dir> should be a temp
 # directory (CI uses $RUNNER_TEMP). On macOS, Docker Desktop does not share /tmp, so pick a
@@ -62,9 +63,10 @@ keytool -importcert -noprompt -alias liberiaemr-qa-mfl-stub -file ca.pem \
 printf '%s\n' "qa-mfl-stub" > username
 # 12 random characters plus '&': never a real value, regenerated every run.
 printf 'qa%s&stub\n' "$(openssl rand -hex 6)" > password
+openssl rand -base64 32 > second-step-key
 # The stub runs as a non-root user in its container and the backend reads the password file
 # as the tomcat user, so these must be world-readable. They are throwaway.
-chmod 0644 ca.pem stub.pem stub.key truststore.p12 username password
+chmod 0644 ca.pem stub.pem stub.key truststore.p12 username password second-step-key
 chmod 0600 ca.key
 
 echo "MFL stub material written to $DIR"

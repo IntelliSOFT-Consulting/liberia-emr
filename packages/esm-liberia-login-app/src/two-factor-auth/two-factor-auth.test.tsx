@@ -1,69 +1,47 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { vi, describe, beforeEach, it, expect } from 'vitest';
-import { showModal, useSession, useConfig } from '@openmrs/esm-framework';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { navigate, type Session, showModal, useConfig, useSession } from '@openmrs/esm-framework';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/react';
+import { mockConfig } from '../../__mocks__/config.mock';
 import TwoFactorAuth from './two-factor-auth.component';
-import type { ConfigSchema } from '../config-schema';
+import TwoFactorAuthLink from './two-factor-auth-link.extension';
 
-describe('Two-Factor Authentication Component', () => {
-  const mockShowModal = vi.mocked(showModal);
-  const mockUseSession = vi.mocked(useSession);
-  const mockUseConfig = vi.mocked(useConfig);
+const mockShowModal = vi.mocked(showModal);
+const serverSays = (secondStep?: object) =>
+  vi.mocked(useSession).mockReturnValue({ authenticated: true, user: { uuid: 'a' }, secondStep } as unknown as Session);
 
+describe('The page and the link of the second step', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mockUseConfig.mockReturnValue({
-      twoFactorAuth: {
-        enabled: true,
-        dashboardTitle: { key: 'twoFactorAuth', value: 'Two-Factor Authentication' },
-      },
-    } as unknown as ConfigSchema);
+    vi.mocked(useConfig).mockReturnValue(mockConfig);
   });
 
-  it('should render the Setup button when TOTP is not enabled', async () => {
-    mockUseSession.mockReturnValue({
-      user: {
-        userProperties: {
-          'authentication.secondaryType': '',
-        },
-      },
-    } as any);
+  it.each([undefined, { available: false, enrolled: false }])('are not there while the server has it off: %s', (told) => {
+    serverSays(told);
+    expect(render(<TwoFactorAuth />).container).toBeEmptyDOMElement();
+    expect(render(<TwoFactorAuthLink />).container).toBeEmptyDOMElement();
+  });
 
-    render(<TwoFactorAuth />);
-    const setupButton = screen.getByRole('button', { name: /Set up/i });
-
-    expect(setupButton).toBeInTheDocument();
-    expect(screen.queryByText(/Enabled/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Remove/i })).not.toBeInTheDocument();
-
+  it('lead to setting it up', async () => {
     const user = userEvent.setup();
-    await user.click(setupButton);
-    expect(mockShowModal).toHaveBeenCalledWith(
-      'totp-enrollment-modal',
-      expect.objectContaining({
-        size: 'md',
-      }),
-    );
+    serverSays({ available: true, enrolled: false });
+    render(<TwoFactorAuthLink />);
+    await user.click(screen.getByRole('button'));
+    expect(vi.mocked(navigate)).toHaveBeenCalledWith({ to: '${openmrsSpaBase}/two-factor-auth' });
+    render(<TwoFactorAuth />);
+    await user.click(screen.getByRole('button', { name: /set up/i }));
+    expect(mockShowModal).toHaveBeenCalledWith('totp-enrollment-modal', { purpose: 'setup', size: 'md' });
   });
 
-  it('should render the Enabled tag and Remove button when TOTP is enabled', async () => {
-    mockUseSession.mockReturnValue({
-      user: {
-        userProperties: {
-          'authentication.secondaryType': 'totp',
-        },
-      },
-    } as any);
-
+  it('offer another phone and new recovery codes when it is set up', async () => {
+    const user = userEvent.setup();
+    serverSays({ available: true, enrolled: true });
     render(<TwoFactorAuth />);
-
-    expect(screen.getByText(/Enabled/i)).toBeInTheDocument();
-
-    const removeButton = screen.getByRole('button', { name: /Remove/i });
-    expect(removeButton).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Set up/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Enabled')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /another phone/i }));
+    await user.click(screen.getByRole('button', { name: /recovery codes/i }));
+    expect(mockShowModal.mock.calls.map(([, { purpose }]) => purpose)).toEqual(['replace', 'recovery']);
   });
 });

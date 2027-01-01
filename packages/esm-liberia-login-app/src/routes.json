@@ -75,7 +75,7 @@
       "offline": false
     },
     {
-      "name": "two-factor-authentication",
+      "name": "second-step-link",
       "slot": "user-panel-slot",
       "component": "twoFactorAuthLink",
       "online": true,

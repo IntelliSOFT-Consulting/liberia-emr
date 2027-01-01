@@ -265,6 +265,36 @@ would end, and those that ended while the server was off or its clock was wrong 
 is in `liberiaemr.password.serviceAccounts`. It needs Edit User Passwords. What to do with it is in the
 [deployment runbook](../../docs/runbooks/deploy.md#password-age).
 
+#### A code after the password
+Off unless `liberiaemr.secondStep.enabled` is `true` (LE-712). How to run it is in the
+[runbook](../../docs/runbooks/second-step.md).
+
+**What comes from the OpenMRS authentication module** (2.6.0) is the place where a sign-in can be checked, the secrets, the QR
+code and the comparison of a code. `SecondStepFilter` names our `SecondStepScheme` in its setting `authentication.scheme`
+while the second step is on. The module's own two-factor scheme is not used: it asks at every address that is not on a list of
+its own, also of visitors, and it refuses the sign-ins of users and programs that have no second step. The classes are looked up by name
+(`SecondStepCodes`), so our module starts without it, and is also built for OpenMRS 2.6.9, which the authentication module
+does not support. Without it nobody can set up a second step. If it is missing while the setting is on, sign-ins are answered
+with `503`; pages and addresses without a sign-in go on.
+
+**Signing in.** `GET /ws/rest/v1/session` with the password alone answers `authenticated: false` and
+`secondStep: {outcome: "required", serverTime}`. The same request with the header `X-Totp-Code` signs in. The header takes a code
+or a recovery code. Nothing is kept between the two requests. The other outcomes are `wrong`, `late` (right within ten minutes, so a clock is
+wrong or the code is old), `used`, `locked` (with `minutes`) and `unavailable` (no readable key). REST and FHIR requests with a user name
+and password follow the same rule.
+
+| `/ws/rest/v1/liberiaemr/secondstep` | |
+| --- | --- |
+| `GET` | one's own: `available`, `enrolled`, `recoveryCodesLeft` |
+| `POST /start` | a new secret as a key and a QR code, for 15 minutes; `{code}` when one is set up already |
+| `POST /confirm` `{code}` | sets it up, and answers with ten recovery codes |
+| `POST /recoverycodes` `{code}` | ten new ones; the earlier ones end |
+| `DELETE /{user uuid}` | takes it away from somebody else. Needs Edit Users and every privilege of that account. Writes `SecondStepReset` to the audit log first |
+
+**Key.** `LIBERIAEMR_SECOND_STEP_KEY`, or the path in `LIBERIAEMR_SECOND_STEP_KEY_FILE`: 16 or 32 bytes in Base64. The secret
+of each user is encrypted with it (AES-GCM) and bound to that user. `SecondStep` writes its two tables past Hibernate, so the audit log does
+not see them.
+
 #### A colon in a password
 The REST and FHIR modules (3.5.0 and 4.2.0) read the user name and the password of a sign-in from one text that a colon
 divides, and split it at every colon. A password with a colon was therefore saved, but could not sign in. `PasswordCharacters`
