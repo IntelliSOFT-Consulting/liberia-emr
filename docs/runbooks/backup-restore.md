@@ -37,10 +37,13 @@ point of the two-artefact model.
    Start only the database, and run this also when you think that reminders are off:
 
    ```bash
-   docker compose --env-file ../../env/facility.env up -d db
+   docker compose --env-file ../../env/facility.env up -d --wait db
    docker compose --env-file ../../env/facility.env exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" openmrs \
      -e "UPDATE global_property SET property_value = '\''false'\'' WHERE property = '\''liberiaemr.reminders.enabled'\''; SELECT property, property_value FROM global_property WHERE property = '\''liberiaemr.reminders.enabled'\''"'
    ```
+
+   `--wait` returns when the database is ready. If it reports that `db` is unhealthy, or the second command cannot
+   connect, repeat both commands: a large database can need longer than the health check allows.
 
    The answer must be `false`, or empty on a release that has no reminders. On a **copy** that is restored for a
    test or a rehearsal, also empty `LIBERIAEMR_SMS_ALLOWED_HOSTS` in its env file, and never turn reminders on.
