@@ -1,11 +1,13 @@
 import { type Context, day, formSchema, type FormSchema, obs, patientWithVisit, savedObs, type SavedObs, valueOf, voidPatient } from '../support/clinical-api';
-import { choose, field, openForm, pick, refusedWith, saveForm, typeNumber } from '../support/chart-form';
-import { pickDay, reopenForm, showsDay } from '../support/reopen-form';
-import { asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
+import { field, openForm, pick, refusedWith, saveForm, typeNumber } from '../support/chart-form';
+import { mark, pickDay, reopenForm, showsDay } from '../support/reopen-form';
+import { loginWithSession } from '../support/session';
+import { api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
 
 /**
- * What a form shows is what the server holds, as the Nurse: a number that was typed and cleared is no answer (LE-676),
- * an answer whose question was hidden is not saved (LE-677), and a picked day stays that day in every time zone (LE-684).
+ * What a form shows is what the server holds: a number that was typed and cleared is no answer (LE-676),
+ * an answer whose question was hidden is not saved (LE-677), and a picked day stays that day in every time zone (LE-684). The Nurse fills in the forms. The administrator corrects them, except in the last test, so that a fault in what the Nurse may
+ * read does not hide the others.
  */
 
 const nurse: Auth = { username: `e2e-answers-nurse-${Date.now()}`, password: runPassword('Answer') };
@@ -26,7 +28,7 @@ describe('A saved form holds what it showed', () => {
     cy.then(() => openForm(client.patient, form, firstField));
   };
   const reopen = (firstField: string) => {
-    signIn();
+    loginWithSession();
     cy.then(() => reopenForm(client.patient, firstField));
   };
   const answers = (encounter: string) =>
@@ -93,14 +95,14 @@ describe('A saved form holds what it showed', () => {
 
   describe('an answer whose question was hidden (LE-677)', () => {
     const START = 'date_tb_treatment_was_started';
-    const treated = (answer: 'Yes' | 'No') => choose('previously_treated_for_tb', answer);
+    const treated = (answer: 'Yes' | 'No') => mark('previously_treated_for_tb', answer);
 
     it('TB screening: the treatment date is not saved, and is removed from a saved screening', () => {
       let encounter: string;
       patientWithVisit('M', '1988-01-20').then((created) => { client = created; });
       open('TB Screening', 'contact_of_tb_patient-No');
       ['contact_of_tb_patient', 'coughing_2_weeks_or_more', 'night_sweats', 'weight_loss', 'fever', 'swelling_in_any_part_of_the_body']
-        .forEach((id) => choose(id, 'No'));
+        .forEach((id) => mark(id, 'No'));
       pickDay('date_the_screening_was_conducted', day());
       field('result_of_the_sputum_test_or_other_diagnostic_evaluation').type('QA result');
       field('observation').type('QA observation');
@@ -141,12 +143,12 @@ describe('A saved form holds what it showed', () => {
       typeNumber('height', 165);
       typeNumber('pulse', 80);
       clear('pulse');
-      choose('jaundice', 'Yes');
+      mark('jaundice', 'Yes');
       field('jaundiceClinicalFindings').type('QA finding');
-      choose('jaundice', 'No');
-      choose('followupRequired', 'Yes');
+      mark('jaundice', 'No');
+      mark('followupRequired', 'Yes');
       pickDay('followupDate', day(14));
-      choose('followupRequired', 'No');
+      mark('followupRequired', 'No');
       pick('outcomeDisposition', 'Referred');
       field('referralDestination').type('QA hospital');
       field('referralReason').type('QA reason');
@@ -166,6 +168,8 @@ describe('A saved form holds what it showed', () => {
     /** An empty name ends it. */
     const zone = (timezoneId: string) =>
       cy.then(() => Cypress.automation('remote:debugger:protocol', { command: 'Emulation.setTimezoneOverride', params: { timezoneId } }));
+    // The form asks for a date answer up to the age of 18.
+    const child = day(-1500);
     afterEach(() => zone(''));
 
     [otherDay, 'Africa/Nairobi'].forEach((name) => {
@@ -184,15 +188,17 @@ describe('A saved form holds what it showed', () => {
             expect(new PageDate().getDate(), 'the day on this computer is not the day on the server').not.to.eq(new Date().getUTCDate());
           }
         });
-        patientWithVisit('F', '1990-04-12', 10 * 86400).then((created) => { client = created; });
+        patientWithVisit('F', child, 10 * 86400).then((created) => { client = created; });
         formSchema('Immunization').then((loaded) => { schema = loaded; });
 
         zone(name);
         open('Immunization', 'tdEncounterDate');
         inZone();
+        field('parent_caregiver').type('Test caregiver');
+        field('caregiver_phone_number').type('0770000000');
         pickDay('tdEncounterDate', visited);
         pickDay('vitamin_a_date_received', received);
-        choose('mnp_given', 'Yes');
+        mark('mnp_given', 'Yes');
         saveForm().then((uuid) => {
           encounter = uuid;
           stored().then((saved) => {
@@ -210,7 +216,7 @@ describe('A saved form holds what it showed', () => {
         inZone();
         showsDay('tdEncounterDate', visited);
         showsDay('vitamin_a_date_received', received);
-        choose('llin_given', 'No');
+        mark('llin_given', 'No');
         saveForm().should((uuid) => expect(uuid).to.eq(encounter));
         cy.then(stored).then((saved) => expect(saved, 'the saved moment').to.eq(moment));
 
@@ -228,19 +234,53 @@ describe('A saved form holds what it showed', () => {
       // 22:30 on the server: already the next day in Nairobi.
       const moment = `${day(-3)}T22:30:00.000+0000`;
       const stored = () => asAdmin('GET', `${REST}/encounter/${encounter}?v=custom:(encounterDatetime)`).its('body.encounterDatetime');
-      patientWithVisit('F', '1990-04-12', 10 * 86400).then((created) => { client = created; });
+      patientWithVisit('F', child, 10 * 86400).then((created) => { client = created; });
       formSchema('Immunization').then((loaded) => { schema = loaded; });
       cy.then(() => asAdmin('POST', `${REST}/encounter`, {
         patient: client.patient, visit: client.visit, location: client.location, encounterType: schema.encounterType, form: schema.uuid,
-        encounterDatetime: moment, obs: [obs(schema, 'vitamin_a_date_received', day(-3))],
+        encounterDatetime: moment, obs: [
+          obs(schema, 'parent_caregiver', 'Test caregiver'), obs(schema, 'caregiver_phone_number', '0770000000'), obs(schema, 'vitamin_a_date_received', day(-3)),
+        ],
       })).then(({ body }) => { encounter = body.uuid; });
 
       zone('Africa/Nairobi');
       reopen('tdEncounterDate');
       showsDay('tdEncounterDate', day(-3));
-      choose('mnp_given', 'Yes');
+      mark('mnp_given', 'Yes');
       saveForm().should((uuid) => expect(uuid).to.eq(encounter));
       cy.then(stored).then((saved) => expect(saved).to.eq(moment));
+    });
+  });
+
+  describe('a correction by the role that saved the form', () => {
+    it('each role that fills in forms reads who recorded one, as the form asks when it is reopened', () => {
+      const roles = ['Nurse', 'Midwife', 'Clinician'];
+      const users = roles.map((role) => ({ role, user: { ...nurse, username: `e2e-answers-${role.toLowerCase()}-reads-${Date.now()}` } }));
+      let encounter: string;
+      patientWithVisit('F', '1990-04-12').then((created) => { client = created; });
+      users.forEach(({ role, user }) => createUser(user, [role]));
+      open('Triage Form', 'temp');
+      Object.entries({ temp: 37, hr: 78, rr: 18, sbp: 120, dbp: 80, spo2: 98, height: 170, weight: 70, pain_score: 1 }).forEach(([id, value]) => typeNumber(id, value));
+      saveForm().then((uuid) => { encounter = uuid; });
+      cy.then(() => users.forEach(({ role, user }) =>
+        api(user, 'GET', `${REST}/encounter/${encounter}?v=custom:(uuid,encounterProviders:(uuid,provider:(uuid,name),encounterRole:(uuid,name)))`)
+          .then(({ body }) => {
+            expect(body.encounterProviders, `${role}: who recorded it`).to.have.length(1);
+            expect(body.encounterProviders[0].provider?.uuid, `${role}: ${JSON.stringify(body.encounterProviders)}`).to.be.a('string');
+          })));
+    });
+
+    it('the Nurse reopens a form that she saved, and corrects it', () => {
+      let encounter: string;
+      patientWithVisit('F', '1990-04-12').then((created) => { client = created; });
+      open('Triage Form', 'temp');
+      Object.entries({ temp: 37, hr: 78, rr: 18, sbp: 120, dbp: 80, spo2: 98, height: 170, weight: 70, pain_score: 1 }).forEach(([id, value]) => typeNumber(id, value));
+      saveForm().then((uuid) => { encounter = uuid; });
+      signIn();
+      cy.then(() => reopenForm(client.patient, 'pain_score'));
+      typeNumber('pain_score', 2);
+      saveForm().should((uuid) => expect(uuid).to.eq(encounter));
+      cy.then(() => answers(encounter)).then((saved) => expect(Number(valueOf(saved.pain_score))).to.eq(2));
     });
   });
 });

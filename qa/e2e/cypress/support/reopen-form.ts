@@ -25,11 +25,19 @@ export const reopenForm = (patient: string, firstField: string, date?: string) =
 /** Types a day (YYYY-MM-DD) part by part, whatever the time zone of the browser. */
 export const pickDay = (id: string, iso: string) => {
   const [year, month, date] = iso.split('-');
-  field(id).within(() => {
-    Object.entries({ day: date, month, year }).forEach(([part, value]) => {
-      cy.get(`[data-type="${part}"]`, { timeout: 15000 }).click().type(value);
-    });
+  field(id);
+  Object.entries({ day: date, month, year }).forEach(([part, value]) => {
+    cy.get(`#${id} [data-type="${part}"]`, { timeout: 15000 }).click();
+    cy.get(`#${id} [data-type="${part}"]`).type(value);
   });
+};
+
+/** Marks a choice that shows or hides other questions: the form then draws the choice again, so look for it afresh. */
+export const mark = (id: string, label: string) => {
+  const choice = `input[id="${id}-${label}"]`;
+  cy.get(choice, { timeout: 60000 }).scrollIntoView();
+  cy.get(choice).check({ force: true });
+  cy.get(choice).should('be.checked');
 };
 
 /** The day that a date field shows is this one (YYYY-MM-DD). */

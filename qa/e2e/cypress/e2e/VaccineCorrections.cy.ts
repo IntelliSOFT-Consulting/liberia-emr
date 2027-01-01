@@ -161,14 +161,16 @@ describe('Corrections on the Immunization form', () => {
     });
 
     it('still refuses a new duplicate', () => {
-      ['OPV1', 'Penta 1'].forEach((vaccine) => {
+      // A dose that is on two dates has no single date to compare with, so it is refused with another message.
+      const TWO_DATES = 'Immunization history could not be checked. This vaccine cannot be recorded until the history is available.';
+      [['OPV1', TWO_DATES], ['Penta 1', GIVEN]].forEach(([vaccine, message]) => {
         open();
         caregiver();
         pick('vaccine_name', vaccine);
         pick('route', 'Oral');
         pickDay('return_date', day(60));
         historyRead();
-        refusedWith(GIVEN);
+        refusedWith(message);
       });
     });
   });
@@ -221,7 +223,9 @@ describe('Corrections on the Immunization form', () => {
   describe('HPV on an estimated birth date (LE-681)', () => {
     const NOTE = 'The age is estimated. Confirm it with the girl or her caregiver before you give HPV.';
     const birthDate = (birthdate: string, birthdateEstimated: boolean) =>
-      cy.then(() => asAdmin('POST', `${REST}/person/${client.patient}`, { birthdate, birthdateEstimated })).its('body.birthdateEstimated').should('eq', birthdateEstimated);
+      cy.then(() => asAdmin('POST', `${REST}/person/${client.patient}`, { birthdate, birthdateEstimated }))
+        .then(() => asAdmin('GET', `${REST}/person/${client.patient}?v=custom:(birthdate,birthdateEstimated)`))
+        .then(({ body }) => expect([body.birthdate.slice(0, 10), body.birthdateEstimated]).to.deep.eq([birthdate, birthdateEstimated]));
     const hpv1 = () => {
       open();
       caregiver();
