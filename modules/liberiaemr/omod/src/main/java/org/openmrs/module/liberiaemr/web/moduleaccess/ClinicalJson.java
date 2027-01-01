@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -21,10 +22,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import javax.xml.namespace.QName;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -77,7 +85,8 @@ public final class ClinicalJson {
 
 	private static final Log log = LogFactory.getLog(ClinicalJson.class);
 
-	private static final ObjectMapper MAPPER = new ObjectMapper();
+	/** An answer is one document. What follows it would not be decided, so it is an error. */
+	private static final ObjectMapper MAPPER = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
 	private ClinicalJson() {
 	}
@@ -144,6 +153,7 @@ public final class ClinicalJson {
 	private static final Pattern NESTED_ORDER = Pattern.compile("orders?|\\w+Orders?|ordersWithoutOrderGroups");
 	private static final Pattern NESTED_DIAGNOSES = Pattern.compile("diagnoses|\\w+Diagnoses");
 	private static final Pattern NESTED_PREVIOUS = Pattern.compile("previousVersions?");
+	private static final QName SVG = new QName("http://www.w3.org/2000/svg", "svg");
 	private static final Pattern MAY_NEST = Pattern.compile("encounter|obs|diagnos|order|groupMembers|visitNote|previousVersion",
 	    Pattern.CASE_INSENSITIVE);
 
@@ -163,38 +173,67 @@ public final class ClinicalJson {
 		return structured(body) && (wide(body) || MAY_NEST.matcher(new String(body, StandardCharsets.UTF_8)).find());
 	}
 
-	/** Whether this is JSON, or anything that begins as XML does. What merely starts with the same byte is not. */
+	/**
+	 * Whether this is JSON, or anything that begins as XML does. What merely starts with the same byte is not. One whole
+	 * JSON document is enough, whatever follows it.
+	 */
 	static boolean document(byte[] body) {
-		for (int i = 0; i < body.length; i++) {
-			if (blank(body[i])) { continue; }
-			if (body[i] == '<') {
-				for (int next = i + 1; next < body.length; next++) {
-					if (body[next] != 0) { return Character.isLetter(body[next]) || body[next] == '?' || body[next] == '!' || body[next] == '_'; }
-				}
-				return false;
+		int start = start(body);
+		if (start == body.length) { return false; }
+		if (body[start] == '<') {
+			for (int next = start + 1; next < body.length; next++) {
+				if (body[next] != 0) { return Character.isLetter(body[next]) || body[next] == '?' || body[next] == '!' || body[next] == '_'; }
 			}
-			if (body[i] != '{' && body[i] != '[') { return marked(body); }
-			break;
+			return false;
 		}
+		if (body[start] != '{' && body[start] != '[') { return marked(body, start); }
 		try (JsonParser parser = MAPPER.getFactory().createParser(body)) {
-			while (parser.nextToken() != null) { }
-			return true;
+			if (parser.nextToken() == null) { return false; }
+			parser.skipChildren();
+			return parser.currentToken() == JsonToken.END_OBJECT || parser.currentToken() == JsonToken.END_ARRAY;
 		}
 		catch (IOException e) { return false; }
+	}
+
+	/** Whether this is certainly a drawing: one XML document that can be read to its end, with the root element of SVG. */
+	static boolean drawing(byte[] body) {
+		XMLInputFactory factory = XMLInputFactory.newInstance();
+		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+		factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
+		try {
+			XMLStreamReader reader = factory.createXMLStreamReader(new ByteArrayInputStream(body));
+			try {
+				while (reader.next() != XMLStreamConstants.START_ELEMENT) { }
+				if (!SVG.equals(reader.getName())) { return false; }
+				while (reader.hasNext()) { reader.next(); }
+				return true;
+			}
+			finally { reader.close(); }
+		}
+		catch (XMLStreamException | RuntimeException e) { return false; }
 	}
 
 	/** Written with two or four bytes for a character, which Jackson reads and a search for a word does not. */
 	static boolean wide(byte[] body) {
 		for (int i = 0; i < Math.min(4, body.length); i++) { if (body[i] == 0) { return true; } }
-		return body.length > 1 && ((body[0] & 0xff) >= 0xfe) && ((body[1] & 0xff) >= 0xfe);
+		int start = start(body);
+		return marked(body, start) && (body[start] & 0xff) >= 0xfe;
 	}
 
-	/** A byte order mark, and not only its first byte. */
-	private static boolean marked(byte[] body) {
-		int first = body.length > 0 ? body[0] & 0xff : 0;
-		int second = body.length > 1 ? body[1] & 0xff : 0;
+	/** Where the blanks end. The length when there is nothing else. */
+	private static int start(byte[] body) {
+		int start = 0;
+		while (start < body.length && blank(body[start])) { start++; }
+		return start;
+	}
+
+	/** A byte order mark at this position, and not only its first byte. */
+	private static boolean marked(byte[] body, int start) {
+		int first = body.length > start ? body[start] & 0xff : 0;
+		int second = body.length > start + 1 ? body[start + 1] & 0xff : 0;
 		return (first == 0xfe && second == 0xff) || (first == 0xff && second == 0xfe)
-		        || (first == 0xef && second == 0xbb && body.length > 2 && (body[2] & 0xff) == 0xbf);
+		        || (first == 0xef && second == 0xbb && body.length > start + 2 && (body[start + 2] & 0xff) == 0xbf);
 	}
 
 	/** A space, or half of a wide character. */
@@ -205,13 +244,12 @@ public final class ClinicalJson {
 	 * these bytes do not tell yet.
 	 */
 	static Boolean startsText(byte[] start) {
-		int first = 0;
-		while (first < start.length && blank(start[first])) { first++; }
+		int first = start(start);
 		if (first == start.length) { return null; }
 		int value = start[first] & 0xff;
 		if (value == '{' || value == '[' || value == '<' || value == 0x1f) { return true; }
 		if (value != 0xef && value < 0xfe) { return false; }
-		return start.length - first < 3 ? null : marked(Arrays.copyOfRange(start, first, start.length));
+		return start.length - first < 3 ? null : marked(start, first);
 	}
 
 	/**
@@ -405,11 +443,8 @@ public final class ClinicalJson {
 	}
 
 	private static boolean structured(byte[] body) {
-		for (byte b : body) {
-			if (blank(b)) { continue; }
-			return b == '{' || b == '[' || b == '<' || marked(body);
-		}
-		return false;
+		int start = start(body);
+		return start < body.length && (body[start] == '{' || body[start] == '[' || body[start] == '<' || marked(body, start));
 	}
 
 	private static void collect(JsonNode node, Set<String> uuids) {

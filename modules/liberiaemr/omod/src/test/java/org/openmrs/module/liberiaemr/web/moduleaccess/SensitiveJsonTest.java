@@ -60,6 +60,20 @@ public class SensitiveJsonTest {
 		assertSame(body, SensitiveJson.mask(body, RULES, UNKNOWN, patient -> false, null, null));
 	}
 
+	/** SensitiveValueFilter refuses an answer that cannot be read. */
+	@Test public void anAnswerIsOneDocument() throws Exception {
+		String one = inEncounter(obs(PLAIN, "12"));
+		assertEquals(one + " \r\n", mask(one + " \r\n"));
+		for (String more : new String[] { inEncounter(obs(QUESTION, "12")), "]", "x" }) {
+			try {
+				mask(one + more);
+				org.junit.Assert.fail(more);
+			}
+			catch (java.io.IOException expected) { // as it should
+			}
+		}
+	}
+
 	@Test public void aListedQuestionKeepsItsLabelAndLosesItsValue() throws Exception {
 		JsonNode obs = new ObjectMapper().readTree(mask(inEncounter(obs(QUESTION, "{\"uuid\":\"x\",\"display\":\"Secret\",\"name\":{\"name\":\"Secret\"},\"names\":[{\"name\":\"Secret\"}]}"))))
 		        .path("obs").get(0);
