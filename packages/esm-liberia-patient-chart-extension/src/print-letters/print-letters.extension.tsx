@@ -1,31 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useCallback, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import {
-  age, formatDate, formatDatetime, openmrsFetch, PrinterIcon, restBaseUrl, showSnackbar, useConfig, useSession,
+  PrinterIcon, restBaseUrl, showSnackbar, useConfig, useSession,
 } from '@openmrs/esm-framework';
 import { CardHeader } from '@openmrs/esm-patient-common-lib';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
 import { isPermissionDenied } from '../restricted-summary/permission';
-import { buildLetter, type DateFormat, type Letter } from './letter';
+import { buildLetter, type Letter } from './letter';
 import PrintedLetter from './letter.component';
-import { loadLetter, loadSavedRecords, NotPrintable, type Get, type SavedRecord } from './load-letter';
+import { loadLetter, loadSavedRecords, NotPrintable, type SavedRecord } from './load-letter';
 import type { LetterKind, PrintLettersConfig } from './print-config';
+import { canNumberPages, format, get, PrintFrame } from './print-frame';
 import styles from './print-letters.scss';
 
 const FEW = 3;
-
-const get: Get = async <T,>(url: string) => (await openmrsFetch<T>(url)).data;
-
-const format: DateFormat = {
-  date: (value) => formatDate(value, { noToday: true, time: false }),
-  dateTime: (value) => formatDatetime(value, { noToday: true }),
-  age: (birthDate, on) => age(birthDate, on),
-};
-
-/** Margin boxes, which hold the page numbers, are in Chrome and Edge 131 and later. */
-const canNumberPages = () => 'CSSMarginRule' in window;
 
 /**
  * On the Visits page: the saved referrals and discharge summaries of the patient, each with a Print button.
@@ -123,32 +112,6 @@ const PrintLetters: React.FC<{ patientUuid: string }> = ({ patientUuid }) => {
         </PrintFrame>
       )}
     </div>
-  );
-};
-
-/** Prints its children from a frame that nobody sees, as the identifier sticker does. The page stays as it is. */
-const PrintFrame: React.FC<{ onDone: () => void; children: React.ReactNode }> = ({ onDone, children }) => {
-  const [page, setPage] = useState<Window | null>(null);
-
-  useEffect(() => {
-    if (!page) return;
-    page.document.documentElement.lang = document.documentElement.lang || 'en';
-    page.addEventListener('afterprint', onDone, { once: true });
-    page.focus();
-    // Most browsers wait here until the user has printed or cancelled.
-    page.print();
-    return () => page.removeEventListener('afterprint', onDone);
-  }, [page, onDone]);
-
-  return createPortal(
-    <>
-      <iframe
-        className={styles.frame} title="print" aria-hidden tabIndex={-1}
-        srcDoc="<!doctype html>" onLoad={(event) => setPage(event.currentTarget.contentWindow)}
-      />
-      {page && createPortal(children, page.document.body)}
-    </>,
-    document.body,
   );
 };
 

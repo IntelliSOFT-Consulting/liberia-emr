@@ -14,7 +14,7 @@ import { api, asAdmin, type Auth, createUser, REST, runPassword } from '../suppo
 type FormCase = { ticket: string; name: string; version: string; patient: 'woman' | 'baby'; writes: Array<string>; refused?: string };
 
 const FORMS: Array<FormCase> = [
-  { ticket: 'LE-341', name: '3. Third Stage of Labor and Delivery', version: '1.3', patient: 'woman', writes: ['Midwife'], refused: 'Pharmacist' },
+  { ticket: 'LE-341, LE-709', name: '3. Third Stage of Labor and Delivery', version: '1.4', patient: 'woman', writes: ['Midwife'], refused: 'Pharmacist' },
   { ticket: 'LE-342, LE-651, LE-700', name: 'Newborn PNC', version: '1.2', patient: 'baby', writes: ['Midwife', 'Nurse'], refused: 'Pharmacist' },
   { ticket: 'LE-348, LE-349', name: 'OPD Consultation Form', version: '2.4', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-349', name: 'Triage Form', version: '2.3', patient: 'woman', writes: ['Nurse'] },
@@ -30,6 +30,8 @@ const FORMS: Array<FormCase> = [
   { ticket: 'LE-648', name: 'Referral', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-649', name: 'Kangaroo Mother Care Enrolment', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
   { ticket: 'LE-649', name: 'Kangaroo Mother Care Daily Record', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
+  { ticket: 'LE-709', name: 'Birth Record', version: '1.0', patient: 'woman', writes: ['Midwife', 'Nurse'], refused: 'Physician Assistant' },
+  { ticket: 'LE-709', name: 'Death Notification', version: '1.0', patient: 'woman', writes: ['Nurse', 'Physician Assistant'], refused: 'Midwife' },
   { ticket: 'LE-649', name: 'Kangaroo Mother Care End of Care', version: '1.0', patient: 'baby', writes: ['Nurse', 'Midwife'], refused: 'Physician Assistant' },
 ];
 

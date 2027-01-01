@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.birth-record.uuid},,Birth Record,A birth that Labor and Delivery did not record. Kept on the chart of the mother for the birth notification

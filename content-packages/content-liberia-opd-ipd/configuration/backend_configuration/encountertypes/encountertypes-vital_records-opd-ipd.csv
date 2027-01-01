@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description
+${var.encountertype.death-notification.uuid},,Death Notification,Certified cause of death and the other details of a death notification

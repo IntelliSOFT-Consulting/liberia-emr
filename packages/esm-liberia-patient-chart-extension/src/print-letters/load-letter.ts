@@ -45,24 +45,31 @@ export async function loadSavedRecords(patientUuid: string, config: PrintLetters
   return lists.flat().sort((a, b) => Date.parse(b.encounterDatetime) - Date.parse(a.encounterDatetime));
 }
 
+/** What is asked about the encounter and the client. The birth and death notifications ask for more. */
+export interface Representations { encounter: string; patient: string }
+
 const LOCATION = 'uuid,display,tags:(uuid)';
 const OBS = 'uuid,voided,concept:(uuid,display),value:(uuid,display)';
-const ENCOUNTER_REP =
-  'custom:(uuid,voided,encounterDatetime,patient:(uuid),form:(uuid,name,version),' +
-  `location:(${LOCATION},parentLocation:(${LOCATION},parentLocation:(${LOCATION}))),` +
-  'encounterProviders:(uuid,voided,auditInfo,provider:(uuid,display,person:(uuid,display))),' +
-  `obs:(${OBS},groupMembers:(${OBS},groupMembers:(${OBS}))),` +
-  'diagnoses:(uuid,voided,rank,display,diagnosis:(coded:(uuid,display),nonCoded)))';
-const PATIENT_REP =
-  'custom:(uuid,identifiers:(uuid,identifier,preferred,voided,identifierType:(uuid,display)),' +
-  'person:(uuid,display,gender,birthdate,birthdateEstimated))';
+const LETTER: Representations = {
+  encounter:
+    'custom:(uuid,voided,encounterDatetime,patient:(uuid),form:(uuid,name,version),' +
+    `location:(${LOCATION},parentLocation:(${LOCATION},parentLocation:(${LOCATION}))),` +
+    'encounterProviders:(uuid,voided,auditInfo,provider:(uuid,display,person:(uuid,display))),' +
+    `obs:(${OBS},groupMembers:(${OBS},groupMembers:(${OBS}))),` +
+    'diagnoses:(uuid,voided,rank,display,diagnosis:(coded:(uuid,display),nonCoded)))',
+  patient:
+    'custom:(uuid,identifiers:(uuid,identifier,preferred,voided,identifierType:(uuid,display)),' +
+    'person:(uuid,display,gender,birthdate,birthdateEstimated))',
+};
 
 /** What the server returns to this user now. Never what is on the screen or typed in an open form. */
-export async function loadLetter(encounterUuid: string, patientUuid: string, rest: string, get: Get) {
+export async function loadLetter(
+  encounterUuid: string, patientUuid: string, rest: string, get: Get, ask: Representations = LETTER,
+) {
   const [status, encounter, patient] = await Promise.all([
     get<SensitiveStatus>(`${rest}/liberiaemr/sensitivevalues?patient=${encode(patientUuid)}`),
-    get<LetterEncounter>(`${rest}/encounter/${encode(encounterUuid)}?v=${ENCOUNTER_REP}`),
-    get<LetterPatient>(`${rest}/patient/${encode(patientUuid)}?v=${PATIENT_REP}`),
+    get<LetterEncounter>(`${rest}/encounter/${encode(encounterUuid)}?v=${ask.encounter}`),
+    get<LetterPatient>(`${rest}/patient/${encode(patientUuid)}?v=${ask.patient}`),
   ]);
   // Paper stays after the few minutes for which the values are shown (ADR 0016).
   if (status.enabled && (status.secondsLeft ?? 0) > 0) throw new NotPrintable('valuesShown');

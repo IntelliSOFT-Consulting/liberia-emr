@@ -78,6 +78,97 @@
     "ancInitialEncounterTypeUuid": "${var.encountertype.anc-initial.uuid}",
     "ancInitialFormUuid": "${var.form.anc-initial.uuid}",
     "ancNationalFormName": "1. ANC Form",
+    "_comment_vital_notifications": [
+      "LE-709. The layout of the printed form: docs/metadata-specs/vital-records.md section 5. A stand-in until the",
+      "Ministry gives its official form. from names a question of the form, or a field in the README of the chart extension.",
+      "The number, the reprint notice and the notices about missing and hidden values are always printed."
+    ],
+    "vitalNotifications": {
+      "nationalIdentifierTypeUuid": "${var.identifiertype.national-id.uuid}",
+      "phoneAttributeTypeUuid": "${var.personattributetypes.telephone-number.uuid}",
+      "laborEncounterTypeUuid": "${var.encountertype.labor-delivery.uuid}",
+      "deliveryMethodConceptUuid": "${var.concept.national.delivery-method.uuid}",
+      "birth": {
+        "isOfficial": false,
+        "title": "Birth notification",
+        "heading": [
+          "Republic of Liberia",
+          "Ministry of Health"
+        ],
+        "sections": [
+          {
+            "label": "Baby",
+            "lines": [
+              { "label": "Name", "from": ["baby_name"], "writeIn": true },
+              { "label": "Date of birth", "from": ["birth_date", "record.date"] },
+              { "label": "Time of birth", "from": ["time_at_which_baby_delivered"] },
+              { "label": "Birth outcome", "from": ["birth_outcome"] },
+              { "label": "Single birth, or one of twins or more", "from": ["baby.order"] },
+              { "label": "Sex", "from": ["sex"] },
+              { "label": "Birth weight (kg)", "from": ["birth_weight"] },
+              { "label": "Length (cm)", "from": ["length"] },
+              { "label": "Head circumference (cm)", "from": ["head_circumference"] },
+              { "label": "Gestational age at birth (completed weeks)", "from": ["gestational_age_at_birth"] },
+              { "label": "APGAR score, total", "from": ["total_apgar_score"] },
+              { "label": "APGAR score taken at", "from": ["assessment_time"] },
+              { "label": "Congenital abnormality seen", "from": ["congenital_abnormality"] },
+              { "label": "Congenital abnormality, description", "from": ["congenital_abnormality_details"] }
+            ]
+          },
+          {
+            "label": "Birth",
+            "lines": [
+              { "label": "Place of birth", "from": ["delivery.facility", "place_of_birth"] },
+              { "label": "District and county", "from": ["delivery.area", "place_of_birth_details"] },
+              { "label": "Attendant at birth", "from": ["birth_attendant"] },
+              { "label": "Health worker who made the record", "from": ["record.providers"] },
+              { "label": "Delivery method", "from": ["delivery_method", "delivery.method"] }
+            ]
+          },
+          {
+            "label": "Mother",
+            "lines": [
+              { "label": "Name", "from": ["client.name"] },
+              { "label": "Health record", "from": ["client.identifier"] },
+              { "label": "National ID number", "from": ["client.nationalId"] },
+              { "label": "Date of birth", "from": ["client.birthDate"] },
+              { "label": "Usual residence", "from": ["client.residence"] },
+              { "label": "Telephone", "from": ["client.phone"] }
+            ]
+          },
+          {
+            "label": "Father, where given",
+            "lines": [
+              { "label": "Name", "from": ["father_name"] },
+              { "label": "National ID number", "from": ["father_national_id"] },
+              { "label": "Telephone or address", "from": ["father_contact"] }
+            ]
+          },
+          {
+            "label": "Person who gives these details",
+            "lines": [
+              { "label": "Name", "from": ["informant_name"], "writeIn": true },
+              { "label": "Relationship to the baby", "from": ["informant_relationship"], "writeIn": true },
+              { "label": "Telephone or address", "from": ["informant_contact"], "writeIn": true }
+            ]
+          },
+          {
+            "label": "Facility that makes this notification",
+            "lines": [
+              { "label": "Facility", "from": ["facility.name"] },
+              { "label": "District", "from": ["facility.district"] },
+              { "label": "County", "from": ["facility.county"] }
+            ]
+          }
+        ],
+        "signatures": [
+          "Name and position of the health worker",
+          "Contact",
+          "Signature and date",
+          "Official stamp"
+        ]
+      }
+    },
     "_comment_anc_forms": [
       "ANC forms whose TT1-TT5 dates count as tetanus doses. This list replaces the one in",
       "config-national.json, so it repeats the two national entries. When an MCH ANC form gets a",

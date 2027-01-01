@@ -189,13 +189,17 @@ final class ReminderOutcomes {
 		List<Integer> questions = new ArrayList<Integer>(answers.causeOfDeath);
 		questions.add(answers.birthOutcome);
 		Sql sql = new Sql().add("SELECT o.person_id, o.concept_id, o.value_coded, o.obs_datetime, o.date_created,"
-		        + " o.previous_version FROM obs o WHERE o.voided = 0").addIn(" AND o.person_id", clients.keySet())
+		        + " o.previous_version, (SELECT MAX(d.value_datetime) FROM obs d WHERE d.obs_group_id = o.obs_group_id"
+		        + " AND d.voided = 0 AND d.concept_id = ?) FROM obs o WHERE o.voided = 0", answers.birthDate).addIn(" AND o.person_id", clients.keySet())
 		        .addIn(" AND (o.value_coded", values).addIn(" OR o.concept_id", questions).add(")");
 		try (PreparedStatement select = sql.prepare(connection); ResultSet row = select.executeQuery()) {
 			while (row.next()) {
 				int client = row.getInt(1);
+				// A birth can be recorded long after it happened (Birth Record), for a woman who is pregnant again.
+				Timestamp born = answers.birthOutcome.equals(row.getInt(2)) ? row.getTimestamp(7) : null;
+				Timestamp day = born == null ? row.getTimestamp(4) : born;
 				for (Kind kind : answers.kinds(row.getInt(2), row.getInt(3))) {
-					add(clients, client, kind, kind == Kind.DEATH ? null : row.getTimestamp(4),
+					add(clients, client, kind, kind == Kind.DEATH ? null : day,
 					    firstRecorded(connection, answers, kind, client, row.getTimestamp(5), row.getInt(6)));
 				}
 			}
@@ -215,6 +219,9 @@ final class ReminderOutcomes {
 
 		final Integer birthOutcome;
 
+		/** In the group of the same baby. */
+		final Integer birthDate;
+
 		final Integer followUpResult;
 
 		Answers(Connection connection) throws SQLException {
@@ -223,6 +230,7 @@ final class ReminderOutcomes {
 			pregnancyOver = concepts(connection, PREGNANCY_OVER);
 			followUpOver = concepts(connection, FOLLOW_UP_OVER);
 			birthOutcome = FacilityList.concept(connection, "var.concept.ciel.birth-outcome.uuid");
+			birthDate = FacilityList.concept(connection, "var.concept.mch.birth-date-of-baby.uuid");
 			followUpResult = FacilityList.concept(connection, "var.concept.mch.followup-result.uuid");
 		}
 
@@ -270,6 +278,15 @@ final class ReminderOutcomes {
 		try (PreparedStatement select = visits.prepare(connection); ResultSet row = select.executeQuery()) {
 			while (row.next()) {
 				clients.get(row.getInt(1)).lastAntenatalVisit = row.getTimestamp(2).toLocalDateTime().toLocalDate();
+			}
+		}
+		// The Death Notification form (LE-709) is itself the record of a death.
+		Sql deaths = new Sql().add("SELECT e.patient_id, e.date_created FROM encounter e JOIN encounter_type t"
+		        + " ON t.encounter_type_id = e.encounter_type WHERE e.voided = 0 AND t.uuid = ?",
+		    ContentUuids.get("var.encountertype.death-notification.uuid")).addIn(" AND e.patient_id", clients.keySet());
+		try (PreparedStatement select = deaths.prepare(connection); ResultSet row = select.executeQuery()) {
+			while (row.next()) {
+				add(clients, row.getInt(1), Kind.DEATH, null, row.getTimestamp(2));
 			}
 		}
 		Sql later = new Sql().add("SELECT e.patient_id, e.encounter_datetime, e.date_created FROM encounter e"

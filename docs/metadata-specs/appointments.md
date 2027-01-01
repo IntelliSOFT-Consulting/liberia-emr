@@ -282,10 +282,11 @@ does not say which it was. A record made by mistake is voided, and then no longe
 | --- | --- | --- |
 | Died | Any coded answer *Deceased* (CIEL 159) or *Maternal death*: antenatal follow-up attempt, OPD, discharge summary, emergency, HIV care, kangaroo care | Every service, whatever the date |
 | A cause of death | Any answer to the cause of death question | Every service, whatever the date |
+| The Death Notification form | Any saved one that is not voided ([vital-records.md](vital-records.md)) | Every service, whatever the date |
 | Died, in a programme | A state (nutrition, NCD, kangaroo care) or an outcome | Every service, whatever the date |
 | *She has delivered*, *Pregnancy loss* | Antenatal follow-up attempt | Antenatal Care, from the earlier day |
 | Labour, delivery, partograph or postnatal record | Any encounter of these types, and the older postnatal form | Antenatal Care, from the earlier day |
-| Birth outcome, stillbirth included | Third stage of labour, or any other form | Antenatal Care, from the earlier day |
+| Birth outcome, stillbirth included. The day is the date of birth of that baby where the form asks it | Third stage of labour, Birth Record, or any other form | Antenatal Care, from the earlier day |
 | Labour or postnatal programme started | Programmes | Antenatal Care, from the earlier day |
 | Antenatal programme completed, with no other antenatal enrolment that is open or was started later | Programmes | Antenatal Care, from the day of the booking |
 | *Transferred out*, *Lost to follow-up* | Antenatal follow-up attempt | Antenatal Care, from the day of the booking. A later booking means that she came back |

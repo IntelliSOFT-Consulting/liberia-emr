@@ -77,6 +77,7 @@ public final class ModuleAccessInstaller {
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		advisePasswordChanges();
+		PrintHistoryWrites.install();
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
 		AllergyLists.install();
@@ -565,8 +566,14 @@ public final class ModuleAccessInstaller {
 		public Object invoke(MethodInvocation invocation) throws Throwable {
 			Object[] arguments = invocation.getArguments() == null ? new Object[0] : invocation.getArguments();
 			for (Object argument : arguments) {
-				if (argument instanceof String) { DoseWrites.requireDelete(recordType, (String) argument); }
-				else { DoseWrites.require(argument); }
+				if (argument instanceof String) {
+					PrintHistoryWrites.requireDelete(recordType, (String) argument);
+					DoseWrites.requireDelete(recordType, (String) argument);
+				}
+				else {
+					PrintHistoryWrites.require(argument);
+					DoseWrites.require(argument);
+				}
 			}
 			if (!ModulePrivileges.matrixRole()) { return invocation.proceed(); }
 			boolean delete = "delete".equals(invocation.getMethod().getName());

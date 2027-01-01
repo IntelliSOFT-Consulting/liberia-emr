@@ -1,0 +1,5 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers,Absolute low,Absolute high,Units,Allow decimals
+${var.concept.national.notification-number.uuid},,Notification number,Notification number,Number on a printed birth or death notification. Written by the server,Question,Text,,,,,
+${var.concept.national.notification-source.uuid},,Notified record,Notified record,UUID of the record that was notified: a baby of a delivery record or a Death Notification. Written by the server,Question,Text,,,,,
+${var.concept.national.notification-reprint-reason.uuid},,Reason for printing a notification again,Reason for the reprint,Why a birth or death notification was printed again. Empty for the first print,Question,Text,,,,,
+${var.concept.national.notification-print.uuid},,Printed notification,Printed notification,Groups one print of a birth or death notification. Who and when are the creator and the creation date. Written by the server,ConvSet,N/A,,,,,

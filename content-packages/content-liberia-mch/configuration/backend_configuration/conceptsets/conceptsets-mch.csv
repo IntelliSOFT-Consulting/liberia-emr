@@ -27,3 +27,8 @@ ${var.concept.mch.baby-delivered.uuid},${var.concept.national.muscle-tone-activi
 ${var.concept.mch.baby-delivered.uuid},${var.concept.national.reflex-irritability-grimace.uuid},CONCEPT-SET,12.0,
 ${var.concept.mch.baby-delivered.uuid},${var.concept.national.respiration-breathing.uuid},CONCEPT-SET,13.0,
 ${var.concept.mch.baby-delivered.uuid},${var.concept.national.total-apgar-score.uuid},CONCEPT-SET,14.0,
+${var.concept.mch.baby-delivered.uuid},${var.concept.mch.birth-date-of-baby.uuid},CONCEPT-SET,15.0,
+${var.concept.mch.baby-delivered.uuid},${var.concept.mch.head-circumference-at-birth.uuid},CONCEPT-SET,16.0,
+${var.concept.mch.baby-delivered.uuid},${var.concept.mch.congenital-abnormality.uuid},CONCEPT-SET,17.0,
+${var.concept.mch.baby-delivered.uuid},${var.concept.mch.congenital-abnormality-details.uuid},CONCEPT-SET,18.0,
+${var.concept.mch.baby-delivered.uuid},${var.concept.mch.name-given-to-baby.uuid},CONCEPT-SET,19.0,

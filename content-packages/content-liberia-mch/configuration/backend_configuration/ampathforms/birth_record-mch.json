@@ -1,0 +1,434 @@
+{
+  "name": "Birth Record",
+  "uuid": "${var.form.birth-record.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Birth Record",
+  "pages": [
+    {
+      "label": "Birth Record",
+      "sections": [
+        {
+          "label": "Birth",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "scope_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Use this form on the **chart of the mother**, for a birth that is not on a *Third Stage of Labor and Delivery* form in this chart. It gives the details for the printed birth notification.",
+                "",
+                "If the birth is on that form, do not use this one. Print from there, so that one baby does not get two numbers."
+              ]
+            },
+            {
+              "label": "Date of this record",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Place of birth",
+              "id": "place_of_birth",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.national.place-of-delivery.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.health-facility.uuid}",
+                    "label": "Health facility"
+                  },
+                  {
+                    "concept": "${var.concept.national.place-of-delivery-home.uuid}",
+                    "label": "Home"
+                  },
+                  {
+                    "concept": "${var.concept.national.place-of-delivery-en-route-other.uuid}",
+                    "label": "En route or other place"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Name of the facility or community, with district and county",
+              "id": "place_of_birth_details",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.birth-place-details.uuid}"
+              }
+            },
+            {
+              "label": "Delivery method",
+              "type": "obs",
+              "id": "delivery_method",
+              "questionOptions": {
+                "concept": "${var.concept.national.delivery-method.uuid}",
+                "rendering": "select",
+                "answers": [
+                  {
+                    "concept": "${var.concept.national.spontaneous-vaginal-delivery-svd.uuid}",
+                    "label": "Spontaneous vaginal delivery (SVD)"
+                  },
+                  {
+                    "concept": "${var.concept.national.assisted-vaginal-delivery.uuid}",
+                    "label": "Assisted vaginal delivery (vacuum or forceps)"
+                  },
+                  {
+                    "concept": "${var.concept.national.vaginal-breech-delivery.uuid}",
+                    "label": "Vaginal breech delivery"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.cesarean-section.uuid}",
+                    "label": "Cesarean section"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Baby",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "baby_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "For twins or more, choose *Add another baby* and complete a separate entry for each baby. A stillborn baby gets no birth notification."
+              ]
+            },
+            {
+              "label": "Baby",
+              "type": "obsGroup",
+              "id": "baby",
+              "questionOptions": {
+                "concept": "${var.concept.mch.baby-delivered.uuid}",
+                "rendering": "repeating",
+                "repeatOptions": {
+                  "addText": "Add another baby"
+                }
+              },
+              "questions": [
+                {
+                  "label": "Birth outcome",
+                  "type": "obs",
+                  "id": "birth_outcome",
+                  "questionOptions": {
+                    "concept": "${var.concept.ciel.birth-outcome.uuid}",
+                    "rendering": "radio",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.ciel.liveborn.uuid}",
+                        "label": "Live birth"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.fresh-stillbirth.uuid}",
+                        "label": "Fresh stillbirth"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.macerated-stillbirth.uuid}",
+                        "label": "Macerated stillbirth"
+                      }
+                    ]
+                  },
+                  "required": true
+                },
+                {
+                  "label": "Date of birth",
+                  "id": "birth_date",
+                  "type": "obs",
+                  "questionInfo": "The day of the birth, not the day of this record.",
+                  "questionOptions": {
+                    "rendering": "date",
+                    "concept": "${var.concept.mch.birth-date-of-baby.uuid}"
+                  },
+                  "validators": [
+                    {
+                      "type": "date",
+                      "allowFutureDates": "false"
+                    }
+                  ],
+                  "required": true
+                },
+                {
+                  "label": "Time of birth, if known",
+                  "type": "obs",
+                  "id": "time_at_which_baby_delivered",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.time-at-which-the-baby-was-delivered.uuid}",
+                    "rendering": "date"
+                  },
+                  "datePickerFormat": "timer"
+                },
+                {
+                  "label": "Sex",
+                  "type": "obs",
+                  "id": "sex",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.sex.uuid}",
+                    "rendering": "radio",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.ciel.1534.uuid}",
+                        "label": "Male"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.1535.uuid}",
+                        "label": "Female"
+                      }
+                    ]
+                  },
+                  "required": true
+                },
+                {
+                  "label": "Birth weight (kg), if known",
+                  "type": "obs",
+                  "id": "birth_weight",
+                  "questionOptions": {
+                    "concept": "${var.concept.ciel.birth-weight.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 10,
+                    "step": 0.1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 10)",
+                      "message": "Value must be between 0 and 10"
+                    }
+                  ]
+                },
+                {
+                  "label": "Length (cm)",
+                  "type": "obs",
+                  "id": "length",
+                  "questionOptions": {
+                    "concept": "${var.concept.national.length.uuid}",
+                    "rendering": "number",
+                    "min": 0,
+                    "max": 100,
+                    "step": 0.1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 100)",
+                      "message": "Value must be between 0 and 100"
+                    }
+                  ]
+                },
+                {
+                  "label": "Head circumference (cm)",
+                  "id": "head_circumference",
+                  "type": "obs",
+                  "questionOptions": {
+                    "rendering": "number",
+                    "concept": "${var.concept.mch.head-circumference-at-birth.uuid}",
+                    "min": 0,
+                    "max": 100,
+                    "step": 0.1
+                  },
+                  "validators": [
+                    {
+                      "type": "js_expression",
+                      "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 100)",
+                      "message": "Value must be between 0 and 100"
+                    }
+                  ]
+                },
+                {
+                  "label": "Congenital abnormality seen",
+                  "id": "congenital_abnormality",
+                  "type": "obs",
+                  "questionOptions": {
+                    "rendering": "radio",
+                    "concept": "${var.concept.mch.congenital-abnormality.uuid}",
+                    "answers": [
+                      {
+                        "concept": "${var.concept.ciel.yes.uuid}",
+                        "label": "Yes"
+                      },
+                      {
+                        "concept": "${var.concept.ciel.no.uuid}",
+                        "label": "No"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "label": "Congenital abnormality: describe",
+                  "id": "congenital_abnormality_details",
+                  "type": "obs",
+                  "questionOptions": {
+                    "rendering": "text",
+                    "concept": "${var.concept.mch.congenital-abnormality-details.uuid}"
+                  }
+                },
+                {
+                  "label": "Name of the baby, if given",
+                  "id": "baby_name",
+                  "type": "obs",
+                  "questionOptions": {
+                    "rendering": "text",
+                    "concept": "${var.concept.mch.name-given-to-baby.uuid}"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Birth notification",
+      "sections": [
+        {
+          "label": "For the birth notification (optional)",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "notification_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "These answers are only for the printed birth notification. Leave a question blank when the family does not give the answer. You can come back and add them later."
+              ]
+            },
+            {
+              "label": "Gestational age at birth (completed weeks)",
+              "id": "gestational_age_at_birth",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.kmc.gestational-age-at-birth.uuid}",
+                "min": 0,
+                "max": 45,
+                "step": 1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 45 || myValue % 1 !== 0)",
+                  "message": "Enter completed weeks, from 0 to 45"
+                }
+              ]
+            },
+            {
+              "label": "Attendant at birth",
+              "id": "birth_attendant",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "select",
+                "concept": "${var.concept.mch.birth-attendant.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.mch.birth-attendant-physician.uuid}",
+                    "label": "Physician"
+                  },
+                  {
+                    "concept": "${var.concept.mch.birth-attendant-midwife.uuid}",
+                    "label": "Midwife or nurse-midwife"
+                  },
+                  {
+                    "concept": "${var.concept.mch.birth-attendant-nurse.uuid}",
+                    "label": "Nurse"
+                  },
+                  {
+                    "concept": "${var.concept.mch.birth-attendant-other-health-worker.uuid}",
+                    "label": "Other health worker"
+                  },
+                  {
+                    "concept": "${var.concept.mch.birth-attendant-layperson.uuid}",
+                    "label": "Layperson"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Father: name",
+              "id": "father_name",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.father-name.uuid}"
+              }
+            },
+            {
+              "label": "Father: national ID number",
+              "id": "father_national_id",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.father-national-id.uuid}"
+              }
+            },
+            {
+              "label": "Father: telephone or address",
+              "id": "father_contact",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.father-contact.uuid}"
+              }
+            },
+            {
+              "label": "Person who gives these details: name",
+              "id": "informant_name",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.birth-informant-name.uuid}"
+              }
+            },
+            {
+              "label": "Person who gives these details: relationship to the baby",
+              "id": "informant_relationship",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.birth-informant-relationship.uuid}"
+              }
+            },
+            {
+              "label": "Person who gives these details: telephone or address",
+              "id": "informant_contact",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.mch.birth-informant-contact.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

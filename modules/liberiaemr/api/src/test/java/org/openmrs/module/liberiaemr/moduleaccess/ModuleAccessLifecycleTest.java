@@ -42,10 +42,10 @@ public class ModuleAccessLifecycleTest {
 			for (int refresh = 0; refresh < 2; refresh++) {
 				activator.willRefreshContext();
 				List<Advised> proxies = new ArrayList<>();
-				// These two also have the advice of DoseWrites.
-				List<Advised> doses = new ArrayList<>();
-				doses.add(service(EncounterService.class));
-				doses.add(service(ObsService.class));
+				// These two also have the advice of PrintHistoryWrites and DoseWrites.
+				List<Advised> written = new ArrayList<>();
+				written.add(service(EncounterService.class));
+				written.add(service(ObsService.class));
 				proxies.add(service(OrderService.class));
 				proxies.add(service(DiagnosisService.class));
 				Advised visits = service(VisitService.class);
@@ -54,7 +54,7 @@ public class ModuleAccessLifecycleTest {
 				activator.contextRefreshed();
 				ModuleAccessInstaller.install();
 				for (Advised proxy : proxies) { assertEquals(1, proxy.getAdvisors().length); }
-				for (Advised proxy : doses) { assertEquals(2, proxy.getAdvisors().length); }
+				for (Advised proxy : written) { assertEquals(3, proxy.getAdvisors().length); }
 				assertEquals(5, visits.getAdvisors().length);
 				assertEquals(2, provider.getAdvisors().length);
 			}

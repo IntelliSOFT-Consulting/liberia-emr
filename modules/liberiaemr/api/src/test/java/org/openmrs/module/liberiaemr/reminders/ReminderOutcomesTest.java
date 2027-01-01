@@ -92,6 +92,13 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		expectForBoth(ReminderReason.CARE_ENDED);
 	}
 
+	@Test public void aDeathNotificationStopsEveryServiceUntilItIsVoided() {
+		Encounter notification = encounter("var.encountertype.death-notification.uuid", "2020-01-01");
+		expectForBoth(ReminderReason.CARE_ENDED);
+		Context.getEncounterService().voidEncounter(notification, "entered on the wrong chart");
+		expectForBoth(ReminderReason.ALLOWED);
+	}
+
 	@Test public void diedAsTheStateOfAProgrammeStopsEveryService() {
 		Program program = program("nutrition or another one");
 		ProgramWorkflow workflow = new ProgramWorkflow();
@@ -168,6 +175,19 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 
 	@Test public void aBirthOutcomeOnAnyFormStopsAntenatalCare() {
 		answer("var.concept.ciel.birth-outcome.uuid", "any outcome", "2026-03-20");
+		expect(ReminderReason.CARE_ENDED);
+	}
+
+	/** Birth Record: the day is that of the birth, and not of the record. She was last seen on 1 March. */
+	@Test public void aBirthThatIsRecordedLateCountsFromTheDayOfTheBirth() {
+		Encounter old = birthRecord("2025-03-15", "2026-03-20");
+		expect(ReminderReason.ALLOWED);
+		Encounter recent = birthRecord("2026-03-13", "2026-03-20");
+		expect(ReminderReason.CARE_ENDED);
+		Context.getEncounterService().voidEncounter(recent, "test");
+		expect(ReminderReason.ALLOWED);
+		Context.getEncounterService().voidEncounter(old, "test");
+		birthRecord(null, "2026-03-20");
 		expect(ReminderReason.CARE_ENDED);
 	}
 
@@ -248,6 +268,24 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		encounter.setEncounterType(known);
 		encounter.setEncounterDatetime(day(date));
 		return Context.getEncounterService().saveEncounter(encounter);
+	}
+
+	/** @param born of the baby, or null when it was not asked */
+	static Encounter birthRecord(String born, String recorded) {
+		Encounter record = encounter("var.encountertype.birth-record.uuid", recorded);
+		Obs baby = new Obs(patient(), concept("var.concept.mch.baby-delivered.uuid"), day(recorded), null);
+		Obs outcome = new Obs(patient(), concept("var.concept.ciel.birth-outcome.uuid"), day(recorded), null);
+		outcome.setValueCoded(concept("var.concept.ciel.liveborn.uuid"));
+		baby.addGroupMember(outcome);
+		if (born != null) {
+			concept("var.concept.mch.birth-date-of-baby.uuid").setDatatype(Context.getConceptService().getConceptDatatypeByName("Date"));
+			Obs date = new Obs(patient(), concept("var.concept.mch.birth-date-of-baby.uuid"), day(recorded), null);
+			date.setValueDatetime(day(born));
+			baby.addGroupMember(date);
+		}
+		baby.getConcept().setDatatype(Context.getConceptService().getConceptDatatypeByName("N/A"));
+		record.addObs(baby);
+		return Context.getEncounterService().saveEncounter(record);
 	}
 
 	static Obs answer(String question, String answer, String date) {

@@ -456,6 +456,18 @@ antenatal contacts list (LE-671) use it.
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
 | Appointments | Existing View Appointments and View Appointment Services for read. Manage Appointments for create, status change, and reschedule. Recurring saves are advised because that service has no privilege check. |
 
+## Printed birth and death notifications
+
+Who may open the record of a birth or a death may print its notification, also with read access only (LE-709). The list
+and the print ask `EncounterListAccess`, as the working lists do.
+
+Each print is an observation group in the encounter of the record. `VitalNotifications` writes it itself and not through
+ObsService, because a print is not a clinical write. It writes the number, the record and the reason, and the server sets
+the user and the time. It can add such a group and nothing else. No role has a new privilege.
+
+`PrintHistoryWrites` refuses these four concepts in every other save, void or purge of an observation or encounter, over
+REST, FHIR or a page, for every user. OpenMRS still moves, voids and restores them with their encounter or patient.
+
 ## Billing setup
 
 Billable services, prices, payment modes, exemptions, and cash points are written only by a user

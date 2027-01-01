@@ -137,7 +137,7 @@ describe('Third Stage babies in the reporting ETL', () => {
 
   it('read every version of the form', () => {
     const versions = read(`${mch}/variables.properties`).match(/^var\.form\.(3-)?third-stage-of-labor-and-delivery[^=]*/gm);
-    assert.ok(versions.length >= 4);
+    assert.ok(versions.length >= 5);
     for (const version of versions) assert.ok(sql.includes(`'\${${version}}'`), version);
   });
 

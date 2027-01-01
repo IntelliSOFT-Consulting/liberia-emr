@@ -18,10 +18,10 @@ import java.security.SecureRandom;
  */
 public final class CpiCode {
 	
-	static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+	public static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 	
 	/** Crockford's check symbols: the alphabet plus five more, for a modulus of 37. */
-	static final String CHECK_ALPHABET = ALPHABET + "*~$=U";
+	public static final String CHECK_ALPHABET = ALPHABET + "*~$=U";
 	
 	private static final SecureRandom RANDOM = new SecureRandom();
 	
