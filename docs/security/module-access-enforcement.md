@@ -510,7 +510,8 @@ prescription that it names. The page, its rules and who records are in
 | Record, correct, remove a dose | The same, with `Record Medication Doses` in the user's own roles. Nurse and Midwife hold it |
 | Write a dose in any other way | Nobody. `DoseWrites` refuses it in EncounterService, ObsService and the FHIR DAOs, for every user |
 
-- Merging, voiding and restoring a patient move the doses along.
+- Merging, voiding and restoring a patient move the doses along. So does voiding or restoring a whole visit, which only a
+  super user may do when it holds doses. Others are answered with 400, before anything in that visit changes.
 - At central the chart is read only.
 - The names of hidden sensitive medicines are left out, and they take no dose (ADR 0016).
 
