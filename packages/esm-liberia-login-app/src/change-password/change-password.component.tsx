@@ -248,7 +248,7 @@ const ChangePassword: React.FC = () => {
             <p className={styles.explanation}>
               {t(
                 'passwordRules',
-                'Use at least 13 characters, with an uppercase letter, a lowercase letter and a number. Do not use your username.',
+                'Use at least 13 characters, with an uppercase letter, a lowercase letter and a number. Do not use your username or a colon (:).',
               )}
             </p>
             {field('newPassword', t('newPassword', 'New password'), 'new-password')}

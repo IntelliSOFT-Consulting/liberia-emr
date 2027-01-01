@@ -18,7 +18,7 @@ fails it.
 | [module-check.md](module-check.md) | Act on the alert that the `liberiaemr` module or its filters are not running — ⚠ not yet rehearsed |
 | [gateway-addresses.md](gateway-addresses.md) | The addresses that the gateway passes on, administration without the older pages, and what to do when an address is missing — ⚠ sections 3 and 4 not yet rehearsed |
 | [mfl-sync.md](mfl-sync.md) | Provision the MFL account, run the first facility-list sync at central, read runs, rotate credentials — ⚠ not yet rehearsed against the live MFL |
-| [sms-gateway.md](sms-gateway.md) | Choose an SMS provider, set up its account, send a test message, switch it off, add a provider without code — ⚠ not yet rehearsed |
+| [sms-gateway.md](sms-gateway.md) | Choose an SMS provider, set up its account, send a test message, turn appointment reminders on, switch it off, add a provider without code — ⚠ not yet rehearsed |
 | [jira-automation.md](jira-automation.md) | Jira Automation rules that move LE issues from branch, PR and dev deploy |
 | [dak-to-iniz.md](dak-to-iniz.md) | Turn a DAK data dictionary row into loaded metadata — ⚠ not yet rehearsed |
 | [release-module.md](release-module.md) | Cut and publish a `liberiaemr` module version to Repsy |

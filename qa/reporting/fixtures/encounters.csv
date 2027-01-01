@@ -34,10 +34,10 @@ C-LD4-1,C-LD4,2026-04-12 09:00:00,${var.encountertype.labor-delivery.uuid},ld-fi
 C-LD4-2,C-LD4,2026-04-12 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,1,1,voided encounter in a voided visit
 C-LD5-1,C-LD5,2026-06-15 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
 C-LD5-2,C-LD5,2026-06-15 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,
-C-PNC1-1,C-PNC1,2026-01-20 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
-C-PNC1-2,C-PNC1,2026-01-27 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,same delivery
-C-PNC2-1,C-PNC2,2026-05-10 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
-C-PNC3-1,C-PNC3,2026-06-05 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
+C-PNC1-1,C-PNC1,2026-01-20 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.2,${var.location.maternity.uuid},,,,
+C-PNC1-2,C-PNC1,2026-01-27 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.2,${var.location.maternity.uuid},,,,same delivery
+C-PNC2-1,C-PNC2,2026-05-10 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.2,${var.location.maternity.uuid},,,,
+C-PNC3-1,C-PNC3,2026-06-05 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.1,${var.location.maternity.uuid},,,,
 C-VITA1-1,C-VITA1,2026-02-15 09:00:00,${var.encountertype.consultation.uuid},immunization-v1.1,${var.location.opd.uuid},,,,
 C-VITA2-1,C-VITA2,2026-03-19 09:00:00,${var.encountertype.consultation.uuid},immunization-v1.1,${var.location.opd.uuid},,,,
 C-VITA3-1,C-VITA3,2026-05-10 09:00:00,${var.encountertype.consultation.uuid},immunization-v1.1,${var.location.opd.uuid},,,,
@@ -127,8 +127,8 @@ B-LD2-2,B-LD2,2026-04-22 12:00:00,${var.encountertype.labor-delivery.uuid},ld-th
 B-LD3-1,B-LD3,2026-05-30 09:00:00,${var.encountertype.labor-delivery.uuid},ld-first-second-v1.2,${var.location.maternity.uuid},,,,
 B-LD3-2,B-LD3,2026-05-30 12:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,twins
 B-LD3-3,B-LD3,2026-05-30 15:00:00,${var.encountertype.labor-delivery.uuid},ld-third-v1.3,${var.location.maternity.uuid},,,,the first twin entered again
-B-PNC1-1,B-PNC1,2026-04-02 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},,,,
-B-PNC2-1,B-PNC2,2026-03-31 23:59:59,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.0,${var.location.maternity.uuid},2026-04-01 00:10:00,,,last second of Q1; entered after midnight
+B-PNC1-1,B-PNC1,2026-04-02 09:00:00,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.2,${var.location.maternity.uuid},,,,
+B-PNC2-1,B-PNC2,2026-03-31 23:59:59,${var.encountertype.mch-pnc.uuid},pnc-mother-v1.2,${var.location.maternity.uuid},2026-04-01 00:10:00,,,last second of Q1; entered after midnight
 B-VITA1-1,B-VITA1,2026-06-29 09:00:00,${var.encountertype.consultation.uuid},immunization-v1.1,${var.location.opd.uuid},,,,
 B-VITA2-1,B-VITA2,2026-02-01 09:00:00,${var.encountertypes.order.uuid},,${var.location.opd.uuid},,,,drug order
 B-MUAC1-1,B-MUAC1,2026-03-15 09:00:00,${var.encountertype.triage.uuid},triage-v2.0,${var.location.opd.uuid},,,,

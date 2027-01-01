@@ -225,7 +225,9 @@
         "name": "Contact Details",
         "fields": [
           "address",
-          "telephoneNumber"
+          "telephoneNumber",
+          "appointmentSmsAgreed",
+          "phoneShared"
         ]
       }
     ],
@@ -306,6 +308,28 @@
         "validation": {
           "required": true
         }
+      },
+      {
+        "id": "appointmentSmsAgreed",
+        "type": "person attribute",
+        "uuid": "${var.personattributetypes.appointment-sms-agreed.uuid}",
+        "label": "May we send you appointment reminders by SMS?",
+        "customConceptAnswers": [
+          { "uuid": "${var.concept.ciel.yes.uuid}", "label": "Yes" },
+          { "uuid": "${var.concept.ciel.no.uuid}", "label": "No" },
+          { "uuid": "${var.concept.national.not-asked.uuid}", "label": "Not asked" }
+        ]
+      },
+      {
+        "id": "phoneShared",
+        "type": "person attribute",
+        "uuid": "${var.personattributetypes.phone-shared.uuid}",
+        "label": "Is this phone shared?",
+        "customConceptAnswers": [
+          { "uuid": "${var.concept.ciel.yes.uuid}", "label": "Yes" },
+          { "uuid": "${var.concept.ciel.no.uuid}", "label": "No" },
+          { "uuid": "${var.concept.national.not-asked.uuid}", "label": "Not asked" }
+        ]
       },
       {
         "id": "goodSamaritanName",

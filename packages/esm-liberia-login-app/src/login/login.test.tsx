@@ -125,6 +125,17 @@ describe('Login', () => {
     await waitFor(() => expect(refetchCurrentUser).toHaveBeenCalledWith('yoshi', 'no-tax-fraud'));
   });
 
+  it('sends other than plain letters in the form that the server reads', async () => {
+    renderWithRouter(Login, {}, { route: '/login' });
+    const user = userEvent.setup();
+    mockLogin.mockClear();
+    await user.type(screen.getByRole('textbox', { name: /Username/i }), 'yoshi');
+    await user.click(screen.getByRole('button', { name: /Continue/i }));
+    await user.type(await screen.findByLabelText(/^password$/i), 'no-tax-fraudé');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await waitFor(() => expect(refetchCurrentUser).toHaveBeenCalledWith('yoshi', 'no-tax-fraud\u00c3\u00a9'));
+  });
+
   // TODO: Complete the test
   it('sends the user to the location select page on login if there is more than one location', async () => {
     let refreshUser = (user: any) => {};

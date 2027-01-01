@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -275,6 +276,13 @@ public class SmsGatewayService {
 		return store.latest(limit);
 	}
 
+	/** @return what became of a message offered earlier with this key, or null; it sends nothing */
+	public SmsResult find(SmsPurpose purpose, String key) {
+		SmsMessageStore.Row row = store.find(hash(purpose + ":" + key));
+		return row == null ? null : new SmsResult(row.status, row.reason, row.provider, row.providerMessageId, row.uuid,
+		        row.maskedNumber, row.nextAttempt, true);
+	}
+
 	/** Called at module start. */
 	public void markInterrupted() {
 		int interrupted = store.markInterrupted();
@@ -283,8 +291,15 @@ public class SmsGatewayService {
 		}
 	}
 
+	/** Read as the system: who may use the gateway is for the caller to check, and need not read every setting. */
 	private static SmsSettings settings() {
-		return new SmsSettings(Context.getAdministrationService());
+		Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		try {
+			return new SmsSettings(Context.getAdministrationService());
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		}
 	}
 
 	private SmsProvider provider(SmsSettings settings) {

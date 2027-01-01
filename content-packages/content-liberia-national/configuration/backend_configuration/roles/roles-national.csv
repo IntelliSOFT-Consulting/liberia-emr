@@ -3,5 +3,5 @@ ${var.role.ict-auditor.uuid},,ICT Auditor,ICT Unit read-only access to audit log
 ${var.role.national-reporting-officer.uuid},,National Reporting Officer,Generates MOH national indicator reports,Export National Report;View Reports;Run Reports;Get Locations;Get Location Attribute Types;Get Users,
 ${var.role.sync-administrator.uuid},,Sync Administrator,Operates the facility-to-central sync queue and the Master Facility List sync,Manage Facility Sync;View Sync Status;View MFL Sync;Manage MFL Sync;View Administration Functions,
 ${var.role.sync-sender.uuid},,Sync Sender,Service account the facility sync sender signs in with,View Administration Functions,
-${var.role.sync-receiver.uuid},,Sync Receiver,Service account the central sync receiver signs in with,View Administration Functions;Get People;Get Patients;Get Patient Identifiers;Get Users,
+${var.role.sync-receiver.uuid},,Sync Receiver,Service account the central sync receiver signs in with,View Administration Functions;Get People;Get Patients;Get Patient Identifiers;Get Users;Manage Search Index,
 ${var.role.sync-conflict-reviewer.uuid},,Sync Conflict Reviewer,Reviews sync conflicts at central; can read the patient record a conflict holds,Resolve Sync Conflicts;View Sync Status;Get People,

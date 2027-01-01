@@ -16,6 +16,7 @@ import java.util.Map;
 
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.reminders.ReminderSender;
 import org.openmrs.module.liberiaemr.sms.SmsGatewayService;
 import org.openmrs.module.liberiaemr.sms.SmsResult;
 import org.openmrs.module.liberiaemr.sms.SmsStatus;
@@ -44,8 +45,15 @@ public class SmsGatewayController {
 	@Autowired
 	private SmsGatewayService service;
 
+	@Autowired
+	private ReminderSender reminders;
+
 	void setService(SmsGatewayService service) {
 		this.service = service;
+	}
+
+	void setReminders(ReminderSender reminders) {
+		this.reminders = reminders;
 	}
 
 	@RequestMapping(value = "/status", method = RequestMethod.GET)
@@ -68,6 +76,13 @@ public class SmsGatewayController {
 		}
 		return ok(Collections.<String, Object> singletonMap("results", service.getMessages(Math.min(Math.max(1, limit),
 		    200))));
+	}
+
+	/** The reminder job: its settings, what is missing, and how many were due and sent. Nothing about a client. */
+	@RequestMapping(value = "/reminders", method = RequestMethod.GET)
+	@ResponseBody
+	public ResponseEntity<Map<String, Object>> reminders() {
+		return permitted() ? ok(reminders.getStatus()) : forbidden();
 	}
 
 	/**

@@ -1,14 +1,16 @@
-import { byName, type Context, day, patientWithVisit, voidPatient, formSchema, obs, answer, saveAs } from '../support/clinical-api';
+import { byName, type Context, day, patientWithVisit, voidPatient, formSchema, type FormSchema, obs, type ObsPayload, answer, saveAs } from '../support/clinical-api';
 import { api, asAdmin, type Auth, createUser, REST, runPassword } from '../support/users';
 
 /**
  * EMR.K appointment states over REST (LE-16): book, check in, complete, miss, cancel and reschedule,
  * as a role that may manage appointments; a view-only role is refused; a next-visit date on a form
- * books one appointment and moves it when the date is edited. SMS reminders are not delivered.
+ * books one appointment for that form's service and moves it when the date is edited. The answer about SMS reminders is kept;
+ * nothing is sent.
  */
 
 const run = Date.now();
 const nurse: Auth = { username: `e2e-appt-nurse-${run}`, password: runPassword('Appt') };
+const registrar: Auth = { username: `e2e-appt-registrar-${run}`, password: runPassword('Appt') };
 const midwife: Auth = { username: `e2e-appt-midwife-${run}`, password: runPassword('Appt') };
 
 type Appointment = { uuid: string; status: string; startDateTime: number; service: { name: string } };
@@ -21,6 +23,7 @@ describe('Appointments', () => {
   before(() => {
     createUser(nurse, ['Nurse']);
     createUser(midwife, ['Midwife']);
+    createUser(registrar, ['Registrar']);
     asAdmin('GET', `${REST}/appointmentService/all/full`).then(({ body }) => {
       NAMES.forEach((name) => { services[name] = byName(body, name); });
     });
@@ -40,17 +43,45 @@ describe('Appointments', () => {
 
   /**
    * The appointment for a form's date is saved by a listener on another thread, after the form's own
-   * save has answered. So this reads until the patient's appointments are on exactly these days, for
-   * up to 30 seconds. A lost move, or a second appointment, never matches and fails.
+   * save has answered. So this reads until the patient's only appointment is on this day, for
+   * this service, for up to 30 seconds. A lost move, or a second appointment, never matches and fails.
    */
-  const expectDays = (days: Array<string>, what: string, deadline = Date.now() + 30000): void => {
+  const expectBooked = (date: string, service: string, what: string, deadline = Date.now() + 30000): void => {
     mine().then((rows) => {
-      const found = rows.map((row) => new Date(row.startDateTime).toISOString().slice(0, 10)).sort();
-      if (!Cypress._.isEqual(found, days) && Date.now() < deadline) {
-        cy.wait(500).then(() => expectDays(days, what, deadline));
+      const found = rows.map((row) => `${new Date(row.startDateTime).toISOString().slice(0, 10)} ${row.service.name}`);
+      if (!Cypress._.isEqual(found, [`${date} ${service}`]) && Date.now() < deadline) {
+        cy.wait(500).then(() => expectBooked(date, service, what, deadline));
         return;
       }
-      expect(found, what).to.deep.eq(days);
+      expect(found, what).to.deep.eq([`${date} ${service}`]);
+    });
+  };
+
+  const expectCancelled = (deadline = Date.now() + 30000): void => {
+    mine().then((rows) => {
+      const found = rows.map(({ status }) => status);
+      if (!Cypress._.isEqual(found, ['Cancelled']) && Date.now() < deadline) {
+        cy.wait(500).then(() => expectCancelled(deadline));
+        return;
+      }
+      expect(found, 'cancelled with its form').to.deep.eq(['Cancelled']);
+    });
+  };
+
+  /** Saves the date on the form, edits it and deletes the form: one appointment, which moves and is cancelled. */
+  const bookThenEdit = (user: Auth, schema: FormSchema, path: string, service: string, others: Array<ObsPayload> = []) => {
+    saveAs(user, schema, context, [...others, obs(schema, path, day(14))]).then(({ status, body }) => {
+      expect(status).to.eq(201);
+      expectBooked(day(14), service, 'booked once');
+      asAdmin('GET', `${REST}/encounter/${body.uuid}?v=custom:(obs:(uuid,formFieldPath))`).then(({ body: saved }) => {
+        const date = saved.obs.find((row: { formFieldPath: string }) => row.formFieldPath === `rfe-forms-${path}`);
+        api(user, 'POST', `${REST}/encounter/${body.uuid}`, { obs: [{ ...obs(schema, path, day(21)), uuid: date.uuid }] })
+          .its('status').should('eq', 200);
+      });
+      expectBooked(day(21), service, 'moved, not added');
+      // Deleting the form cancels the appointment that it made, on the same thread as above.
+      asAdmin('DELETE', `${REST}/encounter/${body.uuid}?reason=QA`);
+      expectCancelled();
     });
   };
 
@@ -94,23 +125,54 @@ describe('Appointments', () => {
     });
   });
 
-  it('books one appointment from a form\'s follow-up date, and moves it when the date is edited', () => {
+  it('books an outpatient appointment from the OPD form\'s follow-up date, and moves it when the date is edited', () => {
     formSchema('OPD Consultation Form').then((schema) => {
-      const path = 'followupDate';
-      saveAs(nurse, schema, context, [
+      bookThenEdit(nurse, schema, 'followupDate', 'Outpatient Department', [
         obs(schema, 'presentingComplaint', 'QA follow-up'),
         obs(schema, 'followupRequired', answer(schema, 'followupRequired', 'Yes')),
-        obs(schema, path, day(14)),
-      ]).then(({ status, body }) => {
-        expect(status).to.eq(201);
-        expectDays([day(14)], 'booked once');
-        asAdmin('GET', `${REST}/encounter/${body.uuid}?v=custom:(obs:(uuid,formFieldPath))`).then(({ body: saved }) => {
-          const date = saved.obs.find((row: { formFieldPath: string }) => row.formFieldPath === `rfe-forms-${path}`);
-          api(nurse, 'POST', `${REST}/encounter/${body.uuid}`, { obs: [{ ...obs(schema, path, day(21)), uuid: date.uuid }] })
-            .its('status').should('eq', 200);
-        });
-        expectDays([day(21)], 'moved, not added');
+      ]);
+    });
+  });
+
+  // The Midwife may only view appointments: the server books, not the user.
+  it('books an Antenatal Care appointment from an antenatal form saved by a Midwife, and moves it', () => {
+    formSchema('ANC Follow-up Visit').then((schema) => bookThenEdit(midwife, schema, 'returnDate', 'Antenatal Care'));
+  });
+
+  it('records the answer about SMS reminders, and keeps the earlier one when it is changed', () => {
+    const concepts: Record<string, string> = {};
+    let type = '';
+    const save = (user: Auth, value: string) =>
+      api(user, 'POST', `${REST}/patient/${context.patient}`, { person: { attributes: [{ attributeType: type, value }] } }, false);
+    const answers = () =>
+      asAdmin('GET', `${REST}/person/${context.patient}/attribute?v=custom:(uuid,value,attributeType:(uuid))`)
+        .then(({ body }) => body.results.filter((row: { attributeType: { uuid: string } }) => row.attributeType.uuid === type));
+
+    asAdmin('GET', `${REST}/personattributetype?v=custom:(uuid,name)&limit=100`).then(({ body }) => {
+      type = byName(body.results, 'Appointment Reminders by SMS');
+      byName(body.results, 'Shared Phone');
+    });
+    ['1065', '1066'].forEach((code) => {
+      asAdmin('GET', `${REST}/concept?source=CIEL&code=${code}&v=custom:(uuid)`).then(({ body }) => { concepts[code] = body.results[0].uuid; });
+    });
+    cy.then(() => answers()).then((rows) => expect(rows, 'nobody has asked yet').to.have.length(0));
+    cy.then(() => save(registrar, concepts['1065'])).its('status').should('eq', 200);
+    cy.then(() => answers()).then((first) => {
+      expect(first).to.have.length(1);
+      expect(first[0].value.uuid).to.eq(concepts['1065']);
+      save(registrar, concepts['1066']).its('status').should('eq', 200);
+      answers().then((second) => {
+        expect(second).to.have.length(1);
+        expect(second[0].value.uuid).to.eq(concepts['1066']);
+        expect(second[0].uuid).not.to.eq(first[0].uuid);
+      });
+      asAdmin('GET', `${REST}/person/${context.patient}/attribute/${first[0].uuid}?v=custom:(uuid,voided,value,auditInfo)`).then(({ body }) => {
+        expect(body.voided, 'the earlier answer is kept').to.eq(true);
+        expect(body.value.uuid).to.eq(concepts['1065']);
+        expect(body.auditInfo.voidedBy.display).to.eq(registrar.username);
+        expect(body.auditInfo.dateVoided).to.be.a('string');
       });
     });
+    cy.then(() => save(nurse, concepts['1065'])).its('status').should('eq', 403);
   });
 });

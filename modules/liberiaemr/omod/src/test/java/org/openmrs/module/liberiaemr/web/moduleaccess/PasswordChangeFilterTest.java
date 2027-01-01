@@ -31,7 +31,6 @@ import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.UserService;
-import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.moduleaccess.PasswordChange;
@@ -39,10 +38,21 @@ import org.openmrs.module.webservices.rest.web.filter.AuthorizationFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.OpenmrsConstants;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletConfig;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.web.context.support.GenericWebApplicationContext;
+import org.springframework.web.servlet.DispatcherServlet;
+import org.springframework.web.servlet.View;
+import org.springframework.web.servlet.handler.SimpleMappingExceptionResolver;
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.servlet.view.BeanNameViewResolver;
 
 /** The filter with the services of OpenMRS and the sign-in filter of the REST module, for made-up accounts. */
 @ContextConfiguration(locations = "classpath:anc-lookup-test-context.xml")
@@ -194,24 +204,61 @@ public class PasswordChangeFilterTest extends BaseModuleContextSensitiveTest {
 		assertEquals(403, send(request(RECORDS[0])).getStatus());
 	}
 
-	/** The exception handler of REST 3.5.0 fails on this exception, so the servlet throws it. */
+	/** As on the server: the controller of REST, and the error page that openmrs-servlet.xml sets for every exception. */
 	@Test public void theReasonOfARefusedPasswordIsSent() throws Exception {
+		DispatcherServlet servlet = servlet();
+		FilterChain controller = (request, response) -> servlet.service(request, response);
 		signIn(user(true), FIRST);
-		FilterChain refused = (request, response) -> {
-			((MockHttpServletResponse) response).setStatus(400);
-			try { change("wrong", SECOND).doFilter(request, response); }
-			catch (APIException e) { throw new ServletException("Request processing failed", new ValidationException(e.getMessage())); }
-		};
-		MockHttpServletResponse answer = send(request("POST /ws/rest/v1/password"), refused);
-		assertEquals(400, answer.getStatus());
-		JsonNode error = new ObjectMapper().readTree(answer.getContentAsString()).get("error");
-		assertEquals("liberiaemr.passwordRefused", error.get("code").asText());
-		assertFalse(error.get("message").asText().isEmpty());
-		try {
-			send(request("GET /ws/rest/v1/session"), refused);
-			fail("another request keeps its error");
+		for (String[] tried : new String[][] { { "wrong", SECOND, "password" }, { FIRST, "Made-up:password1", "must not contain a colon" } }) {
+			MockHttpServletResponse answer = send(passwords(tried[0], tried[1]), controller);
+			assertEquals(400, answer.getStatus());
+			assertEquals("application/json;charset=UTF-8", answer.getContentType());
+			JsonNode error = new ObjectMapper().readTree(answer.getContentAsString()).get("error");
+			assertEquals("liberiaemr.passwordRefused", error.get("code").asText());
+			assertTrue(error.toString(), error.get("message").asText().contains(tried[2]));
 		}
-		catch (ServletException expected) { }
+		MockHttpServletResponse changed = send(passwords(FIRST, SECOND), controller);
+		assertEquals(200, changed.getStatus());
+		assertEquals("", changed.getContentAsString());
+		MockHttpServletRequest unreadable = passwords(SECOND, FIRST);
+		unreadable.setContent("x".getBytes(StandardCharsets.UTF_8));
+		assertEquals("another error stays with REST", 400, send(unreadable, controller).getStatus());
+	}
+
+	private static MockHttpServletRequest passwords(String from, String to) {
+		MockHttpServletRequest request = request("POST /ws/rest/v1/password");
+		request.setServletPath("/ws");
+		request.setPathInfo("/rest/v1/password");
+		request.setContentType("application/json");
+		request.setContent(("{\"oldPassword\":\"" + from + "\",\"newPassword\":\"" + to + "\"}").getBytes(StandardCharsets.UTF_8));
+		return request;
+	}
+
+	private DispatcherServlet servlet() throws ServletException {
+		GenericWebApplicationContext web = new GenericWebApplicationContext(new MockServletContext());
+		web.setParent(applicationContext);
+		web.registerBean(RequestMappingHandlerMapping.class, () -> {
+			RequestMappingHandlerMapping mapping = new RequestMappingHandlerMapping();
+			mapping.setDetectHandlerMethodsInAncestorContexts(true);
+			return mapping;
+		});
+		web.registerBean(RequestMappingHandlerAdapter.class, () -> {
+			RequestMappingHandlerAdapter adapter = new RequestMappingHandlerAdapter();
+			adapter.setMessageConverters(Collections.singletonList(new MappingJackson2HttpMessageConverter()));
+			return adapter;
+		});
+		web.registerBean(ExceptionHandlerExceptionResolver.class);
+		web.registerBean(SimpleMappingExceptionResolver.class, () -> {
+			SimpleMappingExceptionResolver resolver = new SimpleMappingExceptionResolver();
+			resolver.setDefaultErrorView("uncaughtException");
+			return resolver;
+		});
+		web.registerBean("uncaughtException", View.class, () -> (model, request, response) -> response.getWriter().write("<html>an error page"));
+		web.registerBean(BeanNameViewResolver.class);
+		web.refresh();
+		DispatcherServlet servlet = new DispatcherServlet(web);
+		servlet.init(new MockServletConfig(web.getServletContext(), "openmrs"));
+		return servlet;
 	}
 
 	/** The password that an administrator sets for somebody else is not one that the user chose. */

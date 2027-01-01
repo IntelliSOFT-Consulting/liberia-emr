@@ -79,6 +79,8 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
 	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
+	/** Not served, see {@link RestAddresses}. The records there would not be recognised here. */
+	private static final Pattern BELOW_A_VALUE = Pattern.compile("/rest/v1/form/[^/]+/resource/[^/]+/value/+[^/]");
 	private static final String CUSTOM = "custom:";
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
@@ -108,6 +110,10 @@ public class ClinicalResponseFilter implements Filter {
 		boolean signedIn = allergies && Context.isAuthenticated();
 		if (signedIn && !readsAllergies()) {
 			refuse((HttpServletResponse) response, HttpServletResponse.SC_FORBIDDEN, ALLERGIES_REFUSED);
+			return;
+		}
+		if (BELOW_A_VALUE.matcher(String.valueOf(resolved(http))).find()) {
+			RestAddresses.refuse((HttpServletResponse) response, HttpServletResponse.SC_NOT_FOUND, "Not found");
 			return;
 		}
 		if (describesTheServer(http)) {

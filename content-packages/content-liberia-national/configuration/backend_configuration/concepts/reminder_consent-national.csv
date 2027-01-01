@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.national.not-asked.uuid},,Not asked (question to the client),Not asked,The client was not asked this question,Misc,N/A,
