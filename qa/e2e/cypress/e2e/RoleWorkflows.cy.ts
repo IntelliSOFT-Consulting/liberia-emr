@@ -219,7 +219,9 @@ describe('Facility work as the real roles', () => {
             refused({ dosageInstruction: [{ ...dosage, doseAndRate: [{ doseQuantity: { ...dosage.doseAndRate[0].doseQuantity, value: 2 } }] }] },
               'Not the same as the prescription: dose');
             refused({}, 'More than is left on the prescription');
-            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?prescription=${order}`).then(({ body: bundle }) => {
+            // A search of clinical records names the patient (LE-699).
+            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?prescription=${order}`, undefined, false).its('status').should('eq', 403);
+            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?patient=${woman.patient}&prescription=${order}`).then(({ body: bundle }) => {
               const given = (bundle.entry ?? []).map((row: { resource: { quantity: { value: number } } }) => row.resource.quantity.value);
               expect(given.sort(), 'both parts, and nothing that was refused').to.deep.eq([4, 6]);
             });
