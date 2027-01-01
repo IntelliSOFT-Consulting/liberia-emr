@@ -232,8 +232,9 @@ describe('Facility work as the real roles', () => {
     cy.then(state).should(({ status, body }) => expect([status, body.results], 'no known allergies').to.deep.eq([200, []]));
 
     asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,concept:(uuid))&limit=1`).then(({ body: drugs }) => ciel(21).then((other) => {
-      const allergy = (comment: string) => ({
-        allergen: { allergenType: 'DRUG', codedAllergen: { uuid: drugs.results[0].concept.uuid } }, comment, reactions: [{ reaction: { uuid: other } }],
+      const allergy = (comment: string, ...more: Array<string>) => ({
+        allergen: { allergenType: 'DRUG', codedAllergen: { uuid: drugs.results[0].concept.uuid } }, comment,
+        reactions: [other, ...more].map((uuid) => ({ reaction: { uuid } })),
       });
       const stored = (uuid: string) => asAdmin('GET', `${url()}/${uuid}?v=full`).its('body');
       ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife'].forEach((role) => {
@@ -241,7 +242,17 @@ describe('Facility work as the real roles', () => {
           expect(status, `${role} adds: ${JSON.stringify(body?.error?.message ?? '')}`).to.eq(201);
           const entry = `${url()}/${body.uuid}`;
           const fhir = `${FHIR}/AllergyIntolerance/${body.uuid}`;
-          statusOf(role, 'POST', entry, allergy('QA corrected')).should('eq', 200);
+          // As the form of the chart does it: the allergen and every reaction, kept or new, are sent again.
+          const correct = (what: string, sent: Cypress.RequestBody) =>
+            api(userFor(role), 'POST', entry, sent, false).then(({ status: answer, body: saved }) =>
+              expect(answer, `${role} corrects ${what}: ${JSON.stringify(saved?.error?.message ?? '')}`).to.eq(200));
+          const reactions = (count: number) => stored(body.uuid).should((kept) => expect(kept.reactions, 'reactions').to.have.length(count));
+          // CIEL 1499 Moderate and 5622 Other, as the form sends them.
+          correct('the severity', { ...allergy('QA added'), severity: { uuid: '1499'.padEnd(36, 'A') } });
+          correct('the reactions', allergy('QA added', '5622'.padEnd(36, 'A')));
+          reactions(2);
+          correct('the comment', allergy('QA corrected'));
+          reactions(1);
           readers.forEach((reader) => {
             statusOf(reader, 'POST', url(), allergy('QA refused')).should('eq', 403);
             statusOf(reader, 'POST', entry, allergy('QA refused')).should('eq', 403);
