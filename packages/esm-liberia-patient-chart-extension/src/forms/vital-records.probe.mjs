@@ -144,6 +144,8 @@ process.stdout.write(JSON.stringify({
   infant: run('death', died, { birthDate: '2026-02-01', age: 0 }).visible,
   noBirthDate: run('death', died, { birthDate: undefined }).visible,
   grams: run('death', { ...died, birth_weight: 900 }, { birthDate: '2026-12-20' }).errors,
+  deathBeforeBirth: run('death', died, { birthDate: '2026-12-30' }).errors,
+  deathOnDayOfBirth: run('death', died, { birthDate: '2026-12-29' }).errors,
   filled: {
     marked: await filled('date_of_death', { deceasedDateTime: '2026-12-29T14:30:00+00:00' }),
     notMarked: await filled('date_of_death', {}),

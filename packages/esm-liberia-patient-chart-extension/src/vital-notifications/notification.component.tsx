@@ -36,6 +36,7 @@ const PrintedNotification: React.FC<SheetProps> = ({ sheet, number, reprint, pri
   };
   const problems: Record<Problem, string> = {
     noFacility: t('printNoFacility', 'The facility could not be worked out from the location of the record.'),
+    severalDeaths: t('notificationOtherDeath', 'The client has another Death Notification with its own number. Only one of them can be right.'),
     notMarkedDead: t('notificationNotDead', 'The client is not marked as deceased in the chart.'),
     otherDateOfDeath: t('notificationOtherDate', 'The chart has another date of death. Correct one of them, then print again.'),
   };

@@ -59,6 +59,8 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 	private VitalNotifications notifications;
 	private Map<String, String[]> rows;
 	private Location ward;
+	/** The answer to Date of birth on the next record. Null: not asked. */
+	private Date born;
 
 	@Before public void content() throws Exception {
 		ModuleAccessInstaller.install();
@@ -78,6 +80,7 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 		concept("concept.ciel.birth-outcome", "Coded");
 		concept("concept.ciel.liveborn", "N/A");
 		concept("concept.ciel.deceased", "N/A");
+		concept("concept.mch.birth-date-of-baby", "Date");
 		concept("concept.national.notification-print", "N/A");
 		for (String text : new String[] { "number", "source", "reprint-reason" }) { concept("concept.national.notification-" + text, "Text"); }
 		ward = Context.getLocationService().getLocation(1);
@@ -160,12 +163,8 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 		Encounter birth = birth(THIRD_STAGE, "liveborn");
 		print(listed().get(0), null);
 		Context.clearSession();
-		for (Obs obs : Context.getEncounterService().getEncounter(birth.getEncounterId()).getObsAtTopLevel(false)) {
-			if (uuid("concept.national.notification-print").equals(obs.getConcept().getUuid())) {
-				Context.getObsService().voidObs(obs, "test");
-			}
-		}
-		Context.flushSession();
+		Context.getAdministrationService().executeSQL("UPDATE obs SET voided = 1 WHERE concept_id = "
+		        + stored("concept.national.notification-print").getConceptId() + " AND encounter_id = " + birth.getEncounterId(), false);
 		Context.clearSession();
 		assertEquals(1, prints(listed().get(0)).size());
 	}
@@ -175,12 +174,138 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 		Map<String, Object> record = listed().get(0);
 		Context.getEncounterService().voidEncounter(Context.getEncounterService().getEncounter(birth.getEncounterId()), "test");
 		Context.flushSession();
-		assertEquals(0, listed().size());
+		assertEquals("never printed", 0, listed().size());
 		try {
 			print(record, null);
 			fail("printed a deleted record");
 		}
 		catch (VitalNotifications.UnknownRecordException expected) { /* gone */ }
+	}
+
+	@Test public void aPrintedBirthThatIsCorrectedOrDeletedStaysInTheListAndIsNotPrintedAgain() {
+		Encounter birth = birth(THIRD_STAGE, "liveborn", "liveborn");
+		Map<String, Object> corrected = print(listed().get(0), null);
+		Map<String, Object> deleted = print(listed().get(1), null);
+		Context.clearSession();
+		Encounter stored = Context.getEncounterService().getEncounter(birth.getEncounterId());
+		for (Obs baby : babies(stored)) {
+			if (baby.getUuid().equals(corrected.get("record"))) { baby.getGroupMembers().iterator().next().setValueCoded(stored("concept.ciel.deceased")); }
+			else { baby.setVoided(true); }
+		}
+		save(stored);
+		Context.clearSession();
+		List<Map<String, Object>> rows = listed();
+		assertEquals(Arrays.<Object> asList(corrected.get("number"), deleted.get("number")), Arrays.asList(rows.get(0).get("number"), rows.get(1).get("number")));
+		for (Map<String, Object> row : rows) {
+			assertEquals(false, row.get("valid"));
+			assertEquals(1, prints(row).size());
+			try {
+				print(row, "again");
+				fail("printed a record that is no longer valid");
+			}
+			catch (VitalNotifications.UnknownRecordException expected) { /* kept for its history only */ }
+		}
+		Context.getEncounterService().voidEncounter(Context.getEncounterService().getEncounter(birth.getEncounterId()), "test");
+		Context.flushSession();
+		Context.clearSession();
+		assertEquals("the whole record is deleted", 2, listed().size());
+	}
+
+	@Test public void aPrintThatIsNoLongerValidIsShownOnlyToWhoMayOpenItsRecord() throws Exception {
+		Encounter birth = birth(THIRD_STAGE, "liveborn");
+		print(listed().get(0), null);
+		Context.getEncounterService().voidEncounter(Context.getEncounterService().getEncounter(birth.getEncounterId()), "test");
+		Context.flushSession();
+		save(encounter("death-notification", "death-notification"));
+		property("liberiaemr.sensitiveValues.rules.national", "{\"answers\":[\"" + uuid("concept.ciel.liveborn") + "\"]}");
+		property("liberiaemr.sensitiveValues.enabled", "true");
+		assertEquals("a hidden one is not named", 1, listed().size());
+		property("liberiaemr.sensitiveValues.enabled", "false");
+		assertEquals(2, listed().size());
+	}
+
+	@Test public void twoDeathsOfOneClientAreReported() {
+		save(encounter("death-notification", "death-notification"));
+		assertEquals(false, list().get("severalDeaths"));
+		Encounter second = save(encounter("death-notification", "death-notification"));
+		assertEquals(true, list().get("severalDeaths"));
+		Context.getEncounterService().voidEncounter(second, "entered twice");
+		Context.flushSession();
+		assertEquals(false, list().get("severalDeaths"));
+	}
+
+	@Test public void twoRecordsOfWhatCanBeOneDeliveryAreReported() {
+		birth(THIRD_STAGE, "liveborn", "liveborn");
+		assertEquals("twins on one record", false, list().get("birthsCloseTogether"));
+		birthOn(daysAgo(400));
+		assertEquals("recorded today, born last year", false, list().get("birthsCloseTogether"));
+		birthOn(daysAgo(3));
+		assertEquals(true, list().get("birthsCloseTogether"));
+	}
+
+	private void birthOn(Date day) {
+		born = day;
+		birth("birth-record", "liveborn");
+		born = null;
+	}
+
+	/** Also for an administrator. Only the print itself writes its history. */
+	@Test public void nothingElseWritesTheHistory() throws Throwable {
+		Encounter birth = birth(THIRD_STAGE, "liveborn");
+		print(listed().get(0), null);
+		Context.clearSession();
+		Encounter stored = Context.getEncounterService().getEncounter(birth.getEncounterId());
+		Obs print = null;
+		for (Obs obs : stored.getObsAtTopLevel(false)) {
+			if (uuid("concept.national.notification-print").equals(obs.getConcept().getUuid())) { print = obs; }
+		}
+		Obs existing = print;
+		Obs source = null;
+		for (Obs member : existing.getGroupMembers()) { if (uuid("concept.national.notification-source").equals(member.getConcept().getUuid())) { source = member; } }
+		Obs changed = source;
+		refused(() -> Context.getObsService().voidObs(existing, "test"));
+		refused(() -> Context.getObsService().purgeObs(changed));
+		refused(() -> Context.getObsService().saveObs(answer(stored, stored("concept.national.notification-print")), null));
+		refused(() -> fhir(Obs.class, "createOrUpdate", answer(stored, stored("concept.national.notification-number"))));
+		refused(() -> fhir(Obs.class, "delete", changed.getUuid()));
+		refused(() -> Context.getEncounterService().purgeEncounter(stored));
+		changed.setValueText("another record");
+		refused(() -> Context.getEncounterService().saveEncounter(stored));
+		refused(() -> Context.getObsService().saveObs(changed, "test"));
+		Context.clearSession();
+		Encounter forged = encounter(DELIVERY, THIRD_STAGE);
+		forged.addObs(answer(forged, stored("concept.national.notification-print")));
+		refused(() -> Context.getEncounterService().saveEncounter(forged));
+		Context.clearSession();
+		Encounter fresh = Context.getEncounterService().getEncounter(birth.getEncounterId());
+		for (Obs obs : fresh.getObsAtTopLevel(false)) { if (obs.getUuid().equals(existing.getUuid())) { obs.setVoided(true); } }
+		refused(() -> Context.getEncounterService().saveEncounter(fresh));
+		Context.clearSession();
+		assertEquals(1, prints(listed().get(0)).size());
+	}
+
+	private interface Write { void run() throws Throwable; }
+
+	private static void refused(Write write) throws Throwable {
+		try { write.run(); }
+		catch (APIException refused) {
+			assertEquals(PrintHistoryWrites.REFUSED, refused.getMessage());
+			return;
+		}
+		fail("the history was written");
+	}
+
+	/** As the FHIR module calls its DAO. */
+	private static void fhir(Class<?> type, String method, Object argument) throws Throwable {
+		org.aopalliance.intercept.MethodInvocation call = org.mockito.Mockito.mock(org.aopalliance.intercept.MethodInvocation.class);
+		org.mockito.Mockito.when(call.getArguments()).thenReturn(new Object[] { argument });
+		org.mockito.Mockito.when(call.getMethod()).thenReturn(FhirDao.class.getMethod(method, Object.class));
+		new ModuleAccessInstaller.FhirWriteAdvice(type).invoke(call);
+	}
+
+	public interface FhirDao {
+		void createOrUpdate(Object record);
+		void delete(Object uuid);
 	}
 
 	@Test public void aDeathIsPrintedFromItsFormAndAskedForWithoutOne() {
@@ -251,7 +376,7 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 	@Test public void aHiddenBirthIsNotNamedAndNotPrinted() {
 		birth(THIRD_STAGE, "liveborn");
 		Map<String, Object> record = listed().get(0);
-		property("liberiaemr.sensitiveValues.rules.test", "{\"answers\":[\"" + uuid("concept.ciel.liveborn") + "\"]}");
+		property("liberiaemr.sensitiveValues.rules.national", "{\"answers\":[\"" + uuid("concept.ciel.liveborn") + "\"]}");
 		property("liberiaemr.sensitiveValues.enabled", "true");
 		assertEquals(0, listed().size());
 		assertEquals(true, list().get("hidden"));
@@ -308,6 +433,11 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 			Obs result = answer(encounter, stored("concept.ciel.birth-outcome"));
 			result.setValueCoded(stored("concept.ciel." + outcome));
 			baby.addGroupMember(result);
+			if (born != null) {
+				Obs date = answer(encounter, stored("concept.mch.birth-date-of-baby"));
+				date.setValueDatetime(born);
+				baby.addGroupMember(date);
+			}
 			encounter.addObs(baby);
 			save(encounter);
 		}

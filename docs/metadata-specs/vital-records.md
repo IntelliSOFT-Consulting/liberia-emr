@@ -23,7 +23,8 @@ Read on 1 January 2027 as extracted text. ⚠ Three limits of that reading:
 
 - In the ICD-11 guide the certificate is a **picture**, which was not seen. Its items come from the exchange format, figure
   4.1 and the handbook, which agree, but for one answer: the exchange format also has *One year or more before death* for
-  the time of a pregnancy. Figure 4.1 does not, and neither does our form.
+  the time of a pregnancy. Figure 4.1 does not. Our form does not either: it asks about the year before death, so an earlier
+  pregnancy is answered with *No*.
 - The UN table marks its core topics in **bold**, which the text does not keep. Which topics are core was not checked.
 - Somebody should compare our form with the picture in section 3.14.1 before it is used.
 
@@ -56,6 +57,8 @@ Nothing is typed twice. What the chart has is read from the chart when the paper
   When the day is blank, the paper prints the day of the record and says that it is the date of the record.
 - **Birth Record** asks the same questions and the place of birth, the delivery method, and for each baby the birth outcome,
   sex, weight and length. It is not counted in the delivery and birth reports, which read the Third Stage form only.
+- A birth can be recorded long after it happened, for a woman who is pregnant again. Appointment reminders and the clean-up
+  of appointments therefore count a birth outcome from the **date of birth** of that baby ([appointments.md](appointments.md) §5.2).
 
 **Death Notification** has the items of the WHO certificate:
 
@@ -76,6 +79,7 @@ Nothing is typed twice. What the chart has is read from the chart when the paper
 - **No ICD code is printed or worked out.** ⚠ Coding from the certificate is work for a coder or a coding tool.
 - Only the date and the place of death are required. The causes may be blank, because a nurse may fill in the rest when
   nobody who may certify is there. A line below an empty line is refused.
+- A date of death before the date of birth is refused.
 - The date of death is filled from the chart. The birth weight and the weeks of pregnancy of an infant are too, when the
   user may read them.
 - The form does **not** mark the client as deceased. It asks for that first, and the paper says so when it was not done, or
@@ -118,7 +122,11 @@ Who and when are its creator and creation date. The server writes it.
 - The print is recorded first and the paper made then. If it cannot be recorded, nothing is printed. The browser cannot tell
   whether the user cancelled, so a cancelled print counts.
 - A reprint needs a reason. The paper says *Reprint*, how many, and why.
-- A print that somebody voids stays in the history.
+- **Nothing else writes the history**, not even an administrator over REST or FHIR (`PrintHistoryWrites`). It is moved,
+  voided and restored with its encounter or patient, and a voided print still counts.
+- **A printed record that is corrected to another outcome, or deleted, stays on the card** as *Printed before, no longer
+  valid*, with its number and prints and without a print button. The paper is with the family, so staff must be able to see
+  that the number was used.
 - After a restore, prints made after the backup are missing at the facility. Central has those that were synced.
 - Central prints nothing: a print recorded there would not reach the facility.
 
@@ -131,6 +139,12 @@ the referral letter ([referral.md](referral.md) §5), with these additions:
 - While sensitive values are hidden on a server, the cause in the chart is printed as hidden.
 - *Not asked on this version of the form* is for a question that an earlier version did not have.
 - If the form cannot be read, nothing is printed.
+- The record is read before the print is recorded, to see that the paper can be made, and **again after it**. The paper is
+  made from the second reading. If that fails, nothing is printed, and the message says that the print was recorded.
+- Two Death Notifications of one client: the card and the paper warn. Each has its own number, and only one can be right.
+- Two records with births within 42 days of each other, which is one delivery in the reports: the card warns. Twins on one
+  record give no warning.
+- The delivery method is left out when the labor forms of the visit have more than one.
 
 **The layout is configuration**: `vitalNotifications.birth` in `config-mch.json` and `.death` in `config-opd.json`. The
 Ministry can change the title, the lines above it, the sections, which lines they have, their order and labels, lines to
@@ -183,7 +197,8 @@ For the Ministry:
 For the clinical team:
 
 11. Are the questions of Third Stage 1.4 acceptable in the labor ward, and should the date of birth be required?
-12. Annex 2 also lists the HIV status of the mother. It is **not** printed. Is that right?
+12. The minimum notification of WHO and UNICEF (tables A2.1 to A2.3) does not have the HIV status of the mother. Only the wider
+    list for maternal and child health programmes (table A2.4) has it. It is **not** printed. Does the clinical team agree?
 13. Is *Yes* or *No* with a description enough for a congenital abnormality, or is a coded list needed?
 14. Which *manner of death* answers may be used without the police?
 15. A newborn whose mother has no chart cannot get a Birth Record. How often does that happen?
@@ -191,4 +206,4 @@ For the clinical team:
 ## 9. Not covered
 
 The reviews of maternal and perinatal deaths, links between the records of mother and baby, a notification from the chart of
-the baby, ICD codes, and a check that one birth is not on both forms. Birth Record asks the user to look first.
+the baby, and ICD codes. That one birth is on both forms is a warning on the card, and nothing prevents it.

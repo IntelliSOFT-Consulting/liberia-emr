@@ -74,6 +74,7 @@ public final class ModuleAccessInstaller {
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		advisePasswordChanges();
+		PrintHistoryWrites.install();
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
 		AllergyLists.install();
@@ -507,6 +508,10 @@ public final class ModuleAccessInstaller {
 
 		@Override
 		public Object invoke(MethodInvocation invocation) throws Throwable {
+			for (Object argument : invocation.getArguments()) {
+				if (argument instanceof String) { PrintHistoryWrites.requireDelete(recordType, (String) argument); }
+				else { PrintHistoryWrites.require(argument); }
+			}
 			if (!ModulePrivileges.matrixRole()) { return invocation.proceed(); }
 			boolean delete = "delete".equals(invocation.getMethod().getName());
 			List<String> proxied = new ArrayList<>();

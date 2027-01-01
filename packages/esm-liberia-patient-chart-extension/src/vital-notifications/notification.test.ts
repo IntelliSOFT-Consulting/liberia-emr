@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { NotPrintable } from '../print-letters/load-letter.ts';
 import { loadNotification } from './load-notification.ts';
 import type { VitalNotificationsConfig } from './notification-config.ts';
-import type { NotifiedRecord } from './notification.ts';
+import type { NotifiedRecord, Sheet } from './notification.ts';
+import { printNotification, RecordedOnly } from './print-notification.ts';
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 const run = spawnSync(process.execPath, [
@@ -61,6 +62,57 @@ describe('a printed birth notification', () => {
   });
 });
 
+describe('a record that changes while it is printed', () => {
+  const row = { kind: 'BIRTH', encounter: 'e', record: 'b', date: 0, order: 1, of: 1, valid: true, number: null, prints: [] } as NotifiedRecord;
+  /** The sheet is the list row and the weight that it was made from. */
+  const server = (rows: Array<Partial<NotifiedRecord>>, weights: unknown[]) => {
+    const calls: string[] = [];
+    return {
+      calls,
+      list: async () => ({ available: true, results: [{ ...row, ...(rows.length > 1 ? rows.shift() : rows[0]) }] }),
+      make: async (current: NotifiedRecord) => {
+        calls.push('make');
+        const weight = weights.length > 1 ? weights.shift() : weights[0];
+        if (weight instanceof Error) throw weight;
+        return { title: `${current.record} ${current.order} of ${current.of}, ${weight}` } as unknown as Sheet;
+      },
+      send: async (current: NotifiedRecord) => {
+        calls.push(`send ${current.record}`);
+        return { ...current, number: 'BN-1' };
+      },
+    };
+  };
+
+  it('is never called Single when the list and the record disagree', () => assert.equal(html.changed, 'The record changed while it was read'));
+
+  it('is printed as it is after the print was recorded: the other twin, the new weight, the new id', async () => {
+    const changed = server([{}, { of: 2, record: 'corrected', number: 'BN-1' }], [2.4, 2.1]);
+    const { sheet, saved } = await printNotification(row, changed);
+    assert.equal((sheet as unknown as { title: string }).title, 'corrected 1 of 2, 2.1');
+    assert.equal(saved.number, 'BN-1');
+    assert.deepEqual(changed.calls, ['make', 'send b', 'make']);
+  });
+
+  it('is read once more when the list and the record are of two moments', async () => {
+    const moving = server([{}, { number: 'BN-1' }], [2.4, new Error('The record changed while it was read'), 2.2]);
+    assert.match((await printNotification(row, moving)).sheet.title, /2\.2/);
+  });
+
+  it('is not printed when it is no longer a live birth, and says that the print was recorded', async (test) => {
+    test.mock.method(console, 'error', () => undefined);
+    await assert.rejects(printNotification(row, server([{}, { valid: false, number: 'BN-1' }], [2.4])), (error) => error instanceof RecordedOnly);
+    const before = server([{ valid: false }], [2.4]);
+    await assert.rejects(printNotification(row, before), (error) => error instanceof NotPrintable);
+    assert.deepEqual(before.calls, []);
+  });
+
+  it('records nothing when the paper cannot be made', async () => {
+    const offline = server([{}], [new Error('offline')]);
+    await assert.rejects(printNotification(row, offline), /offline/);
+    assert.deepEqual(offline.calls, ['make']);
+  });
+});
+
 describe('a reprint', () => {
   it('is marked and counted, with the reason', () => {
     has('reprint', 'Reprint 2. The number is the same as before.', 'Reason: The paper was lost');
@@ -85,6 +137,11 @@ describe('a printed death notification', () => {
   it('warns when the chart and the form disagree', () => {
     has('deathOtherDate', 'The chart has another date of death.');
     has('deathNotMarked', 'The client is not marked as deceased in the chart.', 'The facility could not be worked out');
+  });
+
+  it('warns when the client has another Death Notification', () => {
+    has('deathTwice', 'Check this before the paper leaves:', 'another Death Notification with its own number');
+    lacks('death', 'another Death Notification');
   });
 
   it('does not print the cause in the chart while sensitive values are hidden', () => {
@@ -139,7 +196,7 @@ describe('loading', () => {
     'patient/': { uuid: 'p' },
     forms: { pages: [{}] },
     'encounter?': { results: [
-      labor('v', '2026-12-29T08:00:00.000+0000', 'Older answer'), labor('v', '2026-12-29T09:00:00.000+0000', 'Later answer'),
+      labor('v', '2026-12-29T09:00:00.000+0000', 'Later answer'),
       labor('v', '2026-12-29T10:00:00.000+0000', 'Deleted', true), labor('another visit', '2026-12-30T08:00:00.000+0000', 'Another birth'),
     ] },
   };
@@ -150,7 +207,11 @@ describe('loading', () => {
     return all[key] as never;
   });
 
-  it('takes the last delivery method of the same visit', async () => assert.equal((await load()).delivery, 'Later answer'));
+  it('takes the delivery method of the same visit, and none when there are two', async () => {
+    assert.equal((await load()).delivery, 'Later answer');
+    const both = { results: [labor('v', '2026-12-29T08:00:00.000+0000', 'First'), labor('v', '2026-12-29T09:00:00.000+0000', 'Second')] };
+    assert.equal((await load({ 'encounter?': both })).delivery, '');
+  });
 
   it('says that the method was not read, and goes on', async (test) => {
     test.mock.method(console, 'error', () => undefined);
@@ -166,6 +227,13 @@ describe('loading', () => {
 });
 
 describe('the card', () => {
+  const card = readFileSync(path('vital-notifications.extension.tsx'), 'utf8');
+  it('has no print button for a record that is no longer valid, and warns about two deaths and about close births', () => {
+    assert.match(card, /\{record\.valid \? \(\s*<Button[\s\S]*?<\/Button>\s*\) : \(\s*<span>\{t\('notificationNotValid'/);
+    assert.match(card, /\{severalDeaths && \(/);
+    assert.match(card, /\{birthsCloseTogether && \(/);
+  });
+
   it('asks for no privilege of its own, and sends nothing but the print to our own server', () => {
     const route = JSON.parse(readFileSync(path('../routes.json'), 'utf8')).extensions
       .find((one: { name: string }) => one.name === 'liberia-vital-notifications');

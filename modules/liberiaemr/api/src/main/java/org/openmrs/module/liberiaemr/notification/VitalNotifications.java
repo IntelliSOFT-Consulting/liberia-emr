@@ -9,6 +9,9 @@
  */
 package org.openmrs.module.liberiaemr.notification;
 
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -49,7 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Each print is an observation group in the encounter that holds the record. So it is synchronised and backed up
  * with that encounter, and the same users read it. It is written here and not through ObsService: a user who may only
- * read the record may print it, and this adds who printed it, not a clinical answer.
+ * read the record may print it, and this adds who printed it, not a clinical answer. {@code PrintHistoryWrites} refuses
+ * every other way to write it.
  */
 @Component("liberiaemr.VitalNotifications")
 public class VitalNotifications {
@@ -63,6 +67,9 @@ public class VitalNotifications {
 	private static final String[] LATE_BIRTH = { "birth-record", "birth-record" };
 	
 	private static final String[] DEATH = { "death-notification", "death-notification" };
+	
+	/** As in the delivery reports: two births within so many days are normally one delivery. */
+	private static final int SAME_DELIVERY_DAYS = 42;
 	
 	/** There is no such birth or death, or this user may not open it. */
 	public static class UnknownRecordException extends RuntimeException {
@@ -85,7 +92,9 @@ public class VitalNotifications {
 	
 	/**
 	 * @return {@code results}, oldest first; {@code deathWithoutForm}, when a death is recorded and no Death Notification
-	 *         is; {@code hidden}, when a record is left out because its values are hidden from everybody
+	 *         is; {@code severalDeaths}, when there are two; {@code birthsCloseTogether}, when two records hold births of
+	 *         what can be one delivery; {@code hidden}, when a record is left out because its values are hidden from
+	 *         everybody. A record that was printed and is no longer a live birth or a death stays, with {@code valid} false
 	 * @throws APIAuthenticationException when this user may open no record of this kind
 	 */
 	@Transactional(readOnly = true)
@@ -102,17 +111,20 @@ public class VitalNotifications {
 		for (Encounter encounter : encounters(patient)) {
 			events.addAll(events(encounter));
 		}
+		events.addAll(noLongerValid(patient, events));
 		boolean hidden = removeHidden(events);
 		List<Map<String, Object>> results = new ArrayList<Map<String, Object>>();
-		boolean deathForm = false;
+		int deaths = 0;
 		for (Event event : events) {
-			deathForm |= event.kind == NotificationKind.DEATH;
+			deaths += event.valid && event.kind == NotificationKind.DEATH ? 1 : 0;
 			results.add(row(event, prints(event)));
 		}
 		Map<String, Object> body = new LinkedHashMap<String, Object>();
 		body.put("results", results);
 		body.put("hidden", hidden);
-		body.put("deathWithoutForm", !deathForm && !hidden && !deathForms.isEmpty() && diedInChart(patient));
+		body.put("severalDeaths", deaths > 1);
+		body.put("birthsCloseTogether", birthsCloseTogether(events));
+		body.put("deathWithoutForm", deaths == 0 && !hidden && !deathForms.isEmpty() && diedInChart(patient));
 		return body;
 	}
 	
@@ -163,19 +175,23 @@ public class VitalNotifications {
 		
 		private final String first;
 		
-		private final Obs outcome;
+		/** Each can be a hidden value. None for a death. */
+		private final List<Obs> outcomes;
+		
+		/** False for one that was printed and then corrected to another outcome, or deleted. */
+		private boolean valid = true;
 		
 		/** One of how many babies of this record. */
 		private int order = 1;
 		
 		private int of = 1;
 		
-		private Event(NotificationKind kind, Encounter encounter, String uuid, String first, Obs outcome) {
+		private Event(NotificationKind kind, Encounter encounter, String uuid, String first, List<Obs> outcomes) {
 			this.kind = kind;
 			this.encounter = encounter;
 			this.uuid = uuid;
 			this.first = first;
-			this.outcome = outcome;
+			this.outcomes = outcomes;
 		}
 		
 		private String number() {
@@ -203,7 +219,8 @@ public class VitalNotifications {
 	private static List<Event> events(Encounter encounter) {
 		List<Event> events = new ArrayList<Event>();
 		if (holds(encounter, DEATH)) {
-			events.add(new Event(NotificationKind.DEATH, encounter, encounter.getUuid(), encounter.getUuid(), null));
+			events.add(new Event(NotificationKind.DEATH, encounter, encounter.getUuid(), encounter.getUuid(),
+			        Collections.<Obs> emptyList()));
 		}
 		if (!holds(encounter, DELIVERY) && !holds(encounter, LATE_BIRTH)) {
 			return events;
@@ -220,13 +237,74 @@ public class VitalNotifications {
 			Obs baby = babies.get(i);
 			Obs outcome = liveBirth(baby);
 			if (outcome != null) {
-				Event event = new Event(NotificationKind.BIRTH, encounter, baby.getUuid(), first(baby).getUuid(), outcome);
+				Event event = new Event(NotificationKind.BIRTH, encounter, baby.getUuid(), first(baby).getUuid(),
+				        Collections.singletonList(outcome));
 				event.order = i + 1;
 				event.of = babies.size();
 				events.add(event);
 			}
 		}
 		return events;
+	}
+	
+	/** What was printed from the records of this patient, and is not among {@code valid}. */
+	@SuppressWarnings("unchecked")
+	private List<Event> noLongerValid(Patient patient, List<Event> valid) {
+		Set<String> known = new HashSet<String>();
+		for (Event event : valid) {
+			known.add(event.first);
+		}
+		List<Obs> sources = session().createQuery("select s from Obs s where s.concept.uuid = :source"
+		        + " and s.encounter.patient = :patient order by s.obsId").setParameter("source", uuid("concept.national.notification-source"))
+		        .setParameter("patient", patient).list();
+		List<Event> events = new ArrayList<Event>();
+		for (Obs source : sources) {
+			Encounter encounter = source.getEncounter();
+			boolean death = holds(encounter, DEATH);
+			if ((death || holds(encounter, DELIVERY) || holds(encounter, LATE_BIRTH)) && known.add(source.getValueText())) {
+				Event event = new Event(death ? NotificationKind.DEATH : NotificationKind.BIRTH, encounter, source.getValueText(),
+				        source.getValueText(), death ? Collections.<Obs> emptyList() : outcomes(encounter, source.getValueText()));
+				event.valid = false;
+				events.add(event);
+			}
+		}
+		return events;
+	}
+	
+	/** Every outcome that this baby ever had. */
+	private static List<Obs> outcomes(Encounter encounter, String firstBaby) {
+		List<Obs> outcomes = new ArrayList<Obs>();
+		for (Obs obs : encounter.getAllFlattenedObs(true)) {
+			if (asks(obs, "concept.ciel.birth-outcome") && obs.getObsGroup() != null
+			        && first(obs.getObsGroup()).getUuid().equals(firstBaby)) {
+				outcomes.add(obs);
+			}
+		}
+		return outcomes;
+	}
+	
+	/** Two records, as when a birth is on the Third Stage form and on Birth Record. Twins are on one record. */
+	private static boolean birthsCloseTogether(List<Event> events) {
+		for (Event one : events) {
+			for (Event other : events) {
+				if (one.valid && other.valid && one.kind == NotificationKind.BIRTH && other.kind == NotificationKind.BIRTH
+				        && one.encounter.getEncounterId() < other.encounter.getEncounterId()
+				        && Math.abs(ChronoUnit.DAYS.between(born(one), born(other))) <= SAME_DELIVERY_DAYS) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+	
+	private static LocalDate born(Event birth) {
+		Date day = birth.encounter.getEncounterDatetime();
+		for (Obs member : birth.outcomes.get(0).getObsGroup().getGroupMembers()) {
+			if (asks(member, "concept.mch.birth-date-of-baby") && member.getValueDatetime() != null) {
+				day = member.getValueDatetime();
+			}
+		}
+		return new Timestamp(day.getTime()).toLocalDateTime().toLocalDate();
 	}
 	
 	private static boolean holds(Encounter encounter, String[] source) {
@@ -274,13 +352,13 @@ public class VitalNotifications {
 		Set<String> uuids = new HashSet<String>();
 		for (Event event : events) {
 			uuids.add(event.encounter.getUuid());
-			if (event.outcome != null) {
-				uuids.add(event.outcome.getUuid());
+			for (Obs outcome : event.outcomes) {
+				uuids.add(outcome.getUuid());
 			}
 		}
 		Map<String, Entry> entries = SensitiveRecords.find(uuids, settings.rules());
 		return events.removeIf(event -> settings.rules().hidesEverything() || hidden(entries.get(event.encounter.getUuid()))
-		        || (event.outcome != null && hidden(entries.get(event.outcome.getUuid()))));
+		        || event.outcomes.stream().anyMatch(outcome -> hidden(entries.get(outcome.getUuid()))));
 	}
 	
 	private static boolean hidden(Entry entry) {
@@ -310,6 +388,7 @@ public class VitalNotifications {
 	private static Map<String, Object> row(Event event, List<Map<String, Object>> prints) {
 		Map<String, Object> row = new LinkedHashMap<String, Object>();
 		row.put("kind", event.kind.name());
+		row.put("valid", event.valid);
 		row.put("encounter", event.encounter.getUuid());
 		row.put("record", event.uuid);
 		row.put("date", event.encounter.getEncounterDatetime());

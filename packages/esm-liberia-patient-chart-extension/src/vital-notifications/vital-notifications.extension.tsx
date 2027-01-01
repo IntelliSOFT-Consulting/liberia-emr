@@ -12,15 +12,14 @@ import { isPermissionDenied } from '../restricted-summary/permission';
 import { endpoint, loadNotification, type NotificationList } from './load-notification';
 import type { VitalNotificationsConfig } from './notification-config';
 import PrintedNotification from './notification.component';
-import { buildSheet, type NotifiedRecord, type Sheet } from './notification';
+import { buildSheet, type NotifiedRecord } from './notification';
+import { printNotification, RecordedOnly, type Paper } from './print-notification';
 import styles from './vital-notifications.scss';
 
 const LONGEST_REASON = 255;
 
-interface Paper {
-  sheet: Sheet;
-  saved: NotifiedRecord;
-}
+const readList = (patientUuid: string) =>
+  get<NotificationList>(`${restBaseUrl}/${endpoint}?patient=${encodeURIComponent(patientUuid)}`);
 
 /**
  * On the Visits page: the births and deaths that can be notified on paper (LE-709), each with its number and its prints.
@@ -41,35 +40,36 @@ const VitalNotifications: React.FC<{ patientUuid: string }> = ({ patientUuid }) 
   // The chart reads encounter addresses like this one again after a form is saved.
   const list = useSWR<NotificationList, Error>(
     patientUuid ? `${restBaseUrl}/encounter?patient=${patientUuid}&for=vital-notifications` : null,
-    () => get<NotificationList>(`${restBaseUrl}/${endpoint}?patient=${encodeURIComponent(patientUuid)}`),
+    () => readList(patientUuid),
   );
 
   const print = async (record: NotifiedRecord, why: string) => {
     setBusy(true);
     try {
-      const template = record.kind === 'BIRTH' ? config.birth : config.death;
-      const sheet = buildSheet({
-        ...(await loadNotification(record, patientUuid, config, restBaseUrl, get)),
-        record, template, config, format,
-        facilityTag: printLetters.healthFacilityTagUuid,
-        words: {
-          estimated: t('printEstimated', 'estimated'),
-          dateOfRecord: t('notificationRecordDate', 'date of the record'),
-          single: t('notificationSingle', 'Single'),
-          babyOf: (order, of) => t('notificationBabyOf', 'Baby {{order}} of {{of}}', { order, of }),
-          sexes: {
-            M: t('printMale', 'Male'), F: t('printFemale', 'Female'), O: t('printOther', 'Other'), U: t('printUnknown', 'Unknown'),
-          },
+      const words = {
+        estimated: t('printEstimated', 'estimated'),
+        dateOfRecord: t('notificationRecordDate', 'date of the record'),
+        single: t('notificationSingle', 'Single'),
+        babyOf: (order: number, of: number) => t('notificationBabyOf', 'Baby {{order}} of {{of}}', { order, of }),
+        sexes: {
+          M: t('printMale', 'Male'), F: t('printFemale', 'Female'), O: t('printOther', 'Other'), U: t('printUnknown', 'Unknown'),
         },
-      });
-      // Only now: a print that cannot be made is not recorded. One that cannot be recorded is not made.
-      const { data: saved } = await openmrsFetch<NotifiedRecord>(`${restBaseUrl}/${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: { encounter: record.encounter, record: record.record, reason: why },
-      });
-      if (!saved.number) throw new Error('The server gave no number');
-      setPaper({ sheet, saved });
+      };
+      setPaper(await printNotification(record, {
+        list: () => readList(patientUuid),
+        make: async (current, now) => buildSheet({
+          ...(await loadNotification(current, patientUuid, config, restBaseUrl, get)),
+          record: current, config, format, words,
+          template: current.kind === 'BIRTH' ? config.birth : config.death,
+          facilityTag: printLetters.healthFacilityTagUuid,
+          severalDeaths: Boolean(now.severalDeaths),
+        }),
+        send: async (current) => (await openmrsFetch<NotifiedRecord>(`${restBaseUrl}/${endpoint}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: { encounter: current.encounter, record: current.record, reason: why },
+        })).data,
+      }));
       setAgain(null);
       setReason('');
     } catch (error) {
@@ -87,7 +87,9 @@ const VitalNotifications: React.FC<{ patientUuid: string }> = ({ patientUuid }) 
               ? t('printGone', 'This record has been deleted.')
               : status === 409
                 ? t('notificationPrintedBefore', 'It was printed before. Give the reason for printing it again.')
-                : t('notificationNotRead', 'The record could not be read, or the print could not be recorded. Try again.'),
+                : error instanceof RecordedOnly
+                  ? t('notificationRecordedOnly', 'The print was recorded, but the record could not be read again. Choose "Print again" and give this as the reason.')
+                  : t('notificationNotRead', 'The record could not be read, or the print could not be recorded. Try again.'),
       });
     }
     list.mutate();
@@ -99,7 +101,7 @@ const VitalNotifications: React.FC<{ patientUuid: string }> = ({ patientUuid }) 
   }, []);
 
   const denied = isPermissionDenied(list.error);
-  const { results = [], hidden, deathWithoutForm } = list.data ?? {};
+  const { results = [], hidden, deathWithoutForm, severalDeaths, birthsCloseTogether } = list.data ?? {};
   if (!results.length && !hidden && !deathWithoutForm && (!list.error || denied)) return null;
   const nameOf = (record: NotifiedRecord) => [
     record.kind === 'BIRTH' ? t('notificationBirth', 'Birth notification') : t('notificationDeath', 'Death notification'),
@@ -119,6 +121,12 @@ const VitalNotifications: React.FC<{ patientUuid: string }> = ({ patientUuid }) 
       {deathWithoutForm && (
         <InlineNotification kind="info" lowContrast hideCloseButton title={t('notificationNoForm', 'A death is recorded. Fill in the Death Notification form to print the notification')} />
       )}
+      {severalDeaths && (
+        <InlineNotification kind="warning" lowContrast hideCloseButton title={t('notificationSeveralDeaths', 'This client has more than one Death Notification, and each has its own number. Delete the wrong one before you print')} />
+      )}
+      {birthsCloseTogether && (
+        <InlineNotification kind="warning" lowContrast hideCloseButton title={t('notificationBirthsClose', 'Two records hold births that can be one delivery. Check that no baby is on both before you print')} />
+      )}
       <ul>
         {results.map((record) => {
           const name = nameOf(record);
@@ -127,13 +135,17 @@ const VitalNotifications: React.FC<{ patientUuid: string }> = ({ patientUuid }) 
             <li key={record.record} className={styles.record}>
               <div className={styles.line}>
                 <span>{name}</span>
-                <Button
-                  kind="ghost" size="sm" renderIcon={PrinterIcon} disabled={busy || isAgain}
-                  aria-label={t('printThis', 'Print: {{name}}', { name, interpolation: { escapeValue: false } })}
-                  onClick={() => (record.prints.length ? setAgain(record.record) : print(record, ''))}
-                >
-                  {record.prints.length ? t('notificationPrintAgain', 'Print again') : t('print', 'Print')}
-                </Button>
+                {record.valid ? (
+                  <Button
+                    kind="ghost" size="sm" renderIcon={PrinterIcon} disabled={busy || isAgain}
+                    aria-label={t('printThis', 'Print: {{name}}', { name, interpolation: { escapeValue: false } })}
+                    onClick={() => (record.prints.length ? setAgain(record.record) : print(record, ''))}
+                  >
+                    {record.prints.length ? t('notificationPrintAgain', 'Print again') : t('print', 'Print')}
+                  </Button>
+                ) : (
+                  <span>{t('notificationNotValid', 'Printed before, no longer valid')}</span>
+                )}
               </div>
               {isAgain && (
                 <form

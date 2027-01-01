@@ -80,6 +80,11 @@ describe('the Death Notification form', () => {
     assert.deepEqual(failing(probe.grams), ['birth_weight']);
   });
 
+  it('refuses a death before the birth, and accepts one on the same day', () => {
+    assert.match(probe.deathBeforeBirth.date_of_death, /before the date of birth/);
+    assert.deepEqual(probe.deathOnDayOfBirth, {});
+  });
+
   it('takes the date of death from the chart', () => {
     assert.equal(probe.filled.marked, '2026-12-29');
     assert.ok(!probe.filled.notMarked);

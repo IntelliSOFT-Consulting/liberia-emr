@@ -25,6 +25,8 @@ export interface NotifiedRecord {
   date: string | number;
   order: number;
   of: number;
+  /** False for one that was printed, and then corrected to another outcome or deleted. */
+  valid: boolean;
   /** Null before the first print. */
   number: string | null;
   prints: Print[];
@@ -63,7 +65,7 @@ export interface Line extends Value {
 }
 
 /** What is known to be wrong or missing. The page says so. */
-export type Problem = 'noFacility' | 'otherDateOfDeath' | 'notMarkedDead';
+export type Problem = 'noFacility' | 'otherDateOfDeath' | 'notMarkedDead' | 'severalDeaths';
 
 export interface Sheet {
   isOfficial: boolean;
@@ -111,7 +113,7 @@ function babyQuestions(schema: FormSchema, group: LetterObs | undefined) {
   return { all: questionsOf(all), own: new Set(questionsOf(own?.questions)) };
 }
 
-export function buildSheet({ record, encounter, patient, schema, delivery, template, config, facilityTag, hidesCause, format, words }: {
+export function buildSheet({ record, encounter, patient, schema, delivery, template, config, facilityTag, hidesCause, severalDeaths, format, words }: {
   record: NotifiedRecord;
   encounter: NotificationEncounter;
   patient: NotificationPatient;
@@ -123,6 +125,8 @@ export function buildSheet({ record, encounter, patient, schema, delivery, templ
   facilityTag: string;
   /** The server hides sensitive answers, and the cause of death in the chart is not an answer. */
   hidesCause: boolean;
+  /** The client has another Death Notification. */
+  severalDeaths: boolean;
   format: DateFormat;
   words: Words;
 }): Sheet {
@@ -138,6 +142,10 @@ export function buildSheet({ record, encounter, patient, schema, delivery, templ
   const isBirth = record.kind === 'BIRTH';
   const baby = isBirth ? top.find((one) => one.uuid === record.record) : undefined;
   if (isBirth && !baby) throw new Error('The baby was not returned');
+  // "Single" and "Baby 1 of 2" come from the list, and the rest from the record. They must be of the same moment.
+  if (baby && top.filter((one) => one.concept?.uuid === baby.concept?.uuid).length !== record.of) {
+    throw new Error('The record changed while it was read');
+  }
   const { all: questions, own: ofBaby } = babyQuestions(schema, baby);
   const babyAnswers = baby ? answersOf([baby]) : [];
   // The answers about other babies are never on this paper.
@@ -214,6 +222,7 @@ export function buildSheet({ record, encounter, patient, schema, delivery, templ
   const problems: Problem[] = [];
   if (!facility) problems.push('noFacility');
   if (!isBirth) {
+    if (severalDeaths) problems.push('severalDeaths');
     const certified = answer(config.dateOfDeathQuestion).values[0];
     if (!person?.dead) problems.push('notMarkedDead');
     else if (deathDay && certified && certified !== format.date(deathDay)) problems.push('otherDateOfDeath');

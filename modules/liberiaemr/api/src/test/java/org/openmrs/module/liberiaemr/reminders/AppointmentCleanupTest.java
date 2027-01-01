@@ -14,6 +14,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.openmrs.module.liberiaemr.reminders.ReminderOutcomesTest.answer;
 import static org.openmrs.module.liberiaemr.reminders.ReminderOutcomesTest.concept;
+import static org.openmrs.module.liberiaemr.reminders.ReminderOutcomesTest.birthRecord;
 import static org.openmrs.module.liberiaemr.reminders.ReminderOutcomesTest.encounter;
 import static org.openmrs.module.liberiaemr.reminders.ReminderOutcomesTest.enrol;
 import static org.openmrs.module.liberiaemr.reminders.ReminderOutcomesTest.patient;
@@ -219,6 +220,19 @@ public class AppointmentCleanupTest extends BaseModuleContextSensitiveTest {
 		expect("Scheduled", "Scheduled");
 		encounter("var.encountertype.delivery.uuid", "2026-03-10");
 		expect("Cancelled", "Scheduled");
+	}
+
+	/** She is pregnant now, and last year's birth is recorded for its notification. */
+	@Test public void aBirthThatIsRecordedLateCountsFromTheDayOfTheBirth() {
+		recordedToday(birthRecord("2025-03-15", "2026-03-25"));
+		expect("Scheduled", "Scheduled");
+		recordedToday(birthRecord("2026-03-18", "2026-03-25"));
+		expect("Cancelled", "Scheduled");
+	}
+
+	private void recordedToday(Encounter record) {
+		flush();
+		sql("UPDATE obs SET date_created = '2026-03-25 10:00:00' WHERE encounter_id = " + record.getId());
 	}
 
 	@Test public void anAntenatalVisitOnALaterDayMeansThatSheIsPregnant() {

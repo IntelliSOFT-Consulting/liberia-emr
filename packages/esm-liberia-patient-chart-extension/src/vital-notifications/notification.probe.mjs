@@ -97,8 +97,8 @@ const t = (key, text, values = {}) => text.replace(/{{(\w+)}}/g, (_, name) => va
 
 function html(kind, form, saved, { record = {}, person = {}, number = 'BN-AAAAA-BBBBB-CCCCC-D', reprint = null, change = (one) => one, ...more } = {}) {
   const sheet = buildSheet({
-    record: { kind, encounter: 'encounter', record: 'baby-1', date: saved.encounterDatetime, order: 1, of: 1, number: null, prints: [], ...record },
-    encounter: saved, patient: patient(person), schema: form, delivery: '', config, words, format, hidesCause: false,
+    record: { kind, encounter: 'encounter', record: 'baby-1', date: saved.encounterDatetime, order: 1, of: 1, valid: true, number: null, prints: [], ...record },
+    encounter: saved, patient: patient(person), schema: form, delivery: '', config, words, format, hidesCause: false, severalDeaths: false,
     template: change(structuredClone(kind === 'BIRTH' ? config.birth : config.death)),
     facilityTag: v('var.locationtag.health-facility.uuid'), ...more,
   });
@@ -139,8 +139,9 @@ process.stdout.write(JSON.stringify({
   hidden: html('BIRTH', forms.delivery, encounter(forms.delivery, 'labor-delivery', [
     { ...baby(forms.delivery, 'baby-1', { birth_outcome: c('ciel.liveborn') }), groupMembers: [hiddenAnswer] },
   ])),
-  reprint: html('BIRTH', forms.delivery, twins(forms.delivery), { reprint: { count: 2, reason: 'The paper was lost' } }),
+  reprint: html('BIRTH', forms.delivery, twins(forms.delivery), { record: { of: 2 }, reprint: { count: 2, reason: 'The paper was lost' } }),
   official: html('BIRTH', forms.delivery, twins(forms.delivery), {
+    record: { of: 2 },
     change: (template) => ({
       ...template, isOfficial: true, title: 'Changed <b>title</b>', heading: ['Changed heading'], signatures: [],
       sections: [{ label: 'One section', hideWhenBlank: false, lines: [{ label: 'Weight', from: ['birth_weight'], writeIn: false }, { label: 'Typed by hand', from: [], writeIn: true }] }],
@@ -149,6 +150,10 @@ process.stdout.write(JSON.stringify({
   death: html('DEATH', forms.death, death(causes), { person: dead, number: 'DN-AAAAA-BBBBB-CCCCC-D' }),
   deathOtherDate: html('DEATH', forms.death, death({ ...causes, date_of_death: day('2026-12-28') }), { person: dead }),
   deathNotMarked: html('DEATH', forms.death, death({ date_of_death: day('2026-12-29') }, { location: { uuid: 'x', display: 'Example Outpost', tags: [], parentLocation: null } })),
+  deathTwice: html('DEATH', forms.death, death(causes), { person: dead, severalDeaths: true }),
+  changed: (() => {
+    try { return html('BIRTH', forms.delivery, twins(forms.delivery)); } catch (error) { return error.message; }
+  })(),
   deathHiddenCause: html('DEATH', forms.death, death(causes), { person: dead, hidesCause: true }),
   shipped: {
     chartFields,

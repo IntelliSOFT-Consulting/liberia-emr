@@ -12,6 +12,10 @@ export interface NotificationList {
   hidden?: boolean;
   /** A death is recorded, and there is no Death Notification to print from. */
   deathWithoutForm?: boolean;
+  /** There are two Death Notifications, and a client dies once. */
+  severalDeaths?: boolean;
+  /** Two records hold births of what can be one delivery. */
+  birthsCloseTogether?: boolean;
 }
 
 const encode = encodeURIComponent;
@@ -39,7 +43,7 @@ interface LaborEncounter {
   obs?: Array<{ voided?: boolean; concept?: { uuid?: string }; value?: { display?: string } | string | number | null }> | null;
 }
 
-/** The last delivery method of the same visit. Empty when there is none, and null when it could not be read. */
+/** The delivery method of the same visit. Empty when there is none or more than one, and null when it could not be read. */
 async function deliveryMethod(
   encounter: NotificationEncounter, patientUuid: string, config: VitalNotificationsConfig, rest: string, get: Get,
 ): Promise<string | null> {
@@ -52,10 +56,11 @@ async function deliveryMethod(
     );
     const answers = saved
       .filter((one) => !one.voided && one.visit?.uuid === encounter.visit?.uuid)
-      .sort((a, b) => Date.parse(b.encounterDatetime) - Date.parse(a.encounterDatetime))
       .flatMap((one) => one.obs ?? [])
       .filter((one) => !one.voided && one.concept?.uuid === config.deliveryMethodConceptUuid);
-    const value = answers[0]?.value;
+    // Nothing says which of two answers is the one for this baby.
+    if (answers.length !== 1) return '';
+    const { value } = answers[0];
     return (value && typeof value === 'object' && value.display) || '';
   } catch (error) {
     console.error('The delivery method could not be read', error);
