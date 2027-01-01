@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,14 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.Allergen;
+import org.openmrs.AllergenType;
+import org.openmrs.Allergy;
+import org.openmrs.CodedOrFreeText;
+import org.openmrs.Condition;
+import org.openmrs.ConditionClinicalStatus;
+import org.openmrs.ConditionVerificationStatus;
+import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterRole;
@@ -38,10 +47,12 @@ import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Privilege;
 import org.openmrs.Provider;
+import org.openmrs.TestOrder;
 import org.openmrs.User;
 import org.openmrs.Visit;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
@@ -73,6 +84,7 @@ public class FormCorrectionRolesTest extends BaseModuleContextSensitiveTest {
 	        { ModuleAccess.GENERAL_CONSULTATION, "ncd-visit", "ncd-visit" }, { ModuleAccess.ANC, "anc-initial", "anc-initial" },
 	        { ModuleAccess.PNC, "pnc-visit", "mch-pnc" }, { ModuleAccess.LABOR_AND_DELIVERY, "partograph", "labor-delivery" },
 	        { ModuleAccess.IMMUNIZATION, "aefi", "consultation" }, { ModuleAccess.FAMILY_PLANNING, "cancer-screening", "cancer-screening" },
+	        { ModuleAccess.GENERAL_CONSULTATION, "hiv-care-visit", "hiv-care-visit" }, { ModuleAccess.GENERAL_CONSULTATION, "srh-visit", "srh-visit" },
 	        { ModuleAccess.PRIVATE_CONSULTATION, "private-consultation", "private-consultation" } };
 	private final Map<String, String> types = new LinkedHashMap<>();
 	private Patient patient;
@@ -213,22 +225,225 @@ public class FormCorrectionRolesTest extends BaseModuleContextSensitiveTest {
 		}
 	}
 
-	/** The privilege to change an answer lasts for the save of its own form. */
-	@Test public void anAnswerIsNotChangedOnItsOwnNorTakenFromAnotherForm() throws Exception {
-		String one = recorded("triage", false);
-		String two = recorded("triage", false);
-		for (String role : new String[] { "Nurse", "Midwife", "Clinician", "Lab Technician" }) {
-			signIn(role, ShippedRoles.all());
-			String answer = json(send("GET", "encounter", two, ENGINE, null)).path("obs").path(0).path("uuid").asText();
-			assertFalse(role, answer.isEmpty());
-			JsonNode changed = MAPPER.createObjectNode().put("uuid", answer).put("value", 99);
-			assertTrue(role, send("POST", "obs", answer, null, MAPPER.createObjectNode().put("value", 99)).getStatus() >= 400);
-			assertTrue(role, send("POST", "encounter", one, ENGINE,
-			    MAPPER.createObjectNode().set("obs", MAPPER.createArrayNode().add(changed))).getStatus() >= 400);
-			assertEquals(role, "50", stored(one, "answers"));
-			assertEquals(role, "50", stored(two, "answers"));
+	/** A save keeps every record with the encounter and the client for which it was saved. */
+	@Test public void aSaveHoldsTheRecordsOfItsOwnEncounter() throws Exception {
+		Map<String, Set<String>> roles = ShippedRoles.all();
+		List<String> wrong = new ArrayList<>();
+		for (String role : new String[] { "Nurse", "Clinician", "Physician Assistant", "Private" }) {
+			for (Object[] form : FORMS) {
+				String name = (String) form[1];
+				if ("Private".equals(role) != "private-consultation".equals(name) || ("Physician Assistant".equals(role) && !"ncd-visit".equals(name))) { continue; }
+				Context.authenticate("admin", "test");
+				String mine = recorded(name, false);
+				String theirs = another(name);
+				if ("Private".equals(role)) { both("Nurse", roles); }
+				else { signIn(role, roles); }
+				String before = contents(theirs) + contents(mine);
+				for (Map.Entry<String, JsonNode> sent : attempts(theirs).entrySet()) {
+					for (boolean fresh : new boolean[] { false, true }) {
+						ObjectNode body = fresh ? firstSave(name) : MAPPER.createObjectNode();
+						body.setAll((ObjectNode) sent.getValue());
+						if (fresh && "patient".equals(sent.getKey())) { continue; }
+						int status = send("POST", "encounter", fresh ? null : mine, ENGINE, body).getStatus();
+						if (status < 400 || !before.equals(contents(theirs) + contents(mine))) { wrong.add(role + " " + name + " " + sent.getKey() + (fresh ? " new " : " ") + status); }
+					}
+				}
+				String answer = one("select uuid from obs where value_numeric = 61 and encounter_id = (select encounter_id from encounter where uuid = :uuid)", theirs);
+				int status = send("POST", "obs", answer, null, MAPPER.createObjectNode().put("encounter", mine).put("value", 62)).getStatus();
+				if (status < 400 || !before.equals(contents(theirs) + contents(mine))) { wrong.add(role + " " + name + " answer on its own " + status); }
+				String diagnosis = one("select uuid from encounter_diagnosis where encounter_id = (select encounter_id from encounter where uuid = :uuid)", theirs);
+				status = send("POST", "patientdiagnoses", diagnosis, null, MAPPER.createObjectNode().put("encounter", mine)).getStatus();
+				if (status < 400 || !before.equals(contents(theirs) + contents(mine))) { wrong.add(role + " " + name + " diagnosis on its own " + status); }
+			}
+		}
+		assertEquals("", String.join("\n", wrong));
+	}
+
+	/** What a payload can name of another client's encounter. */
+	private Map<String, JsonNode> attempts(String theirs) throws Exception {
+		String of = " where encounter_id = (select encounter_id from encounter where uuid = :uuid)";
+		ObjectNode group = MAPPER.createObjectNode().put("uuid", one("select uuid from obs" + of + " and value_numeric is null", theirs));
+		ObjectNode member = MAPPER.createObjectNode().put("uuid", one("select uuid from obs" + of + " and value_numeric = 61", theirs));
+		ObjectNode fresh = MAPPER.createObjectNode().put("concept", Context.getConceptService().getConcept(5497).getUuid()).put("value", 70);
+		Map<String, JsonNode> attempts = new LinkedHashMap<>();
+		attempts.put("answer", body("obs", MAPPER.createObjectNode().put("uuid", one("select uuid from obs" + of + " and value_numeric = 60", theirs)).put("value", 63)));
+		attempts.put("group", body("obs", group));
+		attempts.put("member", body("obs", member.deepCopy().put("value", 64)));
+		ObjectNode around = MAPPER.createObjectNode().put("concept", Context.getConceptService().getConcept(23).getUuid());
+		around.set("groupMembers", MAPPER.createArrayNode().add(member));
+		attempts.put("member in a new group", body("obs", around));
+		attempts.put("new answer in their group", body("obs", fresh.deepCopy().set("obsGroup", group)));
+		attempts.put("previous version", body("obs", fresh.deepCopy().set("previousVersion", member)));
+		attempts.put("diagnosis", body("diagnoses", MAPPER.createObjectNode().put("uuid", one("select uuid from encounter_diagnosis" + of, theirs))));
+		attempts.put("order", body("orders", MAPPER.createObjectNode().put("uuid", one("select uuid from orders" + of, theirs))));
+		attempts.put("provider", body("encounterProviders", MAPPER.createObjectNode().put("uuid", one("select uuid from encounter_provider" + of, theirs))));
+		attempts.put("patient", MAPPER.createObjectNode().put("patient", Context.getPatientService().getPatient(7).getUuid()));
+		return attempts;
+	}
+
+	private static ObjectNode body(String property, JsonNode record) {
+		ObjectNode body = MAPPER.createObjectNode();
+		body.set(property, MAPPER.createArrayNode().add(record));
+		return body;
+	}
+
+	/** The same for the records that REST does not take in an encounter. */
+	@Test public void aProblemAndAnAllergyStayWithTheirEncounter() throws Exception {
+		String mine = recorded("triage", false);
+		String theirs = another("triage");
+		String before = contents(theirs);
+		signIn("Privilege Level: Full", ShippedRoles.all());
+		for (boolean problem : new boolean[] { true, false }) {
+			Context.clearSession();
+			Encounter encounter = Context.getEncounterService().getEncounterByUuid(mine);
+			if (problem) { encounter.addCondition((Condition) session().createQuery("from Condition c where c.encounter.uuid = :uuid").setParameter("uuid", theirs).uniqueResult()); }
+			else { encounter.addAllergy((Allergy) session().createQuery("from Allergy a where a.encounter.uuid = :uuid").setParameter("uuid", theirs).uniqueResult()); }
+			session().setHibernateFlushMode(org.hibernate.FlushMode.MANUAL);
+			try {
+				Context.getEncounterService().saveEncounter(encounter);
+				org.junit.Assert.fail(problem ? "a problem" : "an allergy");
+			}
+			catch (ContextAuthenticationException expected) { assertTrue(expected.getMessage(), expected.getMessage().contains("Module access denied")); }
+			finally {
+				Context.clearSession();
+				session().setHibernateFlushMode(org.hibernate.FlushMode.AUTO);
+			}
+		}
+		assertEquals(before, contents(theirs));
+	}
+
+	/** A result is corrected where results are corrected. So is an answer by a role that opens no forms. */
+	@Test public void aResultIsNotCorrectedWithAForm() throws Exception {
+		Map<String, Set<String>> roles = ShippedRoles.all();
+		String order = recorded("triage", true);
+		String result = result(order);
+		String triage = recorded("triage", false);
+		for (String role : new String[] { "Clinician", "Nurse", "Lab Technician" }) {
+			signIn(role, roles);
+			JsonNode changed = body("obs", MAPPER.createObjectNode().put("uuid", result).put("value", 81));
+			assertTrue(role, send("POST", "encounter", order, ENGINE, changed).getStatus() >= 400);
+			assertEquals(role, "80", one("select cast(cast(value_numeric as int) as char(3)) from obs where voided = false and order_id is not null and encounter_id = "
+			        + "(select encounter_id from encounter where uuid = :uuid)", order).trim());
 			assertFalse(role, Context.hasPrivilege(PrivilegeConstants.EDIT_OBS));
 		}
+		String answer = json(send("GET", "encounter", triage, ENGINE, null)).path("obs").path(0).path("uuid").asText();
+		assertTrue(send("POST", "encounter", triage, ENGINE, body("obs", MAPPER.createObjectNode().put("uuid", answer).put("value", 99))).getStatus() >= 400);
+		assertEquals("50", stored(triage, "answers"));
+		// As the laboratory app does.
+		MockHttpServletResponse saved = send("POST", "obs", result, null, MAPPER.createObjectNode().put("value", 82));
+		assertEquals(saved.getContentAsString(), 200, saved.getStatus());
+		signIn("Clinician", roles);
+		assertTrue(send("POST", "obs", json(saved).path("uuid").asText(), null, MAPPER.createObjectNode().put("value", 83)).getStatus() >= 400);
+	}
+
+	private String result(String encounter) throws Exception {
+		Context.authenticate("admin", "test");
+		Encounter ordered = Context.getEncounterService().getEncounterByUuid(encounter);
+		TestOrder test = new TestOrder();
+		test.setPatient(ordered.getPatient());
+		test.setConcept(Context.getConceptService().getConcept(5497));
+		test.setOrderType(Context.getOrderService().getOrderType(2));
+		test.setCareSetting(Context.getOrderService().getCareSetting(1));
+		test.setOrderer(Context.getProviderService().getProviderByUuid(first));
+		test.setEncounter(ordered);
+		test.setDateActivated(ordered.getEncounterDatetime());
+		Obs result = new Obs(ordered.getPatient(), test.getConcept(), new Date(), ordered.getLocation());
+		result.setOrder(Context.getOrderService().saveOrder(test, null));
+		result.setValueNumeric(80.0);
+		// An encounter for orders belongs to no form.
+		ordered.setForm(null);
+		ordered.setEncounterType(Context.getEncounterService().saveEncounterType(new EncounterType("QA order", "QA")));
+		ordered.addObs(result);
+		Context.getEncounterService().saveEncounter(ordered);
+		Context.flushSession();
+		Context.clearSession();
+		return result.getUuid();
+	}
+
+	/** Of a provider, a role without Get Providers is told who it is. */
+	@Test public void aRecorderIsNamedAndNoMore() throws Exception {
+		String saved = recorded("triage", true);
+		signIn("Nurse", ShippedRoles.all());
+		String asked = "provider:(uuid,name,display,identifier,retired,attributes,person:(uuid,display,gender,birthdate,attributes))";
+		for (JsonNode provider : new JsonNode[] {
+		        json(send("GET", "encounter", saved, "custom:(uuid,encounterProviders:(uuid," + asked + "))", null)).path("encounterProviders").path(0).path("provider"),
+		        json(send("GET", "encounter", saved, "full", null)).path("encounterProviders").path(0).path("provider"),
+		        json(send("GET", "visit", visit.getUuid(), "custom:(encounters:(uuid,encounterProviders:(" + asked + ")))", null)).path("encounters").path(0).path("encounterProviders").path(0).path("provider"),
+		        json(send("GET", "order", order, "custom:(uuid," + asked.replace("provider:", "orderer:") + ")", null)).path("orderer") }) {
+			assertEquals(provider.toString(), first, provider.path("uuid").asText());
+			assertFalse(provider.toString(), provider.has("identifier") || provider.has("attributes") || provider.has("retired"));
+			assertFalse(provider.toString(), provider.path("person").has("birthdate") || provider.path("person").has("gender"));
+			if (provider.has("person")) { assertEquals(FIRST, provider.path("person").path("display").asText()); }
+		}
+		signIn("Clinician", ShippedRoles.all());
+		assertTrue(json(send("GET", "encounter", saved, "custom:(encounterProviders:(" + asked + "))", null)).path("encounterProviders").path(0).path("provider").has("identifier"));
+	}
+
+	/** An encounter of another client, with one record of each kind. */
+	private String another(String form) {
+		// A client has one active order for a medicine, and one allergy to it.
+		for (String table : new String[] { "orders", "allergy" }) {
+			session().createNativeQuery("update " + table + " set voided = true where patient_id = 7").executeUpdate();
+		}
+		Context.clearSession();
+		Patient other = Context.getPatientService().getPatient(7);
+		Encounter encounter = new Encounter();
+		encounter.setPatient(other);
+		encounter.setEncounterType(Context.getEncounterService().getEncounterTypeByUuid(types.get(form)));
+		encounter.setForm(Context.getFormService().getFormByUuid(ContentUuids.get("var.form." + form + ".uuid")));
+		encounter.setEncounterDatetime(new Date());
+		encounter.setLocation(Context.getLocationService().getLocation(1));
+		encounter.addProvider(Context.getEncounterService().getEncounterRoleByUuid(clinician.getUuid()), Context.getProviderService().getProviderByUuid(provider(Context.getPersonService().getPerson(9))));
+		Obs group = new Obs(other, Context.getConceptService().getConcept(23), new Date(), encounter.getLocation());
+		group.addGroupMember(numeric(other, 61));
+		encounter.addObs(group);
+		encounter.addObs(numeric(other, 60));
+		Diagnosis finding = new Diagnosis(encounter, new CodedOrFreeText(null, null, "QA"), ConditionVerificationStatus.CONFIRMED, 1, other);
+		encounter.setDiagnoses(new HashSet<>(Arrays.asList(finding)));
+		encounter = Context.getEncounterService().saveEncounter(encounter);
+		Condition problem = new Condition();
+		problem.setPatient(other);
+		problem.setCondition(new CodedOrFreeText(null, null, "QA " + form));
+		problem.setClinicalStatus(ConditionClinicalStatus.ACTIVE);
+		problem.setEncounter(encounter);
+		Context.getConditionService().saveCondition(problem);
+		if ("triage".equals(form)) {
+			Allergy allergy = new Allergy();
+			allergy.setPatient(other);
+			allergy.setAllergen(new Allergen(AllergenType.DRUG, Context.getConceptService().getConcept(3), null));
+			allergy.setEncounter(encounter);
+			Context.getPatientService().saveAllergy(allergy);
+		}
+		drug(encounter);
+		Context.flushSession();
+		Context.clearSession();
+		return encounter.getUuid();
+	}
+
+	private static Obs numeric(Patient person, double value) {
+		Obs answer = new Obs(person, Context.getConceptService().getConcept(5089), new Date(), Context.getLocationService().getLocation(1));
+		answer.setValueNumeric(value);
+		return answer;
+	}
+
+	/** Every stored record of an encounter, to compare. */
+	private static String contents(String encounter) {
+		StringBuilder all = new StringBuilder();
+		String of = " = (select e.encounter_id from encounter e where e.uuid = :uuid)";
+		for (String sql : new String[] { "select concat(r.obs_id, ' ', r.voided, ' ', r.person_id, ' ', coalesce(r.value_numeric, 0), ' ', coalesce(r.obs_group_id, 0), ' ', coalesce(r.previous_version, 0)) from obs r where r.encounter_id" + of + " order by r.obs_id",
+		        "select concat(r.diagnosis_id, ' ', r.voided, ' ', r.patient_id) from encounter_diagnosis r where r.encounter_id" + of + " order by r.diagnosis_id",
+		        "select concat(r.condition_id, ' ', r.voided, ' ', r.patient_id) from conditions r where r.encounter_id" + of + " order by r.condition_id",
+		        "select concat(r.allergy_id, ' ', r.voided, ' ', r.patient_id) from allergy r where r.encounter_id" + of + " order by r.allergy_id",
+		        "select concat(r.order_id, ' ', r.voided, ' ', r.patient_id) from orders r where r.encounter_id" + of + " order by r.order_id",
+		        "select concat(r.encounter_provider_id, ' ', r.voided, ' ', r.provider_id) from encounter_provider r where r.encounter_id" + of + " order by r.encounter_provider_id",
+		        "select concat(r.encounter_id, ' ', r.patient_id) from encounter r where r.encounter_id" + of }) {
+			all.append(session().createNativeQuery(sql).setParameter("uuid", encounter).list());
+		}
+		return all.toString();
+	}
+
+	private static String one(String sql, String uuid) {
+		return String.valueOf(session().createNativeQuery(sql).setParameter("uuid", uuid).setMaxResults(1).uniqueResult());
 	}
 
 	private boolean closed(String role, Set<String> privileges) throws Exception {
@@ -315,27 +530,31 @@ public class FormCorrectionRolesTest extends BaseModuleContextSensitiveTest {
 		encounter.addObs(answer);
 		encounter = Context.getEncounterService().saveEncounter(encounter);
 		if (order == null && ordered) {
-			DrugOrder drug = new DrugOrder();
-			drug.setPatient(encounter.getPatient());
-			drug.setConcept(Context.getConceptService().getConcept(792));
-			drug.setOrderType(Context.getOrderService().getOrderType(1));
-			drug.setCareSetting(Context.getOrderService().getCareSetting(1));
-			drug.setOrderer(Context.getProviderService().getProviderByUuid(first));
-			drug.setEncounter(encounter);
-			drug.setDateActivated(encounter.getEncounterDatetime());
-			drug.setDose(1.0);
-			drug.setDoseUnits(Context.getConceptService().getConcept(50));
-			drug.setQuantity(1.0);
-			drug.setQuantityUnits(Context.getConceptService().getConcept(51));
-			drug.setNumRefills(0);
-			drug.setFrequency(Context.getOrderService().getOrderFrequency(1));
-			drug.setRoute(Context.getConceptService().getConcept(22));
-			order = Context.getOrderService().saveOrder(drug, null).getUuid();
+			order = drug(encounter);
 		}
 		Context.flushSession();
 		Context.clearSession();
 		if (user != null && user.startsWith("shipped-")) { Context.authenticate(user, ShippedRoles.PASSWORD); }
 		return encounter.getUuid();
+	}
+
+	private String drug(Encounter encounter) {
+		DrugOrder drug = new DrugOrder();
+		drug.setPatient(encounter.getPatient());
+		drug.setConcept(Context.getConceptService().getConcept(792));
+		drug.setOrderType(Context.getOrderService().getOrderType(1));
+		drug.setCareSetting(Context.getOrderService().getCareSetting(1));
+		drug.setOrderer(Context.getProviderService().getProviderByUuid(first));
+		drug.setEncounter(encounter);
+		drug.setDateActivated(encounter.getEncounterDatetime());
+		drug.setDose(1.0);
+		drug.setDoseUnits(Context.getConceptService().getConcept(50));
+		drug.setQuantity(1.0);
+		drug.setQuantityUnits(Context.getConceptService().getConcept(51));
+		drug.setNumRefills(0);
+		drug.setFrequency(Context.getOrderService().getOrderFrequency(1));
+		drug.setRoute(Context.getConceptService().getConcept(22));
+		return Context.getOrderService().saveOrder(drug, null).getUuid();
 	}
 
 	private static List<Object[]> mayWrite(Set<String> privileges) {
@@ -419,7 +638,10 @@ public class FormCorrectionRolesTest extends BaseModuleContextSensitiveTest {
 		try { ask(rest, resource, uuid, body, request, response); }
 		finally { session().setHibernateFlushMode(org.hibernate.FlushMode.AUTO); }
 		// What a refused request had changed is not kept.
-		if (response.getStatus() < 400) { Context.flushSession(); }
+		if (response.getStatus() < 400) {
+			try { Context.flushSession(); }
+			catch (RuntimeException atCommit) { response.setStatus(500); }
+		}
 		Context.clearSession();
 		return response;
 	}

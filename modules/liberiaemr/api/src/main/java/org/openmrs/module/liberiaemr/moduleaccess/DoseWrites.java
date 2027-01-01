@@ -71,6 +71,9 @@ public final class DoseWrites implements MethodInterceptor {
 		finally { restore(before); }
 	}
 
+	/** Whether the medication chart, or a call on a whole client, writes on this thread. */
+	static boolean allowed() { return open.get() != null; }
+
 	static void install() {
 		advise(EncounterService.class, WRITES);
 		advise(ObsService.class, WRITES);

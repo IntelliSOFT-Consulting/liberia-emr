@@ -59,8 +59,8 @@ import org.springframework.beans.BeanWrapperImpl;
  * <li>{@code Add Encounters} or {@code Edit Encounters} — a matrix write of a protected encounter
  * whose role was not given that generic privilege.</li>
  * <li>{@code Add Observations} or {@code Edit Observations} — the same collision for a protected observation.</li>
- * <li>{@code Edit Observations} — also for a corrected answer inside an encounter that is saved by a user who holds
- * Edit Encounters and Add Observations. See {@link #corrects}.</li>
+ * <li>{@code Edit Observations} — also for a corrected answer inside an encounter that is saved by a user who opens
+ * forms. See {@link #corrects}.</li>
  * <li>{@code Add Orders} or {@code Edit Orders} — the same collision for a Laboratory or Pharmacy order
  * (Lab Technician creates a test order with Edit Orders but not Add Orders; Nurse writes Pharmacy).
  * An order group proxies Add Orders, which order numbering requires, once every order in it is allowed.</li>
@@ -119,6 +119,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		List<String> proxied = new ArrayList<>();
 		try {
 			String name = invocation.getMethod().getName();
+			EncounterContents.require(name, invocation.getArguments());
 			if (name.startsWith("getCareSetting")) { return readCareSetting(invocation, proxied); }
 			if (name.startsWith("getOrderFrequency")) { return readOrderFrequency(invocation, proxied); }
 			if (isEncounterRead(name)) { return readEncounters(invocation, proxied); }
@@ -144,6 +145,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		insideOther.set(Boolean.TRUE);
 		List<String> proxied = new ArrayList<>();
 		try {
+			EncounterContents.require(invocation.getMethod().getName(), invocation.getArguments());
 			if (corrects(invocation.getMethod().getName(), argument(invocation.getArguments(), Encounter.class))) {
 				proxy(proxied, PrivilegeConstants.EDIT_OBS);
 			}
@@ -598,14 +600,15 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	}
 
 	/**
-	 * A saved form is corrected by a user who holds Edit Encounters and Add Observations. Core also asks for Edit
-	 * Observations for each answer that changes. It is added for that save alone, and only when every stored
-	 * answer in it is already part of that encounter. An answer on its own still needs the privilege.
+	 * A saved form is corrected by a user who opens forms and holds Edit Encounters and Add Observations. Core also asks
+	 * for Edit Observations for each answer that changes. It is added for that save alone, and not for a result: that is
+	 * an answer to an order, or in a laboratory encounter. An answer on its own still needs the privilege.
 	 */
 	private static boolean corrects(String name, Encounter encounter) {
 		return "saveEncounter".equals(name) && encounter != null && encounter.getEncounterId() != null
-		        && !ModulePrivileges.own(PrivilegeConstants.EDIT_OBS) && ModulePrivileges.own(PrivilegeConstants.EDIT_ENCOUNTERS)
-		        && ModulePrivileges.own(PrivilegeConstants.ADD_OBS) && PersistedOwnership.holdsAnswers(encounter);
+		        && !ModulePrivileges.own(PrivilegeConstants.EDIT_OBS) && ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTER_ROLES)
+		        && ModulePrivileges.own(PrivilegeConstants.EDIT_ENCOUNTERS) && ModulePrivileges.own(PrivilegeConstants.ADD_OBS)
+		        && !EncounterContents.hasResult(encounter);
 	}
 
 	private void authorizeObservationWrite(String name, Object[] args, List<String> proxied) {

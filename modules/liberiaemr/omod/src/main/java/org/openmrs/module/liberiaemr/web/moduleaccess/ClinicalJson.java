@@ -165,6 +165,10 @@ public final class ClinicalJson {
 	private static final Set<String> NAMED = new HashSet<>(Arrays.asList("uuid", "display"));
 	/** The laboratory and the medicines page record an order in the visit of its encounter. */
 	private static final Set<String> VISIT = new HashSet<>(Arrays.asList("uuid", "startDatetime", "stopDatetime", "patient"));
+	/** What a role that does not read providers is told of one: who it is. */
+	private static final Pattern PROVIDER = Pattern.compile("provider|orderer|dispenser");
+	private static final Set<String> PERSON_NAMES = new HashSet<>(Arrays.asList("uuid", "display", "links", "resourceVersion"));
+	private static final Set<String> PROVIDER_NAMES = new HashSet<>(Arrays.asList("uuid", "name", "display", "person", "links", "resourceVersion"));
 	/** A form, such as the admission form in the settings of emrapi, names its encounter type as an encounter does. */
 	private static final Pattern FORM = Pattern.compile("form|\\w+Form");
 
@@ -598,6 +602,39 @@ public final class ClinicalJson {
 		return text.contains("encounterType") || text.contains("\"MedicationRequest\"")
 		        || text.contains("\"ServiceRequest\"") || text.contains("\"MedicationDispense\"")
 		        || text.contains("\"Observation\"") || text.contains("\"Immunization\"") || text.contains("\"Encounter\"");
+	}
+
+	/** Of a provider, only the names. The body as it is when it holds no more than that. */
+	static byte[] nameProviders(byte[] body) {
+		try {
+			JsonNode root = MAPPER.readTree(body);
+			return root != null && nameProviders(root) ? MAPPER.writeValueAsBytes(root) : body;
+		}
+		catch (Exception e) {
+			log.warn("The providers of a response could not be read", e);
+			return empty(body);
+		}
+	}
+
+	private static boolean nameProviders(JsonNode node) {
+		boolean changed = false;
+		for (Iterator<Map.Entry<String, JsonNode>> fields = node.fields(); fields.hasNext();) {
+			Map.Entry<String, JsonNode> field = fields.next();
+			if (field.getValue().isObject() && PROVIDER.matcher(field.getKey()).matches()) {
+				ObjectNode provider = (ObjectNode) field.getValue();
+				int before = provider.size();
+				provider.retain(PROVIDER_NAMES);
+				changed |= provider.size() != before;
+				JsonNode person = provider.get("person");
+				if (person != null && person.isObject()) {
+					int all = person.size();
+					((ObjectNode) person).retain(PERSON_NAMES);
+					changed |= person.size() != all;
+				}
+			}
+		}
+		for (JsonNode child : node) { changed |= nameProviders(child); }
+		return changed;
 	}
 
 	static byte[] empty(byte[] body) {
