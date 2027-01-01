@@ -6,7 +6,7 @@
   - allowedServiceUuids: a service that is not on this list is never reminded. On it: Antenatal
     Care, Postnatal Care, Immunization, Rehabilitation service. Left out: Family Planning, as
     sensitive, and Outpatient Department and General Medicine service, because any visit can be
-    booked there, also a sensitive one. Every booking made by a form is an Outpatient one.
+    booked there, also a sensitive one. What a form books: gp-appointment-services.xml.
   - messageTemplate: must hold {facility}, {date} and {time}, once each, and has no way to hold
     a name, a service or an identifier. Plain letters only, 160 characters when filled in.
 -->

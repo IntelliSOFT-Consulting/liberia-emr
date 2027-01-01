@@ -45,7 +45,7 @@ follow-up attempt, the latest **new date agreed** replaces it.
 | --- | --- |
 | Return date on the antenatal form | **Chosen.** Required on both forms, chosen by the provider for this woman, and the date she was told |
 | Contact schedule, 12 to 40 weeks ([antenatal-schedule.md](antenatal-schedule.md)) | No. It is worked out and never saved. It gives "about" a date when the weeks and the LMP disagree, and the window of a contact is "to be agreed". A provider may also ask a woman to come sooner |
-| Booked appointment ([appointments.md](appointments.md)) | No. The return date already books it, so it normally says the same. The booking is for the Outpatient Department, so it does not say that it is antenatal. *Missed* is set by hand |
+| Booked appointment ([appointments.md](appointments.md)) | No. The return date already books it, so it normally says the same. Bookings from before 2027 are for the Outpatient Department, so they do not say that they are antenatal. *Missed* is set by hand |
 
 - **Nothing is estimated.** A pregnant woman whose latest contact has no return date is not listed. The page says
   how many there are. Earlier form versions did not require the date.
@@ -150,7 +150,7 @@ visit for it would count one.
 appointment** through the listener that is already there ([appointments.md](appointments.md), section 4). There is
 no new booking tool and no link to choose a slot. The known limits of that listener apply:
 
-- the booking is for the Outpatient Department at 08:00;
+- the booking is for Antenatal Care at 08:00;
 - the missed appointment stays *Scheduled* until someone changes it;
 - a second booking made by hand is a duplicate. The form warns about it.
 
