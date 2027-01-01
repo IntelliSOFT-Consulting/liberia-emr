@@ -155,6 +155,19 @@ To cancel a payment, the page calls the billing module:
 - `403`: the caller does not take payments, or asked for another cashier without `View All Cashier Takings`.
 - At central: `available: false`, and `404` for the file. Bills are not sent there.
 
+### Medication chart
+The prescriptions of an admitted client and the doses recorded on the ward
+([medication-chart.md](../../docs/metadata-specs/medication-chart.md)).
+
+| Request to `/ws/rest/v1/liberiaemr/medicationchart/{patient}` | Does |
+|---|---|
+| **GET** | `now`, `utcOffset` in minutes, `admitted`, `admittedSince`, `leftAt`, `mayRecord`, `medicines[]`, `doses[]` since the admission, `reasons[]`, `routes[]`, `allergies` |
+| **POST** `/dose` | Records one: `order`, `time` (ISO 8601 with its offset), `given`, then `amount` or `amountText` and `route`, or `reason` and `reasonText`. `seen[]`: the records of this medicine on the screen. `confirmed[]`: those the user confirmed |
+| **POST** `/dose/{uuid}/correction` | The same with `why`, or `{"remove": true, "why": "..."}` |
+
+A refusal has `error` and `code`: `400 INVALID`, `403 FORBIDDEN`, `404 UNKNOWN`, `409 CLOSED` (the prescription, the stay or the
+record does not allow it) and `409 EARLIER`, with the records to confirm in `earlier[]`.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

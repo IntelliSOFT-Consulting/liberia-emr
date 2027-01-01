@@ -1,0 +1,69 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.chart,
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  background-color: $ui-02;
+}
+
+.chart {
+  border: 1px solid $ui-03;
+  padding: layout.$spacing-05;
+}
+
+.title {
+  @include type.type-style('heading-03');
+}
+
+.heading {
+  @include type.type-style('heading-compact-02');
+}
+
+// In view while a dose is recorded.
+.allergies {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+  padding: layout.$spacing-03;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+}
+
+.medicine {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: layout.$spacing-05;
+  border-bottom: 1px solid $ui-03;
+  padding: layout.$spacing-03 0;
+}
+
+.quiet {
+  color: $text-02;
+}
+
+.earlier {
+  border: 2px solid $ui-05;
+  padding: layout.$spacing-04;
+}
+
+.warning {
+  background-color: #fcf4d6; // Carbon yellow 10
+  border: 2px solid #f1c21b; // Carbon yellow 30
+  color: #161616;
+  padding: layout.$spacing-04;
+}
+
+.buttons {
+  display: flex;
+  gap: layout.$spacing-03;
+}

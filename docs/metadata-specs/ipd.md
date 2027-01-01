@@ -68,7 +68,8 @@ now, at the end of the visit, or at the date of the summary being edited.
 - Results are those of tests that were ordered in the EMR. A test recorded only on a form, such as a
   malaria RDT on the OPD form, is not listed.
 - A flag is shown only when the server holds one. No flag does not mean normal, and the form says so.
-- Medicines are prescriptions. The EMR has no record of doses given on the ward (§6).
+- Medicines are prescriptions. Doses given on the ward are on the Medication chart page ([medication-chart.md](medication-chart.md)),
+  not in this list.
 - *Dispensed* appears only when the prescription is complete. A part dispense does not show.
 
 **When something is missing.**
@@ -207,5 +208,5 @@ About the printed summary (LE-673), with questions 13 to 16 of [referral.md](ref
 
 ## 6. Not included
 
-Medication administration charting, nursing care plans, bed assignment roles, ward requests (§3),
+Nursing care plans, bed assignment roles, ward requests (§3),
 and inpatient indicators.

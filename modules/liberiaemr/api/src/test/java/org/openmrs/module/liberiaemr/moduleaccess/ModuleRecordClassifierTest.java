@@ -78,6 +78,13 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	/** It has no form, and is read with the prescription that it names. */
+	@Test public void aMedicationDoseIsPharmacy() {
+		assertEquals(ModuleAccess.PHARMACY,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.medication-dose")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("referral", "encountertype.medication-dose")).ambiguous);
+	}
+
 	@Test public void referralIsGeneralConsultationWithAndWithoutItsForm() {
 		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
 		    classifier.assessStoredEncounter(encounter("referral", "encountertype.referral")).module);

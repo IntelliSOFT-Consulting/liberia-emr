@@ -74,6 +74,8 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.LABOR_AND_DELIVERY, "labor-delivery", "labour-admission", "delivery", "partograph");
 		dedicatedTypes.put(uuid("encountertypes.lab-results"), ModuleAccess.LABORATORY);
 		dedicatedTypes.put(uuid("encountertypes.immunizations"), ModuleAccess.IMMUNIZATION);
+		// A dose on the medication chart (LE-710) is read with the prescription it belongs to. See DoseWrites for who records one.
+		type(ModuleAccess.PHARMACY, "medication-dose");
 		// The approved matrix has no referral row (LE-648). A referral repeats what the consultation found, so
 		// only the roles that may already read that can open it. Midwives cannot; MOH to decide.
 		type(ModuleAccess.GENERAL_CONSULTATION, "referral");

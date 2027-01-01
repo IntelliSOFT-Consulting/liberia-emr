@@ -1,0 +1,8 @@
+Uuid,Void/Retire,Data class,Data type,Fully specified name:en,Description:en,Answers,Allow decimals,Absolute low
+${var.concept.ipd.dose-given.uuid},,Question,Coded,Medication dose given,"Whether one dose of a prescribed medicine was given to an inpatient.",${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid},,
+${var.concept.ipd.dose-amount.uuid},,Question,Numeric,Amount of the medication dose given,"Amount given in one dose. The unit is recorded beside it.",,TRUE,0
+${var.concept.ipd.dose-unit.uuid},,Question,Coded,Unit of the medication dose given,"Dose unit of the prescription.",,,
+${var.concept.ipd.dose-amount-text.uuid},,Question,Text,Amount of the medication dose in words,"Amount given when the prescription has no dose unit.",,,
+${var.concept.ipd.dose-route.uuid},,Question,Coded,Route of the medication dose given,"Route by which one dose was given. Answers are the routes of administration (CIEL 162394).",,,
+${var.concept.ipd.dose-not-given-reason.uuid},,Question,Coded,Reason medication dose not given,"Why one dose of a prescribed medicine was not given.",${var.concept.ciel.refused.uuid};${var.concept.ciel.medications-unavailable.uuid};${var.concept.ciel.patient-unavailable.uuid};${var.concept.ciel.on-hold.uuid};${var.concept.ciel.5622.uuid},,
+${var.concept.ipd.dose-not-given-text.uuid},,Question,Text,Reason medication dose not given in words,"Details when a dose was not given for another reason.",,,
