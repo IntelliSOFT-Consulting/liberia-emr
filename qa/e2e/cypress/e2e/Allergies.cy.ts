@@ -79,7 +79,7 @@ describe('Allergies in the chart', () => {
       open(role);
       menu('deleteAllergy');
       cy.contains('Are you sure you want to delete this allergy?', { timeout: 15000 }).should('be.visible');
-      cy.get('.cds--modal').contains('button', /^Delete/).click();
+      cy.get('.omrs-modals-container').contains('button', /^Delete/).click();
       cy.contains('Allergy deleted', { timeout: 30000 }).should('exist');
       cy.then(stored).then((rows) => expect(rows.filter(({ voided }) => !voided), 'none left').to.have.length(0));
     });
