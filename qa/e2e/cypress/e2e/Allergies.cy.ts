@@ -40,7 +40,7 @@ describe('Allergies in the chart', () => {
   WRITERS.forEach((role) => {
     it(`the ${role} adds an allergy from the lists, corrects its severity and removes it`, () => {
       let allergen = '';
-      cy.then(() => cy.intercept('POST', `**/patient/${client.patient}/allergy**`).as('save'));
+      cy.intercept('POST', /\/ws\/rest\/v1\/patient\/[^/]+\/allergy(\/|\?|$)/).as('save');
       open(role);
       cy.contains('button', /^(Add|Record allergy intolerances)/, WAIT).click();
 

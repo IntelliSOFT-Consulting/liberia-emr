@@ -63,7 +63,7 @@ describe('Work lists over all clients', () => {
 
   it('the Pharmacist finds the prescription among the active ones', () => {
     const failed = open('Pharmacist', 'dispensing');
-    cy.contains('[role="tab"]', 'Active Prescriptions', WAIT).click();
+    cy.contains('[role="tab"]', /active prescriptions/i, WAIT).click();
     cy.contains('td', named, WAIT).should('exist');
     nothingRefused(failed);
   });

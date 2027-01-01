@@ -76,13 +76,25 @@ describe('Vaccines on an estimated birth date (LE-685)', () => {
     strengths();
   });
 
-  it('on, 9 months: BCG is saved with the note, and Vitamin A Blue is offered', () => {
+  it('on, 9 months: BCG is saved, and Vitamin A Blue is offered with its note', () => {
     open(9, true);
     field('vitamin_a_age_note').should('have.value', VITAMIN_A_NOTE);
     strengths('Blue');
     vaccine('BCG', 'Intradermal');
-    field('age_note').should('have.value', NOTE);
     holds('BCG');
+  });
+
+  // Each by itself: the form worked the note out and kept it hidden until the vaccine was changed once more (run 53137656114).
+  ([
+    { name: 'BCG', label: 'BCG', months: 9, settingOn: true, note: NOTE },
+    { name: 'Pediatric Pfizer 1', label: 'Pediatric Pfizer COVID-19 dose 1', months: 75, settingOn: true, note: NOTE },
+    { name: 'HPV1, as released', label: 'HPV1', months: 124, settingOn: false, note: 'The age is estimated. Confirm it with the girl or her caregiver before you give HPV.' },
+  ]).forEach(({ name, label, months, settingOn, note }) => {
+    it(`asks to confirm the age as soon as the vaccine is chosen: ${name}`, () => {
+      open(months, settingOn);
+      pick('vaccine_name', label);
+      cy.get('#age_note', { timeout: 20000 }).should('have.value', note);
+    });
   });
 
   it('on, 14 months: BCG and OPV0 are refused with the reason, and only Vitamin A Red is offered', () => {
