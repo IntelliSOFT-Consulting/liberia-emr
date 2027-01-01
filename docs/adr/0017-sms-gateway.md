@@ -1,7 +1,8 @@
 # 0017: SMS gateway: our own small one, with the provider chosen by a setting
 
-**Status:** **Proposed**
-**Date:** 1 January 2027 · **Ticket:** LE-16
+**Status:** Accepted by the product owner (1 January 2027). The rules on the client's consent are interim until the
+Ministry of Health confirms them ([appointments.md](../metadata-specs/appointments.md), section 5.1).
+**Ticket:** LE-16
 
 ## Context
 
