@@ -42,7 +42,8 @@ describe('Allergies in the chart', () => {
       let allergen = '';
       cy.intercept('POST', /\/ws\/rest\/v1\/patient\/[^/]+\/allergy(\/|\?|$)/).as('save');
       open(role);
-      cy.contains('button', /^(Add|Record allergy intolerances)/, WAIT).click();
+      // Not "Add to list" in the closed menu of the client.
+      cy.contains('button:visible', /^\s*(Add|Record allergy intolerances)\s*$/, WAIT).click();
 
       // A medicine from the list, and a reaction.
       cy.get('#allergen', WAIT).click().type('penicillin');
@@ -79,7 +80,8 @@ describe('Allergies in the chart', () => {
       open(role);
       menu('deleteAllergy');
       cy.contains('Are you sure you want to delete this allergy?', { timeout: 15000 }).should('be.visible');
-      cy.get('.omrs-modals-container').contains('button', /^Delete/).click();
+      // A screen reader hears "danger" before the label, so the text of the button does not start with it.
+      cy.get('.omrs-modals-container').find('button.cds--btn--danger').should('be.visible').and('contain.text', 'Delete').click();
       cy.contains('Allergy deleted', { timeout: 30000 }).should('exist');
       cy.then(stored).then((rows) => expect(rows.filter(({ voided }) => !voided), 'none left').to.have.length(0));
     });
