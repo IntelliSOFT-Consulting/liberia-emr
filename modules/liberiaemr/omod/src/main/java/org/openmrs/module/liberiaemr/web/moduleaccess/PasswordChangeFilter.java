@@ -85,8 +85,8 @@ public class PasswordChangeFilter implements Filter {
 			refuse(http, (HttpServletResponse) response);
 			return;
 		}
-		RequestUserContext own = served ? null : RequestUserContext.begin(path);
-		if (own != null) { own.endWhenWaiting(); }
+		RequestUserContext own = RequestUserContext.begin();
+		if (!served) { RequestUserContext.endWhenWaiting(path); }
 		try { chain.doFilter(request, response); }
 		catch (RequestUserContext.Waiting signedIn) {
 			if (LOGGED.add(signedIn.user)) {

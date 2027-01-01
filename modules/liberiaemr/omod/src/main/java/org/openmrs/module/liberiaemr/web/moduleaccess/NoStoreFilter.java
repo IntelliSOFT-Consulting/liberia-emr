@@ -52,6 +52,13 @@ public class NoStoreFilter implements Filter {
 
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
+		// The first of our filters, so everything further inside has the temporary privileges of its own request only.
+		RequestUserContext own = RequestUserContext.begin();
+		try { filter(request, response, chain); }
+		finally { RequestUserContext.end(own); }
+	}
+
+	private void filter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
 		HttpServletResponse answer = (HttpServletResponse) response;
 		boolean inOrder = FilterOrder.ensure(context);

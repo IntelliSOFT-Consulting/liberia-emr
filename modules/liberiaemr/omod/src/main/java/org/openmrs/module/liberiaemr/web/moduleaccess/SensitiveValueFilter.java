@@ -93,7 +93,7 @@ public class SensitiveValueFilter implements Filter {
 			chain.doFilter(request, response);
 			return;
 		}
-		RequestUserContext own = RequestUserContext.begin(ClinicalResponseFilter.resolved(http));
+		RequestUserContext own = RequestUserContext.begin();
 		boolean opened = false;
 		try {
 			if (!Context.isSessionOpen()) {

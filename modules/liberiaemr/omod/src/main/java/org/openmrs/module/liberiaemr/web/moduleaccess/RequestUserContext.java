@@ -27,9 +27,9 @@ import org.openmrs.api.context.Credentials;
 import org.openmrs.api.context.UserContext;
 
 /**
- * The signed-in user of one REST or FHIR request, with the temporary privileges of that request alone.
+ * The signed-in user of one request, whatever its address, with the temporary privileges of that request alone.
  *
- * <p>OpenMRS keeps one {@link UserContext} for each browser session, and a chart sends many requests at once. A
+ * <p>OpenMRS keeps one {@link UserContext} for each browser session, and a browser sends many requests at once. A
  * temporary privilege added to it would hold for all of them, and end for all of them. Here it stays with the
  * request that added it. Everything else, signing in and out included, is passed to the context of the session,
  * which is the one that OpenMRS keeps. This object is never stored.
@@ -39,8 +39,7 @@ import org.openmrs.api.context.UserContext;
  */
 final class RequestUserContext extends UserContext {
 	private static final long serialVersionUID = 1L;
-	/** Signing in and out stays exactly as OpenMRS does it. */
-	private static final Pattern SESSION = Pattern.compile("/ws/rest/v1/session(/|$)");
+	private static final Pattern SESSION = Pattern.compile("/ws/rest/v1/session/?$");
 	private final transient UserContext session;
 	private final transient List<String> temporary = new CopyOnWriteArrayList<>();
 	/** The user of this request, from the start or from the moment it signed in. Null for a visitor. */
@@ -73,9 +72,12 @@ final class RequestUserContext extends UserContext {
 		ClinicalResponseFilter.write(response, compressed ? ClinicalResponseFilter.gzip(new byte[0]) : new byte[0]);
 	}
 
-	/** Null when nothing was changed: another path, no user context, or a request that is already inside one. */
-	static RequestUserContext begin(String path) {
-		if (!NoStoreFilter.covered(path) || SESSION.matcher(path).find()) { return null; }
+	/**
+	 * {@link NoStoreFilter} begins it, being the first. The others begin it when they run without that one.
+	 *
+	 * @return null when nothing was changed: no user context, or a request that is already inside one
+	 */
+	static RequestUserContext begin() {
 		UserContext current;
 		try { current = Context.getUserContext(); }
 		catch (APIException none) { return null; }
@@ -90,7 +92,14 @@ final class RequestUserContext extends UserContext {
 	}
 
 	/** See {@link PasswordChangeFilter}. A user who signs in with this request, and waits for a new password, ends it. */
-	void endWhenWaiting() { endWhenWaiting = true; }
+	static void endWhenWaiting(String path) {
+		// The session resource itself tells the user what to do.
+		if (path != null && SESSION.matcher(path).find()) { return; }
+		UserContext current;
+		try { current = Context.getUserContext(); }
+		catch (APIException none) { return; }
+		if (current instanceof RequestUserContext) { ((RequestUserContext) current).endWhenWaiting = true; }
+	}
 
 	/** Not an exception, because the filter that signs a user in goes on after any exception. */
 	static final class Waiting extends Error {

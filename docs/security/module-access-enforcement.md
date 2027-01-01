@@ -330,9 +330,10 @@ for that exact path.
 ### Temporary privileges belong to one request
 
 OpenMRS keeps the temporary (proxy) privileges in the user context, and has one of those for each browser
-session. A chart sends many requests of one session at the same time. `RequestUserContext` therefore stands in
-for it during each REST and FHIR request, apart from signing in and out: a temporary privilege is seen only by the
-request that added it, and everything else is passed to the context of the session. Code that adds one asks
+session. A browser sends many requests of one session at the same time. `RequestUserContext` therefore stands in
+for it during each request, whatever its address (LE-714): a temporary privilege lasts for the request that added it
+and is seen by no other. Everything else, such as signing in and out, the location and the language, is passed to the
+context of the session. `NoStoreFilter`, the first filter of this module, begins it. Code that adds one asks
 `ModulePrivileges.own`, never `Context.hasPrivilege`, so that it always adds and removes its own copy.
 
 ### When the user leaves during a request

@@ -23,6 +23,7 @@ import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
 
 import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -129,7 +130,14 @@ public class EmailService {
 		if (fromEnv != null && !fromEnv.trim().isEmpty()) {
 			return fromEnv.trim();
 		}
-		String value = Context.getAdministrationService().getGlobalProperty(property);
+		String value;
+		Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		try {
+			value = Context.getAdministrationService().getGlobalProperty(property);
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		}
 		return (value != null && !value.trim().isEmpty()) ? value.trim() : defaultValue;
 	}
 	
