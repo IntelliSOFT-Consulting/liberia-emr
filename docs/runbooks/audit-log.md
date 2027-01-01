@@ -157,7 +157,8 @@ viewer.
 ### What a line says
 
 One line covers what **one user** opened of **one client** in **one sitting**. A sitting ends when that user has opened
-nothing of that client for 15 minutes.
+nothing of that client for 15 minutes. An open chart asks the server again by itself from time to time, which keeps the
+sitting going. So **Last** can be later than the moment the user last looked, for example when a chart was left open.
 
 | Column | Meaning |
 | --- | --- |
@@ -174,13 +175,17 @@ or two details of each, so a line with one or two answers often means that the c
 ### Search
 
 1. Type at least one of these, then **Search**: the client's whole identifier or UUID, the user, the dates.
+   After a merge, search for the client who is left: the lines of the merged records are found too, each with the UUID of
+   its time. An identifier that is no longer in use also finds its client. If it was once given to somebody else by
+   mistake, lines of both can appear, so compare the UUIDs.
 2. **Older** and **Newer** turn the page. There are 50 lines on each.
 3. To see who the client is, ask somebody who may read client records. The ICT Auditor role does not.
 
 **Each search is written to the audit log**, as type `ViewLogRead`, with who searched and for which client and user.
 
 **Some kinds of records have lines of their own**: HIV, SRH and Private Consultation. The server shows such a line only to
-a reader who may view such a record. For everybody else the page says, in the same words for every client, that some kinds
+a reader who may view such a record. The results page counts as opening each such record that has an answer to one of the
+tests on it. For everybody else the page says, in the same words for every client, that some kinds
 are left out. That note tells nothing about the client. Do not ask a colleague with more rights to look for you: a request
 about such a record goes to the person in charge, in writing.
 
@@ -188,6 +193,7 @@ about such a record goes to the person in charge, in writing.
 
 Searches for clients and working lists are not opened records. Background jobs, sync and the answers that central gives
 to a facility's *External records* are not in it either; those last ones are in the audit log, as `RemoteHistoryAccess`.
+Whatever else the account of a facility opens on central has its lines, like those of any user.
 
 ### Settings
 
@@ -195,8 +201,8 @@ An administrator changes them over REST (`systemsetting`) or in the older admini
 
 | Setting | Shipped | |
 | --- | --- | --- |
-| `liberiaemr.viewLog.sittingMinutes` | `15` | Minutes without an opening that end a sitting |
-| `liberiaemr.viewLog.retentionDays` | empty: nothing is removed | Lines older than this many days are removed once a day. Set it only on a written decision of the MOH (control C2: at least three months) |
+| `liberiaemr.viewLog.sittingMinutes` | `15` | Minutes without an opening that end a sitting. 240 at most: a longer time counts as 240 |
+| `liberiaemr.viewLog.retentionDays` | empty: nothing is removed | Lines older than this many days are removed once a day. 90 at least: with less nothing is removed, and the backend log has an `ERROR`. Set it only on a written decision of the MOH (control C2: at least three months) |
 
 Each clean-up is written to the audit log, as type `ViewLogCleanup`. Nothing else changes or removes a line: no page, no
 REST address and no role.

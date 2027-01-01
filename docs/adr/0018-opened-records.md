@@ -33,14 +33,16 @@ asked, and must not slow down the care that is given.
    answer to a search, or a working list, is not an opened record.
 4. **HIV, SRH and Private Consultation records get a line each.** They are found by the view privilege of their encounter
    type, in the answer itself, and only when the user holds that privilege. A record type that gets a view privilege later
-   is covered without a change.
+   is covered without a change. The results page (`obstree`) gives concepts and values without the records they are from, so
+   the client's records with an answer to one of those concepts are looked up, and only these get a line.
 5. **Such a line is shown only to a reader with the same privilege.** The page and the answer give no total and no hint. One
-   sentence, the same for every client, says that some kinds of records are left out.
+   sentence, the same for every client, says that some kinds of records are left out. Such a record adds nothing to the
+   line of the client: that line comes from the address only, as in point 3.
 6. **Written on a thread of its own.** The request leaves a note and goes on. One writer makes the lines, so two requests at
    once make one line. What cannot be written waits and is tried again. What is lost is counted and told to the
    administrators.
 7. **Nothing can be changed.** No address, page or role changes or removes a line. A clean-up by age is off until the
-   Ministry sets a period, and each run is in the audit log. So is each look at this log.
+   Ministry sets a period of 90 days or more, and each run is in the audit log. So is each look at this log.
 8. **Nothing of the record is kept**: no names, values, search words or addresses. A search by identifier is sent in the
    body and is logged with the uuid that it found.
 9. **The lines stay on the server where the record was opened**, as the audit log does. Central would otherwise collect, for
@@ -61,6 +63,9 @@ asked, and must not slow down the care that is given.
 
 - A page that lists clients can ask for a detail of each, and then each has a line with one or two answers. The number of
   answers tells it from an opened chart.
+- An open chart that refreshes itself keeps a sitting going, so the last time of a line can be later than the last look.
+- The database user of the reports can read this table, as it can read the whole `openmrs` database. No report uses it.
+- An answer of more than 20 MB is not read for records. It is counted as missing, and the administrators are told.
 - After a restart of the server, a sitting goes on in a new line.
 - Each filter added to `config.xml` is part of the health check, and so is this one.
 

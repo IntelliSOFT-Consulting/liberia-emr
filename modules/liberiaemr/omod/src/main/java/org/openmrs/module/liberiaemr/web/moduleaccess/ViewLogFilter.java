@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -36,6 +37,7 @@ import org.openmrs.User;
 import org.openmrs.module.liberiaemr.viewlog.RecordNames;
 import org.openmrs.module.liberiaemr.viewlog.ViewEvent;
 import org.openmrs.module.liberiaemr.viewlog.ViewLogWriter;
+import org.openmrs.module.webservices.rest.web.ConversionUtil;
 
 /**
  * Notes who was given which record, over REST, FHIR and the older pages. It changes neither the request nor the
@@ -66,8 +68,13 @@ public class ViewLogFilter implements Filter {
 		NUMBERS.put("obsid", "obs");
 		NUMBERS.put("orderid", "order");
 	}
-	/** Central's answers to another facility. They are in the audit log one by one. */
+	/** Central's answers to another facility are in the audit log one by one. Only there is the account of the facility left out. */
 	private static final String SERVICE = "Remote History Service";
+	private static final Pattern REMOTE_HISTORY = Pattern.compile("/ws/rest/v1/liberiaemr/remotehistory/[^/]+/?$");
+	/** The results page. Its answer gives the concepts of the values, and not the records they are from. */
+	private static final Pattern TREE = Pattern.compile("/ws/rest/v1/obstree([/.]|$)");
+	/** The longest answer that is read for uuids. */
+	private static final int MOST_BYTES = 20 * 1024 * 1024;
 
 	@Override
 	public void init(FilterConfig filterConfig) { }
@@ -105,7 +112,7 @@ public class ViewLogFilter implements Filter {
 	}
 
 	private static void note(HttpServletRequest http, String path, HttpServletResponse answer, Copy copy, User user, Integer place) {
-		if (user == null || user.getUserId() == null || service(user)) { return; }
+		if (user == null || user.getUserId() == null || (REMOTE_HISTORY.matcher(path).find() && service(user))) { return; }
 		boolean fhir = copy != null && (FHIR.matcher(path).find() || FHIR.matcher(http.getRequestURI()).find());
 		ViewEvent event = new ViewEvent(user, place, way(http, path, answer, copy != null, fhir));
 		Set<String> inPath = new HashSet<>(RecordNames.in(path));
@@ -123,12 +130,18 @@ public class ViewLogFilter implements Filter {
 			}
 		}
 		if (copy != null) {
+			if (copy.tooLong) { ViewLogWriter.get().lose(1, new IllegalStateException("The answer is too long to be read")); }
 			event.answer(copy.body.toByteArray()).unnamed(unnamed);
+			if (TREE.matcher(path).find() && !SensitiveValueFilter.emrapi(path)) {
+				event.tree(day(http.getParameter("fromDate")), day(http.getParameter("toDate")));
+			}
 			event.clientInAnswer(!inPath.isEmpty() || BY_NUMBER.matcher(path).find() || !"GET".equals(http.getMethod())
 			        || http.getParameter("_getpages") != null);
 		}
 		if (event.namesSomething()) { ViewLogWriter.get().add(event); }
 	}
+
+	private static Date day(String value) { return value == null ? null : (Date) ConversionUtil.convert(value, Date.class); }
 
 	private static boolean service(User user) {
 		for (Role role : user.getRoles() == null ? Collections.<Role> emptySet() : user.getRoles()) {
@@ -151,7 +164,8 @@ public class ViewLogFilter implements Filter {
 
 	/** Passes the answer on as it comes, and keeps a copy of a text. */
 	static final class Copy extends HttpServletResponseWrapper {
-		final ByteArrayOutputStream body = new ByteArrayOutputStream(1024);
+		ByteArrayOutputStream body = new ByteArrayOutputStream(1024);
+		boolean tooLong;
 		private ServletOutputStream stream;
 		private PrintWriter writer;
 		private Boolean text;
@@ -163,6 +177,21 @@ public class ViewLogFilter implements Filter {
 			return text;
 		}
 
+		/** Whether these bytes are kept. Above the limit the copy is let go, so that a large export is not held here. */
+		private boolean keeps(int more) {
+			if (tooLong || !text()) { return false; }
+			if (body.size() + (long) more > MOST_BYTES) {
+				tooLong = true;
+				body = new ByteArrayOutputStream(0);
+			}
+			return !tooLong;
+		}
+
+		private void startAgain() {
+			body = new ByteArrayOutputStream(1024);
+			tooLong = false;
+		}
+
 		@Override
 		public ServletOutputStream getOutputStream() throws IOException {
 			if (stream == null) {
@@ -171,13 +200,13 @@ public class ViewLogFilter implements Filter {
 					@Override
 					public void write(int b) throws IOException {
 						out.write(b);
-						if (text()) { body.write(b); }
+						if (keeps(1)) { body.write(b); }
 					}
 
 					@Override
 					public void write(byte[] bytes, int from, int length) throws IOException {
 						out.write(bytes, from, length);
-						if (text()) { body.write(bytes, from, length); }
+						if (keeps(length)) { body.write(bytes, from, length); }
 					}
 
 					@Override
@@ -205,7 +234,8 @@ public class ViewLogFilter implements Filter {
 					public void write(char[] letters, int from, int length) {
 						out.write(letters, from, length);
 						// A uuid is written in ASCII. Any other letter only ends it.
-						for (int i = from; text() && i < from + length; i++) { body.write(letters[i] < 128 ? letters[i] : ' '); }
+						boolean kept = keeps(length);
+						for (int i = from; kept && i < from + length; i++) { body.write(letters[i] < 128 ? letters[i] : ' '); }
 					}
 
 					@Override
@@ -227,13 +257,13 @@ public class ViewLogFilter implements Filter {
 		@Override
 		public void reset() {
 			super.reset();
-			body.reset();
+			startAgain();
 		}
 
 		@Override
 		public void resetBuffer() {
 			super.resetBuffer();
-			body.reset();
+			startAgain();
 		}
 	}
 }

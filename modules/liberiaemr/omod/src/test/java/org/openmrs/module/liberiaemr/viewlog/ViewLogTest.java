@@ -206,9 +206,97 @@ public class ViewLogTest extends BaseModuleContextSensitiveTest {
 		Context.logout();
 		send(request("GET", REST + "patient/" + patient.getUuid()), json("{}"));
 		ShippedRoles.signIn("Remote History Service", new HashSet<>(Collections.singleton("Get Patients")));
-		send(request("GET", REST + "patient/" + patient.getUuid()), rest());
+		send(request("GET", REST + "liberiaemr/remotehistory/" + patient.getUuid()), json("{}"));
 		writer.write(store, true);
 		assertEquals(0, lines("1 = 1").size());
+	}
+
+	/** Only the address that the audit log covers is left out, whatever other roles the account has. */
+	@Test public void theAccountOfAFacilityIsLoggedEverywhereElse() throws Exception {
+		ShippedRoles.signIn("Remote History Service", new HashSet<>(Collections.singleton("Get Patients")));
+		User both = Context.getAuthenticatedUser();
+		for (String path : new String[] { "patient/", "liberiaemr/remotehistory/local/" }) { send(request("GET", REST + path + patient.getUuid()), json("{}")); }
+		assertEquals(2, only()[6]);
+		clinician();
+		send(request("GET", REST + "liberiaemr/remotehistory/" + patient.getUuid()), json("{}"));
+		writer.write(store, true);
+		assertEquals("somebody else, there too", 1, lines("user_id <> " + both.getUserId()).size());
+	}
+
+	/** A list of visits that names no client in its address. The reader of the plain lines cannot tell who has a restricted record. */
+	@Test public void aListGivesNoPlainLineToAClientWithARestrictedRecord() throws Exception {
+		clinician();
+		String list = "{\"results\":[{\"patient\":{\"uuid\":\"" + patient.getUuid() + "\"},\"encounters\":[{\"uuid\":\"" + restricted.get("hiv-care-visit").getUuid()
+		        + "\"}]},{\"patient\":{\"uuid\":\"" + Context.getPatientService().getPatient(7).getUuid() + "\"},\"encounters\":[{\"uuid\":\""
+		        + ordinary.getUuid() + "\"}]}]}";
+		send(request("GET", REST + "visit?includeInactive=false"), json(list));
+		writer.write(store, true);
+		assertEquals(0, lines("encounter_id IS NULL").size());
+		assertEquals(1, lines("encounter_id IS NOT NULL").size());
+		// Nor does it change the count of a line that is there.
+		send(request("GET", REST + "patient/" + patient.getUuid()), rest());
+		send(request("GET", REST + "visit?includeInactive=false"), json(list));
+		assertEquals(1, only()[6]);
+	}
+
+	/** The answer has concepts and values only. The records that they are from are found by the concepts. */
+	@Test public void theResultsPageOpensTheRecordsWithAnAnswerToItsConcepts() throws Exception {
+		Encounter hiv = restricted.get("hiv-care-visit");
+		Obs other = new Obs(patient, Context.getConceptService().getConcept(5497), new Date(), hiv.getLocation());
+		other.setValueNumeric(200.0);
+		hiv.addObs(other);
+		Context.getEncounterService().saveEncounter(hiv);
+		Context.flushSession();
+		clinician();
+		String[] concepts = { Context.getConceptService().getConcept(5497).getUuid(), Context.getConceptService().getConcept(5089).getUuid(),
+		        Context.getConceptService().getConcept(3).getUuid() };
+		int[] records = { 1, 2, 0 };
+		for (int i = 0; i < concepts.length; i++) {
+			writer.forget();
+			sql("DELETE FROM liberiaemr_view_log");
+			tree(concepts[i], "");
+			assertEquals(concepts[i], records[i], lines("encounter_id IS NOT NULL").size());
+			assertEquals(1, lines("encounter_id IS NULL").size());
+		}
+		writer.forget();
+		sql("DELETE FROM liberiaemr_view_log");
+		tree(concepts[0], "&toDate=2001-01-01");
+		tree(concepts[0], "&fromDate=" + java.time.LocalDate.now().plusDays(1));
+		assertEquals("no value of those days", 0, lines("encounter_id IS NOT NULL").size());
+		tree(concepts[0], "&fromDate=2001-01-01");
+		assertEquals(1, lines("encounter_id = " + hiv.getId()).size());
+		// Without the view privilege its values are not in the answer.
+		ShippedRoles.signIn("QA laboratory", new HashSet<>(Arrays.asList("Get Patients", "Get Observations")));
+		tree(concepts[0], "");
+		assertEquals(0, lines("encounter_id IS NOT NULL AND user_id = " + Context.getAuthenticatedUser().getUserId()).size());
+	}
+
+	/** The resource itself, which needs the reference ranges of core 2.7, and the same answer with a set around it. */
+	private void tree(String concept, String more) throws Exception {
+		String address = REST + "obstree?patient=" + patient.getUuid() + "&concept=" + concept + more;
+		if (Arrays.stream(Obs.class.getMethods()).anyMatch(method -> "getReferenceRange".equals(method.getName()))) {
+			MockHttpServletResponse answer = send(request("GET", address), rest());
+			assertEquals(answer.getContentAsString(), 200, answer.getStatus());
+			assertTrue(answer.getContentAsString(), answer.getContentAsString().contains("\"conceptUuid\":\"" + concept + "\""));
+		}
+		send(request("GET", address), json("{\"display\":\"A set\",\"subSets\":[{\"conceptUuid\":\"" + concept + "\",\"obs\":[{\"value\":\"1\"}]}]}"));
+		writer.write(store, true);
+	}
+
+	@Test public void anAnswerThatIsTooLongIsNotHeldAndIsCounted() throws Exception {
+		clinician();
+		byte[] part = new byte[1024 * 1024];
+		Arrays.fill(part, (byte) ' ');
+		long[] sent = { 0 };
+		send(request("GET", REST + "patient/" + patient.getUuid()), (req, res) -> {
+			for (int i = 0; i < 21; i++) { res.getOutputStream().write(part); }
+			sent[0] = ((MockHttpServletResponse) unwrapped(res)).getContentAsByteArray().length;
+		});
+		assertFalse(writer.isWriting());
+		List<String> told = new ArrayList<>();
+		writer.write(failing(line -> false, told), true);
+		assertEquals(Collections.singletonList("1"), told);
+		assertEquals("the client is known from the address", 1, lines("1 = 1").size());
 	}
 
 	/** The user is the one the answer was made for, also when the request itself signed in, or signed out again. */
@@ -314,6 +402,9 @@ public class ViewLogTest extends BaseModuleContextSensitiveTest {
 		assertEquals("a longer setting, in the first place again", 6, lines("1 = 1").size());
 		at(elsewhere, elsewhere.nanos + 100 * minute, elsewhere.time + 100 * 60000);
 		assertEquals(6, lines("1 = 1").size());
+		set(ViewLogWriter.GP_SITTING_MINUTES, "99999");
+		at(elsewhere, elsewhere.nanos + 341 * minute, elsewhere.time + 341 * 60000);
+		assertEquals("four hours at most", 7, lines("1 = 1").size());
 	}
 
 	private ViewEvent event(User user, long nanos, long time) {
@@ -392,6 +483,29 @@ public class ViewLogTest extends BaseModuleContextSensitiveTest {
 		for (int i = 0; i < 4; i++) { writer.write(failing, false); }
 		assertEquals(1, lines("patient_id = 8").size());
 		assertEquals("what is missing is counted", Arrays.asList("0", "1"), told);
+		assertTrue(writer.isWriting());
+	}
+
+	@Test public void oneAnswerThatCannotBeReadDoesNotHoldUpTheOthers() throws Exception {
+		clinician();
+		User user = Context.getAuthenticatedUser();
+		List<String> told = new ArrayList<>();
+		ViewLogStore failing = new ViewLogStore() {
+			@Override public List<Opened> find(List<ViewEvent> events) {
+				if (events.stream().anyMatch(event -> event.way == ViewEvent.FHIR)) { throw new IllegalStateException("QA"); }
+				return super.find(events);
+			}
+			@Override public void tell(long count, Date since) { told.add(String.valueOf(count)); }
+		};
+		applicationContext.getAutowireCapableBeanFactory().autowireBean(failing);
+		for (int way : new int[] { ViewEvent.REST, ViewEvent.FHIR, ViewEvent.PAGE }) {
+			writer.add(new ViewEvent(user, 1, way).asked(Collections.singleton(patient.getUuid())));
+		}
+		for (int i = 0; i < 4; i++) { writer.write(failing, false); }
+		List<Object[]> lines = lines("1 = 1");
+		assertEquals(1, lines.size());
+		assertEquals(2, lines.get(0)[6]);
+		assertEquals(Arrays.asList("0", "1"), told);
 		assertTrue(writer.isWriting());
 	}
 
@@ -479,6 +593,28 @@ public class ViewLogTest extends BaseModuleContextSensitiveTest {
 		}
 	}
 
+	/** What was opened before a merge is found under the client who is left, by uuid and by either number. */
+	@Test public void theLinesOfAMergedRecordAreFound() throws Exception {
+		Context.authenticate("admin", "test");
+		Patient kept = Context.getPatientService().getPatient(7);
+		Patient first = Context.getPatientService().getPatient(6);
+		String old = patient.getPatientIdentifier().getIdentifier();
+		send(request("GET", REST + "obs?patient=" + patient.getUuid() + "&v=full"), rest());
+		writer.write(store, true);
+		assertEquals(4, lines("patient_id = 8").size());
+		Context.getPatientService().mergePatients(first, patient);
+		Context.flushSession();
+		Context.getPatientService().mergePatients(kept, first);
+		Context.flushSession();
+		sql("UPDATE patient_identifier SET voided = TRUE WHERE identifier = '" + old + "'");
+		for (String client : new String[] { kept.getUuid(), old, patient.getUuid() }) {
+			assertEquals(client, 4, ((List<?>) search("{\"client\":\"" + client + "\"}").get("results")).size());
+		}
+		assertEquals("not the other way round", 0, ((List<?>) search("{\"client\":\"" + Context.getPatientService().getPatient(2).getUuid() + "\"}").get("results")).size());
+		ShippedRoles.signIn("QA auditor", new HashSet<>(Arrays.asList(AUDITOR)));
+		assertEquals("without the restricted ones", 1, ((List<?>) search("{\"client\":\"" + kept.getUuid() + "\"}").get("results")).size());
+	}
+
 	@Test public void onlyAReaderOfTheAuditLogAndNobodyChangesIt() throws Exception {
 		int refused = 0;
 		for (Map.Entry<String, Set<String>> role : ShippedRoles.all().entrySet()) {
@@ -534,6 +670,11 @@ public class ViewLogTest extends BaseModuleContextSensitiveTest {
 			set(ViewLogStore.GP_RETENTION_DAYS, off);
 			assertEquals(off, 0, ViewLogCleanupTask.run(store, new Date()));
 			assertEquals(2, lines("1 = 1").size());
+		}
+		for (String days : new String[] { "1", "89" }) {
+			set(ViewLogStore.GP_RETENTION_DAYS, days);
+			assertEquals(days, 0, ViewLogCleanupTask.run(store, new Date()));
+			assertEquals("three months at least", 2, lines("1 = 1").size());
 		}
 		set(ViewLogStore.GP_RETENTION_DAYS, "365");
 		assertEquals("a clock that is years ahead removes nothing", 0, ViewLogCleanupTask.run(store, new Date(System.currentTimeMillis() + 3650L * 86400000)));

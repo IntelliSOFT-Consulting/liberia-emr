@@ -24,6 +24,9 @@ public class ViewLogCleanupTask extends AbstractTask {
 
 	public static final String NAME = "LiberiaEMR View Log Clean-up";
 
+	/** Three months, as the MOH ICT SOP asks for (control C2). */
+	static final int SHORTEST_DAYS = 90;
+
 	private static final Logger log = LoggerFactory.getLogger(ViewLogCleanupTask.class);
 
 	@Override
@@ -39,6 +42,10 @@ public class ViewLogCleanupTask extends AbstractTask {
 	static int run(ViewLogStore store, Date now) {
 		int days = store.number(ViewLogStore.GP_RETENTION_DAYS, 0);
 		if (days == 0) {
+			return 0;
+		}
+		if (days < SHORTEST_DAYS) {
+			log.error("{} is {}. Fewer than {} days are not allowed, so nothing is removed", ViewLogStore.GP_RETENTION_DAYS, days, SHORTEST_DAYS);
 			return 0;
 		}
 		Date before = new Date(now.getTime() - TimeUnit.DAYS.toMillis(days));

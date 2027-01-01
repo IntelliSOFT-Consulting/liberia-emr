@@ -11,6 +11,7 @@ package org.openmrs.module.liberiaemr.viewlog;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -37,6 +38,9 @@ public final class ViewLogWriter {
 	public static final String GP_SITTING_MINUTES = "liberiaemr.viewLog.sittingMinutes";
 
 	static final int DEFAULT_SITTING_MINUTES = 15;
+
+	/** A longer one would join different visits. */
+	static final int LONGEST_SITTING_MINUTES = 240;
 
 	private static final Logger log = LoggerFactory.getLogger(ViewLogWriter.class);
 
@@ -223,7 +227,7 @@ public final class ViewLogWriter {
 					take(waiting.poll());
 				}
 				if (!taken.isEmpty()) {
-					place(store.find(taken), sittingNanos(store));
+					place(find(store), sittingNanos(store));
 					taken.clear();
 				}
 			} while (!waiting.isEmpty());
@@ -242,8 +246,31 @@ public final class ViewLogWriter {
 		failingSince = 0;
 	}
 
+	private List<ViewLogStore.Opened> find(ViewLogStore store) {
+		try {
+			return store.find(taken);
+		}
+		catch (RuntimeException e) {
+			if (failures < 3 || !store.answers()) {
+				throw e;
+			}
+			// The database works, so one of them is at fault. It must not hold up the others.
+			List<ViewLogStore.Opened> opened = new ArrayList<ViewLogStore.Opened>();
+			for (ViewEvent event : taken) {
+				try {
+					opened.addAll(store.find(Collections.singletonList(event)));
+				}
+				catch (RuntimeException one) {
+					lose(1, one);
+				}
+			}
+			return opened;
+		}
+	}
+
 	private long sittingNanos(ViewLogStore store) {
-		return TimeUnit.MINUTES.toNanos(store.number(GP_SITTING_MINUTES, DEFAULT_SITTING_MINUTES));
+		return TimeUnit.MINUTES.toNanos(
+		    Math.min(store.number(GP_SITTING_MINUTES, DEFAULT_SITTING_MINUTES), LONGEST_SITTING_MINUTES));
 	}
 
 	private void place(List<ViewLogStore.Opened> opened, long sitting) {
@@ -306,7 +333,7 @@ public final class ViewLogWriter {
 			// The database works, so one of the lines is at fault. It must not hold up the others.
 			for (ViewLine line : lines) {
 				try {
-					store.save(java.util.Collections.singletonList(line));
+					store.save(Collections.singletonList(line));
 				}
 				catch (RuntimeException one) {
 					lose(line.answers, one);

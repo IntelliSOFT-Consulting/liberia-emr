@@ -11,6 +11,7 @@ package org.openmrs.module.liberiaemr.viewlog;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
@@ -60,6 +61,14 @@ public final class ViewEvent {
 	/** The records were asked for without their uuids, so the answer cannot tell which ones it shows. */
 	boolean unnamed;
 
+	/** The answer is a tree of results: it names the concepts, and no record. */
+	boolean tree;
+
+	/** The days that the tree was asked for, or null. */
+	Date from;
+
+	Date to;
+
 	long time = System.currentTimeMillis();
 
 	long nanos = System.nanoTime();
@@ -104,6 +113,13 @@ public final class ViewEvent {
 
 	public ViewEvent unnamed(boolean value) {
 		unnamed = value;
+		return this;
+	}
+
+	public ViewEvent tree(Date from, Date to) {
+		this.tree = true;
+		this.from = from;
+		this.to = to;
 		return this;
 	}
 

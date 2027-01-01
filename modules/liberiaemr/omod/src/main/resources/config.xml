@@ -150,15 +150,15 @@
 		<defaultValue>15</defaultValue>
 		<description>
 			The log of opened records: what one user opens of one client makes one line, until nothing was opened
-			for this many minutes. A whole number above zero.
+			for this many minutes. A whole number from 1 to 240.
 		</description>
 	</globalProperty>
 	<globalProperty>
 		<property>liberiaemr.viewLog.retentionDays</property>
 		<defaultValue></defaultValue>
 		<description>
-			The log of opened records: lines older than this many days are removed once a day. Empty or 0: nothing
-			is removed.
+			The log of opened records: lines older than this many days are removed once a day. 90 or more.
+			Empty or 0: nothing is removed.
 		</description>
 	</globalProperty>
 	<globalProperty>

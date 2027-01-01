@@ -406,7 +406,7 @@ own to `liberiaemr_view_log`: one for each user, client and sitting, and one for
 view privilege.
 
 **POST** `/ws/rest/v1/liberiaemr/viewlog/search` needs **Get Audit Logs**, otherwise `403`. All of the body is optional:
-`{client, user, from, to, startIndex, limit}`, with `client` a UUID or a whole identifier. It answers
+`{client, user, from, to, startIndex, limit}`, with `client` a UUID or a whole identifier, also one of before a merge; the lines of merged records are included. It answers
 `{startIndex, limit, hasMore, writing, results[]}`, newest first. A line is `{uuid, user, patientUuid, encounterUuid, record,
 module, roles, location, facility, ways[], answers, first, last}`. A line with an encounter is given only to a caller who
 holds the view privilege of its type. There is no total, and nothing tells that a line was left out. Each call is written to
@@ -414,8 +414,8 @@ the audit log first; if that fails the answer is `503`. There is no address that
 
 | Setting | Default | |
 |---|---|---|
-| `liberiaemr.viewLog.sittingMinutes` | `15` | Minutes without an opening that end a sitting |
-| `liberiaemr.viewLog.retentionDays` | empty | Lines older than this are removed once a day; empty removes none |
+| `liberiaemr.viewLog.sittingMinutes` | `15` | Minutes without an opening that end a sitting; 240 at most |
+| `liberiaemr.viewLog.retentionDays` | empty | Lines older than this are removed once a day; empty, or less than 90, removes none |
 
 ### Password Reset Flow
 The module introduces a secure, automated password reset flow for users. It integrates with an external SMTP server (e.g., Gmail) to send time-limited password reset tokens to registered users.

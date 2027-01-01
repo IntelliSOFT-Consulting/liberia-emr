@@ -16,11 +16,13 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -190,6 +192,11 @@ public class ViewLogStore {
 				restricted.put(found.encounter, found);
 			}
 		}
+		if (event.tree) {
+			for (Found found : restrictedIn(connection, clients, event)) {
+				restricted.put(found.encounter, found);
+			}
+		}
 		if (clients.isEmpty() && event.clientInAnswer) {
 			Set<Integer> shown = new HashSet<Integer>();
 			for (Found found : look(connection, Collections.singletonList(CLIENTS), event.answered).values()) {
@@ -211,7 +218,7 @@ public class ViewLogStore {
 		for (Found found : restricted.values()) {
 			// Without the privilege the server leaves the record out of the answer, whatever still names it.
 			if (event.user.hasPrivilege(found.privilege)) {
-				clients.add(found.patient);
+				// No line for the client because of it: in a list, that line would tell who has such a record.
 				opened.add(new Opened(event, found.patient, found.encounter, found.type));
 			}
 		}
@@ -240,6 +247,40 @@ public class ViewLogStore {
 				statement.setBoolean(1, false);
 				statement.setInt(2, client);
 				found.addAll(read(statement).values());
+			}
+		}
+		return found;
+	}
+
+	/** The restricted encounters that gave a tree of results its values: those with an answer to one of its concepts. */
+	private static List<Found> restrictedIn(Connection connection, Set<Integer> clients, ViewEvent tree) throws SQLException {
+		List<Found> found = new ArrayList<Found>();
+		List<String> concepts = new ArrayList<String>(tree.answered);
+		for (Integer client : clients) {
+			for (int from = 0; from < concepts.size(); from += KEYS) {
+				List<Object> values = new ArrayList<Object>(Arrays.<Object> asList(false, client));
+				StringBuilder sql = new StringBuilder("SELECT DISTINCT e.uuid, e.patient_id, e.encounter_id, t.encounter_type_id, t.view_privilege "
+				        + "FROM obs o JOIN concept c ON c.concept_id = o.concept_id LEFT JOIN obs g ON g.obs_id = o.obs_group_id "
+				        + "JOIN encounter e ON e.encounter_id = COALESCE(o.encounter_id, g.encounter_id) "
+				        + "JOIN encounter_type t ON t.encounter_type_id = e.encounter_type "
+				        + "WHERE t.view_privilege IS NOT NULL AND o.voided = ? AND o.person_id = ?");
+				if (tree.from != null) {
+					sql.append(" AND o.obs_datetime >= ?");
+					values.add(new Timestamp(tree.from.getTime()));
+				}
+				if (tree.to != null) {
+					sql.append(" AND o.obs_datetime <= ?");
+					values.add(new Timestamp(tree.to.getTime()));
+				}
+				List<String> some = concepts.subList(from, Math.min(concepts.size(), from + KEYS));
+				sql.append(" AND c.uuid IN (").append(StringUtils.repeat("?", ", ", some.size())).append(")");
+				values.addAll(some);
+				try (PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+					for (int i = 0; i < values.size(); i++) {
+						statement.setObject(i + 1, values.get(i));
+					}
+					found.addAll(read(statement).values());
+				}
 			}
 		}
 		return found;
@@ -485,13 +526,15 @@ public class ViewLogStore {
 			throw new APIAuthenticationException(AuditLogStore.PRIVILEGE + " is required to read the log of opened records");
 		}
 		return sessionFactory.getCurrentSession().doReturningWork(connection -> {
-			List<Object[]> clients = client == null ? null : rows(connection, "SELECT p.person_id, p.uuid FROM person p "
+			// An identifier of before a merge is voided, and still leads to the client.
+			List<Object[]> named = client == null ? null : rows(connection, "SELECT p.person_id, p.uuid FROM person p "
 			        + "JOIN patient a ON a.patient_id = p.person_id WHERE p.uuid = ? UNION SELECT p.person_id, p.uuid FROM person p "
-			        + "JOIN patient_identifier i ON i.patient_id = p.person_id WHERE i.identifier = ? AND i.voided = ?", client, client, false);
+			        + "JOIN patient_identifier i ON i.patient_id = p.person_id WHERE i.identifier = ?", client, client);
+			List<Object[]> clients = named == null ? null : withMerged(connection, named);
 			List<Object[]> users = query.getUser() == null ? null : rows(connection,
 			    "SELECT user_id, uuid FROM users WHERE username = ? OR system_id = ? OR uuid = ?", query.getUser(), query.getUser(),
 			    query.getUser());
-			noteReading(query, clients, users);
+			noteReading(query, named, clients, users);
 
 			List<Object> values = new ArrayList<Object>();
 			StringBuilder where = new StringBuilder(" WHERE (v.encounter_id IS NULL");
@@ -522,15 +565,29 @@ public class ViewLogStore {
 		});
 	}
 
+	/** These clients, and the records that were merged into theirs, also over several merges. */
+	private static List<Object[]> withMerged(Connection connection, List<Object[]> clients) throws SQLException {
+		Map<Object, Object[]> all = new LinkedHashMap<Object, Object[]>();
+		Deque<Object[]> open = new ArrayDeque<Object[]>(clients);
+		while (!open.isEmpty()) {
+			Object[] next = open.remove();
+			if (all.put(next[0], next) == null) {
+				open.addAll(rows(connection, "SELECT p.person_id, p.uuid FROM person_merge_log m JOIN person p "
+				        + "ON p.person_id = m.loser_person_id WHERE m.voided = ? AND m.winner_person_id = ?", false, next[0]));
+			}
+		}
+		return new ArrayList<Object[]>(all.values());
+	}
+
 	/** Who looked for what, by uuid. What was typed is not kept. */
-	private void noteReading(AuditLogQuery query, List<Object[]> clients, List<Object[]> users) {
+	private void noteReading(AuditLogQuery query, List<Object[]> named, List<Object[]> clients, List<Object[]> users) {
 		Map<String, Object> details = new LinkedHashMap<String, Object>();
 		details.put("clients", clients == null ? "all" : uuids(clients));
 		details.put("users", users == null ? "all" : uuids(users));
 		details.put("from", String.valueOf(query.getFrom()));
 		details.put("to", String.valueOf(query.getToExclusive()));
 		details.put("startIndex", query.getStartIndex());
-		audit.record(READ_EVENT, clients != null && clients.size() == 1 ? (String) clients.get(0)[1] : TABLE,
+		audit.record(READ_EVENT, named != null && named.size() == 1 ? (String) named.get(0)[1] : TABLE,
 		    Context.getAuthenticatedUser(), details, new Date());
 	}
 
