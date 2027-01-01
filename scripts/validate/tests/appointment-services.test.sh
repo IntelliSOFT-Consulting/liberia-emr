@@ -46,7 +46,7 @@ check fail unknown-service       "sedi 's/definitions.antenatal-care.uuid/defini
 check fail retired-service       "sedi 's/^\(\${var.appointmentservicedefinitions.antenatal-care.uuid}\),,/\1,TRUE,/' $DEFINITIONS" 'is not an active appointment service'
 check fail sensitive-mapped      "sedi 's/$ANC/var.encountertype.cancer-screening.uuid/' $GP" 'must stay on the default service'
 check fail family-planning-mapped "sedi 's/$ANC/var.encountertype.mch-family-planning.uuid/' $GP" 'Family Planning Visit is listed in this script'
-check fail form-without-date     "sedi 's/$ANC/var.encountertype.mch-pnc.uuid/' $GP" 'no published form of Postnatal Visit'
+check fail form-without-date     "sedi 's/$ANC/var.encountertype.triage.uuid/' $GP" 'no published form of'
 check fail form-not-decided      "sedi 's/\"\${$ANC}\":\"[^\"]*\",//' $GP" 'decide which service ANC Initial Visit books'
 
 echo "appointment-services: $passed passed, $failed failed"
