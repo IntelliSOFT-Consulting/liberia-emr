@@ -32,6 +32,7 @@ import org.openmrs.api.ProviderService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.VisitService;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
+import org.openmrs.module.liberiaemr.reminders.ReminderAnswerMerge;
 import org.openmrs.util.PrivilegeConstants;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
@@ -69,6 +70,7 @@ public final class ModuleAccessInstaller {
 		adviseRecurringAppointmentWrites();
 		advisePasswordChanges();
 		OwnAlerts.install();
+		ReminderAnswerMerge.install();
 		installed = true;
 	}
 
