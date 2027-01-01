@@ -390,6 +390,49 @@
 		</description>
 	</globalProperty>
 
+	<!--
+		Appointment reminders by SMS (LE-16, docs/metadata-specs/appointments.md, section 5.5). Settings of an
+		administrator, off by default, and never seeded by Initializer. Facility servers only. What may be
+		reminded and the wording are content: gp-appointment-reminders.xml.
+	-->
+	<globalProperty>
+		<property>liberiaemr.reminders.enabled</property>
+		<defaultValue>false</defaultValue>
+		<description>
+			Whether this facility server sends appointment reminders. Anything but true is off, at once. The SMS
+			gateway must be on too.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.reminders.daysBefore</property>
+		<defaultValue>1</defaultValue>
+		<description>
+			How many days before the appointment the reminder is sent, from 1 to 7.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.reminders.sendFrom</property>
+		<defaultValue>09:00</defaultValue>
+		<description>
+			From what time of day reminders may be sent, in Liberia, as HH:MM. Never before 06:00.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.reminders.sendUntil</property>
+		<defaultValue>17:00</defaultValue>
+		<description>
+			Until what time of day reminders may be sent, in Liberia, as HH:MM. Never after 22:00. What was not sent
+			by then is dropped.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.reminders.minimumHoursBefore</property>
+		<defaultValue>12</defaultValue>
+		<description>
+			A reminder is dropped when the appointment is nearer than this many hours, from 0 to 12.
+		</description>
+	</globalProperty>
+
 	<globalProperty>
 		<property>liberiaemr.remoteHistory.maxAgeHours</property>
 		<defaultValue>24</defaultValue>

@@ -6,8 +6,8 @@ behind it is [ADR 0017](../adr/0017-sms-gateway.md).
 **Rehearsal status:** ⚠ not yet rehearsed. The gateway is tested against stand-ins of the providers. No real
 account has been used, and no real message has been sent.
 
-The gateway is **off** as shipped. Turning it on sends nothing by itself: today only the test message in section 5
-uses it. There are no reminders yet.
+The gateway is **off** as shipped, and so is the job that sends appointment reminders. Turning on the gateway alone
+sends nothing but the test message in section 5. Section 9 is about the reminders.
 
 In the commands, `dc` stands for this, in the directory of the stack:
 
@@ -40,8 +40,8 @@ Before signing up, ask the provider:
 - How is a sender name registered, how long does it take, and what is needed from the MOH?
 - Where are messages stored, and for how long? The provider sees each number and text.
 - When may messages be sent? Orange's terms for Liberia allow none between 22:00 and 06:00 unless the
-  recipient asked for it. They also name a limit of three SMS a day: **ask Orange what it applies to**. The gateway does not
-  enforce either; the reminder job must.
+  recipient asked for it. They also name a limit of three SMS a day: **ask Orange what it applies to**. The reminder job never
+  sends at night. Nothing enforces the other limit.
 
 Prices are not given here, because they change and none was confirmed.
 
@@ -124,6 +124,7 @@ super user has it. All are under `/openmrs/ws/rest/v1/liberiaemr/sms`.
 | `GET /status` | On or off, the provider, what is missing (`problems`), how many were sent in the last minute and day. `sendsNothing: true` when no message can leave |
 | `GET /balance` | The provider's figures, for `orange` and `twilio`. It works while the gateway is off, so use it to check the account first |
 | `GET /messages?limit=50` | The newest send records |
+| `GET /reminders` | The reminder job: on or off, what is missing, and the counts of the last days (section 9) |
 | `POST /test` | Section 5 |
 
 ## 5. Send a test message
@@ -152,7 +153,8 @@ The text is fixed. One test a minute and ten a day are allowed. Each is recorded
 
 ## 6. Switch it off
 
-Set `liberiaemr.sms.enabled` to `false`. Nothing leaves from that moment, on this server. A request that is already on its
+To stop only the reminders, set `liberiaemr.reminders.enabled` to `false`. To stop every SMS, set
+`liberiaemr.sms.enabled` to `false`. Nothing leaves from that moment, on this server. A request that is already on its
 way, for up to the time-out, is not called back.
 
 If that cannot be done, empty `LIBERIAEMR_SMS_ALLOWED_HOSTS` in the env file and run `dc up -d backend`. If the
@@ -213,3 +215,47 @@ the number, the outcome, and the provider's id. It holds no text, no full number
 server that sent the message and is in its backups. Nothing deletes old rows yet; how long to keep them is open.
 
 The provider keeps its own records of numbers and texts. See section 1.
+
+## 9. Appointment reminders
+
+Only on facility servers, and only after the Ministry has confirmed the rules. What is sent, to whom and when:
+[appointments.md](../metadata-specs/appointments.md), section 5. Do the steps in this order, on one facility first.
+
+**Step 1: without sending.**
+
+1. Set `liberiaemr.sms.provider` to `log`, `liberiaemr.sms.enabled` to `true`, then `liberiaemr.reminders.enabled` to `true`.
+2. `GET /reminders` must show no `problems`.
+3. Look again after ten minutes, between 09:00 and 17:00. `sendsNothing` is `true`, and `days` shows how many
+   clients are due tomorrow and how many messages would go out. Ask the facility whether that is plausible.
+4. Set `liberiaemr.reminders.enabled` to `false`.
+
+The `log` provider leaves records as if the messages had been sent, so **these clients get no reminder for that day**,
+also after the provider is changed. Change it after 17:00, or tell the facility.
+
+**Step 2: to your own phone.** The job stays off.
+
+1. Set up the account and the provider (sections 2 and 3), and send the test message (section 5).
+
+**Step 3: for real.**
+
+1. Set `liberiaemr.sms.maxPerDay` a little above the number of step 1.
+2. Set `liberiaemr.reminders.enabled` to `true` in the morning, before 09:00.
+3. Check `GET /reminders` during the day, and the balance at the provider in the evening.
+
+The log has one line a day, after the window: `Appointment reminders for 2027-01-11: 12 clients due, …`.
+
+| In `days` | Meaning |
+| --- | --- |
+| `due` | Clients with a Scheduled appointment that day |
+| `sent` | Accepted by the provider. Not proof that it arrived |
+| `unknown` | It may have been sent. It is never sent again |
+| `waiting` | Offered again while the window is open |
+| `notSent` | By reason: appointments.md, sections 5.2 and 5.5. Most are rules, not faults: many clients will be `NOT_ASKED` at first |
+
+In a small facility a reason can point to a person. Do not pass the counts on with the reasons.
+
+**To stop at once**, see section 6. The next message no longer goes out, also in the middle of a list.
+
+**Costs.** One message for each client and day with an appointment. The standard wording fits one SMS, and a longer one is
+refused. `maxPerDay` is the most a server can spend in 24 hours; ask the provider for a limit on the account too.
+Every facility server spends from its own account, or all from a shared one.

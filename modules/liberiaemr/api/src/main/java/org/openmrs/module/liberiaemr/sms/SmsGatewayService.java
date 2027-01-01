@@ -275,6 +275,13 @@ public class SmsGatewayService {
 		return store.latest(limit);
 	}
 
+	/** @return what became of a message offered earlier with this key, or null; it sends nothing */
+	public SmsResult find(SmsPurpose purpose, String key) {
+		SmsMessageStore.Row row = store.find(hash(purpose + ":" + key));
+		return row == null ? null : new SmsResult(row.status, row.reason, row.provider, row.providerMessageId, row.uuid,
+		        row.maskedNumber, row.nextAttempt, true);
+	}
+
 	/** Called at module start. */
 	public void markInterrupted() {
 		int interrupted = store.markInterrupted();

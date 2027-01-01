@@ -29,7 +29,7 @@ public class ProgramAutoCloseTask extends AbstractTask {
 
 	static final long INTERVAL_SECONDS = 3600;
 
-	static final String INSTANCE_ROLE_VARIABLE = "LIBERIAEMR_INSTANCE_ROLE";
+	public static final String INSTANCE_ROLE_VARIABLE = "LIBERIAEMR_INSTANCE_ROLE";
 
 	private static final Logger log = LoggerFactory.getLogger(ProgramAutoCloseTask.class);
 

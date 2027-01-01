@@ -5,7 +5,7 @@ appointments module 2.1.0 (Bahmni) and `@openmrs/esm-appointments-app` 11.1.0. S
 them below were read from their source at those versions.
 
 > Status: booking and all attendance states work. **SMS reminders are not sent**: the
-> gateway and the rules for them exist, the gateway is off, and nothing uses it for clients. See §5.
+> gateway, the rules and the job exist, and both switches are off. See §5.
 
 ## 1. Steps and states
 
@@ -103,15 +103,16 @@ Known limits:
   Planning form the date is a repeat pregnancy test, not a method review
   ([mch.md](mch.md), open item 24), so form and service do not map one to one.
 
-## 5. SMS reminders: the gateway and the rules exist, sending does not
+## 5. SMS reminders: built, and off
 
-**No message goes to a client.** Three parts are needed:
+**No message goes to a client** until an administrator of a facility server turns on both the gateway and the
+job, and there is an account with a provider. The parts:
 
 | Part | State |
 | --- | --- |
-| Gateway: sends an SMS through a provider that a setting chooses | Built and **off**. Only an administrator's test message uses it. [ADR 0017](../adr/0017-sms-gateway.md), [runbook](../runbooks/sms-gateway.md) |
+| Gateway: sends an SMS through a provider that a setting chooses | Built and **off**. [ADR 0017](../adr/0017-sms-gateway.md), [runbook](../runbooks/sms-gateway.md) |
 | Rules: the client's answer, the decision whether a reminder may go, and its text | Built, interim. §5.1 to §5.4 |
-| Scheduled task that finds the appointments and calls the other two | Not built. §5.5 |
+| Job: finds the appointments and calls the other two | Built and **off**, interim. §5.5 |
 
 ### 5.1 Interim rules
 
@@ -178,26 +179,67 @@ which form made it. Forms would have to book their own service first (question 3
 - Date and time are Liberia's: *Mon 11 Jan 2027*, *9:05 AM*. A form booking without a time is at 8:00 AM.
 - The fixed words are free text. Whoever changes them must not write a service into them.
 
-### 5.5 For the task that will send
+### 5.5 The job that sends
 
-```java
-ReminderDecision decision = decisions.decide(appointment.getPatient(), appointment);
-if (decision.isAllowed()) {
-    String text = reminderText.forAppointment(appointment); // throws when it cannot be written safely
-    gateway.send(new SmsRequest(SmsPurpose.APPOINTMENT_REMINDER, "reminder:" + appointment.getUuid() + ":" + date,
-        decision.getPhoneNumber(), text, SmsConsent.given()));
-}
-```
+Decided by the product owner on 1 January 2027, ⚠ **interim until the Ministry confirms**: the facility server
+sends, one day before the appointment, in the daytime, and the job is off until there is a provider account.
 
-- Decide right before sending, not when the list is made: the client may have changed the answer.
-- After a merge of two records with different answers, the merged one says No or Not asked, never Yes
-  ([registration.md](registration.md), section 3). The caller has nothing to do for this.
-- Count the reasons. Never log one next to a client or an appointment: `REFUSED` is the client's answer.
-- One reminder for each appointment and date: the gateway sends at most one message for a key.
-- Still to decide: which server sends. Appointments are not synced, so central does not have them today. The
-  options are in the ADR.
-- Still to decide: the hours in which messages may go out. Orange's terms for Liberia allow none from 22:00 to
-  06:00.
+`ReminderSender` is called by the scheduled task *LiberiaEMR Appointment Reminders* every ten minutes. Settings of
+an administrator, in Liberia's time. A value that is not valid stops the job; it is not replaced by a guess.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `liberiaemr.reminders.enabled` | `false` | Only `true` turns it on. The gateway has a switch of its own |
+| `liberiaemr.reminders.daysBefore` | `1` | 1 to 7 |
+| `liberiaemr.reminders.sendFrom`, `.sendUntil` | `09:00`, `17:00` | The sending window. Within 06:00 to 22:00, because Orange's terms for Liberia allow no message at night. The last one starts before 21:55 |
+| `liberiaemr.reminders.minimumHoursBefore` | `12` | The latest useful time: nearer to the appointment than this, the reminder is dropped. 0 to 12 |
+
+**Who is due.** Everybody with a Scheduled appointment on the target day. Each call makes the list anew. Right before
+each message the appointment and the client are read again, and §5.2 decides.
+
+**Never twice.** The gateway sends at most one message for a key, here `reminder:<appointment uuid>:<date>`. The key
+is in the database, so a restart, a second run or two threads change nothing.
+
+| Case | What happens |
+| --- | --- |
+| Moved to another day | A reminder for the new day, none for the old one. If the old one had gone out, the client gets a second message, because the first is now wrong |
+| Moved to another time on the same day | No second message. It would use the same key |
+| Cancelled, missed, voided | None |
+| Several appointments of one client that day | **One message**, for the first that may be reminded: the client comes once, and each message costs. Staff tell the client about the others |
+| The client says No, or the number is corrected | It counts from the next call, also for a message that had to wait |
+| The provider says "later", or a limit is reached | Offered again inside the window. After it, given up |
+| The outcome is not known, or the provider refused | Never offered again |
+| The server was off | Made up for on the same day, while the window is open. Never on the day of the appointment |
+| Booked today for tomorrow | Reminded today, even if the booking was an hour ago (question 4) |
+
+**Where it runs.** Only where `LIBERIAEMR_INSTANCE_ROLE` is `facility`. Central never sends, whatever its settings say.
+Appointments are not synced. What would happen if they were is out of scope: every server that holds an
+appointment would then hold it as its own, so this must be decided before they sync.
+
+**Half set up.** When the job is on but something is missing, nothing is sent. The state names what is missing, and
+the log says it once a day. When the job is off, a call reads its settings from the cache and stops.
+
+**Counts.** `GET /ws/rest/v1/liberiaemr/sms/reminders`, with *Manage SMS Gateway*, gives the settings, what is missing, and
+for each of the last seven days how many clients were due, how many messages the provider accepted, how many
+may have been sent, and the others by reason. No name, number or appointment. The reasons are those of §5.2, those of
+the gateway, and:
+
+| Reason | When |
+| --- | --- |
+| `TOO_LATE` | Nearer than `minimumHoursBefore` |
+| `WINDOW_ENDED` | The window closed first |
+| `SWITCHED_OFF` | The job or the gateway was turned off while the list was being sent |
+| `LIMIT_REACHED`, `TRY_LATER` | Still waiting for the gateway's limit or the provider when the window closed |
+| `TEXT_NOT_USABLE` | The appointment is at a place outside this facility, or the text cannot be written |
+
+The counts are kept in memory. After a restart the open day is counted again, and earlier days are gone. The log
+keeps one line a day with the totals, without reasons. An appointment that is cancelled after its reminder leaves the
+count; the gateway's records keep the message.
+
+**For developers.** The scheduler runs the task as the daemon: no user, every privilege, a session of its own. So
+it uses no proxy privileges. Reading and deciding are one short transaction for each appointment, and it is over
+before the gateway waits for the provider. The appointments module's own searches are not used: one
+stops at the page size of REST, without a warning, and the other goes by the end of the appointment.
 
 ### 5.6 Why not the module's own reminders
 
@@ -207,7 +249,7 @@ The appointments module has a reminder task and two switches (`sms.enableAppoint
 client's name, identifier and service, it reads the number from an attribute we do not have, it stops at the
 first client without a number, and it writes dates in the zone `sms.timezone`, by default `IST`.
 
-Until reminders are sent, the date is written on the client's card, as EMR.K describes. The acceptance test
+Until the job is turned on, the date is written on the client's card, as EMR.K describes. The acceptance test
 "a reminder fires on a test number" stays open.
 
 ### 5.7 Questions for the Ministry of Health
@@ -218,12 +260,15 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
    agree for a child, and whose number is then used? May a client under 18 agree, for example a pregnant one?
 3. Which services are sensitive? Is Family Planning to stay out? Is antenatal care acceptable? May forms book
    their own service, so that antenatal visits booked on a form can be reminded?
-4. When is a reminder sent: how many days before, and at what time of day?
+4. Is one day before, between 09:00 and 17:00, right? Should a client who booked today for tomorrow be reminded
+   at all? Is one message enough for several appointments on one day?
 5. Is 23 a good limit when the birth date is estimated?
 6. If the phone is shared, is the neutral message acceptable, or should there be none?
 7. Is the English wording right, and are other languages needed?
 8. When two records of a client are merged and only one has a Yes, the client is asked again. Is that right?
 9. Records of one person at two facilities stay separate. Must a No at one facility count at the other?
+10. Is it right that each facility sends its own reminders? Who pays, and is there one account or one for each
+    facility?
 
 ## 6. Tests
 
@@ -234,5 +279,11 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
   time zones. `ReminderTextTest`: the text, its length and the wordings that are refused.
 - `ReminderAnswerHistoryTest`: what is kept when the registration form changes an answer.
 - `ReminderAnswerMergeTest`: the answers after a merge, in both directions.
-- `validate-content.sh`, the same section: the service list, the wording and the two questions.
+- `ReminderSettingsTest`: the window, never at night, and values that are refused.
+- `ReminderSenderServiceTest`: the job with a fixed clock, the real gateway and its table, and the provider `log`:
+  never twice, a moved and a cancelled appointment, a later attempt, limits, central, half set up, and what is logged.
+  The appointment rows are in a table made for the test.
+- `validate-content.sh`, the same section: the service list, the wording and the two questions, and that the job is off.
+- `SmsGateway.cy.ts`: the job is off on a running server, and its state needs the privilege. Sending is not tested
+  there, because it depends on the time of day.
 - `Appointments.cy.ts`: the answers over REST on a running server.

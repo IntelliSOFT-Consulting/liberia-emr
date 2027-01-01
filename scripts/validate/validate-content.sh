@@ -1555,8 +1555,8 @@ for f in sorted(glob.glob(f"{pkg_dir}/*/configuration/backend_configuration/glob
             found[name].append((f, value))
         if name in reminders:
             reminders[name].append(value)
-        if name.startswith("liberiaemr.sms."):
-            problems.append(f"{name} is an administrator's setting (ADR 0017); a content package would undo it at each start: "
+        if name.startswith("liberiaemr.sms.") or (name.startswith("liberiaemr.reminders.") and name not in reminders):
+            problems.append(f"{name} is an administrator's setting (LE-16); a content package would undo it at each start: "
                             f"{os.path.relpath(f, pkg_dir)}")
         if name == "liberiaemr.defaultAppointmentServiceUuid":
             default_service = value
@@ -1592,6 +1592,13 @@ for value in reminders[WORDING]:
     # 30 for the facility, "Wed 30 Sep 2026" and "12:30 PM" for the others.
     if len(re.sub(r"\{[^}]*\}", "", value)) + 30 + 15 + 8 > 160:
         problems.append(f"{WORDING} is too long for one SMS")
+
+# The gateway and the reminder job are off as shipped.
+module = ET.parse(f"{pkg_dir}/../modules/liberiaemr/omod/src/main/resources/config.xml").getroot()
+shipped = {gp.findtext("property", "").strip(): (gp.findtext("defaultValue") or "").strip() for gp in module.iter("globalProperty")}
+for name in ("liberiaemr.sms.enabled", "liberiaemr.reminders.enabled"):
+    if shipped.get(name) != "false":
+        problems.append(f"{name} must be false by default in the module's config.xml, found {shipped.get(name)}")
 
 # The two questions stand after the telephone number, are always shown, and are never forced.
 with open(f"{pkg_dir}/content-liberia-national/configuration/frontend_configuration/config-national.json") as fh:
