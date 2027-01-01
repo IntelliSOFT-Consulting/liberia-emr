@@ -4,7 +4,7 @@
 # and exposes on :9102/metrics whether capture has stopped, and whether the sender can reach
 # central. See sync-capture.sh.
 
-FROM alpine:3.20.3
+FROM alpine:3.20.10
 
 ARG LIBERIAEMR_VERSION=1.0.0-SNAPSHOT
 LABEL org.opencontainers.image.title="LiberiaEMR Sync Capture Exporter" \
