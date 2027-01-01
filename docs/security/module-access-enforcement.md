@@ -341,7 +341,8 @@ has no config key for its worklist query or for the Dispense button privilege
 reads MedicationRequest and shows Dispense for Manage Pharmacy. The quantity
 field of that form opens for Manage Pharmacy too, in place of
 `Task: dispensing.create.dispense.allowSubstitutions` (LE-31). Product, dose,
-route and frequency stay locked by configuration. Edit and delete
+route and frequency stay locked by configuration, and the server accepts only
+what was prescribed (`DispenseRule`, for a FHIR or REST save). Edit and delete
 still use their upstream task privileges.
 
 ## Limits

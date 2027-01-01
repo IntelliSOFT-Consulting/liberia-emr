@@ -42,7 +42,8 @@ check() {  # check <pass|fail> <name> <edit> <expected message>
   fi
 }
 
-check pass unchanged ':'
+check pass unchanged ':' ' 0 with an equivalent product'
+check pass equivalent-product "sed -n '/Acetaminophen 500mg tablet/s/500mg/500 mg/gp' $DRUGS >> $DRUGS" ' 2 with an equivalent product'
 # A demo build has only the MOH export in content-common.
 [[ -n "$OCL" ]] || check pass demo-build "mkdir -p $COMMON/backend_configuration/ocl && python3 -c \"import zipfile; zipfile.ZipFile('$COMMON/backend_configuration/ocl/lib-mch-ciel-1.0.13.zip', 'w').writestr('export.json', '{}')\"" 'were NOT checked'
 check fail modify-prescription  "sedi 's/\"allowModifyingPrescription\": false/\"allowModifyingPrescription\": true/' $CONF" "needs the MOH's decision"
