@@ -30,6 +30,7 @@ the page object's retries, so it fails if the sections vanish again.
 | Spec | Covers |
 | --- | --- |
 | `Registration.cy.ts` | Login page and home page; registration required-field errors, name-known and date-of-birth-known toggles, future birthdate, request payload, 400/409/500 error dialogs, double submit (POST stubbed with `cy.intercept`); one registration against the live backend |
+| `ClinicalResponses.cy.ts` | REST and FHIR answers are marked `no-store` and are never "not changed"; two users of one browser are each given their own answer at the same address; Back after signing out does not show the chart (LE-670). A FHIR DiagnosticReport is listed, counted and opened only for a role that may read every result it names (LE-678) |
 | `Visit.cy.ts` | Start a visit after registering a patient; end it |
 | `ANCEnrolmentHelper.cy.ts` | Shared ANC enrolment helper: register synthetic patients, create and read back current and explicitly dated enrolments, then void test enrolments and patients |
 | `ANCInitialAssessment.cy.ts` | Visit alone leaves both ANC forms hidden; an enrolled synthetic patient sees Initial but not Follow-up; saving Initial switches availability to Follow-up. Retains form-contract, obstetric-history, save, physical-exam, BP, IPT and fetal-assessment checks |
