@@ -144,7 +144,7 @@ in-charge and Systems Administrator.
 
 | DAK or national requirement | What there is | Gap |
 | --- | --- | --- |
-| Allergy check | The patient's allergies are listed when prescribing and on the prescription in Dispensing. Clinician, Physician Assistant, Nurse and Midwife record them; the Pharmacist reads them (LE-690) | Nothing compares them with the medicine, warns or stops (DT.LAB.4) |
+| Allergy check | The patient's allergies are listed when prescribing and on the prescription in Dispensing. Clinician, Physician Assistant, Nurse and Midwife record them; the Pharmacist and the Facility in-charge read them (LE-690, LE-705) | Nothing compares them with the medicine, warns or stops (DT.LAB.4) |
 | Interaction, pregnancy, kidney and liver checks | Nothing in either app or in core | Whole requirement (DT.LAB.5). Needs a rule source; see Q6 |
 | Duplicate medicine | Core refuses a second active order for the same product (another strength is accepted); Dispensing warns when the same medicine, dose and quantity is dispensed again within 7 days | Same-class duplicates |
 | Medicine label | *Print prescriptions* prints an instruction sheet: medicine, dose, route, frequency, quantity, prescriber, facility | No label per dispensed item, no batch or expiry, and it prints what was **ordered**, not what was dispensed. `esm-patient-label-printing-app` prints patient identifier stickers only |
