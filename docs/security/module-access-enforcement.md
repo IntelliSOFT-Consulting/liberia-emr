@@ -309,7 +309,7 @@ antenatal contacts list (LE-671) use it.
 | Module | Mechanism |
 |---|---|
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
-| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup is described below. |
+| Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup, saved payments and the end of day takings are described below. |
 | TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
@@ -326,7 +326,44 @@ database write of these records. This applies to every user, not only to the nin
 - No national role holds `Manage Cashier Metadata`, the Systems Administrator included. Setup changes
   through the content packages, or by a System Developer account. Granting the privilege to a role is
   a change to the access matrix.
-- It covers the setup records only, not bills or their lines.
+- It covers the setup records only, not bills or their lines. Payments have the rule below.
+
+## Saved payments
+
+A saved payment stays as it was recorded (LE-693). `PaymentWriteInterceptor` checks each database write of a payment,
+so the rule is the same for every page, service and request.
+
+| Action | Who |
+|---|---|
+| Record a payment, in full or in part | `Manage Cashier Bills`. The amount is more than 0. The server writes the user and the time |
+| Cancel (void) a payment | `Cancel Cashier Payments`, held by the Facility in-charge, with a reason. The server writes who and when |
+| Delete a payment, change its amount, mode, cashier, user or date, or change or undo a cancellation | Nobody |
+| Void a bill that has payments | `Delete Cashier Bills` of the billing module, which no national role holds, and also `Cancel Cashier Payments` and a reason |
+| Delete a bill that has payments | Nobody |
+
+- The privilege must be in the user's own roles. One lent to a call does not count.
+- A bill without payments follows the billing module's own privileges.
+- Super users and daemon threads keep what OpenMRS and the billing module allow. Use such an account only for
+  technical work. The audit log records what it does.
+- `BillPaymentStatus` puts a paid bill back to `POSTED` when a cancelled payment leaves it short, so that it can be
+  paid again.
+- The audit log has a row for each payment that is recorded, cancelled or deleted, with the changed values. Who and
+  when are in the row itself.
+
+## End of day takings
+
+The takings of a day (LE-34) are read with SQL by `TakingsStore`, which decides before the query and limits the
+query itself. The page, the CSV file and every total come from the same rows, and nothing is stored.
+
+| The user's own roles hold | Takings they read |
+|---|---|
+| `View All Cashier Takings` | Every cashier's at the facility, or one that they choose |
+| `Manage Cashier Bills` only | Their own. Naming another cashier is refused |
+| Neither | None |
+
+`View All Cashier Takings` is a separate privilege, held by the Facility in-charge. Finance and the Systems
+Administrator read their own. Giving it to another role is one word in that role's row, with the review that a
+change of roles needs.
 
 ## Frontend
 

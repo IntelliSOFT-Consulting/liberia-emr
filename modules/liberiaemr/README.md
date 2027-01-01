@@ -128,6 +128,29 @@ writes the message. `ReminderAnswerHistory` keeps the earlier answer when the an
 is changed, and `ReminderAnswerMerge` keeps the cautious one when records are merged. Nothing here sends a message. Rules, settings and an example for the caller:
 [appointments.md](../../docs/metadata-specs/appointments.md), section 5.
 
+### End of day takings
+**GET** `/ws/rest/v1/liberiaemr/takings` and `/ws/rest/v1/liberiaemr/takings/export` (CSV)
+
+The payments of one day, read from the billing module's tables
+([billing.md](../../docs/metadata-specs/billing.md#end-of-day)). Nothing is stored.
+
+| Parameter | Meaning |
+|---|---|
+| `date` | `yyyy-MM-dd` on the server's clock. Today by default. A later day is `400` |
+| `cashier` | The UUID of one cashier's user. Without it, all that the caller may read |
+
+The answer holds `available`, `date`, `today`, `readAt`, `scope` (`own` or `all`), `mayCancel`, `facility`, `currency`,
+`cashier`, `cashiers[]`, `total`, `groups[]` (cash point, cashier and mode), `byMode[]`, `byCashier[]`,
+`payments[]`, `voided[]` and `refunds[]` with their totals. A voided payment has `voidedAt`, `voidedBy` and
+`voidReason`. No client is named.
+
+To cancel a payment, the page calls the billing module:
+`DELETE /ws/rest/v1/billing/bill/{bill}/payment/{uuid}?reason=...`. It needs `Cancel Cashier Payments` and a reason
+([module-access-enforcement.md](../../docs/security/module-access-enforcement.md#saved-payments)).
+
+- `403`: the caller does not take payments, or asked for another cashier without `View All Cashier Takings`.
+- At central: `available: false`, and `404` for the file. Bills are not sent there.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

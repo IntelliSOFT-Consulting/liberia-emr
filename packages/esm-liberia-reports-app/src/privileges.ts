@@ -47,3 +47,14 @@ const overdueAntenatalLink = routes.extensions.find(
 export const ANTENATAL_PRIVILEGE: string = overdueAntenatalLink.privileges[0];
 
 export const OVERDUE_ANTENATAL_DASHBOARD: string = overdueAntenatalLink.meta.name;
+
+/**
+ * End of day takings (LE-34). A cashier reads their own takings and a holder of the second privilege those of
+ * every cashier, so either one shows the link. routes.json asks for all of a list of privileges, so there it is an
+ * expression. The server decides what each user reads (TakingsStore in modules/liberiaemr).
+ */
+export const TAKINGS_PRIVILEGES = ['Manage Cashier Bills', 'View All Cashier Takings'];
+
+export const TAKINGS_DASHBOARD: string = (
+  routes.extensions.find((extension) => extension.name === 'takings-dashboard-link') as { meta: { name: string } }
+).meta.name;
