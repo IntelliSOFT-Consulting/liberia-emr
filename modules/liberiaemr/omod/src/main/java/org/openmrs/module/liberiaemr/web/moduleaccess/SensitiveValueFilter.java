@@ -167,7 +167,7 @@ public class SensitiveValueFilter implements Filter {
 	        boolean compressed) throws IOException {
 		if (first(plain) == '{' || first(plain) == '[') {
 			Matcher rest = REST.matcher(path);
-			String resource = rest.find() ? rest.group(1).toLowerCase(Locale.ROOT) : "";
+			String resource = !emrapi(path) && rest.find() ? rest.group(1).toLowerCase(Locale.ROOT) : "";
 			return SensitiveJson.mask(plain, rules, records(rules), patient -> SensitiveReveals.left(http, patient) > 0,
 			    listed(resource), "obstree".equals(resource) ? http.getParameter("patient") : null);
 		}
@@ -218,12 +218,23 @@ public class SensitiveValueFilter implements Filter {
 		return covers(uri) ? (path == null || path.isEmpty() ? uri : path) : null;
 	}
 
-	private static boolean covers(String path) {
+	/** Whether a REST address can answer with a patient's records. */
+	static boolean covers(String path) {
 		if (path == null) { return false; }
-		if (FHIR.matcher(path).find()) { return true; }
+		if (emrapi(path) || FHIR.matcher(path).find()) { return true; }
 		Matcher rest = REST.matcher(path);
 		if (rest.find()) { return !NOT_COVERED.contains(rest.group(1).toLowerCase(Locale.ROOT)); }
 		return path.contains("/ws/rest/") && !path.endsWith("/ws/rest/v1") && !path.endsWith("/ws/rest/v1/");
+	}
+
+	/**
+	 * The emrapi module serves its resources below any REST path, so anything can stand before its name, a
+	 * resource of definitions too. It is the only module that does. The name decides, and not what stands first.
+	 */
+	static boolean emrapi(String path) {
+		if (path == null) { return false; }
+		int rest = path.indexOf("/ws/rest/");
+		return rest >= 0 && path.toLowerCase(Locale.ROOT).indexOf("/emrapi/", rest) >= 0;
 	}
 
 	// --- changes ----------------------------------------------------------------------------------

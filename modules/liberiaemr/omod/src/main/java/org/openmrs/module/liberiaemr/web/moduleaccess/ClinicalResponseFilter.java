@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
+import java.util.Collections;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -46,13 +46,14 @@ import org.openmrs.module.liberiaemr.moduleaccess.EncounterViewPrivilege;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessGuard;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
+import org.openmrs.module.liberiaemr.moduleaccess.NestedRecords;
 import org.openmrs.util.PrivilegeConstants;
 
 /**
  * Visit representations, records nested in an encounter, and FHIR reads do not enter the encounter,
  * observation, or order service advice. This filter applies that same decision to those paths, and
- * only for a matrix role. The encounter type's view privilege is applied to the same paths, and to the
- * other resources that name an encounter, for every user.
+ * only for a matrix role. Any other REST resource can hold such records inside its own: they are decided by
+ * {@link NestedRecords}. The encounter type's view privilege is applied to both, for every user.
  * Triage and Vitals stay because their ownership is excluded. Other URLs are not read.
  */
 public class ClinicalResponseFilter implements Filter {
@@ -71,13 +72,11 @@ public class ClinicalResponseFilter implements Filter {
 	/** Diagnoses on their own, and the emrapi visits that carry them. Get Diagnoses is checked again while these render. */
 	private static final Pattern DIAGNOSIS = Pattern
 	        .compile("/ws/rest/.*/(patientdiagnoses|patientuniquediagnoses|emrapi/patient/[^/]+/visit)([/.]|$)");
-	/** Resources whose usual representation names an encounter or holds a visit. */
-	private static final Pattern NAMES_ENCOUNTER = Pattern.compile("/ws/rest/.*/(order|ordergroup|medicationdispense|"
-	        + "procedure|queue|queue-entry|visit-queue-entry|bedPatientAssignment|emrapi)([/.]|$)", Pattern.CASE_INSENSITIVE);
+	private static final Pattern FILE = Pattern.compile("/ws/rest/v1/(attachment/[^/]+/bytes|obs/[^/]+/value)$");
 	/** The two resources whose nested encounters, observations, and orders are all decided here. */
 	private static final Pattern ANSWERS = Pattern.compile("/ws/rest/v1/(encounter|visit)(/|$)");
 	/** The service decides this resource's observations. Their representation has no uuid. */
-	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
+	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/v1/obstree([/.]|$)");
 	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
 	/** Not served, see {@link RestAddresses}. The records there would not be recognised here. */
@@ -209,13 +208,13 @@ public class ClinicalResponseFilter implements Filter {
 	}
 
 	private void filter(HttpServletRequest http, ServletResponse response, FilterChain chain) throws IOException, ServletException {
-		boolean clinical = interesting(http.getRequestURI()) || interesting(resolved(http));
+		// Emrapi answers below any other resource. What it is asked for is then not that resource.
+		boolean emrapi = SensitiveValueFilter.emrapi(resolved(http));
+		boolean clinical = !emrapi && (interesting(http.getRequestURI()) || interesting(resolved(http)));
 		boolean diagnosis = !clinical && (isDiagnosis(http.getRequestURI()) || isDiagnosis(resolved(http)));
 		boolean hold = clinical || diagnosis;
-		// Any other REST resource can reach an encounter's diagnoses through its representation.
-		boolean diagnosesOnly = diagnosis || (!clinical && (namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http))))
-		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http));
-		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
+		// Any other REST resource can reach an encounter or a visit, by its representation or as it is.
+		boolean nested = !clinical && (nests(http.getRequestURI()) || nests(resolved(http)));
 		if (hasAnswers(resolved(http))) { ModuleAccessGuard.holdReadsWithAnswers(); }
 		else if (hold) { ModuleAccessGuard.holdReads(); }
 		boolean orders = showsOrders(http);
@@ -223,20 +222,27 @@ public class ClinicalResponseFilter implements Filter {
 		boolean fhir = isFhir(http.getRequestURI()) || isFhir(resolved(http));
 		if (fhir) { ClientSearches.begin(); }
 		try {
-		if (!clinical && !diagnosesOnly && !namesEncounter) {
+		if (!clinical && !nested) {
 			chain.doFilter(http, response);
 			return;
 		}
-		Buffer buffer = new Buffer((HttpServletResponse) response);
+		Buffer buffer = clinical ? new Buffer((HttpServletResponse) response) : new FileOrRecords((HttpServletResponse) response);
 		chain.doFilter(http, buffer);
 		byte[] rendered = buffer.bytes();
-		byte[] decided = RequestUserContext.readerLeft() ? null : decide(http, rendered, clinical, diagnosis, diagnosesOnly);
+		if (buffer.sent()) { return; }
+		byte[] decided = RequestUserContext.readerLeft() ? null : decide(http, rendered, clinical, FileOrRecords.declared(buffer.getContentType()));
 		HttpServletResponse answer = (HttpServletResponse) response;
 		// Asked again, because every decision above was made for the user of the session at that moment.
 		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
 		else if (ModuleAccessGuard.foundTooMany()) { instead(answer, HttpServletResponse.SC_BAD_REQUEST, TOO_MANY, isGzip(rendered)); }
 		else if (ClientSearches.refused()) { noPatient(answer, isGzip(rendered)); }
-		else { write(answer, decided); }
+		else {
+			// The decision is written in UTF-8, whatever the caller asked for.
+			if (decided != rendered && ClinicalJson.wide(isGzip(rendered) ? gunzip(rendered) : rendered)) {
+				answer.setContentType("application/json;charset=UTF-8");
+			}
+			write(answer, decided);
+		}
 		}
 		finally {
 			if (fhir) { ClientSearches.end(); }
@@ -261,22 +267,60 @@ public class ClinicalResponseFilter implements Filter {
 		write(answer, compressed ? gzip(message) : message);
 	}
 
-	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean diagnosis, boolean diagnosesOnly) {
-		byte[] body = applyViewPrivilege(http, rendered);
-		if (!matrix() || (!clinical && !diagnosesOnly)) { return body; }
-		// These two resources render records that their service did not decide one by one.
-		boolean every = diagnosis && withoutEncounters();
-		boolean compressed = isGzip(body);
-		byte[] plain = compressed ? gunzip(body) : body;
-		if (!clinical && ModuleAccessGuard.showsOrders()) {
-			byte[] orders = authorize(plain, this::keepWithOrder, false);
-			return compressed ? gzip(orders) : orders;
+	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean file) {
+		boolean compressed = isGzip(rendered);
+		if (!clinical) {
+			byte[] text = compressed ? gunzip(rendered) : rendered;
+			if (!ClinicalJson.mayNest(text) || (file && !ClinicalJson.document(text))) { return rendered; }
 		}
-		if (diagnosesOnly && !every && !ClinicalJson.mayNestRecords(plain)) { return body; }
+		byte[] body = applyViewPrivilege(http, rendered);
+		if (!matrix()) { return body; }
+		byte[] plain = compressed ? gunzip(body) : body;
+		if (!clinical && !ModuleAccessGuard.showsOrders()) {
+			byte[] filtered = authorizeNested(plain);
+			return filtered == plain ? body : compressed ? gzip(filtered) : filtered;
+		}
 		if (undecided(http)) { plain = ClinicalJson.empty(plain); }
-		byte[] filtered = authorize(plain, diagnosesOnly);
-		if (every) { filtered = authorize(filtered, false); }
+		byte[] filtered = authorize(plain, clinical ? this::keep : this::keepWithOrder);
 		return compressed ? gzip(filtered) : filtered;
+	}
+
+	/** What a resource outside this filter's own list renders inside its records. */
+	private byte[] authorizeNested(byte[] plain) {
+		boolean opened = false;
+		try {
+			if (!Context.isSessionOpen()) {
+				Context.openSession();
+				opened = true;
+			}
+			NestedRecords records = new NestedRecords(guard);
+			return ClinicalJson.filterNested(plain, new ClinicalJson.NestedRule() {
+				@Override
+				public Set<String> readable(ClinicalJson.Nested kind, Set<String> uuids) {
+					switch (kind) {
+						case ENCOUNTER: return records.encounters(uuids);
+						case OBSERVATION: return records.observations(uuids);
+						case ORDER: return records.orders(uuids);
+						case DIAGNOSIS: return records.diagnoses(uuids);
+						case PREVIOUS_VERSION: return records.previousVersions(uuids);
+						default: return Collections.emptySet();
+					}
+				}
+
+				@Override
+				public String date(String uuid) { return records.date(uuid); }
+			}, !withoutEncounters());
+		}
+		catch (RuntimeException e) {
+			log.warn("Nested record filter failed closed", e);
+			return ClinicalJson.empty(plain);
+		}
+		finally {
+			if (opened) {
+				try { Context.closeSession(); }
+				catch (RuntimeException ignored) { }
+			}
+		}
 	}
 
 	/**
@@ -303,9 +347,16 @@ public class ClinicalResponseFilter implements Filter {
 	private static boolean withoutEncounters() { return !ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS); }
 
 	/** Only for the path that the container dispatches on, because the renderer is given privileges for it. */
-	static boolean hasAnswers(String uri) { return uri != null && ANSWERS.matcher(uri).find(); }
+	static boolean hasAnswers(String uri) { return uri != null && ANSWERS.matcher(uri).find() && !SensitiveValueFilter.emrapi(uri); }
 
-	static boolean namesEncounter(String uri) { return uri != null && NAMES_ENCOUNTER.matcher(uri).find(); }
+	/**
+	 * Every REST address that can answer with a patient's records, except the observation tree, whose service decides
+	 * it, and the content of a file.
+	 */
+	static boolean nests(String uri) {
+		if (uri == null || !isRest(uri) || !SensitiveValueFilter.covers(uri)) { return false; }
+		return SensitiveValueFilter.emrapi(uri) || (!OBS_TREE.matcher(uri).find() && !FILE.matcher(uri).find());
+	}
 
 	static boolean isDiagnosis(String uri) { return uri != null && DIAGNOSIS.matcher(uri).find(); }
 
@@ -327,32 +378,6 @@ public class ClinicalResponseFilter implements Filter {
 
 	private static boolean isRest(String uri) { return uri != null && uri.contains("/ws/rest/"); }
 
-	/** The query as it was written, and the representation as the container reads it, which may come in a form body. */
-	static boolean canNestDiagnoses(HttpServletRequest request) {
-		if (canNestDiagnoses(request.getQueryString())) { return true; }
-		String[] representations = request.getParameterValues("v");
-		if (representations == null) { return false; }
-		for (String representation : representations) { if (namesDiagnoses(representation)) { return true; } }
-		return false;
-	}
-
-	static boolean canNestDiagnoses(String query) {
-		if (query == null) { return false; }
-		String decoded;
-		try { decoded = java.net.URLDecoder.decode(query, "UTF-8"); }
-		catch (IOException | IllegalArgumentException e) { return true; }
-		return namesDiagnoses(decoded);
-	}
-
-	/**
-	 * Full and default encounter representations include diagnoses, so naming an encounter is enough. A visit also has
-	 * its encounters under longer names, such as {@code nonVoidedEncounters}.
-	 */
-	private static boolean namesDiagnoses(String representation) {
-		String read = asRestReads(representation).toLowerCase(Locale.ROOT);
-		return read.contains("diagnoses") || read.contains("encounter") || read.contains("full");
-	}
-
 	/** The path the container dispatches on, decoded and normalized. The raw URI may be written differently. */
 	static String resolved(HttpServletRequest request) {
 		String servlet = request.getServletPath();
@@ -372,21 +397,19 @@ public class ClinicalResponseFilter implements Filter {
 		        && request.getParameter("_getpages") == null;
 	}
 
-	private byte[] authorize(byte[] plain, boolean diagnosesOnly) { return authorize(plain, this::keep, diagnosesOnly); }
-
-	private byte[] authorize(byte[] plain, ClinicalJson.Keeper keeper, boolean diagnosesOnly) {
+	private byte[] authorize(byte[] plain, ClinicalJson.Keeper keeper) {
 		boolean opened = false;
 		try {
 			if (!Context.isSessionOpen()) {
 				Context.openSession();
 				opened = true;
 			}
-			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, keeper) : ClinicalJson.filter(plain, keeper);
+			return ClinicalJson.filter(plain, keeper);
 		}
 		catch (RuntimeException e) {
 			log.warn("Clinical response filter failed closed", e);
 			ClinicalJson.Keeper none = (kind, uuid, formUuid, typeUuid) -> false;
-			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, none) : ClinicalJson.filter(plain, none);
+			return ClinicalJson.filter(plain, none);
 		}
 		finally {
 			if (opened) {
@@ -400,7 +423,8 @@ public class ClinicalResponseFilter implements Filter {
 	private static byte[] applyViewPrivilege(HttpServletRequest request, byte[] body) {
 		// Only the path the container dispatched on may relax this.
 		String uri = resolved(request);
-		if (body.length == 0 || (uri != null && OBS_TREE.matcher(uri).find())) { return body; }
+		boolean emrapi = SensitiveValueFilter.emrapi(uri);
+		if (body.length == 0 || (uri != null && !emrapi && OBS_TREE.matcher(uri).find())) { return body; }
 		boolean opened = false;
 		boolean compressed = isGzip(body);
 		try {
@@ -413,7 +437,7 @@ public class ClinicalResponseFilter implements Filter {
 			byte[] plain = compressed ? gunzip(body) : body;
 			// The encounter and obs resources return what their service decided.
 			byte[] filtered = ClinicalJson.filterViews(plain, refusedTypes, EncounterViewPrivilege::viewable,
-			    uri != null && (ENCOUNTER.matcher(uri).find() || OBSERVATION.matcher(uri).find()),
+			    uri != null && !emrapi && (ENCOUNTER.matcher(uri).find() || OBSERVATION.matcher(uri).find()),
 			    !ModuleAccessInstaller.anyUndecided());
 			if (filtered == plain) { return body; }
 			return compressed ? gzip(filtered) : filtered;
@@ -558,7 +582,7 @@ public class ClinicalResponseFilter implements Filter {
 		}
 	}
 
-	static final class Buffer extends HttpServletResponseWrapper {
+	static class Buffer extends HttpServletResponseWrapper {
 		private final ByteArrayOutputStream body = new ByteArrayOutputStream();
 		private PrintWriter writer;
 
@@ -583,7 +607,7 @@ public class ClinicalResponseFilter implements Filter {
 		}
 
 		@Override
-		public void flushBuffer() { }
+		public void flushBuffer() throws IOException { }
 
 		@Override
 		public void setContentLength(int len) { }
@@ -594,5 +618,86 @@ public class ClinicalResponseFilter implements Filter {
 			if (writer != null) { writer.flush(); }
 			return body.toByteArray();
 		}
+
+		/** Whether the answer went to the caller while it was written. */
+		boolean sent() { return false; }
+	}
+
+	/**
+	 * Holds an answer that can hold records, and sends a file on while it is written. An answer is a file when its content
+	 * type says so and its first byte agrees: JSON and XML are held whatever the content type is, or when there is none.
+	 */
+	static final class FileOrRecords extends Buffer {
+		private static final Pattern FILE_TYPE = Pattern.compile("(?i)\\s*(image|audio|video|font)/.*|\\s*application/(pdf|octet-stream|"
+		        + "force-download|zip|gzip|x-gzip|msword|rtf|vnd\\.(ms-|openxmlformats-|oasis\\.)).*|\\s*text/csv.*");
+		private PrintWriter text;
+		private ServletOutputStream caller;
+		private boolean held;
+		private long length = -1;
+
+		FileOrRecords(HttpServletResponse response) { super(response); }
+
+		static boolean declared(String contentType) { return contentType != null && FILE_TYPE.matcher(contentType).matches(); }
+
+		@Override
+		public ServletOutputStream getOutputStream() {
+			ServletOutputStream holding = super.getOutputStream();
+			return new ServletOutputStream() {
+				@Override
+				public void write(int b) throws IOException { write(new byte[] { (byte) b }, 0, 1); }
+
+				@Override
+				public void write(byte[] bytes, int from, int count) throws IOException {
+					if (caller == null && !held) { decide(bytes, from, count); }
+					if (caller != null) { caller.write(bytes, from, count); }
+					else { holding.write(bytes, from, count); }
+				}
+
+				@Override
+				public void flush() throws IOException { if (caller != null) { caller.flush(); } }
+
+				public boolean isReady() { return true; }
+				public void setWriteListener(WriteListener writeListener) { }
+			};
+		}
+
+		@Override
+		public PrintWriter getWriter() {
+			if (text == null) { text = new PrintWriter(new OutputStreamWriter(getOutputStream(), StandardCharsets.UTF_8), false); }
+			return text;
+		}
+
+		/** At the first byte that is not a blank. Three bytes tell a byte order mark from a file that begins like one. */
+		private void decide(byte[] bytes, int from, int count) throws IOException {
+			ByteArrayOutputStream start = new ByteArrayOutputStream();
+			start.write(super.bytes());
+			byte[] before = start.toByteArray();
+			start.write(bytes, from, Math.min(count, 64));
+			Boolean text = ClinicalJson.startsText(start.toByteArray());
+			if (text == null) { return; }
+			held = text || !declared(getContentType()) || RequestUserContext.readerLeft();
+			if (held) { return; }
+			caller = ((HttpServletResponse) getResponse()).getOutputStream();
+			if (length >= 0) { getResponse().setContentLengthLong(length); }
+			caller.write(before, 0, before.length);
+		}
+
+		@Override
+		public void setContentLength(int len) { length = len; }
+
+		@Override
+		public void setContentLengthLong(long len) { length = len; }
+
+		@Override
+		public void flushBuffer() throws IOException { if (caller != null) { getResponse().flushBuffer(); } }
+
+		@Override
+		byte[] bytes() {
+			if (text != null) { text.flush(); }
+			return super.bytes();
+		}
+
+		@Override
+		boolean sent() { return caller != null; }
 	}
 }

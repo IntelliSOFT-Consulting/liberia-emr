@@ -238,15 +238,125 @@ public class ClinicalJsonTest {
 		assertFalse(filtered.contains("smear-result"));
 	}
 
-	@Test public void diagnosesNestedUnderAnotherResourceAreDecidedAndNothingElseIs() {
-		String body = "{\"uuid\":\"order\",\"display\":\"kept-order\",\"encounter\":{\"uuid\":\"enc\",\"diagnoses\":["
-		        + "{\"uuid\":\"opd\",\"display\":\"typhoid\"},{\"uuid\":\"anc\",\"display\":\"anaemia\"},{\"display\":\"no-uuid\"}]}}";
-		String filtered = new String(ClinicalJson.filterDiagnoses(body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-		    (kind, uuid, form, type) -> "diagnosis".equals(kind) && "anc".equals(uuid)), java.nio.charset.StandardCharsets.UTF_8);
-		assertTrue(filtered.contains("kept-order"));
-		assertTrue(filtered.contains("anaemia"));
-		assertFalse(filtered.contains("typhoid"));
-		assertFalse(filtered.contains("no-uuid"));
+	/** Keeps the uuids that start with "shown". */
+	private static String nested(String body, boolean references) {
+		return new String(ClinicalJson.filterNested(body.getBytes(java.nio.charset.StandardCharsets.UTF_8), (kind, uuids) -> {
+			HashSet<String> kept = new HashSet<>();
+			for (String uuid : uuids) { if (uuid.startsWith("shown")) { kept.add(uuid); } }
+			return kept;
+		}, references), java.nio.charset.StandardCharsets.UTF_8);
+	}
+
+	@Test public void recordsNestedInAnotherResourceAreDecided() {
+		String kept = "{\"uuid\":\"shown\",\"display\":\"a\"}";
+		String others = ",{\"uuid\":\"hidden\",\"display\":\"b\"},{\"display\":\"no uuid\"}";
+		for (String name : new String[] { "encounters", "nonVoidedEncounters", "adtEncounters", "obs", "allObs", "groupMembers",
+		        "relatedObservations", "observations", "visitNotes", "orders", "ordersWithoutOrderGroups", "drugOrders", "diagnoses",
+		        "primaryDiagnoses", "previousVersions" }) {
+			assertEquals(name, "{\"uuid\":\"hidden\",\"" + name + "\":[" + kept + "]}",
+			    nested("{\"uuid\":\"hidden\",\"" + name + "\":[" + kept + others + "]}", true));
+		}
+		for (String name : new String[] { "obsGroup", "dispositionObsGroup", "previousVersion", "order", "previousOrder", "drugOrder" }) {
+			assertEquals(name, "{}", nested("{\"" + name + "\":{\"uuid\":\"hidden\"}}", true));
+			assertEquals(name, "{}", nested("{\"" + name + "\":{\"display\":\"no uuid\"}}", true));
+			assertEquals(name, "{\"" + name + "\":" + kept + "}", nested("{\"" + name + "\":" + kept + "}", true));
+		}
+		// Under any name, an object with an encounter type is an encounter. A form has one as well.
+		assertEquals("{}", nested("{\"something\":{\"uuid\":\"hidden\",\"encounterType\":{\"uuid\":\"t\"}}}", true));
+		String form = "{\"form\":{\"uuid\":\"f\",\"encounterType\":{\"uuid\":\"t\"}},\"sortOrder\":3}";
+		assertEquals(form, nested(form, true));
+	}
+
+	private static String dated(String body) {
+		return new String(ClinicalJson.filterNested(body.getBytes(), new ClinicalJson.NestedRule() {
+			@Override
+			public java.util.Set<String> readable(ClinicalJson.Nested kind, java.util.Set<String> uuids) { return new HashSet<>(Collections.singleton("shown")); }
+
+			@Override
+			public String date(String uuid) { return "hidden".equals(uuid) ? "01/01/2027" : null; }
+		}, true));
+	}
+
+	@Test public void anEncounterOfAnotherModuleKeepsWhatAPageShowsOfIt() {
+		String content = ",\"form\":{\"uuid\":\"f\"},\"encounterType\":{\"uuid\":\"t\",\"display\":\"HIV Visit\"},\"obs\":[{\"uuid\":\"hidden-o\"}]";
+		String whole = "{\"uuid\":\"hidden\",\"display\":\"HIV Visit 01/01/2027\",\"encounterDatetime\":\"now\","
+		        + "\"location\":{\"uuid\":\"l\",\"display\":\"HIV clinic\",\"tags\":[{\"display\":\"HIV\"}]},"
+		        + "\"encounterProviders\":[{\"uuid\":\"ep\",\"display\":\"p: HIV nurse\",\"provider\":{\"uuid\":\"p\",\"display\":\"p\"}}],"
+		        + "\"visit\":{\"uuid\":\"v\",\"display\":\"HIV @ clinic\",\"visitType\":{\"display\":\"HIV\"},\"location\":{\"display\":\"HIV clinic\"},"
+		        + "\"startDatetime\":\"s\",\"stopDatetime\":null,\"encounters\":[]}" + content + "}";
+		String visit = "\"visit\":{\"uuid\":\"v\",\"startDatetime\":\"s\",\"stopDatetime\":null}}";
+		String start = "{\"uuid\":\"hidden\",\"display\":\"01/01/2027\",\"encounterDatetime\":\"now\",";
+		for (String name : new String[] { "encounter", "latestEncounter", "encounterAssigningToCurrentInpatientLocation", "mostRecentVisitNote" }) {
+			assertEquals("{\"" + name + "\":" + start + visit + "}", dated("{\"" + name + "\":" + whole + "}"));
+			assertEquals("without Get Encounters", "{}", nested("{\"" + name + "\":" + whole + "}", false));
+			String readable = ("{\"" + name + "\":" + whole + "}").replace("hidden", "shown");
+			assertEquals(readable, nested(readable, true));
+			assertEquals(readable, nested(readable, false));
+		}
+		// The ward page shows who asked for a bed, and where.
+		assertEquals("{\"dispositionEncounter\":" + start + "\"location\":{\"uuid\":\"l\",\"display\":\"HIV clinic\"},"
+		        + "\"encounterProviders\":[{\"provider\":{\"uuid\":\"p\",\"display\":\"p\"}}]," + visit + "}",
+		    dated("{\"dispositionEncounter\":" + whole + "}"));
+		String time = "{\"encounterAssigningToCurrentInpatientLocation\":{\"encounterDatetime\":\"now\"}}";
+		assertEquals(time, nested(time, true));
+	}
+
+	@Test public void everyEncounterThatEmrapiNamesIsRecognized() {
+		for (String name : new String[] { "admissionEncounter", "checkInEncounter", "dispositionEncounter", "earliestCheckInEncounter",
+		        "earliestEncounter", "encounterAssigningToCurrentInpatientLocation", "firstAdmissionOrTransferEncounter", "firstEncounter",
+		        "lastEncounter", "latestAdmissionOrTransferEncounter", "latestAdtEncounter", "latestEncounter", "mostRecentCheckInEncounter",
+		        "mostRecentEncounter", "mostRecentVisitNote", "oldestEncounter" }) {
+			assertEquals(name, "{\"" + name + "\":{\"uuid\":\"hidden\"}}", nested("{\"" + name + "\":{\"uuid\":\"hidden\",\"form\":{\"uuid\":\"f\"}}}", true));
+		}
+		for (String name : new String[] { "admissionAndTransferEncounters", "adtEncounters", "allEncounters", "sortedEncounters" }) {
+			assertEquals(name, "{\"" + name + "\":[]}", nested("{\"" + name + "\":[{\"uuid\":\"hidden\"}]}", true));
+		}
+		String others = "{\"encounterRole\":{\"uuid\":\"r\",\"name\":\"n\"},\"admissionEncounterType\":{\"uuid\":\"t\",\"name\":\"n\"}}";
+		assertEquals(others, nested(others, true));
+	}
+
+	@Test public void aFormIsNotAnEncounterUnderAnyName() {
+		for (String name : new String[] { "form", "admissionForm", "transferForm", "dischargeForm" }) {
+			String settings = "{\"" + name + "\":{\"uuid\":\"f\",\"encounterType\":{\"uuid\":\"t\"}}}";
+			assertEquals(settings, nested(settings, true));
+			assertEquals(settings, nested(settings, false));
+		}
+	}
+
+	@Test public void aReferenceWithoutANameIsNotLookedUp() {
+		String orders = "{\"results\":[{\"uuid\":\"o\",\"encounter\":{\"uuid\":\"hidden\",\"encounterDatetime\":\"now\"}}]}";
+		assertEquals(orders, new String(ClinicalJson.filterNested(orders.getBytes(), (kind, uuids) -> { throw new IllegalStateException(); }, true)));
+	}
+
+	@Test public void whatBeginsLikeTextIsToldFromText() throws Exception {
+		for (String charset : new String[] { "UTF-8", "UTF-16", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
+			for (String text : new String[] { "{\"obs\":[{\"uuid\":\"hidden\"}]}", " [{\"obs\":1}]", "<list><obs/></list>", "\n<?xml version=\"1.0\"?><obs/>" }) {
+				byte[] body = text.getBytes(charset);
+				assertEquals(charset, Boolean.TRUE, ClinicalJson.startsText(body));
+				assertTrue(charset + text, ClinicalJson.mayNest(body));
+				assertTrue(charset + text, ClinicalJson.document(body));
+			}
+			assertEquals(charset, "{\"obs\":[]}", new String(ClinicalJson.filterNested("{\"obs\":[{\"uuid\":\"hidden\"}]}".getBytes(charset),
+			    (kind, uuids) -> new HashSet<>(), true)));
+		}
+		assertTrue(ClinicalJson.mayNest(new byte[] { (byte) 0xef, (byte) 0xbb, (byte) 0xbf, '{', '"', 'o', 'b', 's', '"', '}' }));
+		for (int first : new int[] { 0xef, 0xf0, 0xfe, 0xff, 0x89, '%', 'P' }) {
+			byte[] file = { (byte) first, (byte) 0xd8, (byte) 0xff, 'o', 'b', 's' };
+			assertEquals(Boolean.FALSE, ClinicalJson.startsText(file));
+			assertFalse(ClinicalJson.mayNest(file));
+		}
+		assertFalse(ClinicalJson.document(new byte[] { '{', 7, 'o', 'b', 's' }));
+		assertFalse(ClinicalJson.document(new byte[] { '<', 7, 'o', 'b', 's' }));
+	}
+
+	@Test public void nestedRecordsFailClosed() {
+		assertEquals("{\"results\":[]}", nested("<list><obs/></list>", true));
+		assertEquals("{\"results\":[]}", nested("{\"obs\":[", true));
+		assertEquals("{\"results\":[]}", new String(ClinicalJson.filterNested("{\"obs\":[{\"uuid\":\"shown\"}]}".getBytes(),
+		    (kind, uuids) -> { throw new IllegalStateException("lookup failed"); }, true)));
+		assertTrue(ClinicalJson.mayNest("<list><obs/></list>".getBytes()));
+		assertFalse(ClinicalJson.mayNest("%PDF-1.4 order".getBytes()));
+		assertFalse(ClinicalJson.mayNest("{\"uuid\":\"u\",\"display\":\"Anna\"}".getBytes()));
 	}
 
 	@Test public void fhirConditionIsDecided() {
@@ -265,20 +375,6 @@ public class ClinicalJsonTest {
 		assertTrue(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/emrapi/patient/uuid/visit"));
 		assertFalse(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/patient/uuid"));
 		assertFalse(ClinicalResponseFilter.isDiagnosis("/openmrs/ws/rest/v1/emrapi/locationThatSupportsVisits"));
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(encounter:(diagnoses))"));
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(%65ncounter:default)"));
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses("limit=5&v=full"));
-		assertFalse(ClinicalResponseFilter.canNestDiagnoses("v=custom:(uuid,display)"));
-		assertFalse(ClinicalResponseFilter.canNestDiagnoses((String) null));
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(visit:(nonVoidedEncounters:default))"));
-		// REST takes the prefix out wherever it stands.
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(encoucustom:nter:(uuid,diagcustom:noses:(uuid)))"));
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(encou%63ustom%3Anter:default)"));
-		// A form body has no query.
-		MockHttpServletRequest form = new MockHttpServletRequest("POST", "/openmrs/ws/rest/v1/condition");
-		assertFalse(ClinicalResponseFilter.canNestDiagnoses(form));
-		form.addParameter("v", "custom:(encoucustom:nter:default)");
-		assertTrue(ClinicalResponseFilter.canNestDiagnoses(form));
 	}
 
 	@Test public void aRepresentationIsSearchedAsRestReadsIt() {
@@ -384,13 +480,15 @@ public class ClinicalJsonTest {
 		    Collections.singleton("refused-type"), uuids -> { throw new IllegalStateException("lookup failed"); }, false, false)));
 	}
 
-	@Test public void resourcesThatNameAnEncounterAreRecognized() {
-		for (String path : new String[] { "order", "order/uuid", "ordergroup", "medicationdispense", "queue-entry",
-		        "queue/uuid/entry", "emrapi/patient/uuid/visit", "emrapi/encounter/uuid", "emrapi/inpatient/request" }) {
-			assertTrue(path, ClinicalResponseFilter.namesEncounter("/openmrs/ws/rest/v1/" + path));
+	@Test public void everyResourceThatCanHoldARecordIsRecognized() {
+		for (String path : new String[] { "order", "order/uuid", "ordergroup", "medicationdispense", "queue-entry", "condition/uuid",
+		        "queue/uuid/entry", "emrapi/patient/uuid/visit", "emrapi/encounter/uuid", "emrapi/inpatient/request", "patient",
+		        "form/a/b/c/emrapi/inpatient/request", "session/emrapi/encounter/uuid", "obstree/emrapi/patient/uuid/visit", "FORM/a/EmrApi/encounter",
+		        "attachment/emrapi/inpatient/admission", "liberiaemr/emrapi/inpatient/request", "programenrollment", "bedPatientAssignment", "billing/bill", "aResourceOfANewModule" }) {
+			assertTrue(path, ClinicalResponseFilter.nests("/openmrs/ws/rest/v1/" + path));
 		}
-		for (String path : new String[] { "ordertype", "orderset", "obstree", "obs/uuid/value", "attachment/uuid/bytes", "patient" }) {
-			assertFalse(path, ClinicalResponseFilter.namesEncounter("/openmrs/ws/rest/v1/" + path));
+		for (String path : new String[] { "ordertype", "orderset", "obstree", "attachment/uuid/bytes", "obs/uuid/value", "form/uuid", "location", "session" }) {
+			assertFalse(path, ClinicalResponseFilter.nests("/openmrs/ws/rest/v1/" + path));
 		}
 	}
 
@@ -437,7 +535,7 @@ public class ClinicalJsonTest {
 		        "visit.encounters", "order.encounter", "encounters[0]", "obsGroup.valueText", "previousVersion.valueNumeric" }) {
 			String body = "{\"uuid\":\"v\",\"" + name + "\":[{\"display\":\"a\"}]}";
 			assertEquals(name, "{\"uuid\":\"v\"}", ClinicalJson.filter(body, everything));
-			assertEquals(name, "{\"uuid\":\"v\"}", new String(ClinicalJson.filterDiagnoses(body.getBytes(), everything)));
+			assertEquals(name, "{\"uuid\":\"v\"}", nested(body, true));
 			assertEquals(name, "{\"uuid\":\"v\"}", new String(ClinicalJson.filterViews(body.getBytes(),
 			    Collections.singleton("t"), uuids -> Collections.<String, Boolean> emptyMap(), true, false)));
 		}
