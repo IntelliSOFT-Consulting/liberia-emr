@@ -140,7 +140,7 @@ Allergies are not a module. The privileges of OpenMRS decide them, for every use
 | Role | View | Add, correct, *no known allergies* | Remove | Privileges |
 |---|---|---|---|---|
 | Clinician, Physician Assistant, Nurse, Midwife | Yes | Yes | Yes | Get, Add and Remove Allergies |
-| Pharmacist | Yes | No | No | Get Allergies |
+| Pharmacist, Facility in-charge | Yes | No | No | Get Allergies |
 
 * Add Allergies covers a correction as well: OpenMRS accepts it, or Edit Allergies, for both. The roles hold only one.
 * The chart does not change the allergen of a saved entry. To correct a wrong one, the user removes the entry and adds
@@ -154,10 +154,10 @@ Allergies are not a module. The privileges of OpenMRS decide them, for every use
 * REST shows the allergies of an encounter, or the allergy status of a patient, only when `v=custom:` names them. That
   needs Get Allergies too, and is answered with 403 without it. The default and full representations hold neither.
 * For a role without Get Allergies the chart leaves out the Allergies page and the allergy line (`config-national.json`,
-  *Display conditions* of the allergies app). These are Lab Technician, Registrar, Records Officer, Facility in-charge,
-  Finance and Systems Administrator. Nothing else in their charts changes.
+  *Display conditions* of the allergies app). These are Lab Technician, Registrar, Records Officer, Finance
+  and Systems Administrator. Nothing else in their charts changes.
 * A search for allergies names one patient (LE-703). See "A search names one patient".
-* The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
+* The buttons of the allergies app do not follow privileges. A Pharmacist or a Facility in-charge who presses one is refused, and told so.
 
 ### Roles that open forms
 

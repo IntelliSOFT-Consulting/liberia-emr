@@ -41,12 +41,12 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 
-/** Every shipped role reads, adds, corrects and removes allergies through the REST module, or is refused (LE-690, LE-697). */
+/** Every shipped role reads, adds, corrects and removes allergies through the REST module, or is refused (LE-690, LE-697, LE-705). */
 @ContextConfiguration(locations = "classpath:anc-lookup-test-context.xml")
 public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 	private static final Set<String> RECORD = new HashSet<>(Arrays.asList("Clinician", "Physician Assistant", "Nurse", "Midwife"));
-	private static final Set<String> VIEW = new HashSet<>(Arrays.asList("Pharmacist"));
+	private static final Set<String> VIEW = new HashSet<>(Arrays.asList("Pharmacist", "Facility in-charge"));
 	/** The reference application's general roles hold nearly every privilege. No facility user is given one. */
 	private static final String GENERAL = "(Privilege Level|Application|Organizational): .*";
 	private Patient patient;
