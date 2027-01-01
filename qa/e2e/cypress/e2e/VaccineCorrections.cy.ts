@@ -240,7 +240,7 @@ describe('Corrections on the Immunization form', () => {
       born(yearsAgo(10));
       birthDate(yearsAgo(10), true);
       hpv1();
-      field('hpv_age_note').should('have.value', NOTE);
+      field('age_note').should('have.value', NOTE);
       saveForm().then(savedObs).then((rows) => {
         expect(groupOf(rows, 'HPV1')).to.have.length(3);
         expect(rows.map(valueOf), 'the note').not.to.include(NOTE);
@@ -255,7 +255,7 @@ describe('Corrections on the Immunization form', () => {
 
       birthDate(yearsAgo(10), false);
       hpv1();
-      cy.get('#hpv_age_note').should('not.exist');
+      cy.get('#age_note').should('not.exist');
       saveForm().then(savedObs).then((rows) => expect(groupOf(rows, 'HPV1')).to.have.length(3));
     });
   });
