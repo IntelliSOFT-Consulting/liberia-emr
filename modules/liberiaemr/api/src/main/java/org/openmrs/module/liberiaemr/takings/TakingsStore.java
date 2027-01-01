@@ -36,6 +36,7 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.liberiaemr.facilitylist.FacilityList;
 import org.openmrs.module.liberiaemr.facilitylist.FacilityList.Sql;
 import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
+import org.openmrs.module.liberiaemr.moduleaccess.PaymentWriteInterceptor;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -51,7 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>A user who takes payments reads their own takings. {@value #ALL_PRIVILEGE} reads those of every cashier.
  * The rows are limited in the query, so every total is a total of rows that the caller may read.
  *
- * <p>Clients are not named, and the free text of a void or a refund, which may name one, is not read.
+ * <p>Clients are not named. The reason of a cancelled payment is free text and is shown as it was entered; that of a
+ * refund is not read.
  */
 @Component("liberiaemr.TakingsStore")
 public class TakingsStore {
@@ -120,6 +122,8 @@ public class TakingsStore {
 			result.put("today", LocalDate.now().toString());
 			result.put("readAt", MINUTE.format(LocalDateTime.now()));
 			result.put("scope", all ? "all" : "own");
+			// For the page, which offers the action. PaymentWriteInterceptor decides again when it is used.
+			result.put("mayCancel", ModulePrivileges.own(PaymentWriteInterceptor.CANCEL_PRIVILEGE));
 			result.put("facility", facilityName(connection, facility));
 			result.put("currency", currency);
 			result.put("cashier", chosen);
@@ -141,7 +145,7 @@ public class TakingsStore {
 
 	/**
 	 * The payments recorded on the day, and those that were voided on it. A payment on a voided bill is voided
-	 * too. REST voids a payment without a voiding date, so the date of its last change stands in for it.
+	 * too. Where there is no voiding date, the date of the last change stands in for it.
 	 */
 	private static List<Map<String, Object>> payments(Connection connection, LocalDate day, Integer creator)
 	        throws SQLException {
@@ -149,8 +153,11 @@ public class TakingsStore {
 		        + " WHEN b.voided = 1 THEN COALESCE(b.date_voided, b.date_changed) END";
 		Timestamp from = Timestamp.valueOf(day.atStartOfDay());
 		Timestamp to = Timestamp.valueOf(day.plusDays(1).atStartOfDay());
-		Sql sql = new Sql().add("SELECT p.bill_payment_id, p.date_created, p.amount_tendered, b.receipt_number,"
+		Sql sql = new Sql().add("SELECT p.bill_payment_id, p.uuid AS payment_uuid, b.uuid AS bill_uuid, p.date_created, p.amount_tendered, b.receipt_number,"
 		        + " CASE WHEN p.voided = 1 OR b.voided = 1 THEN 1 ELSE 0 END AS is_void, " + voidedAt + " AS voided_at,"
+		        + " CASE WHEN p.voided = 1 THEN p.void_reason ELSE b.void_reason END AS void_reason,"
+		        + " (SELECT v.uuid FROM users v WHERE v.user_id = CASE WHEN p.voided = 1 THEN p.voided_by ELSE b.voided_by END)"
+		        + " AS voided_by,"
 		        + " CASE WHEN b.adjusted_bill_id IS NOT NULL OR b.status = 'ADJUSTED' THEN 1 ELSE 0 END AS adjusted,"
 		        + " cp.name AS cash_point, pm.name AS mode, " + USER_COLUMNS
 		        + " FROM cashier_bill_payment p JOIN cashier_bill b ON b.bill_id = p.bill_id"
@@ -168,13 +175,18 @@ public class TakingsStore {
 		try (PreparedStatement s = sql.prepare(connection); ResultSet rs = s.executeQuery()) {
 			while (rs.next()) {
 				Map<String, Object> row = row(rs, "date_created", "amount_tendered");
+				row.put("uuid", rs.getString("payment_uuid"));
+				row.put("bill", rs.getString("bill_uuid"));
 				row.put("mode", rs.getString("mode"));
 				row.put("reference", references.get(rs.getInt("bill_payment_id")));
 				row.put("billAdjusted", rs.getInt("adjusted") == 1);
 				boolean isVoid = rs.getInt("is_void") == 1;
 				row.put("voided", isVoid);
 				if (isVoid) {
+					String voidedBy = rs.getString("voided_by");
 					row.put("voidedAt", minute(rs.getTimestamp("voided_at")));
+					row.put("voidedBy", voidedBy == null ? null : cashierName(connection, voidedBy));
+					row.put("voidReason", StringUtils.trimToNull(rs.getString("void_reason")));
 				}
 				rows.add(row);
 			}

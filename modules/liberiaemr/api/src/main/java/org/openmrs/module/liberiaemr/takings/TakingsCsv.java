@@ -21,7 +21,8 @@ import org.openmrs.module.liberiaemr.audit.AuditLogCsv;
 public final class TakingsCsv {
 
 	static final String[] COLUMNS = { "date", "facility", "type", "counted", "time", "cash_point", "cashier",
-	        "payment_mode", "receipt_number", "amount", "currency", "reference", "voided_at", "bill_adjusted" };
+	        "payment_mode", "receipt_number", "amount", "currency", "reference", "voided_at", "bill_adjusted",
+	        "voided_by", "void_reason" };
 
 	private TakingsCsv() {
 	}
@@ -42,7 +43,8 @@ public final class TakingsCsv {
 			        counted ? "yes" : "no", text(row.get("time")), text(row.get("cashPoint")), text(row.get("cashier")),
 			        text(row.get("mode")), text(row.get("receiptNumber")), text(row.get("amount")), text(day.get("currency")),
 			        text(row.get("reference")), text(row.get("voidedAt")),
-			        Boolean.TRUE.equals(row.get("billAdjusted")) ? "yes" : "" }));
+			        Boolean.TRUE.equals(row.get("billAdjusted")) ? "yes" : "", text(row.get("voidedBy")),
+			        text(row.get("voidReason")) }));
 		}
 	}
 

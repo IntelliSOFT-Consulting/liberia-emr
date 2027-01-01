@@ -1,10 +1,11 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
-import { openmrsFetch, useSession, userHasAccess } from '@openmrs/esm-framework';
+import { openmrsFetch, showModal, showSnackbar, useSession, userHasAccess } from '@openmrs/esm-framework';
 import { createHomeDashboardLink } from '../home-dashboard/home-dashboard-link.component';
 import { TAKINGS_DASHBOARD, TAKINGS_PRIVILEGES } from '../privileges';
 import routes from '../routes.json';
+import CancelPaymentModal from './cancel-payment.modal';
 import EndOfDayTakings from './takings.component';
 import type { Payment, Takings } from './takings.resource';
 
@@ -18,6 +19,8 @@ jest.mock('react-i18next', () => {
 });
 
 const payment = (overrides: Partial<Payment> = {}): Payment => ({
+  uuid: 'payment-1',
+  bill: 'bill-1',
   receiptNumber: 'R-1',
   time: '2026-12-30 08:15',
   cashPoint: 'Test Cash Point',
@@ -36,6 +39,7 @@ const takings = (overrides: Partial<Takings> = {}): Takings => ({
   today: '2026-12-30',
   readAt: '2026-12-30 17:05',
   scope: 'own',
+  mayCancel: false,
   facility: 'Test Facility',
   currency: 'LRD',
   cashier: 'mary',
@@ -173,21 +177,21 @@ describe('end of day takings', () => {
     answer(
       takings({
         voidedTotal: { count: 1, amount: 70 },
-        voided: [payment({ receiptNumber: 'R-8', amount: 70, voidedAt: '2026-12-31 09:00' })],
+        voided: [payment({ receiptNumber: 'R-8', amount: 70, voidedAt: '2026-12-31 09:00', voidedBy: 'Head Test (head)', voidReason: 'Entered twice' })],
         refundedTotal: { count: 1, amount: 15 },
         refunds: [payment({ receiptNumber: 'R-9', amount: 15 })],
       }),
     );
     show();
     const voided = await screen.findByRole('table', { name: 'Voided payments, not counted above' });
-    expect(within(voided).getByRole('row', { name: 'R-8 08:15 2026-12-31 09:00 Mary Test (mary) Cash 70.00' })).toBeInTheDocument();
+    expect(within(voided).getByRole('row', { name: 'R-8 08:15 2026-12-31 09:00 Head Test (head) Entered twice Mary Test (mary) Cash 70.00' })).toBeInTheDocument();
     const refunds = screen.getByRole('table', { name: 'Refunds paid out, not taken off the total' });
     expect(within(refunds).getByRole('row', { name: 'R-9 08:15 Mary Test (mary) 15.00' })).toBeInTheDocument();
     expect(screen.getByTestId('grand-total')).toHaveTextContent('1,250.50');
   });
 
   it('prints the report alone, with room for the count and the signatures', async () => {
-    answer(takings());
+    answer(takings({ mayCancel: true }));
     show();
     await screen.findByTestId('grand-total');
     expect(screen.getByText(/Cash counted/)).not.toBeVisible();
@@ -208,8 +212,57 @@ describe('end of day takings', () => {
     expect(printed.body).toHaveTextContent('1,250.50');
     expect(within(printed.body).getByText(/Cash counted/)).toBeVisible();
     expect(printed.body).toHaveTextContent('Supervisor, name and signature');
+    expect(printed.body).not.toHaveTextContent('Cancel payment');
+    expect(printed.body).not.toHaveTextContent('Actions');
     expect(printed.defaultView.print).toHaveBeenCalled();
     (document.body.appendChild as unknown as jest.SpyInstance).mockRestore();
+  });
+
+  it('offers to cancel a payment only to a user who may, and reads the day again afterwards', async () => {
+    answer(takings());
+    const { unmount } = show();
+    await screen.findByTestId('grand-total');
+    expect(screen.queryByRole('button', { name: /Cancel payment/ })).not.toBeInTheDocument();
+    unmount();
+    answer(everyone({ mayCancel: true }));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel payment R-2 of 09:40' }));
+    const [name, props] = (showModal as jest.Mock).mock.calls.at(-1);
+    expect(routes.modals.map((modal) => modal.name)).toContain(name);
+    expect(props).toMatchObject({ amount: 'LRD 1,150.50', payment: { receiptNumber: 'R-2' } });
+    const before = mockOpenmrsFetch.mock.calls.length;
+    act(() => {
+      props.onCancelled();
+    });
+    await waitFor(() => expect(mockOpenmrsFetch.mock.calls.length).toBe(before + 1));
+  });
+
+  it('cancels with a reason, and says when the server refuses', async () => {
+    const closeModal = jest.fn();
+    const onCancelled = jest.fn();
+    render(<CancelPaymentModal payment={payment()} amount="LRD 100.00" closeModal={closeModal} onCancelled={onCancelled} />);
+    const button = screen.getByRole('button', { name: 'Cancel payment' });
+    const reason = screen.getByLabelText('Reason');
+    expect(button).toBeDisabled();
+    fireEvent.change(reason, { target: { value: '   ' } });
+    expect(button).toBeDisabled();
+    fireEvent.change(reason, { target: { value: ' Entered twice & wrong ' } });
+    mockOpenmrsFetch.mockRejectedValueOnce(
+      Object.assign(new Error('403'), { responseBody: { error: { message: 'Privilege required' } } }),
+    );
+    fireEvent.click(button);
+    expect(await screen.findByText('Privilege required')).toBeInTheDocument();
+    expect(closeModal).not.toHaveBeenCalled();
+    expect(onCancelled).not.toHaveBeenCalled();
+    mockOpenmrsFetch.mockResolvedValueOnce({ status: 204 });
+    fireEvent.click(button);
+    await waitFor(() => expect(onCancelled).toHaveBeenCalledTimes(1));
+    expect(mockOpenmrsFetch).toHaveBeenLastCalledWith(
+      '/ws/rest/v1/billing/bill/bill-1/payment/payment-1?reason=Entered+twice+%26+wrong',
+      { method: 'DELETE' },
+    );
+    expect(closeModal).toHaveBeenCalledTimes(1);
+    expect(showSnackbar).toHaveBeenCalledWith({ kind: 'success', title: 'Payment cancelled' });
   });
 
   it('does not show the last user\'s figures to the next one', async () => {

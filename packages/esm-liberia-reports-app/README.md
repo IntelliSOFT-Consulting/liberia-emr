@@ -50,6 +50,8 @@ cash counted. What is counted and who sees it: [billing.md](../../docs/metadata-
 - The link is shown to holders of `Manage Cashier Bills` or `View All Cashier Takings`. `routes.json` asks for all of
   a list of privileges, so there it is a `displayExpression`.
 - Dates and times are the server's and are shown as sent. When a load fails, no figure, print or file is offered.
+- *Cancel payment*, for holders of `Cancel Cashier Payments` (`mayCancel` in the answer), asks for a reason and voids
+  the payment through the billing module (LE-693). It is not printed.
 - *Print* copies the report into a frame of its own (`src/takings/print.ts`), so that the app's menus are not printed.
 
 ## Backend calls

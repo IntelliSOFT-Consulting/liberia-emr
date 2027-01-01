@@ -107,6 +107,12 @@
       "offline": false
     }
   ],
+  "modals": [
+    {
+      "name": "cancel-payment-modal",
+      "component": "cancelPaymentModal"
+    }
+  ],
   "workspaces2": [
     {
       "name": "overdue-antenatal-attempt-workspace",

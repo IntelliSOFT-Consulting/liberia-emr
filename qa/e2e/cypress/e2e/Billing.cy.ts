@@ -5,7 +5,8 @@ import { api, asAdmin, type Auth, createUser, makeProvider, REST, runPassword } 
  * The cashier's work over REST (LE-34, LE-654), as a Finance user: a bill takes its price from the
  * price list whatever the request says, part payments in cash and mobile money settle it, and a
  * saved bill keeps its price when the list changes. At the end of the day a cashier reads their own
- * takings, and the Facility in-charge everyone's.
+ * takings, and the Facility in-charge everyone's. A saved payment stays, and only the Facility in-charge
+ * cancels one, with a reason (LE-693).
  */
 
 const finance: Auth = { username: `e2e-finance-${Date.now()}`, password: runPassword('Bill') };
@@ -103,6 +104,59 @@ describe('Bills', () => {
       bill(line({ price: listed + 50 })).its('status').should('eq', 201);
       setPrice(listed);
       bill(line({ price: listed })).its('status').should('eq', 201);
+    });
+  });
+
+  it('keeps a saved payment, and lets only the Facility in-charge cancel it, with a reason', () => {
+    const TAKINGS = `${REST}/liberiaemr/takings`;
+    const [head, other] = ['Facility in-charge', 'Systems Administrator'].map((role, index) => {
+      const user: Auth = { username: `e2e-cancel${index}-${Date.now()}`, password: runPassword('Void') };
+      createUser(user, [role]);
+      return user;
+    });
+    bill(line()).then(({ status, body }) => {
+      expect(status, JSON.stringify(body.error?.message ?? '')).to.eq(201);
+      const total = Number(service.servicePrices[0].price);
+      pay(body.uuid, 'Cash', total);
+      const stored = () => asAdmin('GET', `${BILLING}/bill/${body.uuid}?v=full`).its('body');
+      stored().then((paid) => {
+        const payment = paid.payments[0].uuid;
+        const url = `${BILLING}/bill/${body.uuid}/payment/${payment}`;
+        const refused = (user: Auth, method: string, path: string, content?: unknown) => {
+          api(user, method, path, content, false).its('status').should('be.at.least', 400);
+          stored().then((now) => {
+            expect(now.status, `${method} ${path}`).to.eq('PAID');
+            expect(now.payments.map((row: { uuid: string; voided: boolean }) => [row.uuid, row.voided])).to.deep.eq([[payment, false]]);
+          });
+        };
+        [finance, other].forEach((user) => refused(user, 'DELETE', `${url}?reason=Entered%20twice`));
+        [finance, other, head].forEach((user) => {
+          refused(user, 'DELETE', `${url}?purge=true`);
+          refused(user, 'DELETE', `${BILLING}/bill/${body.uuid}?purge=true`);
+          refused(user, 'POST', `${BILLING}/bill/${body.uuid}`, { payments: [] });
+          refused(user, 'POST', `${BILLING}/bill/${body.uuid}/payment`, { instanceType: modes.Cash, amount: total, amountTendered: -total, attributes: [] });
+        });
+        refused(head, 'DELETE', url);
+        refused(head, 'DELETE', `${url}?reason=%20`);
+
+        api(finance, 'GET', TAKINGS).then(({ body: before }) => {
+          api(head, 'DELETE', `${url}?reason=Entered%20twice`).its('status').should('eq', 204);
+          stored().then((now) => {
+            expect(now.status, 'the bill waits for payment again').to.eq('POSTED');
+            expect(now.payments[0].voided).to.eq(true);
+          });
+          api(finance, 'GET', TAKINGS).then(({ body: after }) => {
+            expect(after.mayCancel).to.eq(false);
+            expect(after.total).to.deep.eq({ count: before.total.count - 1, amount: before.total.amount - total });
+            const cancelled = after.voided.find((row: { uuid: string }) => row.uuid === payment);
+            expect(cancelled.voidReason).to.eq('Entered twice');
+            expect(cancelled.voidedBy).to.contain(head.username);
+          });
+          api(head, 'GET', TAKINGS).its('body.mayCancel').should('eq', true);
+        });
+        pay(body.uuid, 'Mobile Money', total);
+        stored().its('status').should('eq', 'PAID');
+      });
     });
   });
 

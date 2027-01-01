@@ -23,11 +23,16 @@ export interface TakingsRow {
 }
 
 export interface Payment extends TakingsRow {
+  uuid: string;
+  /** The uuid of its bill. */
+  bill: string;
   mode: string;
   reference: string | null;
   billAdjusted: boolean;
   /** On voided payments only. */
   voidedAt?: string | null;
+  voidedBy?: string | null;
+  voidReason?: string | null;
 }
 
 export interface Takings {
@@ -36,6 +41,8 @@ export interface Takings {
   today: string;
   readAt: string;
   scope: 'own' | 'all';
+  /** Whether the user may cancel a payment. The server decides again when they do. */
+  mayCancel: boolean;
   facility: string | null;
   currency: string;
   cashier: string | null;
@@ -70,6 +77,13 @@ export function takingsQuery(date: string, cashier: string): string {
 export function exportUrl(date: string, cashier: string): string {
   const base: string = (window as { openmrsBase?: string }).openmrsBase ?? '/openmrs';
   return `${base.replace(/\/$/, '')}${takingsUrl}/export${takingsQuery(date, cashier)}`;
+}
+
+/** Voids the payment through the billing module, which also keeps the bill. */
+export function cancelPayment({ bill, uuid }: Pick<Payment, 'bill' | 'uuid'>, reason: string) {
+  return openmrsFetch(`${restBaseUrl}/billing/bill/${bill}/payment/${uuid}?${new URLSearchParams({ reason })}`, {
+    method: 'DELETE',
+  });
 }
 
 /** The user is part of the key, so the next person to sign in is never shown the last one's figures. */

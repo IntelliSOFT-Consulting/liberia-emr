@@ -14,6 +14,7 @@ Initializer 2.12.0. Not yet run end to end on a server.
 | Bill from services rendered | Works for any service in the fee schedule. Today that is registration |
 | Take payment, cash or mobile money, in full or in part | Works. The reference number typed for a payment is **not saved** by the app |
 | Balance on a part payment | Works. The bill stays `POSTED` and the receipt shows the amount due |
+| Correct a payment | The Facility in-charge cancels it with a reason, then it is entered again. See [Cancelling a payment](#cancelling-a-payment) |
 | Print a receipt | Works, once something has been paid. It lacks the client identifier |
 | Reconcile at end of day | Works, on paper: the takings of the day are shown and printed, and the count is written on the print. See [End of day](#end-of-day) |
 
@@ -139,6 +140,21 @@ If the page says that the takings could not be loaded, it does not mean that not
 4. For an earlier day, change the date. If a figure is now lower than on the signed print, a payment was voided
    later: it is listed under *Voided payments* with the date.
 
+### Cancelling a payment
+
+A saved payment is never deleted or changed. When one is wrong, for example a wrong amount, a wrong mode or a payment
+entered twice, the Facility in-charge cancels it:
+
+1. Open **Home > End of day takings** and choose the day on which the payment was recorded.
+2. Find it in *List of payments*, by receipt number and time. Press **Cancel payment**.
+3. Write the reason, without the client's name. Press **Cancel payment** again. This cannot be undone.
+4. The payment leaves the total. It stays under *Voided payments*, with the time, who cancelled it and the reason, on
+   the day it was recorded and on the day it was cancelled. The cashier sees it too.
+5. The bill waits for payment again. The cashier opens it and enters the right payment.
+
+The cashier cannot cancel a payment, and neither can the Systems Administrator. The server decides this: see
+[module-access-enforcement.md](../security/module-access-enforcement.md#saved-payments).
+
 ### Who sees what
 
 A cashier (Finance) sees their own takings. The Facility in-charge sees every cashier's, through a privilege of its
@@ -154,7 +170,7 @@ any. The server decides this, also for the file: see
 | Cashier | The user who recorded the payment (`creator`), which the server writes. Not the bill's cashier, who made the bill, and not the payment's provider, which is optional. A user without a provider record is shown too |
 | Day | Midnight to midnight on the server's clock (Africa/Monrovia), whatever the browser's clock says |
 | Part payments, two modes on one bill | Each payment is a row, with the same receipt number |
-| Voided payment, or payment on a voided bill | Not counted. Listed on the day it was recorded and on the day it was voided. The reason is left out, because it is free text |
+| Voided payment, or payment on a voided bill | Not counted. Listed on the day it was recorded and on the day it was voided. Shown with who voided it and the reason as it was entered |
 | Refund | Listed on the day it was completed, under the user who completed it. Not taken off, because the module does not record how it was paid out |
 | Adjusted bill | Its payments are counted as recorded, and marked. If a payment was entered again on the new bill, both rows are shown |
 | Retired cash point or payment mode | Counted |
@@ -168,17 +184,27 @@ named. Nothing is stored: neither the count nor that a day was closed.
 ## Access
 
 The Finance role holds `View Cashier Bills`, `Manage Cashier Bills` and `View Cashier Metadata`. That
-covers billing, finalising, payment, receipts and their own end of day takings. No production role holds the following, so only a
+covers billing, finalising, payment, receipts and their own end of day takings. The Facility in-charge also holds
+`View All Cashier Takings` and `Cancel Cashier Payments`. No production role holds the following, so only a
 super user can do them. None is granted here; each needs a line in the approved matrix.
 
 | To | Privilege |
 | --- | --- |
-| Delete a bill made by mistake | `Delete Cashier Bills` |
+| Delete a bill made by mistake | `Delete Cashier Bills`. If it has payments, also `Cancel Cashier Payments` |
 | Ask for, and approve, a waiver or discount (Q14) | `Manage`, `Approve` and `View Bill Discounts` |
 | Refund | `Request`, `Approve`, `Complete` and `View Bill Refunds` |
 | Open and close a shift | `View` and `Manage Cashier Timesheets` |
 
+## Known limits
+
+- The PDF receipt still lists a cancelled payment in its payment rows. Its *amount due* is right.
+- The bill page does not show cancelled payments. They are on the *End of day takings* page.
+- The bill page shows *Delete bill* on a pending bill to everyone. It works only with `Delete Cashier Bills`.
+- Cancelling a payment does not record how the cash was handed back. Write it in the reason.
+
 ## Open items
+
+- A bill whose payment was cancelled stays as unpaid. Who may delete it, if it was made by mistake.
 
 - The fee schedule, per facility or national, and who approves changes to it.
 - Registration at LRD 200, and LRD as the only currency: confirm or withdraw.

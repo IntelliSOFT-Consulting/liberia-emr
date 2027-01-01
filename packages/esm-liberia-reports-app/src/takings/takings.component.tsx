@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineLoading, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react';
-import { useSession } from '@openmrs/esm-framework';
-import { exportUrl, type Takings, type TakingsError, type Total, useTakings } from './takings.resource';
+import { showModal, useSession } from '@openmrs/esm-framework';
+import { exportUrl, type Payment, type Takings, type TakingsError, type Total, useTakings } from './takings.resource';
 import { printPart } from './print';
 import styles from './takings.scss';
 
@@ -36,6 +36,8 @@ function ErrorNotice({ error }: { error: TakingsError }) {
 interface Column {
   header: string;
   amount?: boolean;
+  /** Left out of the print. */
+  screenOnly?: boolean;
 }
 
 /** A plain table, so that the same one is read on the screen and on paper. */
@@ -52,7 +54,10 @@ function Figures({
   total?: Total;
 }) {
   const { t } = useTranslation();
-  const align = (index: number) => (columns[index].amount ? { 'data-amount': true } : {});
+  const align = (index: number) => ({
+    ...(columns[index].amount ? { 'data-amount': true } : {}),
+    ...(columns[index].screenOnly ? { 'data-screen-only': true } : {}),
+  });
   return (
     <table>
       <caption>{caption}</caption>
@@ -89,7 +94,7 @@ function Figures({
   );
 }
 
-function Report({ takings }: { takings: Takings }) {
+function Report({ takings, onCancelled }: { takings: Takings; onCancelled: () => void }) {
   const { t } = useTranslation();
   const { currency, payments, voided, refunds } = takings;
   const chosen = takings.cashiers.find(({ uuid }) => uuid === takings.cashier)?.name;
@@ -100,6 +105,15 @@ function Report({ takings }: { takings: Takings }) {
   const cashPoint = { header: t('cashPoint', 'Cash point') };
   const cashier = { header: t('cashier', 'Cashier') };
   const mode = { header: t('paymentMode', 'Payment mode') };
+  const action = { header: t('actions', 'Actions'), screenOnly: true };
+  const cancel = (payment: Payment) => {
+    const dispose = showModal('cancel-payment-modal', {
+      payment,
+      amount: `${currency} ${money(payment.amount)}`,
+      closeModal: () => dispose(),
+      onCancelled,
+    });
+  };
   // The day is in the heading. A row of another day, such as a payment voided later, shows its date too.
   const clock = (value: string | null | undefined) =>
     value?.startsWith(`${takings.date} `) ? value.slice(11) : (value ?? '-');
@@ -154,7 +168,15 @@ function Report({ takings }: { takings: Takings }) {
           <h2>{t('paymentList', 'List of payments')}</h2>
           <Figures
             caption={t('paymentList', 'List of payments')}
-            columns={[receipt, time, cashier, mode, { header: t('reference', 'Reference') }, amount]}
+            columns={[
+              receipt,
+              time,
+              cashier,
+              mode,
+              { header: t('reference', 'Reference') },
+              amount,
+              ...(takings.mayCancel ? [action] : []),
+            ]}
             rows={payments.map((row) => [
               row.receiptNumber ?? '-',
               clock(row.time),
@@ -162,6 +184,21 @@ function Report({ takings }: { takings: Takings }) {
               row.mode,
               [row.reference, row.billAdjusted ? t('billAdjusted', 'Bill adjusted') : null].filter(Boolean).join('; ') || '-',
               money(row.amount),
+              ...(takings.mayCancel
+                ? [
+                    <Button
+                      key="cancel"
+                      kind="danger--ghost"
+                      size="sm"
+                      aria-label={t('cancelPaymentOf', 'Cancel payment {{receipt}} of {{time}}', {
+                        receipt: row.receiptNumber ?? '-',
+                        time: clock(row.time),
+                      })}
+                      onClick={() => cancel(row)}>
+                      {t('cancelPayment', 'Cancel payment')}
+                    </Button>,
+                  ]
+                : []),
             ])}
           />
         </>
@@ -173,11 +210,22 @@ function Report({ takings }: { takings: Takings }) {
           <p>{t('voidedNote', 'Recorded or voided on this day. The cash may have been handed back.')}</p>
           <Figures
             caption={t('voidedPayments', 'Voided payments, not counted above')}
-            columns={[receipt, time, { header: t('voidedAt', 'Voided') }, cashier, mode, amount]}
+            columns={[
+              receipt,
+              time,
+              { header: t('voidedAt', 'Voided') },
+              { header: t('voidedBy', 'Voided by') },
+              { header: t('cancelReason', 'Reason') },
+              cashier,
+              mode,
+              amount,
+            ]}
             rows={voided.map((row) => [
               row.receiptNumber ?? '-',
               clock(row.time),
               clock(row.voidedAt),
+              row.voidedBy ?? '-',
+              row.voidReason ?? '-',
               row.cashier,
               row.mode,
               money(row.amount),
@@ -302,7 +350,7 @@ const EndOfDayTakings: React.FC = () => {
       {isLoading ? <InlineLoading description={t('takingsLoading', 'Loading the takings...')} /> : null}
       {takings ? (
         <section className={styles.report} ref={report} aria-label={t('endOfDayTakings', 'End of day takings')}>
-          <Report takings={takings} />
+          <Report takings={takings} onCancelled={() => mutate()} />
         </section>
       ) : null}
     </main>

@@ -261,6 +261,31 @@ public class TakingsStoreTest extends BaseModuleContextSensitiveTest {
 		assertEquals("voided today, taken yesterday", Collections.singletonList("2026-12-30 15:00"), values(next, "voided", "time"));
 	}
 
+	/** LE-693: the total drops, and the payment is still listed with who cancelled it and why. */
+	@Test public void aCancelledPaymentLeavesTheTotalAndShowsWhoAndWhy() throws Exception {
+		smallDay();
+		sql("UPDATE cashier_bill_payment SET uuid = 'payment-3' WHERE bill_payment_id = 3");
+		sql("UPDATE cashier_bill SET uuid = 'bill-2' WHERE bill_id = 2");
+		signIn(head);
+		assertTotal(5, "475.00", store.day(DAY, null).get("total"));
+		Map<String, Object> listed = list(store.day(DAY, null), "payments").get(2);
+		assertEquals("payment-3", listed.get("uuid"));
+		assertEquals("bill-2", listed.get("bill"));
+		sql("UPDATE cashier_bill_payment SET voided = TRUE, date_voided = '2026-12-30 09:30:00', void_reason = 'Entered twice',"
+		        + " voided_by = " + head.getUserId() + " WHERE bill_payment_id = 3");
+		for (User reader : new User[] { head, mary }) {
+			signIn(reader);
+			Map<String, Object> day = store.day(DAY, null);
+			assertTotal(reader == head ? 4 : 2, reader == head ? "425.00" : "200.00", day.get("total"));
+			assertTotal(1, "50.00", day.get("voidedTotal"));
+			Map<String, Object> cancelled = list(day, "voided").get(0);
+			assertEquals("Entered twice", cancelled.get("voidReason"));
+			assertEquals("Head Cashier (" + head.getUsername() + ")", cancelled.get("voidedBy"));
+			assertEquals("only the in-charge is offered the action", reader == head, day.get("mayCancel"));
+			assertTrue(TakingsCsv.of(day).contains(",2026-12-30 09:30,,Head Cashier (" + head.getUsername() + "),Entered twice"));
+		}
+	}
+
 	@Test public void onlyCompletedRefundsOfTheDayAreListedAndNoneIsTakenOff() {
 		smallDay();
 		refund(1, "20.00", "COMPLETED", head, "2026-12-30 16:00:00");

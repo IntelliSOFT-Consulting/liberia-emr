@@ -88,6 +88,8 @@ export const overdueAntenatalDashboardLink = getSyncLifecycle(
 
 export const takings = getAsyncLifecycle(() => import('./takings/takings.component'), options);
 
+export const cancelPaymentModal = getAsyncLifecycle(() => import('./takings/cancel-payment.modal'), options);
+
 export const takingsDashboardLink = getSyncLifecycle(
   // t('endOfDayTakings', 'End of day takings')
   createHomeDashboardLink({

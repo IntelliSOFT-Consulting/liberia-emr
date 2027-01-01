@@ -27,6 +27,7 @@ export function printPart(part: HTMLElement, title: string) {
   paper.head.appendChild(style);
   const copy = paper.importNode(part, true);
   copy.querySelectorAll('[data-paper-only]').forEach((element) => element.removeAttribute('hidden'));
+  copy.querySelectorAll('[data-screen-only]').forEach((element) => element.remove());
   paper.body.appendChild(copy);
   frame.contentWindow.addEventListener('afterprint', () => frame.remove());
   frame.contentWindow.focus();

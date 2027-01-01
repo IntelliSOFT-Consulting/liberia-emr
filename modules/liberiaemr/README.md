@@ -132,9 +132,14 @@ The payments of one day, read from the billing module's tables
 | `date` | `yyyy-MM-dd` on the server's clock. Today by default. A later day is `400` |
 | `cashier` | The UUID of one cashier's user. Without it, all that the caller may read |
 
-The answer holds `available`, `date`, `today`, `readAt`, `scope` (`own` or `all`), `facility`, `currency`,
+The answer holds `available`, `date`, `today`, `readAt`, `scope` (`own` or `all`), `mayCancel`, `facility`, `currency`,
 `cashier`, `cashiers[]`, `total`, `groups[]` (cash point, cashier and mode), `byMode[]`, `byCashier[]`,
-`payments[]`, `voided[]` and `refunds[]` with their totals. No client is named.
+`payments[]`, `voided[]` and `refunds[]` with their totals. A voided payment has `voidedAt`, `voidedBy` and
+`voidReason`. No client is named.
+
+To cancel a payment, the page calls the billing module:
+`DELETE /ws/rest/v1/billing/bill/{bill}/payment/{uuid}?reason=...`. It needs `Cancel Cashier Payments` and a reason
+([module-access-enforcement.md](../../docs/security/module-access-enforcement.md#saved-payments)).
 
 - `403`: the caller does not take payments, or asked for another cashier without `View All Cashier Takings`.
 - At central: `available: false`, and `404` for the file. Bills are not sent there.

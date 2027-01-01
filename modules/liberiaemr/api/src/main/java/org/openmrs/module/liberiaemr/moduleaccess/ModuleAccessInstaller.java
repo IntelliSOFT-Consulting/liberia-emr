@@ -60,6 +60,7 @@ public final class ModuleAccessInstaller {
 		adviseBillingProviders();
 		adviseOrderProviders();
 		adviseCashPointReads();
+		adviseBillSaves();
 		adviseDispense();
 		adviseFhirWrites();
 		advisePharmacyReads();
@@ -221,6 +222,29 @@ public final class ModuleAccessInstaller {
 		}
 		catch (RuntimeException e) {
 			log.info("Cash-point reads stay on their own privilege checks");
+		}
+	}
+
+	/** A paid bill whose payment was cancelled waits for payment again. See {@link BillPaymentStatus}. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void adviseBillSaves() {
+		try {
+			Class type = Class.forName("org.openmrs.module.billing.api.BillService");
+			Object proxy = Context.getService(type);
+			if (!(proxy instanceof Advised)) {
+				log.warn("Module access could not advise bill saves");
+				return;
+			}
+			((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new BillPaymentStatus()) {
+				@Override
+				public boolean matches(Method method, Class<?> targetClass) { return "saveBill".equals(method.getName()); }
+			});
+		}
+		catch (ClassNotFoundException e) {
+			log.info("Bill saves are not advised; billing is not installed");
+		}
+		catch (RuntimeException e) {
+			log.warn("Module access could not advise bill saves", e);
 		}
 	}
 

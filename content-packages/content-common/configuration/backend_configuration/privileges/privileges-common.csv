@@ -37,6 +37,7 @@ ${var.privilege.view-sync-status.uuid},View Sync Status,Read the national sync s
 ${var.privilege.import-remote-patient.uuid},Import Remote Patient,Bring a patient registered at another facility in from central as a patient shell; their history is then fetched and cached for the clinical team (ADR 0013),
 ${var.privilege.resolve-sync-conflicts.uuid},Resolve Sync Conflicts,Review sync conflicts at central with the record they hold and record the decision the receiver applies,
 ${var.privilege.view-all-cashier-takings.uuid},View All Cashier Takings,See the takings of every cashier at the facility at the end of the day (a cashier sees their own),
+${var.privilege.cancel-cashier-payments.uuid},Cancel Cashier Payments,Cancel (void) a saved payment with a reason,
 ${var.privilege.view-identity-links.uuid},View Identity Links,See which records at other facilities central has linked to the same person through the Central Person Identifier,
 ${var.privilege.view-remote-history.uuid},View Remote History,Read an imported patient's history from other facilities (ADR 0013): at a facility the cached External records; at central the history endpoint (held by the facility service account),
 ${var.privilege.review-identity-matches.uuid},Review Identity Matches,Review possible matches at central with both records side by side and record whether they are the same person; held by no role until the MOH names the review queue owner (ADR 0005),
