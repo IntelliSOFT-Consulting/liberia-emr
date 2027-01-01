@@ -16,6 +16,7 @@ import {
 } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { changeUserPassword, refusalReason } from './change-password.resource';
+import { colonMessage, WITHOUT_COLON } from './password-rules';
 import styles from './change-password-modal.scss';
 
 interface ChangePasswordModalProps {
@@ -37,7 +38,8 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ close }) => {
     .string({
       required_error: t('newPasswordRequired', 'New password is required'),
     })
-    .min(1, t('newPasswordRequired', 'New password is required'));
+    .min(1, t('newPasswordRequired', 'New password is required'))
+    .regex(WITHOUT_COLON, colonMessage(t));
 
   const passwordConfirmationValidation = z
     .string({

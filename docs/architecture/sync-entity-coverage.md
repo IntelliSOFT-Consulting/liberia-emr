@@ -31,7 +31,7 @@ The list below comes from `TableToSyncEnum` in source, which is authoritative.
 | 12 | `ENCOUNTER_DIAGNOSIS` | Encounter | `encounter-push` |
 | 13 | `OBS` | Encounter | `encounter-push` |
 | 14 | `CONDITIONS` | Clinical | `encounter-push` |
-| 15 | `ALLERGY` | Clinical | `encounter-push` |
+| 15 | `ALLERGY` | Clinical | `encounter-push`, without its reactions (§4.2) |
 | 16 | `DIAGNOSIS_ATTRIBUTE` | Clinical | `encounter-push` |
 | 17 | `PATIENT_PROGRAM` | Programme | `program-push` |
 | 18 | `PATIENT_STATE` | Programme | `program-push` |
@@ -185,6 +185,7 @@ content after both dev databases had loaded the old ones (LE-373).
 | `USERS` | Supported; the concern was credential material | **Confirmed safe**: `UserModel` carries uuid, username, system id, person uuid and audit fields only, no password, salt or secret question. Kept, because every synced row references its creator by user uuid; the receiver skips the daemon user itself |
 | `DATAFILTER_ENTITY_BASIS_MAP` | Belongs to the `datafilter` module, which we do not run; the table does not exist on a facility database | **Left out** of `eip.watchedTables`. Relevant only if central ever becomes a point-of-care system (it must not; see [architecture](sync-eip.md) §1.8c) |
 | `MEDICATION_DISPENSE` | Not one of the 34. Central has no dispensing data, so a dispense-time indicator cannot be computed there | **Not synced; decided 6 October 2026 (LE-358).** dbsync 4.0.0 has no entity for it, and adding it to `eip.watchedTables` breaks every dispense event rather than syncing it. Central uses the drug order's time. Review in §4.1 |
+| `ALLERGY_REACTION` | Not one of the 34. Central has the allergy, its severity and its comment, and not the reactions | **Not synced (LE-697).** dbsync 4.0.0 has no entity for it. Review in §4.2 |
 | Complex obs (attachments) | `ComplexObsProcessor` / `ComplexObsHash` exist, so binary obs are handled | Confirm whether any MCH/OPD form captures complex obs. If so, size the queue and bandwidth for it: attachments dominate transfer volume on a poor link |
 
 ### 4.1 `medication_dispense` (LE-358)
@@ -254,6 +255,56 @@ indicators that are built use the order, so central and the facility agree on th
 Reopen this if the MOH needs dispense time nationally, or if a dbsync release adds the entity.
 Either way, plan the resend for facilities already syncing.
 
+### 4.2 `allergy_reaction` (LE-697)
+
+Reviewed against core 2.8.8 and dbsync 4.0.0 sources. 4.0.0 is the newest release tag.
+
+OpenMRS keeps an allergy in two tables. `allergy` holds the patient, the allergen, the severity and the
+comment, and syncs. `allergy_reaction` holds one row for each reaction: the allergy, the reaction
+concept, a free text and a uuid.
+
+**dbsync cannot sync it.** `TableToSyncEnum` has no `ALLERGY_REACTION`, `AllergyModel` has no field for
+reactions, and there is no entity, model, repository or hash table for it. Adding the table to
+`eip.watchedTables` would fail every event into the retry queue, as §4.1 describes for
+`medication_dispense`. So it is not in the list, and CI pins the list.
+
+**What is seen.**
+
+| Where | Allergen, type, severity, comment | Reactions | *No known allergies* |
+| --- | --- | --- | --- |
+| The facility that recorded it | Yes | Yes | Yes |
+| Central | Yes | **No** | Yes (`patient.allergy_status`) |
+| A facility that imports the record from central | Yes, without the comment | **No**: the Reaction column is empty | Not part of the import |
+
+An empty reaction in a record from another facility means *not sent*, not *none*. Staff can ask the
+facility named beside it. Until reactions sync, a reaction that others must know can also be written
+in the comment, which reaches central.
+
+**Checks are not affected.** The reconciliation check compares the tables in the watched list, and the
+conflict lists name dbsync's entities. Neither counts reactions as missing.
+
+**If dbsync gains the entity**, four things differ from the other tables:
+
+- The table has no creation, change or void columns. The receiver cannot tell the newer of two versions
+  from a date, and the reconciliation check, which reads `date_created`, cannot compare it.
+- OpenMRS deletes the row when a reaction is taken off an allergy (`orphanRemoval`). Central must apply
+  the delete.
+- The row depends on its allergy. Both are committed together, the allergy first.
+- Facilities already syncing have to send their existing rows once, as in §4.1.
+
+Then add the table to `eip.watchedTables`, the list in `ci.yml`, `SyncConflictTables`, both
+`conflicts` scripts and `qa/sync/verify-initial-load.sh`.
+
+**Alternatives**, neither built:
+
+- A patch in `distribution/sync/patches/` with the entity, model, repository, mapping, hash table and
+  its management-database change, offered upstream. It sends reactions like any other row, and has to be
+  carried through each dbsync upgrade until it is accepted.
+- Reading the reactions from the facility over FHIR when a record is opened. It needs the facility to be
+  reachable, which the offline design does not assume.
+
+The patch is the one to choose if the MOH needs reactions at central.
+
 ---
 
 ## 5. What must be built (not covered by any entity)
@@ -279,4 +330,5 @@ Each of these is a test, not an assertion:
 - [x] `UserModel` payload inspected and confirmed to carry no credential material (§4)
 - [ ] Metadata UUID parity asserted between facility and central images (the e2e check relies on it for the visit type, encounter type, concepts and programme it uses; `qa/sync/verify-second-facility.sh` covers every facility location; nothing covers the rest of the set, and a gap shows up as a placeholder, not a failure, §3)
 - [x] `medication_dispense` reviewed: not synced, central uses the order time (§4.1, LE-358)
+- [x] `allergy_reaction` reviewed: not synced, central has the allergy without its reactions (§4.2, LE-697)
 - [ ] Complex obs behaviour confirmed, and sized if in use

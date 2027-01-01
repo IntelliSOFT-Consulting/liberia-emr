@@ -67,11 +67,11 @@ public class OverdueAntenatalStore {
 
 	private static final String ATTEMPT = "var.encountertype.anc-followup-attempt.uuid";
 
-	private static final List<String> CONTACT_TYPES = Arrays.asList("var.encountertype.anc-initial.uuid",
+	public static final List<String> CONTACT_TYPES = Arrays.asList("var.encountertype.anc-initial.uuid",
 	    "var.encountertype.anc-followup.uuid", "var.encountertype.anc.uuid");
 
 	/** Labour, delivery and postnatal records of the woman: her pregnancy is no longer in antenatal care. */
-	private static final List<String> AFTER_PREGNANCY_TYPES = Arrays.asList("var.encountertype.labor-delivery.uuid",
+	public static final List<String> AFTER_PREGNANCY_TYPES = Arrays.asList("var.encountertype.labor-delivery.uuid",
 	    "var.encountertype.labour-admission.uuid", "var.encountertype.partograph.uuid", "var.encountertype.delivery.uuid",
 	    "var.encountertype.mch-pnc.uuid", "var.encountertype.pnc.uuid");
 
@@ -188,7 +188,7 @@ public class OverdueAntenatalStore {
 	}
 
 	/** The forms that this module owns on the shared Consultation type, from the access model. */
-	private static Set<String> consultationForms(List<String> forms, ModuleAccess module) {
+	public static Set<String> consultationForms(List<String> forms, ModuleAccess module) {
 		String type = ContentUuids.get(CONSULTATION);
 		ModuleRecordClassifier classifier = new ModuleRecordClassifier();
 		Set<String> owned = new LinkedHashSet<String>();
@@ -201,7 +201,7 @@ public class OverdueAntenatalStore {
 	}
 
 	/** Encounters of these types, or with one of these forms on the shared Consultation type. */
-	private static Sql recordedAs(Connection connection, String alias, List<String> types, Set<String> forms)
+	public static Sql recordedAs(Connection connection, String alias, List<String> types, Set<String> forms)
 	        throws SQLException {
 		List<Integer> ids = new ArrayList<Integer>();
 		for (String variable : types) {

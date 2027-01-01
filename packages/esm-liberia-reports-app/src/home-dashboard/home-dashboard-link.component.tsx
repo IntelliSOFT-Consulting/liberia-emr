@@ -17,7 +17,8 @@ export interface HomeDashboardLinkConfig {
   name: string;
   titleKey: string;
   title: string;
-  privilege: string;
+  /** One privilege, or several of which any one is enough. */
+  privilege: string | Array<string>;
 }
 
 function HomeDashboardLink({ name, titleKey, title, privilege }: HomeDashboardLinkConfig) {
@@ -25,7 +26,7 @@ function HomeDashboardLink({ name, titleKey, title, privilege }: HomeDashboardLi
   const session = useSession();
   const { pathname } = useLocation();
 
-  if (!session?.user || !userHasAccess(privilege, session.user)) {
+  if (!session?.user || ![privilege].flat().some((name) => userHasAccess(name, session.user))) {
     return null;
   }
 

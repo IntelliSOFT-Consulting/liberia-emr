@@ -1,0 +1,26 @@
+<!--
+  LE-16. What a reminder of an appointment may be about and what it says, for
+  org.openmrs.module.liberiaemr.reminders. INTERIM, until the Ministry of Health confirms the
+  rules: docs/metadata-specs/appointments.md, section 5. Nothing here sends a message.
+
+  - allowedServiceUuids: a service that is not on this list is never reminded. On it: Antenatal
+    Care, Postnatal Care, Immunization, Rehabilitation service. Left out: Family Planning, as
+    sensitive, and Outpatient Department and General Medicine service, because any visit can be
+    booked there, also a sensitive one. What a form books: gp-appointment-services.xml.
+  - messageTemplate: must hold {facility}, {date} and {time}, once each, and has no way to hold
+    a name, a service or an identifier. Plain letters only, 160 characters when filled in.
+-->
+<config>
+    <globalProperties>
+        <globalProperty>
+            <property>liberiaemr.reminders.allowedServiceUuids</property>
+            <value>${var.appointmentservicedefinitions.antenatal-care.uuid},${var.appointmentservicedefinitions.postnatal-care.uuid},${var.appointmentservicedefinitions.immunization.uuid},${var.appointmentservicedefinitions.rehabilitation-service.uuid}</value>
+            <description>Appointment services that may be reminded by SMS (interim). Empty means none.</description>
+        </globalProperty>
+        <globalProperty>
+            <property>liberiaemr.reminders.messageTemplate</property>
+            <value>You have an appointment at {facility} on {date} at {time}.</value>
+            <description>Wording of the SMS reminder. Must hold {facility}, {date} and {time}, and nothing about the client or the service.</description>
+        </globalProperty>
+    </globalProperties>
+</config>

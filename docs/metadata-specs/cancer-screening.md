@@ -29,8 +29,8 @@ below are under `concept.national.cancer-screening-*` unless written as `ciel.*`
   HIV. The form neither blocks nor warns by age, and suggests no treatment or interval.
 - Pap smear and HPV results may arrive later. The user edits the form then, or leaves the result
   blank if the test was ordered from the laboratory.
-- Saving a next screening date books an outpatient appointment, as CIEL 5096 does on every form
-  (`liberiaemr.nextContactDateConceptUuid`).
+- Saving a next screening date books an appointment (CIEL 5096), for the Outpatient Department and
+  not a named service, because the service is shown on lists ([appointments.md](appointments.md), section 4.1).
 - Pregnancy is not CIEL 5272 *Pregnancy status*. Its national answers are trimesters, and the Td
   vaccination rule reads any other value as "no confirmed pregnancy", so a Yes or No here could
   block a Td dose.

@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessPolicy;
@@ -268,7 +269,30 @@ public class ClinicalJsonTest {
 		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(%65ncounter:default)"));
 		assertTrue(ClinicalResponseFilter.canNestDiagnoses("limit=5&v=full"));
 		assertFalse(ClinicalResponseFilter.canNestDiagnoses("v=custom:(uuid,display)"));
-		assertFalse(ClinicalResponseFilter.canNestDiagnoses(null));
+		assertFalse(ClinicalResponseFilter.canNestDiagnoses((String) null));
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(visit:(nonVoidedEncounters:default))"));
+		// REST takes the prefix out wherever it stands.
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(encoucustom:nter:(uuid,diagcustom:noses:(uuid)))"));
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses("v=custom:(encou%63ustom%3Anter:default)"));
+		// A form body has no query.
+		MockHttpServletRequest form = new MockHttpServletRequest("POST", "/openmrs/ws/rest/v1/condition");
+		assertFalse(ClinicalResponseFilter.canNestDiagnoses(form));
+		form.addParameter("v", "custom:(encoucustom:nter:default)");
+		assertTrue(ClinicalResponseFilter.canNestDiagnoses(form));
+	}
+
+	@Test public void aRepresentationIsSearchedAsRestReadsIt() {
+		assertEquals("(uuid,allergies:(uuid))", ClinicalResponseFilter.asRestReads("custom:(uuid,allercustom:gies:(uuid))"));
+		assertEquals("once, in this case only", "(acustom:b,Custom:c)", ClinicalResponseFilter.asRestReads("custom:(acuscustom:tom:b,Custom:c)"));
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/openmrs/ws/rest/v1/patient/uuid");
+		request.addParameter("v", "custom:(uuid)");
+		assertFalse(ClinicalResponseFilter.namesAllergies(request));
+		// REST reads the first. Each is searched.
+		request.addParameter("v", "custom:(allergyStacustom:tus)");
+		assertTrue(ClinicalResponseFilter.namesAllergies(request));
+		assertFalse(ClinicalResponseFilter.namesAPath(request));
+		request.addParameter("v", "custom:(custom:visit[0]custom:.uuid)");
+		assertTrue(ClinicalResponseFilter.namesAPath(request));
 	}
 
 	@Test public void unrelatedRestJsonIsUnchanged() {

@@ -17,7 +17,8 @@ fp-national-v1.0,form:3. Family Planning@1.0,${var.encountertype.consultation.uu
 ld-first-second-v1.2,${var.form.first-and-second-stage-of-labor-and-delivery.uuid},${var.encountertype.labor-delivery.uuid},fail,1. First and Second Stage of Labor and Delivery
 ld-third-v1.3,${var.form.third-stage-of-labor-and-delivery.uuid},${var.encountertype.labor-delivery.uuid},fail,current 3. Third Stage of Labor and Delivery; one Baby Delivered Details group per baby with its outcome
 ld-third-v1.2,form:3. Third Stage of Labor and Delivery@1.2,${var.encountertype.labor-delivery.uuid},create-retired,previous 3. Third Stage of Labor and Delivery; one baby per form and no birth outcome
-pnc-mother-v1.0,${var.form.pnc-visit.uuid},${var.encountertype.mch-pnc.uuid},fail,Mother PNC
+pnc-mother-v1.2,${var.form.pnc-visit.uuid},${var.encountertype.mch-pnc.uuid},fail,current Mother PNC; adds the optional return date
+pnc-mother-v1.1,form:Mother PNC@1.1,${var.encountertype.mch-pnc.uuid},create-retired,previous Mother PNC; same place of delivery question. Both must count
 immunization-v1.1,form:Immunization@1.1,${var.encountertype.consultation.uuid},create-retired,Immunization v1.1; historical form. Vitamin A reporting must still count it after the current form moves to v1.6
 triage-v2.0,form:Triage Form@2.0,${var.encountertype.triage.uuid},create-retired,old version of the same form; exists on upgraded databases only so the loader creates it retired (old/new form version edge case)
 opd-v2.0,${var.form.opd-consultation.uuid},${var.encountertype.consultation.uuid},fail,OPD Consultation Form; shared Consultation encounter type

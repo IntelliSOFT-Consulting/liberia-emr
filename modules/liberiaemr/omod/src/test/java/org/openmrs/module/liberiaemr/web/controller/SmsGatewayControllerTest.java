@@ -27,6 +27,7 @@ import java.util.Map;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.User;
+import org.openmrs.module.liberiaemr.reminders.ReminderSender;
 import org.openmrs.module.liberiaemr.sms.SmsGatewayService;
 import org.openmrs.module.liberiaemr.sms.SmsResult;
 import org.openmrs.module.liberiaemr.sms.SmsStatus;
@@ -41,6 +42,8 @@ public class SmsGatewayControllerTest {
 	private boolean permitted = true;
 
 	private SmsGatewayService service;
+
+	private ReminderSender reminders;
 
 	private SmsGatewayController controller;
 
@@ -60,6 +63,8 @@ public class SmsGatewayControllerTest {
 			}
 		};
 		controller.setService(service);
+		reminders = mock(ReminderSender.class);
+		controller.setReminders(reminders);
 	}
 
 	private static SmsResult result(SmsStatus status, String reason) {
@@ -81,8 +86,16 @@ public class SmsGatewayControllerTest {
 		assertEquals(403, controller.balance().getStatusCodeValue());
 		assertEquals(403, controller.messages(10).getStatusCodeValue());
 		assertEquals(403, controller.test(Collections.<String, Object> singletonMap("to", NUMBER)).getStatusCodeValue());
-		verifyNoInteractions(service);
+		assertEquals(403, controller.reminders().getStatusCodeValue());
+		verifyNoInteractions(service, reminders);
 		assertEquals("Manage SMS Gateway", SmsGatewayController.PRIVILEGE);
+	}
+
+	@Test
+	public void theReminderJobsState() {
+		when(reminders.getStatus()).thenReturn(Collections.<String, Object> singletonMap("enabled", false));
+		assertEquals(200, controller.reminders().getStatusCodeValue());
+		assertEquals(false, controller.reminders().getBody().get("enabled"));
 	}
 
 	@Test

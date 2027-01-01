@@ -5,7 +5,7 @@
   "encounter": "Postnatal Visit",
   "published": true,
   "retired": false,
-  "version": "1.1",
+  "version": "1.2",
   "referencedForms": [],
   "description": "Recorded on the newborn's own chart, not the mother's. Postnatal assessment and care of the newborn, including routine clinical assessment, identification of complications and danger signs, and recording of essential postnatal interventions.",
   "pages": [
@@ -16,6 +16,17 @@
           "label": "PNC Contact",
           "isExpanded": "true",
           "questions": [
+            {
+              "id": "encounterDate",
+              "label": "Encounter Date",
+              "type": "encounterDatetime",
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "hide": {
+                "hideWhenExpression": "true"
+              }
+            },
             {
               "type": "obs",
               "id": "newbornPostnatalContact",
@@ -282,6 +293,28 @@
                 "rendering": "textarea",
                 "concept": "${var.concept.national.complications-identified-and-managed.uuid}"
               }
+            },
+            {
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.ciel.return-visit-date.uuid}"
+              },
+              "id": "returnDate",
+              "label": "Return date",
+              "questionInfo": "Optional. Saving this date books an appointment, so do not book a second one. Leave it blank if the client has died or has been transferred.",
+              "datePickerFormat": "calendar",
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": true
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && !isEmpty(encounterDate) && isDateBefore(myValue, formatDate(encounterDate, 'YYYY-MM-DD'))",
+                  "message": "Return date cannot be before the current visit date."
+                }
+              ]
             }
           ]
         }

@@ -157,9 +157,6 @@ final class ClientLists {
 
 	// --- representations --------------------------------------------------------------------------
 
-	/** The prefix of a custom one is taken out wherever it stands, as RestServiceImpl.getRepresentation does. */
-	private static String asRestReads(String representation) { return representation.replace(CUSTOM, ""); }
-
 	/**
 	 * Whether every representation of the request shows no more than a page does: a reference, or some of its properties.
 	 *
@@ -170,7 +167,7 @@ final class ClientLists {
 		if (representations == null) { return referenceByDefault; }
 		for (String representation : representations) {
 			if (!"ref".equalsIgnoreCase(representation)
-			        && !(representation.startsWith(CUSTOM) && contains(page, properties(asRestReads(representation))))) { return false; }
+			        && !(representation.startsWith(CUSTOM) && contains(page, properties(ClinicalResponseFilter.asRestReads(representation))))) { return false; }
 		}
 		return true;
 	}
@@ -226,7 +223,7 @@ final class ClientLists {
 		if (representations == null) { return false; }
 		for (String representation : representations) {
 			if (!representation.startsWith(CUSTOM)) { continue; }
-			Matcher property = PROPERTY.matcher(asRestReads(representation));
+			Matcher property = PROPERTY.matcher(ClinicalResponseFilter.asRestReads(representation));
 			while (property.find()) {
 				String name = property.group(1).toLowerCase();
 				String as = property.group(2) == null ? "" : property.group(2).toLowerCase();

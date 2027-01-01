@@ -52,7 +52,7 @@
     "extensionSlots": {
       "homepage-dashboard-slot": {
         "order": ["sync-status-dashboard-link", "sync-conflicts-dashboard-link"],
-        "remove": ["open-referrals-dashboard-link", "overdue-antenatal-dashboard-link"]
+        "remove": ["open-referrals-dashboard-link", "overdue-antenatal-dashboard-link", "takings-dashboard-link"]
       }
     }
   },

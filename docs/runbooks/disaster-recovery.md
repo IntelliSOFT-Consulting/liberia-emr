@@ -20,7 +20,8 @@ determined almost entirely by how recent and how restorable the last backup is.
 1. Provision replacement hardware; install Docker.
 2. Clone this repository at the release tag the facility was running.
 3. Recreate `facility.env` from the MOH secret store — never from memory.
-4. Restore the database and volumes per [backup-restore.md](backup-restore.md).
+4. Restore the database and volumes per [backup-restore.md](backup-restore.md), including its step that turns
+   appointment reminders off before the backend starts.
 5. Bring the stack up at that same release version.
 6. Verify against the post-deploy checks in [deploy.md](deploy.md).
 7. Confirm with central which records had already been pushed, then let the sync queue
