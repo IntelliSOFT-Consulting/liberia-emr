@@ -32,6 +32,19 @@ Both endpoints are anonymous; SMTP set-up, token lifetime, how a user is matched
 [`modules/liberiaemr/README.md`](../../modules/liberiaemr/README.md). Without that module and
 a configured relay the pages render but no mail is sent.
 
+## A password that must be changed
+
+A user who must change the password (`forcePassword` in the user properties of the session) is asked to at sign-in, on
+the page `change-password`. Any other address of the app leads there too, until the password is changed. The page names
+the rules, shows the server's message when it refuses a password, offers to log out, and ends the session after the idle
+time. Afterwards the user goes where a sign-in goes: to the location page, or to the page asked for.
+
+- Offline, a page that is open stays, and the change waits for the connection.
+- When the password was changed in another window, the page goes on by itself as soon as it is used again.
+- With a server that keeps the mark after the change, the user is asked once for each sign-in.
+- The page asks whatever the server's setting is. The server refuses other requests until the change only when
+  `liberiaemr.passwordChange.enforced` is `true` ([module README](../../modules/liberiaemr/README.md#a-password-that-must-be-changed)).
+
 ## Where it is mounted
 
 Pages (all rendered by one `root` router): `login`, `login/confirm`, `login/location`,
@@ -66,7 +79,23 @@ server, and another tab. It keeps the address, its query and the history state.
 - If somebody has already started to type, the page stays too, and the next page after the sign-in is loaded in full.
 - A page that was just loaded remembers no user, so it does not load itself again.
 - A page that the browser kept in memory and brings back (its Back button) is checked in the same way.
+- When another user has signed in from another tab, an open page goes to the start page instead of its address.
 - With an `oauth2` or `custom` provider the login page does nothing extra: the provider's page is loaded in full.
+
+### The page after signing in
+
+After signing in, a user goes to the page they asked for, or to the start page (`src/return-address`).
+
+- After the idle time or an ended session, the page that was open is for the same user. Another user starts at the
+  start page.
+- A link or a bookmark that a visitor opens before signing in is opened after the sign-in.
+- After logging out, everybody starts at the start page, in every tab.
+- Only pages under `/openmrs/spa` are opened, and never those of signing in and out.
+
+The page asked for stays in the history entry of the login or location page, together with the uuid of its user, so each
+tab has its own and it outlives loading the page again. `sessionStorage` (`liberiaemr.tabUser`) holds the uuid of the
+last user of a tab until the login page has noted it, and `localStorage` (`liberiaemr.loggedOutUser`) that of the user
+who logged out last. When the browser cannot tell who asked for a page, the user starts at the start page.
 
 ## Configuration
 

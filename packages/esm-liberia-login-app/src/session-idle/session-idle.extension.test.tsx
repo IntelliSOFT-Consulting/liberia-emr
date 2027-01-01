@@ -337,7 +337,7 @@ describe('SessionIdle', () => {
   });
 
   it('keeps the session of somebody who signed in before a suspended tab heard of the logout', async () => {
-    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
     mockUseSession.mockReturnValue({ authenticated: true, sessionId: 'xyz', user: { uuid: 'user-a' } } as Session);
     mockOpenmrsFetch.mockResolvedValue({
       data: { authenticated: true, user: { uuid: 'user-b' } },
@@ -350,7 +350,7 @@ describe('SessionIdle', () => {
     await flush();
 
     expect(logoutCalls()).toHaveLength(0);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/openmrs/spa/home');
   });
 
   it('logs out immediately when a throttled tab becomes visible after the timeout', async () => {

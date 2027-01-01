@@ -25,7 +25,7 @@ import {
 } from '../../__mocks__/locations.mock';
 import { mockConfig } from '../../__mocks__/config.mock';
 import renderWithRouter from '../test-helpers/render-with-router';
-import LocationPickerView, { isSafeReturnUrl } from './location-picker-view.component';
+import LocationPickerView from './location-picker-view.component';
 
 const fistLocation = {
   uuid: 'uuid_1',
@@ -393,41 +393,6 @@ describe('LocationPickerView', () => {
   });
 });
 
-describe('isSafeReturnUrl', () => {
-  it('rejects an absolute external URL', () => {
-    expect(isSafeReturnUrl('https://evil.com/openmrs/spa/home')).toBe(false);
-  });
-
-  it('accepts an absolute same-origin SPA URL', () => {
-    const sameOriginSpaUrl = `${window.location.origin}/openmrs/spa/home`;
-    expect(isSafeReturnUrl(sameOriginSpaUrl)).toBe(true);
-  });
-
-  it('rejects a protocol-relative external URL', () => {
-    expect(isSafeReturnUrl('//evil.com/openmrs/spa/home')).toBe(false);
-  });
-
-  it('accepts a same-origin URL outside the SPA base', () => {
-    expect(isSafeReturnUrl('/openmrs/admin/index.htm')).toBe(true);
-  });
-
-  it('rejects a javascript: URL', () => {
-    expect(isSafeReturnUrl('javascript:alert(1)')).toBe(false);
-  });
-
-  it('rejects an empty string', () => {
-    expect(isSafeReturnUrl('')).toBe(false);
-  });
-
-  it('accepts a valid same-origin SPA path', () => {
-    expect(isSafeReturnUrl('/openmrs/spa/home')).toBe(true);
-  });
-
-  it('accepts a valid same-origin SPA sub-path', () => {
-    expect(isSafeReturnUrl('/openmrs/spa/patient/123/chart')).toBe(true);
-  });
-});
-
 describe('returnToUrl open-redirect protection', () => {
   beforeEach(() => {
     vi.mocked(useConnectivity).mockReturnValue(true);
@@ -493,7 +458,7 @@ describe('returnToUrl open-redirect protection', () => {
   it('accepts a valid same-origin SPA returnToUrl', async () => {
     const user = userEvent.setup();
 
-    renderWithRouter(LocationPickerView, {}, { routes: ['?returnToUrl=/openmrs/spa/home'] });
+    renderWithRouter(LocationPickerView, {}, { routes: ['?returnToUrl=/openmrs/spa/appointments'] });
 
     const location = await screen.findByRole('radio', { name: fistLocation.name });
     await user.click(location);
@@ -506,7 +471,27 @@ describe('returnToUrl open-redirect protection', () => {
     });
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/openmrs/spa/home' });
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '${openmrsSpaBase}/appointments' });
     });
+  });
+
+  const owner = '90bd24b3-e700-46b0-a5ef-c85afdfededd';
+  it.each([
+    [{ referrer: '/appointments' }, '${openmrsSpaBase}/appointments'],
+    [{ referrer: '/appointments', owner }, '${openmrsSpaBase}/appointments'],
+    [{ referrer: '/appointments', owner: 'another-user' }, mockConfig.links.loginSuccess],
+    [{ owner: 'another-user' }, mockConfig.links.loginSuccess],
+  ])('opens the page of this entry only for the user it belongs to (%#)', async (state, to) => {
+    const user = userEvent.setup();
+    const search = 'referrer' in state ? '' : '?returnToUrl=/openmrs/spa/appointments';
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login/location', search, state }]}>
+        <LocationPickerView />
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('radio', { name: fistLocation.name }));
+    await user.click(screen.getByRole('button', { name: /confirm/i }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to }));
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 });

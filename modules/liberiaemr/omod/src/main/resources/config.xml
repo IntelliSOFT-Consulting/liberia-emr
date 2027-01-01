@@ -30,6 +30,15 @@
 		<filter-name>noStoreFilter</filter-name>
 		<url-pattern>/*</url-pattern>
 	</filter-mapping>
+	<!-- Before the ones that read or change a request. Its answers are marked no-store by the one above. -->
+	<filter>
+		<filter-name>passwordChangeFilter</filter-name>
+		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.PasswordChangeFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>passwordChangeFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
 	<!-- Outside the ones below: it hides values in what they let through (ADR 0016). -->
 	<filter>
 		<filter-name>sensitiveValueFilter</filter-name>
@@ -468,6 +477,15 @@
 		<defaultValue>5</defaultValue>
 		<description>
 			How many minutes a patient's sensitive values stay visible after a user shows them, from 1 to 60.
+		</description>
+	</globalProperty>
+
+	<globalProperty>
+		<property>liberiaemr.passwordChange.enforced</property>
+		<defaultValue>false</defaultValue>
+		<description>
+			Whether the web services wait until a user who must change the password has changed it: true or
+			false. Turn it on only with a login app that asks for the new password. A change applies at once.
 		</description>
 	</globalProperty>
 

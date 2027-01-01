@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { openmrsFetch, restBaseUrl, useConfig, useSession } from '@openmrs/esm-framework';
 import { clearHistory } from '@openmrs/esm-framework/src/internal';
 import { type ConfigSchema } from '../config-schema';
-import { reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
+import { openStartPage, reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
 import { completeLogout, navigateAfterLogout } from '../redirect-logout/logout.resource';
 import {
   HUMAN_ACTIVITY_STORAGE_KEY,
@@ -60,7 +60,7 @@ const SessionIdle: React.FC = () => {
     }
     if (wasUsedByAnother(userUuid)) {
       // Somebody else signed in from another tab.
-      window.location.reload();
+      openStartPage();
       return;
     }
     rememberDocumentUser(userUuid);
