@@ -14,6 +14,10 @@ records are in [ipd.md](ipd.md), dispensing is in [pharmacy.md](pharmacy.md).
   and once-only medicines are apart, and so are prescriptions written in words. Nothing is worked out or changed.
 - A nurse records a dose as **given** (time, amount, route) or **not given** (time, reason). The nurse is the user who is
   signed in.
+- Each prescription shows its care setting, and a tag when it is from before the admission.
+- The page reads the chart again every minute and after each save, and shows when it was read. If that fails, it says that newer
+  records can be missing. A form that is open keeps what was entered.
+- Under the form are all doses of the stay from the last 24 hours.
 - It does not say that a dose is due, late or missed. No colour, count or alert does.
 - Recording changes no prescription, no dispense and no stock.
 
@@ -24,19 +28,20 @@ The server checks each rule (`MedicationChart` in the `liberiaemr` module). The 
 | Rule | Detail |
 | --- | --- |
 | The client is admitted | On the Wards page, in a visit that has not ended: the last of Admission, Transfer and Discharge is not Discharge. See [ipd.md](ipd.md) section 3 |
-| The prescription is active | Now, and at the time of the dose. One that is stopped, ended, or not started offers no dose. A once-only medicine (frequency *One time*, CIEL 162135) is finished when a dose is recorded as given |
-| The time | Can be earlier, never later than now on the server's clock. Not before the admission or the start of the prescription |
-| The amount | More than 0, in the unit of the prescription. In words when the prescription has no unit. The page starts with the prescribed amount and says when the nurse enters another |
+| The prescription is active | Now, and at the time of the dose. One that is stopped, ended, or not started offers no dose. A once-only medicine (frequency *One time*, CIEL 162135) is finished when a dose is recorded as given, also when the prescription is revised later. A regular prescription that is revised to a once-only one still offers that dose |
+| The time | Can be earlier, never later than now on the server's clock. Not before the admission or the start of the prescription. The page warns when the computer is in another time zone than the server |
+| The amount | More than 0, in the unit of the prescription. In words when the prescription has no unit. The page starts with the prescribed amount |
 | The route | One that a prescription can have (CIEL 162394). The page starts with the prescribed one |
+| Another amount or route | A warning names what was prescribed and what was entered. It can be saved, and the record is marked *Not as prescribed*. There is no limit (question 7) |
 | Not given | One of the five reasons. *Other* needs text |
 | The same medicine again | The earlier record is shown, and the nurse confirms or stops. See below |
-| A correction | Needs a reason. It voids the record and saves a new one. *Remove* voids it only, for a dose recorded for the wrong client. Both stay on the page, with who, when and why |
+| A correction | Needs a reason. It voids the record and saves a new one. *Remove* voids it only, for a dose recorded for the wrong client. Both stay on the page, with who, when and why. The time stays between the admission and the discharge of that stay |
 
-**The same medicine** is the same medicine concept, in any prescription, strength or product. The server asks in two cases:
+**The same medicine** is the same medicine concept, in any prescription, strength or product. *No dose is recorded under this name* therefore means that name only. The server asks in two cases:
 
-1. A record of it is within `liberiaemr.medicationChart.askAgainMinutes` before or after this dose. The setting is not
+1. A record of it is within `liberiaemr.medicationChart.askAgainMinutes` before or after this dose, in an earlier stay too. The setting is not
    shipped, and 60 is used without it. **That number is not clinical advice** (question 3).
-2. A record of it was not on the nurse's screen, whenever it was made. This covers two nurses at two computers.
+2. A record of it in this stay was not on the nurse's screen, whenever it was made. This covers two nurses at two computers.
 
 Each record is confirmed by itself, so one that is saved meanwhile is asked about too. Requests for one client are decided
 one after the other: the second waits for the first and then sees its dose.
@@ -51,7 +56,8 @@ shown without its name, dose or kind, and takes no dose until a permitted user s
 
 ## 3. Where a dose is kept
 
-One dose is one **Medication Dose** encounter, at the time of the dose, in the visit, at the ward. Each answer is an
+One dose is one **Medication Dose Record (given or not given)** encounter, at the time of the dose, in the visit, at the ward
+where the client was then. The timeline of a visit shows only that name, so it says both. Each answer is an
 observation that names the prescription (`obs.order`). There is no new table.
 
 | Question | Variable | Answers |
@@ -63,11 +69,12 @@ observation that names the prescription (`obs.order`). There is no new table.
 | Reason not given | `concept.ipd.dose-not-given-reason` | Refused (CIEL 167156), Medications unavailable (1754), Patient currently unavailable (1899), On hold (167154), Other (5622) |
 | Other reason | `concept.ipd.dose-not-given-text` | Text |
 
-The CIEL codes were read from the exports that the distribution loads (DrugDispense for the first four). The questions are
+The CIEL codes were read in OCL exports of the reference application: 167156, 1754, 1899 and 167154 in DrugDispense, 1065 and
+1066 in Billing, 5622 in several, 162394 in CDU, and 162135 (the once-only frequency) in CLF. The questions are
 local: those exports have no term for them. ⚠ The full CIEL and the MOH's collections were not searched.
 
 A corrected record is a voided encounter with its reason. The new *Given* observation names the old one as its previous
-version. Encounters, observations and orders are what sync already sends, and what the audit log already records.
+version. The Visits page leaves voided encounters out, so a removed dose is not shown there. Encounters, observations and orders are what sync already sends, and what the audit log already records.
 
 **Nothing else writes a dose.** The encounter type is refused on every other way to save, change or delete an encounter or an
 observation, for every user (`DoseWrites`). Merging two records of a client moves the doses along.
@@ -105,8 +112,9 @@ Read from source on 1 January 2027.
 ## 6. Limits
 
 - The DAK document asks for a due time for each dose and a highlight when it is late. Neither is built: questions 1 and 2.
-- Prescriptions without a duration never end by themselves, so an old one still appears. It is marked *Prescribed before this
-  admission*. A dose given before the admission, such as in the emergency room, is not on the chart.
+- Prescriptions without a duration never end by themselves, so an old one still appears. It is tagged *Prescribed before this
+  admission*. The order form writes every prescription with the outpatient care setting, so the care setting does not tell a
+  take-home medicine from one for the ward (question 9). A dose given before the admission, such as in the emergency room, is not on the chart.
 - Some medicines are in the formulary under two concepts ([pharmacy.md](pharmacy.md#formulary)). The question about the same
   medicine does not see across them, nor across a combination and its parts.
 - A dose given before the prescription was stopped cannot be recorded after the stop (question 6).
@@ -116,7 +124,8 @@ Read from source on 1 January 2027.
 
 ## 7. Checks
 
-- `MedicationChartTest` (module): each rule, every shipped role, other ways to write, merging, hidden values.
+- `MedicationChartTest` (module): each rule, every shipped role, other ways to write, merging, hidden values. They run in
+  one transaction on H2, so two nurses at once are checked by the e2e spec, on MariaDB.
 - `src/medication-chart/medication-chart.test.ts` (chart package): the page.
 - `qa/e2e/cypress/e2e/MedicationChart.cy.ts`: the roles, two records at the same moment, and a correction on the page.
 
@@ -131,11 +140,12 @@ For the clinical lead:
 5. May a client or a relative give a medicine (self-administration), and how is that recorded?
 6. May a dose be recorded after the prescription was stopped, if it was given before? And one given on a spoken order, before
    the prescription was written?
-7. Should another amount or route than prescribed need a reason, or be refused?
+7. Should another amount or route than prescribed need a reason, or be refused, and from what difference?
 8. Is *On hold* a nurse's decision, or does the prescriber hold a medicine?
+9. How are medicines to take home told apart from those to give on the ward?
 
 For the MOH:
 
-9. Should a Clinician, a Physician Assistant, a Facility in-charge or a Pharmacist record doses? They only read now.
-10. May a nurse correct or remove a record that another nurse made, and for how long? Now every Nurse and Midwife may, at any time.
-11. May a nurse record a dose that somebody else gave? Now the user who is signed in counts as the one who gave it.
+10. Should a Clinician, a Physician Assistant, a Facility in-charge or a Pharmacist record doses? They only read now.
+11. May a nurse correct or remove a record that another nurse made, and for how long? Now every Nurse and Midwife may, at any time.
+12. May a nurse record a dose that somebody else gave? Now the user who is signed in counts as the one who gave it.

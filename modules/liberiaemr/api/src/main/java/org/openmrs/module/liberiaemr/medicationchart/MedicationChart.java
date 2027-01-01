@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TimeZone;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.SessionFactory;
 import org.openmrs.Concept;
@@ -45,6 +46,7 @@ import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * The medication chart of an admitted client (LE-710, docs/metadata-specs/medication-chart.md): the medicines as they
@@ -61,6 +63,8 @@ public class MedicationChart {
 	/** Not a clinical rule: the clinical lead is asked for the number. */
 	static final int DEFAULT_ASK_AGAIN_MINUTES = 60;
 	private static final int LONGEST_TEXT = 250;
+	/** Off only in tests, which run inside a transaction of their own. */
+	private static boolean ownTransaction = true;
 	private static final String GIVEN = "ipd.dose-given";
 	private static final String OTHER = "ciel.5622";
 	static final List<String> REASONS = Collections.unmodifiableList(Arrays.asList("ciel.refused",
@@ -72,9 +76,18 @@ public class MedicationChart {
 	/** Where the client is in hospital. {@code until} is null while the client is on the ward. */
 	private static final class Stay {
 		private Visit visit;
-		private Location ward;
 		private Date since;
 		private Date until;
+		/** The admission and the transfers, oldest first. */
+		private final List<Encounter> moves = new ArrayList<>();
+
+		private Location ward(Date time) {
+			Location ward = moves.get(0).getLocation();
+			for (Encounter move : moves) { if (!move.getEncounterDatetime().after(time)) { ward = move.getLocation(); } }
+			return ward;
+		}
+
+		private boolean holds(Date time) { return !time.before(whole(since)) && (until == null || !time.after(until)); }
 	}
 
 	// --- reading ----------------------------------------------------------------------------------
@@ -99,8 +112,8 @@ public class MedicationChart {
 		List<Obs> given = given(patient, new Date(0), false);
 		List<Map<String, Object>> medicines = new ArrayList<>();
 		for (DrugOrder order : orders.values()) {
-			String state = state(order, now, given);
-			Date over = "FINISHED".equals(state) ? lastGiven(order, given) : "STOPPED".equals(state) || "ENDED".equals(state) ? end(order) : null;
+			String state = state(order, now, given, orders);
+			Date over = "FINISHED".equals(state) ? lastGiven(order, given, orders) : "STOPPED".equals(state) || "ENDED".equals(state) ? end(order) : null;
 			if (Boolean.TRUE.equals(order.getVoided()) || (over != null && (stay == null || over.before(stay.since)))) { continue; }
 			Map<String, Object> medicine = medicine(order, state, hidden, mayRecord && stay != null && stay.until == null);
 			medicine.put("beforeAdmission", stay != null && order.getEffectiveStartDate().before(stay.since));
@@ -108,6 +121,7 @@ public class MedicationChart {
 		}
 		Map<String, Object> chart = new LinkedHashMap<>();
 		chart.put("now", iso(now));
+		chart.put("utcOffset", TimeZone.getDefault().getOffset(now.getTime()) / 60000);
 		chart.put("admitted", stay != null && stay.until == null);
 		chart.put("admittedSince", stay == null ? null : iso(stay.since));
 		chart.put("leftAt", stay == null ? null : iso(stay.until));
@@ -126,7 +140,12 @@ public class MedicationChart {
 
 	// --- writing ----------------------------------------------------------------------------------
 
-	/** Saves one dose. A second request for the same client waits at the lock, and then sees the first one's dose. */
+	/**
+	 * Saves one dose. A second request for the same client waits at the lock, and then sees the first one's dose.
+	 *
+	 * <p>Nothing may be read on this connection, in this transaction, before {@link #lock}: see there. So do not put a
+	 * check, a lookup or an advice that reads before it, and do not call this from inside another transaction.
+	 */
 	@Transactional
 	public Map<String, Object> record(String patientUuid, DoseEntry entry, boolean shown) {
 		lock(patientUuid, entry.order);
@@ -140,7 +159,7 @@ public class MedicationChart {
 		Map<Integer, DrugOrder> orders = orders(patient);
 		DrugOrder order = order(orders, entry.order);
 		List<Obs> earlier = given(patient, new Date(0), false);
-		if (!"ACTIVE".equals(state(order, now, earlier))) {
+		if (!"ACTIVE".equals(state(order, now, earlier, orders))) {
 			throw new DoseRefused(Kind.CLOSED, "This prescription has stopped, ended, or not started, so no dose can be recorded");
 		}
 		return save(patient, stay, order, entry, null, earlier, orders, hidden(shown), now);
@@ -171,11 +190,13 @@ public class MedicationChart {
 		if (entry.order != null && !entry.order.equals(order.getUuid())) {
 			throw new DoseRefused(Kind.INVALID, "A correction is for the same prescription. Remove this record and record the other");
 		}
-		Stay stay = new Stay();
-		stay.visit = old.getEncounter().getVisit();
-		stay.ward = old.getEncounter().getLocation();
-		stay.since = stay.visit.getStartDatetime();
-		stay.until = stay.visit.getStopDatetime();
+		Stay stay = null;
+		for (Stay one : stays(patient)) {
+			if (one.visit.equals(old.getEncounter().getVisit()) && one.holds(old.getObsDatetime())) { stay = one; }
+		}
+		if (stay == null) {
+			throw new DoseRefused(Kind.CLOSED, "The admission of this record is no longer there, so the record can only be removed");
+		}
 		earlier.remove(old);
 		entry.why = why;
 		return save(patient, stay, order, entry, old, earlier, orders, hidden, new Date());
@@ -187,19 +208,19 @@ public class MedicationChart {
 		if (entry.given == null) { throw new DoseRefused(Kind.INVALID, "Choose given or not given"); }
 		Date time = time(entry, stay, order, now);
 		List<Obs> answers = answers(entry, order);
-		requireSeen(entry, order, time, earlier, orders, hidden);
+		requireSeen(entry, order, time, stay, earlier, orders, hidden);
 
 		Encounter dose = new Encounter();
 		dose.setEncounterType(one(EncounterType.class, ContentUuids.get("var.encountertype.medication-dose.uuid")));
 		dose.setPatient(patient);
 		dose.setVisit(stay.visit);
-		dose.setLocation(stay.ward);
+		dose.setLocation(stay.ward(time));
 		dose.setEncounterDatetime(time);
 		for (Obs answer : answers) {
 			answer.setPerson(patient);
 			answer.setOrder(order);
 			answer.setObsDatetime(time);
-			answer.setLocation(stay.ward);
+			answer.setLocation(stay.ward(time));
 			dose.addObs(answer);
 		}
 		if (old != null) {
@@ -267,7 +288,7 @@ public class MedicationChart {
 		for (Date start : new Date[] { stay.since, order.getEffectiveStartDate() }) {
 			if (time.before(start) && time.getTime() / 60000 == start.getTime() / 60000) { time = whole(start); }
 		}
-		if (time.before(whole(stay.since)) || (stay.until != null && time.after(stay.until))) {
+		if (!stay.holds(time)) {
 			throw new DoseRefused(Kind.INVALID, "The time of the dose is outside the client's stay");
 		}
 		if (time.before(whole(order.getEffectiveStartDate()))) {
@@ -281,13 +302,13 @@ public class MedicationChart {
 	}
 
 	/**
-	 * The same medicine needs a confirmation when it was recorded shortly before or after, and when the page did not show
-	 * the record yet, whenever that was. Each record is confirmed by its uuid, so one that is saved meanwhile is asked
+	 * The same medicine needs a confirmation when it was recorded shortly before or after, in an earlier stay too, and when
+	 * the page did not show a record of this stay, whenever that was. Each record is confirmed by its uuid, so one that is saved meanwhile is asked
 	 * about as well. Medicines are the same when their concept is, in another prescription, strength or product too.
 	 */
-	private void requireSeen(DoseEntry entry, DrugOrder order, Date time, List<Obs> earlier, Map<Integer, DrugOrder> orders,
-	        SensitiveRules hidden) {
-		if (entry.given && once(order) && lastGiven(order, earlier) != null) {
+	private void requireSeen(DoseEntry entry, DrugOrder order, Date time, Stay stay, List<Obs> earlier,
+	        Map<Integer, DrugOrder> orders, SensitiveRules hidden) {
+		if (entry.given && once(order) && lastGiven(order, earlier, orders) != null) {
 			throw new DoseRefused(Kind.CLOSED, "This medicine was prescribed once, and the dose is recorded as given");
 		}
 		long near = askAgainMinutes() * 60000L;
@@ -297,7 +318,9 @@ public class MedicationChart {
 			if (other == null || !other.getConcept().equals(order.getConcept())) { continue; }
 			String uuid = dose.getEncounter().getUuid();
 			boolean isNear = Math.abs(dose.getObsDatetime().getTime() - time.getTime()) <= near;
-			if ((isNear || !entry.seen.contains(uuid)) && !entry.confirmed.contains(uuid)) { open.add(dose(dose, orders, hidden)); }
+			// The page shows the doses since the admission.
+			boolean isUnseen = stay.holds(dose.getObsDatetime()) && !entry.seen.contains(uuid);
+			if ((isNear || isUnseen) && !entry.confirmed.contains(uuid)) { open.add(dose(dose, orders, hidden)); }
 		}
 		if (!open.isEmpty()) {
 			throw new DoseRefused(Kind.EARLIER, "This medicine was recorded already",
@@ -311,6 +334,9 @@ public class MedicationChart {
 	 * locked too: it cannot be stopped between the check and the save.
 	 */
 	private void lock(String patientUuid, String orderUuid) {
+		if (ownTransaction && !TransactionAspectSupport.currentTransactionStatus().isNewTransaction()) {
+			throw new IllegalStateException("A dose is saved in a transaction of its own");
+		}
 		sessionFactory.getCurrentSession().createNativeQuery("select person_id from person where uuid = :uuid for update")
 		        .setParameter("uuid", String.valueOf(patientUuid)).list();
 		if (orderUuid != null) {
@@ -329,6 +355,11 @@ public class MedicationChart {
 
 	/** The last admission on the Wards page, which works it out from the same three encounter types. Null when there is none. */
 	private Stay stay(Patient patient) {
+		List<Stay> stays = stays(patient);
+		return stays.isEmpty() ? null : stays.get(stays.size() - 1);
+	}
+
+	private List<Stay> stays(Patient patient) {
 		String admission = ContentUuids.get("var.encountertypes.admission.uuid");
 		String discharge = ContentUuids.get("var.encountertypes.discharge.uuid");
 		List<Encounter> moves = sessionFactory.getCurrentSession().createQuery("from Encounter e where e.patient = :patient"
@@ -336,6 +367,7 @@ public class MedicationChart {
 		        + " order by e.encounterDatetime, e.encounterId", Encounter.class).setParameter("patient", patient)
 		        .setParameterList("types", Arrays.asList(admission, discharge, ContentUuids.get("var.encountertypes.transfer.uuid")))
 		        .list();
+		List<Stay> stays = new ArrayList<>();
 		Stay stay = null;
 		for (Encounter move : moves) {
 			String type = move.getEncounterType().getUuid();
@@ -343,13 +375,14 @@ public class MedicationChart {
 				stay = new Stay();
 				stay.visit = move.getVisit();
 				stay.since = move.getEncounterDatetime();
+				stays.add(stay);
 			}
 			if (stay == null || !stay.visit.equals(move.getVisit()) || stay.until != null) { continue; }
 			if (type.equals(discharge)) { stay.until = move.getEncounterDatetime(); }
-			else { stay.ward = move.getLocation(); }
+			else { stay.moves.add(move); }
 		}
-		if (stay != null && stay.until == null) { stay.until = stay.visit.getStopDatetime(); }
-		return stay;
+		for (Stay one : stays) { if (one.until == null) { one.until = one.visit.getStopDatetime(); } }
+		return stays;
 	}
 
 	// --- prescriptions ----------------------------------------------------------------------------
@@ -372,10 +405,10 @@ public class MedicationChart {
 		throw new DoseRefused(Kind.UNKNOWN, "No such prescription for this client");
 	}
 
-	private static String state(DrugOrder order, Date now, List<Obs> doses) {
+	private static String state(DrugOrder order, Date now, List<Obs> doses, Map<Integer, DrugOrder> orders) {
 		Date end = end(order);
 		if (end != null && !now.before(end)) { return end.equals(order.getDateStopped()) ? "STOPPED" : "ENDED"; }
-		if (once(order) && lastGiven(order, doses) != null) { return "FINISHED"; }
+		if (once(order) && lastGiven(order, doses, orders) != null) { return "FINISHED"; }
 		return order.getEffectiveStartDate().after(now) ? "NOT_STARTED" : "ACTIVE";
 	}
 
@@ -390,13 +423,29 @@ public class MedicationChart {
 		        && ContentUuids.get("var.orderfrequency.stat.uuid").equals(order.getFrequency().getUuid());
 	}
 
-	/** When the last dose of this prescription was given. {@code doses} is oldest first and without corrected records. */
-	private static Date lastGiven(DrugOrder order, List<Obs> doses) {
+	/**
+	 * When the one dose of this once-only prescription was given. A revision is a new order that names the one before it, and
+	 * is still the same one dose. {@code doses} is oldest first and without corrected records.
+	 */
+	private static Date lastGiven(DrugOrder order, List<Obs> doses, Map<Integer, DrugOrder> orders) {
+		Integer first = firstOf(order, orders);
 		Date last = null;
 		for (Obs dose : doses) {
-			if (isGiven(dose) && order.getOrderId().equals(dose.getOrder().getOrderId())) { last = dose.getObsDatetime(); }
+			DrugOrder other = orders.get(dose.getOrder().getOrderId());
+			if (other != null && once(other) && isGiven(dose) && first.equals(firstOf(other, orders))) { last = dose.getObsDatetime(); }
 		}
 		return last;
+	}
+
+	/** The order that was revised into this one. It goes back over once-only orders alone: a regular one had doses of its own. */
+	private static Integer firstOf(DrugOrder order, Map<Integer, DrugOrder> orders) {
+		DrugOrder first = order;
+		for (int i = 0; i < orders.size() && first.getAction() == Order.Action.REVISE && first.getPreviousOrder() != null; i++) {
+			DrugOrder before = orders.get(first.getPreviousOrder().getOrderId());
+			if (before == null || !once(before)) { break; }
+			first = before;
+		}
+		return first.getOrderId();
 	}
 
 	/** As ordered. Nothing is worked out from the dose, the frequency or the duration. */
@@ -422,6 +471,7 @@ public class MedicationChart {
 		row.put("instructions", order.getDosingInstructions());
 		row.put("start", iso(order.getEffectiveStartDate()));
 		row.put("end", iso(end(order)));
+		row.put("careSetting", order.getCareSetting() == null ? null : order.getCareSetting().getCareSettingType().name());
 		return row;
 	}
 
@@ -483,6 +533,7 @@ public class MedicationChart {
 		row.put("amountText", words(answers, "ipd.dose-amount-text"));
 		row.put("unit", answer(answers, "ipd.dose-unit"));
 		row.put("route", answer(answers, "ipd.dose-route"));
+		row.put("prescribed", isGiven(dose) ? prescribed(order, amount, answers.get(uuid("ipd.dose-route"))) : null);
 		row.put("reason", answer(answers, "ipd.dose-not-given-reason"));
 		row.put("reasonText", words(answers, "ipd.dose-not-given-text"));
 		row.put("by", person(encounter.getCreator()));
@@ -495,6 +546,17 @@ public class MedicationChart {
 			row.put("why", encounter.getVoidReason());
 		}
 		return row;
+	}
+
+	/** What was prescribed, when the amount or the route given is another one. Null when they are the same. */
+	private static Map<String, Object> prescribed(DrugOrder order, Obs amount, Obs route) {
+		boolean sameAmount = amount == null || order.getDose() == null || Math.abs(amount.getValueNumeric() - order.getDose()) <= 1e-6;
+		if (sameAmount && (route == null || order.getRoute() == null || order.getRoute().equals(route.getValueCoded()))) { return null; }
+		Map<String, Object> prescribed = new LinkedHashMap<>();
+		prescribed.put("amount", order.getDose());
+		prescribed.put("unit", order.getDoseUnits() == null ? null : ref(order.getDoseUnits()));
+		prescribed.put("route", order.getRoute() == null ? null : ref(order.getRoute()));
+		return prescribed;
 	}
 
 	private static Map<String, Object> answer(Map<String, Obs> answers, String question) {

@@ -1,2 +1,2 @@
 Uuid,Void/Retire,Name,Description,View privilege,Edit privilege
-${var.encountertype.medication-dose.uuid},,Medication Dose,"One dose of a prescribed medicine on the ward, given or not given",,${var.privilege.record-medication-doses.uuid}
+${var.encountertype.medication-dose.uuid},,Medication Dose Record (given or not given),"One dose of a prescribed medicine on the ward, given or not given",,${var.privilege.record-medication-doses.uuid}

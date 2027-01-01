@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, InlineNotification, Tag } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
-import { dosesOf, sections, wasRemoved, type Chart, type Dose, type Medicine, type Saved, type Section } from './medication-chart.ts';
+import { dosesOf, otherZone, sections, wasRemoved, type Chart, type Dose, type Medicine, type Saved, type Section } from './medication-chart.ts';
 import DoseForm from './dose-form.component.tsx';
 import { Allergies, AsOrdered, DoseLine, when } from './medication-lines.component.tsx';
 import styles from './medication-chart.scss';
@@ -14,11 +14,11 @@ interface MedicationChartProps {
   isOld?: boolean;
   serverNow: () => Date;
   save: (body: object, old?: Dose) => Promise<Saved>;
-  onClosed?: () => void;
+  readAgain: () => Promise<void>;
   initialOpen?: { medicine: Medicine; old?: Dose } | null;
 }
 
-const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverNow, save, onClosed, initialOpen = null }) => {
+const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverNow, save, readAgain, initialOpen = null }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(initialOpen);
   const [showsAll, setShowsAll] = useState(false);
@@ -37,18 +37,28 @@ const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverN
     NOT_STARTED: t('medicineNotStarted', 'Not started'),
   };
   const medicineOf = (dose: Dose) => chart.medicines.find(({ uuid }) => uuid === dose.order);
+  const zone = otherZone(chart, serverNow());
   const history = [...chart.doses].reverse();
 
   return (
     <div className={styles.chart}>
       <h2 className={styles.title}>{t('medicationChart', 'Medication chart')}</h2>
       <Allergies allergies={chart.allergies} />
+      <p className={styles.quiet}>{t('chartReadAt', 'Read from the server at {{date}}', { date: when(chart.now) })}</p>
       {isOld && (
         <InlineNotification
           kind="warning"
           lowContrast
           hideCloseButton
-          title={t('chartIsOld', 'The chart could not be read again. Newer records can be missing.')}
+          title={t('chartIsOld', 'The chart could not be read again. What is shown is from {{date}}. Newer records, yours too, can be missing.', { date: when(chart.now) })}
+        />
+      )}
+      {zone && (
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title={t('otherTimeZone', 'This computer is not in the time zone of the server ({{zone}}), so the times here differ from the ward clock. Correct the time zone of the computer before you record a dose.', { zone })}
         />
       )}
       {!chart.admitted && (
@@ -71,10 +81,8 @@ const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverN
           old={open.old}
           serverNow={serverNow}
           save={save}
-          onClose={() => {
-            setOpen(null);
-            onClosed?.();
-          }}
+          readAgain={readAgain}
+          onClose={() => setOpen(null)}
         />
       ) : (
         <>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { DataTableSkeleton, InlineNotification } from '@carbon/react';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
@@ -7,13 +7,36 @@ import { isPermissionDenied } from '../restricted-summary/permission.ts';
 import { failure, serverTime, type Chart, type Dose, type Saved } from './medication-chart.ts';
 import MedicationChart from './medication-chart.component.tsx';
 
+/** Another nurse can record meanwhile. A tab in the background does not ask. */
+const READ_EVERY_MS = 60_000;
+
+type ReadChart = Chart & { receivedAt: number };
+
 /** The Medication chart page of the patient chart (LE-710). */
 const MedicationChartExtension: React.FC<{ patientUuid: string }> = ({ patientUuid }) => {
   const { t } = useTranslation();
   const url = `${restBaseUrl}/liberiaemr/medicationchart/${encodeURIComponent(patientUuid)}`;
-  const { data, error, mutate } = useSWR<Chart & { receivedAt: number }>(patientUuid ? url : null, (key: string) =>
-    openmrsFetch<Chart>(key).then((response) => ({ ...response.data, receivedAt: Date.now() })),
-  );
+  // Kept here, because the error of SWR is not set by every way of reading.
+  const [isOld, setIsOld] = useState(false);
+  const read = useCallback(async (key: string): Promise<ReadChart> => {
+    try {
+      const response = await openmrsFetch<Chart>(key);
+      setIsOld(false);
+      return { ...response.data, receivedAt: Date.now() };
+    } catch (problem) {
+      setIsOld(true);
+      throw problem;
+    }
+  }, []);
+  const { data, error, mutate } = useSWR<ReadChart>(patientUuid ? url : null, read, { refreshInterval: READ_EVERY_MS });
+  /** Does not use a reading that was under way: it may have started before the save. */
+  const readAgain = async () => {
+    try {
+      await mutate(await read(url), { revalidate: false });
+    } catch {
+      // The page says that what it shows is old.
+    }
+  };
   const latest = useRef(data);
   useEffect(() => {
     latest.current = data;
@@ -56,10 +79,10 @@ const MedicationChartExtension: React.FC<{ patientUuid: string }> = ({ patientUu
     <MedicationChart
       key={patientUuid}
       chart={data}
-      isOld={Boolean(error)}
+      isOld={isOld}
       serverNow={serverNow}
       save={save}
-      onClosed={() => void mutate().catch(() => undefined)}
+      readAgain={readAgain}
     />
   );
 };

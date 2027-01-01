@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const { default: MedicationChart } = await import('./medication-chart.component.tsx');
 const { default: DoseForm } = await import('./dose-form.component.tsx');
 const { chart, medicine, dose } = JSON.parse(readFileSync(0, 'utf8'));
-const common = { serverNow: () => new Date(chart.now), save: async () => ({ result: 'saved' }), onClose() {} };
+const common = { serverNow: () => new Date(chart.now), save: async () => ({ result: 'saved' }), readAgain: async () => {}, onClose() {} };
 const render = (part = {}, props = {}) =>
   renderToStaticMarkup(createElement(MedicationChart, { ...common, chart: { ...chart, ...part }, ...props }));
 const open = { initialOpen: { medicine } };
@@ -27,5 +27,9 @@ console.log(JSON.stringify({
   ] }),
   notAdmitted: render({ admitted: false, admittedSince: null, medicines: [{ ...medicine, canRecord: false }] }),
   hidden: render({ medicines: [{ uuid: 'h', state: 'ACTIVE', canRecord: false, hidden: true }], doses: [{ uuid: 'd', time: chart.now, hidden: true }] }),
+  others: render({ doses: [{ ...dose, same: 'x', medicine: 'QA other medicine' }] }, open),
+  marked: render({ doses: [{ ...dose, amount: 500, prescribed: { amount: 250, unit: medicine.doseUnit, route: medicine.route } }] }),
+  before: render({ medicines: [{ ...medicine, beforeAdmission: true, careSetting: 'OUTPATIENT' }] }),
+  zone: render({ utcOffset: -210 }),
   old: render({}, { isOld: true }),
 }));

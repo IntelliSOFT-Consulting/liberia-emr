@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  differs,
+  difference,
   dosesOf,
   failure,
+  lastDay,
   localMinute,
   opensChart,
+  otherZone,
   problems,
   request,
   sections,
@@ -102,10 +104,27 @@ describe('medication chart', () => {
   });
 
   it('says when the amount or route is not the one prescribed', () => {
-    assert.equal(differs(entry(), medicine()), false);
-    assert.equal(differs(entry({ amount: '250.0' }), medicine()), false);
-    assert.equal(differs(entry({ amount: '125' }), medicine()), true);
-    assert.equal(differs(entry({ route: 'iv' }), medicine()), true);
+    const check = (part: Partial<Entry>, of = medicine()) => difference(entry(part), of, chart().routes);
+    assert.equal(check({}), null);
+    assert.equal(check({ amount: '250.0' }), null);
+    assert.deepEqual(check({ amount: '2500' }), { prescribed: '250 mg · Oral', entered: '2500 mg · Oral' });
+    assert.deepEqual(check({ route: 'iv' }), { prescribed: '250 mg · Oral', entered: '250 mg · Intravenous' });
+    assert.deepEqual(check({ route: 'iv', amountText: 'two' }, medicine({ doseUnit: null, dose: null })), { prescribed: 'Oral', entered: 'two · Intravenous' });
+  });
+
+  it('lists every dose of the last 24 hours, of any medicine, without corrected ones', () => {
+    const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+    const doses = [dose('old', { time: at(25) }), dose('other', { time: at(23), same: 'x' }), dose('wrong', { time: at(3), corrected: true }),
+      { uuid: 'hidden', time: at(2), hidden: true }, dose('new', { time: at(1) })];
+    assert.deepEqual(lastDay(chart({ doses }), now).map(({ uuid }) => uuid), ['new', 'hidden', 'other']);
+  });
+
+  it('names the time zone of the server when this computer has another', () => {
+    const here = -now.getTimezoneOffset();
+    assert.equal(otherZone(chart({ utcOffset: here }), now), null);
+    assert.equal(otherZone(chart(), now), null);
+    assert.match(String(otherZone(chart({ utcOffset: here + 30 }), now)), /^UTC[+-]\d\d:\d\d$/);
+    assert.equal(otherZone(chart({ utcOffset: -210 }), now), 'UTC-03:30');
   });
 
   it('never takes a missing answer for "not saved"', () => {
@@ -166,6 +185,20 @@ describe('medication chart page', () => {
   it('says why nothing can be recorded, shows a hidden medicine without its name, and warns about an old chart', () => {
     assert.ok(page.notAdmitted.includes('not admitted on the Wards page'));
     assert.ok(page.hidden.includes('Hidden: sensitive') && !page.hidden.includes('QA medicine'));
-    assert.ok(page.old.includes('Newer records can be missing'));
+    assert.ok(page.old.includes('could not be read again') && page.list.includes('Read from the server at 2027-01-01T10:00'));
+    assert.ok(!page.list.includes('could not be read again'));
+  });
+
+  it('shows the other doses of the day under the form, and says only that nothing is recorded under this name', () => {
+    assert.ok(page.others.includes('All doses of this stay in the last 24 hours') && page.others.includes('QA other medicine'));
+    assert.ok(page.others.includes('No dose is recorded under this name in this stay.'));
+  });
+
+  it('marks a dose that was not given as prescribed, a prescription from before the admission, and another time zone', () => {
+    assert.ok(page.marked.includes('Not as prescribed: 250 mg · Oral'));
+    assert.ok(!page.list.includes('Not as prescribed') && !page.list.includes('before this admission') && !page.list.includes('time zone'));
+    assert.match(page.before, /tag[^>]*>.*Prescribed before this admission/);
+    assert.ok(page.before.includes('Care setting: outpatient'));
+    assert.ok(page.zone.includes('UTC-03:30'));
   });
 });

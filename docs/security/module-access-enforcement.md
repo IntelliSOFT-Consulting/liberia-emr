@@ -473,7 +473,7 @@ change of roles needs.
 
 ## Doses on the medication chart
 
-A dose given or not given on the ward (LE-710) is a *Medication Dose* encounter of the Pharmacy module. It is read with the
+A dose given or not given on the ward (LE-710) is a *Medication Dose Record (given or not given)* encounter of the Pharmacy module. It is read with the
 prescription that it names. The page, its rules and who records are in
 [medication-chart.md](../metadata-specs/medication-chart.md).
 

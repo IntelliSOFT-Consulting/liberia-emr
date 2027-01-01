@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Button, Checkbox, InlineNotification, RadioButton, RadioButtonGroup, Select, SelectItem, TextInput } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import {
-  differs,
+  difference,
   dosesOf,
+  lastDay,
   localMinute,
   problems,
   request,
@@ -25,12 +26,14 @@ interface DoseFormProps {
   old?: Dose;
   serverNow: () => Date;
   save: (body: object, old?: Dose) => Promise<Saved>;
+  /** Reads the chart again, and answers when that is done or has failed. The page then says which. */
+  readAgain: () => Promise<void>;
   onClose: () => void;
   initialEarlier?: Dose[];
 }
 
 /** Records one dose, or corrects one. The allergies stay above it on the page. */
-const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, save, onClose, initialEarlier = [] }) => {
+const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, save, readAgain, onClose, initialEarlier = [] }) => {
   const { t } = useTranslation();
   const [entry, setEntry] = useState<Entry>(() => startEntry(medicine, serverNow(), old));
   const [shownProblems, setShownProblems] = useState<Problem[]>([]);
@@ -48,6 +51,10 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
     setEarlier([]);
     setIsConfirmed(false);
   };
+  // The list goes on being read while the form is open. What is entered here stays.
+  const [last] = dosesOf(medicine, chart.doses);
+  const others = lastDay(chart, serverNow());
+  const other = difference(entry, medicine, chart.routes);
   const invalid = (problem: Problem) => shownProblems.includes(problem);
 
   const submit = async () => {
@@ -58,18 +65,23 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
     setIsSaving(true);
     const confirmed = isConfirmed ? earlier.map(({ uuid }) => uuid) : [];
     const saved = await save(request(entry, medicine, seen.map(({ uuid }) => uuid), confirmed, chart, old), old);
-    setIsSaving(false);
     if (saved.result === 'saved') {
+      // Closing now would show the list without this dose.
+      await readAgain();
       onClose();
-    } else if (saved.result === 'earlier') {
+      return;
+    }
+    setIsSaving(false);
+    if (saved.result === 'earlier') {
       setEarlier(saved.earlier);
       setIsConfirmed(false);
     } else if (saved.result === 'refused') {
       setError(saved.message || t('doseNotSaved', 'The record was not saved.'));
     } else {
       setError(
-        t('doseMayBeSaved', 'The server did not answer. The record may have been saved. Close this, and look at the chart before you record it again.'),
+        t('doseMayBeSaved', 'The server did not answer. The record may have been saved. Look at the doses below before you save it again.'),
       );
+      await readAgain();
     }
   };
 
@@ -79,10 +91,10 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
       <AsOrdered medicine={medicine} />
       {old ? (
         <DoseLine dose={old} prefix={t('recordedAs', 'Recorded as')} />
-      ) : seen.length ? (
-        <DoseLine dose={seen[0]} prefix={t('lastRecord', 'Last record of this medicine')} />
+      ) : last ? (
+        <DoseLine dose={last} prefix={t('lastRecord', 'Last record of this medicine')} />
       ) : (
-        <p className={styles.quiet}>{t('noRecordYet', 'No dose of this medicine is recorded in this stay.')}</p>
+        <p className={styles.quiet}>{t('noRecordYet', 'No dose is recorded under this name in this stay.')}</p>
       )}
 
       {old && (
@@ -161,8 +173,12 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
               ({ uuid, display }) => <SelectItem key={uuid} value={uuid} text={display} />,
             )}
           </Select>
-          {differs(entry, medicine) && (
-            <p role="status">{t('differsFromPrescription', 'This is not the amount or route that was prescribed. Record what was given.')}</p>
+          {other && (
+            <div role="alert" className={styles.warning}>
+              <strong>{t('differsFromPrescription', 'This is not what was prescribed.')}</strong>
+              <div>{t('wasPrescribed', 'Prescribed: {{prescribed}}', { prescribed: other.prescribed })}</div>
+              <div>{t('wasEntered', 'Entered: {{entered}}', { entered: other.entered })}</div>
+            </div>
           )}
         </>
       )}
@@ -219,9 +235,20 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
           {t('cancel', 'Cancel')}
         </Button>
         <Button disabled={isSaving || (earlier.length > 0 && !isConfirmed)} onClick={submit}>
-          {isSaving ? t('savingRecord', 'Saving…') : t('saveRecord', 'Save record')}
+          {isSaving ? t('savingRecord', 'Saving and reading the chart again…') : t('saveRecord', 'Save record')}
         </Button>
       </div>
+
+      <h4 className={styles.heading}>{t('dosesLastDay', 'All doses of this stay in the last 24 hours')}</h4>
+      {others.length === 0 && <p>{t('noDosesLastDay', 'None is recorded.')}</p>}
+      <ul className={styles.list}>
+        {others.map((dose) => (
+          <li key={dose.uuid}>
+            {dose.medicine && <strong>{dose.medicine} </strong>}
+            <DoseLine dose={dose} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 };

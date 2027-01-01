@@ -16,6 +16,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,7 +28,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.hibernate.SessionFactory;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.Allergen;
@@ -53,9 +56,11 @@ import org.openmrs.module.liberiaemr.medicationchart.MedicationChart;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.web.moduleaccess.ShippedRoles;
 import org.openmrs.module.liberiaemr.web.remotehistory.InstanceRole;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.MainResourceController;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 
 /**
@@ -85,6 +90,7 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 	@Before public void client() throws Exception {
 		ModuleAccessInstaller.install();
 		ShippedRoles.seedAuthenticated();
+		ownTransaction(false);
 		controller = new MedicationChartController() {
 			@Override
 			protected InstanceRole instanceRole() { return instance; }
@@ -112,6 +118,8 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		Context.flushSession();
 	}
 
+	@After public void asOnAServer() throws Exception { ownTransaction(true); }
+
 	// --- recording --------------------------------------------------------------------------------
 
 	@Test public void aDoseIsSavedWithTimeAmountRouteAndNurseAndChangesNothingElse() throws Exception {
@@ -121,6 +129,7 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		assertEquals(325.0, dose.get("amount"));
 		assertEquals(Context.getConceptService().getConcept(50).getUuid(), uuidOf(dose.get("unit")));
 		assertEquals(Context.getConceptService().getConcept(22).getUuid(), uuidOf(dose.get("route")));
+		assertNull(dose.get("prescribed"));
 		assertEquals("Shipped Role", dose.get("by"));
 		assertEquals(regular, dose.get("order"));
 		assertEquals(Collections.singletonList(dose), chart().get("doses"));
@@ -152,6 +161,8 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		assertEquals("pain", medicine(asNeeded).get("asNeededFor"));
 		assertEquals("ONCE", medicine(once).get("kind"));
 		assertEquals(true, medicine(once).get("beforeAdmission"));
+		assertEquals("OUTPATIENT", medicine(once).get("careSetting"));
+		assertEquals(java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000, chart().get("utcOffset"));
 		assertEquals("IN_WORDS", medicine(words).get("kind"));
 		assertEquals("Two now", medicine(words).get("instructions"));
 		// Without a dose unit there is nothing to put a number on.
@@ -319,6 +330,46 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		assertNotNull(saved(again));
 	}
 
+	/** The page lists the doses of this stay only, so it cannot have shown an earlier one. */
+	@Test public void aDoseOfAnEarlierStayIsAskedAboutOnlyWhenItWasShortlyBefore() throws Exception {
+		signIn("Nurse");
+		saved(given(regular, ago(5 * HOUR)));
+		asAdmin();
+		moved("discharge", ago(4 * HOUR));
+		moved("admission", ago(3 * HOUR));
+		signIn("Nurse");
+		assertEquals(Collections.emptyList(), chart().get("doses"));
+		assertNotNull(saved(given(regular, ago(HOUR))));
+	}
+
+	@Test public void aDoseShortlyBeforeIsAskedAboutAcrossTwoStays() throws Exception {
+		signIn("Nurse");
+		saved(given(regular, ago(40 * MINUTE)));
+		asAdmin();
+		moved("discharge", ago(30 * MINUTE));
+		moved("admission", ago(20 * MINUTE));
+		signIn("Nurse");
+		refused(DoseRefused.Kind.EARLIER, given(regular, ago(10 * MINUTE)));
+	}
+
+	@Test public void aMedicinePrescribedOnceStaysFinishedWhenThePrescriptionIsRevised() throws Exception {
+		String once = prescribe(792, 2, ago(DAY), "frequency = " + once());
+		signIn("Nurse");
+		saved(given(once, ago(3 * HOUR)));
+		asAdmin();
+		String revised = revise(once, 2, "frequency = " + once());
+		String again = revise(revised, 2, "frequency = " + once());
+		signIn("Nurse");
+		assertEquals("FINISHED", medicine(again).get("state"));
+		refused(DoseRefused.Kind.CLOSED, confirmingAll(given(again, now)));
+		// Prescribed once for the first time, after a regular prescription: that one dose is still to be given.
+		asAdmin();
+		saved2(regular);
+		String onceNow = revise(regular, 3, "frequency = " + once());
+		signIn("Nurse");
+		assertEquals("ACTIVE", medicine(onceNow).get("state"));
+	}
+
 	// --- corrections ------------------------------------------------------------------------------
 
 	@Test public void aCorrectionKeepsTheFirstRecordWithWhoAndWhy() throws Exception {
@@ -333,6 +384,7 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		Map<String, Object> second = controller.correct(patient.getUuid(), first, fixed, request).getBody();
 		assertEquals(first, second.get("replaces"));
 		assertEquals(300.0, second.get("amount"));
+		assertEquals("what was prescribed is named", 325.0, ((Map<?, ?>) second.get("prescribed")).get("amount"));
 		Context.clearSession();
 		List<?> doses = (List<?>) chart().get("doses");
 		assertEquals(2, doses.size());
@@ -360,6 +412,59 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		assertEquals("Recorded for the wrong client", kept.get("why"));
 		// It no longer counts as an earlier dose.
 		assertNotNull(saved(given(regular, ago(HOUR))));
+	}
+
+	@Test public void aCorrectionKeepsToTheStayOfTheRecord() throws Exception {
+		signIn("Nurse");
+		String old = prescribeAs(792, 2, ago(3 * DAY));
+		String first = (String) saved(given(old, ago(5 * HOUR))).get("uuid");
+		asAdmin();
+		moved("discharge", ago(4 * HOUR));
+		signIn("Nurse");
+		for (Date outside : new Date[] { ago(2 * DAY + HOUR), ago(3 * HOUR) }) {
+			Map<String, Object> fixed = given(old, outside);
+			fixed.put("why", "Wrong time");
+			try { controller.correct(patient.getUuid(), first, fixed, request); fail("outside the stay"); }
+			catch (DoseRefused e) { assertEquals(DoseRefused.Kind.INVALID, e.getKind()); }
+		}
+		Map<String, Object> inside = given(old, ago(6 * HOUR));
+		inside.put("why", "Wrong time");
+		assertEquals(201, controller.correct(patient.getUuid(), first, inside, request).getStatusCodeValue());
+	}
+
+	@Test public void aLateEntryHasTheWardAtTheTimeOfTheDose() throws Exception {
+		moved("transfer", ago(2 * HOUR), 2);
+		signIn("Nurse");
+		String before = (String) saved(given(regular, ago(4 * HOUR))).get("uuid");
+		String after = (String) saved(confirmingAll(given(regular, ago(HOUR)))).get("uuid");
+		asAdmin();
+		assertEquals(Integer.valueOf(1), ward(before));
+		assertEquals(Integer.valueOf(2), ward(after));
+		Map<String, Object> fixed = confirmingAll(given(regular, ago(3 * HOUR)));
+		fixed.put("why", "Wrong time");
+		signIn("Nurse");
+		String moved = (String) controller.correct(patient.getUuid(), after, fixed, request).getBody().get("uuid");
+		asAdmin();
+		assertEquals(Integer.valueOf(1), ward(moved));
+	}
+
+	/** The Visits page shows the encounters of a visit by their type alone. */
+	@Test public void aRemovedOrCorrectedDoseIsNotAmongTheEncountersOfTheVisit() throws Exception {
+		signIn("Nurse");
+		String first = (String) saved(given(regular, ago(HOUR))).get("uuid");
+		Map<String, Object> fixed = given(regular, ago(2 * HOUR));
+		fixed.put("why", "Wrong time");
+		String second = (String) controller.correct(patient.getUuid(), first, fixed, request).getBody().get("uuid");
+		String visitUuid = visit.getUuid();
+		Context.clearSession();
+		String shown = visitAsShown(visitUuid);
+		assertTrue(shown, shown.contains(second) && !shown.contains(first));
+		Map<String, Object> remove = new HashMap<>();
+		remove.put("remove", true);
+		remove.put("why", "Wrong client");
+		controller.correct(patient.getUuid(), second, remove, request);
+		Context.clearSession();
+		assertFalse(visitAsShown(visitUuid).contains(second));
 	}
 
 	// --- other ways in ----------------------------------------------------------------------------
@@ -423,6 +528,14 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		assertEquals(325.0, moved.get("amount"));
 		assertNull(moved.get("corrected"));
 		assertNull(moved.get("replaces"));
+	}
+
+	/** Inside another transaction, what the database showed it before the lock would count. */
+	@Test public void aDoseIsSavedInATransactionOfItsOwn() throws Exception {
+		signIn("Nurse");
+		ownTransaction(true);
+		try { controller.record(patient.getUuid(), given(regular, now), request); fail("inside the transaction of the test"); }
+		catch (IllegalStateException e) { assertTrue(e.getMessage().contains("transaction")); }
 	}
 
 	// --- who --------------------------------------------------------------------------------------
@@ -588,12 +701,57 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 
 	private static void asAdmin() { Context.authenticate("admin", "test"); }
 
-	private void moved(String type, Date when) {
+	/** A dose of a regular prescription, as an administrator. */
+	private void saved2(String order) throws Exception {
+		signIn("Nurse");
+		saved(given(order, ago(5 * HOUR)));
+		asAdmin();
+	}
+
+	private String prescribeAs(int concept, int drug, Date start) throws Exception {
+		asAdmin();
+		String uuid = prescribe(concept, drug, start, "");
+		signIn("Nurse");
+		return uuid;
+	}
+
+	/** As OpenMRS does: the old prescription stops and the new one names it. */
+	private String revise(String order, int drug, String change) {
+		int concept = ((Number) query("select concept_id from orders where uuid = '" + order + "'").get(0)).intValue();
+		String uuid = prescribe(concept, drug, ago(HOUR), change);
+		sql("update orders set order_action = 'REVISE', previous_order_id = " + query("select order_id from orders where uuid = '"
+		        + order + "'").get(0) + " where uuid = '" + uuid + "'");
+		sql("update orders set date_stopped = '" + new java.sql.Timestamp(ago(HOUR).getTime()) + "' where uuid = '" + order + "'");
+		Context.clearSession();
+		return uuid;
+	}
+
+	private static Integer ward(String dose) {
+		return Context.getEncounterService().getEncounterByUuid(dose).getLocation().getLocationId();
+	}
+
+	private static String visitAsShown(String uuid) throws Exception {
+		MockHttpServletRequest asked = new MockHttpServletRequest("GET", "/openmrs/ws/rest/v1/visit/" + uuid);
+		asked.addParameter("v", "custom:(uuid,encounters:(uuid,encounterType:(uuid)))");
+		return new ObjectMapper().writeValueAsString(Context.getRegisteredComponents(MainResourceController.class).get(0)
+		        .retrieve("visit", uuid, asked, new MockHttpServletResponse()));
+	}
+
+	/** The tests run inside one transaction, which is undone at the end. */
+	private static void ownTransaction(boolean required) throws Exception {
+		Field field = MedicationChart.class.getDeclaredField("ownTransaction");
+		field.setAccessible(true);
+		field.set(null, required);
+	}
+
+	private void moved(String type, Date when) { moved(type, when, 1); }
+
+	private void moved(String type, Date when, int ward) {
 		Encounter move = new Encounter();
 		move.setEncounterType(Context.getEncounterService().getEncounterTypeByUuid(ContentUuids.get("var.encountertypes." + type + ".uuid")));
 		move.setPatient(patient);
 		move.setVisit(visit);
-		move.setLocation(Context.getLocationService().getLocation(1));
+		move.setLocation(Context.getLocationService().getLocation(ward));
 		move.setEncounterDatetime(when);
 		Context.getEncounterService().saveEncounter(move);
 		Context.flushSession();

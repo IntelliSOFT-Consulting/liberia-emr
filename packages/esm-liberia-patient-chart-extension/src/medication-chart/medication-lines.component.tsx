@@ -1,8 +1,9 @@
 import React from 'react';
 import { formatDatetime } from '@openmrs/esm-framework';
+import { Tag } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { hiddenText } from '../sensitive-values/sensitive-values.ts';
-import type { AllergyList, Dose, Medicine } from './medication-chart.ts';
+import { amountAndRoute, type AllergyList, type Dose, type Medicine } from './medication-chart.ts';
 import styles from './medication-chart.scss';
 
 export const when = (date: string) => formatDatetime(new Date(date), { noToday: true });
@@ -29,11 +30,16 @@ export const Allergies: React.FC<{ allergies?: AllergyList }> = ({ allergies }) 
 export const AsOrdered: React.FC<{ medicine: Medicine }> = ({ medicine }) => {
   const { t } = useTranslation();
   if (medicine.hidden) return <strong>{hiddenText}</strong>;
-  const dose = [medicine.dose, medicine.doseUnit?.display].filter((part) => part != null).join(' ');
+  const ordered = amountAndRoute({ amount: medicine.dose, unit: medicine.doseUnit, route: medicine.route });
   return (
     <div>
-      <strong>{medicine.medicine}</strong>
-      <div>{[dose, medicine.route?.display, medicine.frequency].filter(Boolean).join(' · ')}</div>
+      <strong>{medicine.medicine}</strong>{' '}
+      {medicine.beforeAdmission && (
+        <Tag type="purple" size="sm">
+          {t('beforeAdmission', 'Prescribed before this admission')}
+        </Tag>
+      )}
+      <div>{[ordered, medicine.frequency].filter(Boolean).join(' · ')}</div>
       {medicine.kind === 'AS_NEEDED' && (
         <div>
           {medicine.asNeededFor
@@ -45,7 +51,8 @@ export const AsOrdered: React.FC<{ medicine: Medicine }> = ({ medicine }) => {
       <div className={styles.quiet}>
         {medicine.state === 'NOT_STARTED' ? t('startsOn', 'Starts') : t('startedOn', 'Started')} {medicine.start && when(medicine.start)}
         {medicine.end && ` · ${t('endsOn', 'End')} ${when(medicine.end)}`}
-        {medicine.beforeAdmission && ` · ${t('beforeAdmission', 'Prescribed before this admission')}`}
+        {medicine.careSetting &&
+          ` · ${medicine.careSetting === 'OUTPATIENT' ? t('careSettingOutpatient', 'Care setting: outpatient') : t('careSettingInpatient', 'Care setting: inpatient')}`}
       </div>
     </div>
   );
@@ -54,17 +61,21 @@ export const AsOrdered: React.FC<{ medicine: Medicine }> = ({ medicine }) => {
 /** One record in one line. */
 export const DoseLine: React.FC<{ dose: Dose; prefix?: string }> = ({ dose, prefix }) => {
   const { t } = useTranslation();
-  const amount = dose.amountText || [dose.amount, dose.unit?.display].filter((part) => part != null).join(' ');
   const result = dose.hidden
     ? hiddenText
     : dose.given
-      ? [t('doseGiven', 'Given'), amount, dose.route?.display]
+      ? [t('doseGiven', 'Given'), amountAndRoute({ ...dose, amount: dose.amountText || dose.amount })]
       : [t('doseNotGiven', 'Not given'), dose.reason?.display, dose.reasonText];
   return (
     <span>
       {prefix && `${prefix}: `}
       {when(dose.time)} · {Array.isArray(result) ? result.filter(Boolean).join(' · ') : result}
       {dose.by && ` · ${dose.by}`}
+      {dose.prescribed && (
+        <Tag type="warm-gray" size="sm">
+          {t('notAsPrescribed', 'Not as prescribed: {{prescribed}}', { prescribed: amountAndRoute(dose.prescribed) })}
+        </Tag>
+      )}
     </span>
   );
 };

@@ -38,7 +38,7 @@ describe('Medication chart', () => {
     makeProvider(userFor('Physician Assistant')).then((uuid) => { meta.prescriber = uuid; });
     patientWithVisit('F', '1990-03-14').then((context) => { client = context; });
     asAdmin('GET', `${REST}/encountertype?v=custom:(uuid,name)&limit=100`).then(({ body }) => {
-      ['Order', 'Admission', 'Medication Dose'].forEach((name) => { meta[name] = byName(body.results, name); });
+      ['Order', 'Admission'].forEach((name) => { meta[name] = byName(body.results, name); });
     });
     asAdmin('GET', `${REST}/caresetting?v=custom:(uuid,name)`).then(({ body }) => { meta.outpatient = byName(body.results, 'Outpatient'); });
     asAdmin('GET', `${REST}/orderentryconfig`).then(({ body: config }) => {
@@ -82,22 +82,35 @@ describe('Medication chart', () => {
     });
   });
 
-  it('saves one of two records made at the same moment, and asks about the other', () => {
+  /** Signing in reads the database on the same connection, before the dose is saved. */
+  [
+    { how: 'from one session', headers: {}, credentials: 'same-origin' as const, role: 'Nurse' },
+    { how: 'from an account that signs in with each request', headers: null, credentials: 'omit' as const, role: 'Midwife' },
+  ].forEach(({ how, headers, credentials, role }) => it(`saves one of two records made at the same moment ${how}, and asks about the other`, () => {
     medicine('Nurse').then((ordered) => {
       loginAs(userFor('Nurse'), 'medication-chart');
       cy.visit('/openmrs/spa/home');
+      const { username, password: secret } = userFor(role);
       cy.window().then({ timeout: 60000 }, (page) => {
         const send = () =>
           page.fetch(`${url()}/dose`, {
-            method: 'POST', credentials: 'same-origin', body: JSON.stringify(entry(ordered)),
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          }).then(({ status }) => status);
+            method: 'POST', credentials, body: JSON.stringify(entry(ordered)),
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(headers ?? { Authorization: `Basic ${btoa(`${username}:${secret}`)}` }) },
+          }).then((answer) => answer.json().then((body) => ({ status: answer.status, uuid: body.uuid as string })));
         return Promise.all([send(), send()]);
-      }).then((statuses) => expect(statuses.sort()).to.deep.eq([201, 409]));
+      }).then((answers) => {
+        expect(answers.map(({ status }) => status).sort()).to.deep.eq([201, 409]);
+        const saved = answers.find(({ status }) => status === 201);
+        api(userFor('Nurse'), 'POST', `${url()}/dose/${saved?.uuid}/correction`, { remove: true, why: 'e2e' }).its('status').should('eq', 201);
+        // The timeline of the visit lists its encounters. A removed dose is not among them.
+        asAdmin('GET', `${REST}/visit/${client.visit}?v=custom:(uuid,encounters:(uuid))`).then(({ body }) =>
+          expect(body.encounters.map(({ uuid }: Dose) => uuid)).not.to.include(saved?.uuid));
+      });
     });
-  });
+  }));
 
   it('shows the dose on the page, with the allergies, and keeps the first record when it is corrected', () => {
+    medicine('Nurse').then((ordered) => record('Nurse', entry(ordered)).its('status').should('eq', 201));
     loginAs(userFor('Nurse'), 'medication-chart');
     loadLocalEsms([{ module: '@liberiaemr/esm-liberia-patient-chart-extension', dir: 'esm-liberia-patient-chart-extension', needs: 'liberia-medication-chart' }]);
     cy.visit(`/openmrs/spa/patient/${client.patient}/chart/medication-chart`);
@@ -108,6 +121,7 @@ describe('Medication chart', () => {
     cy.get('#dose-why').type('e2e: half was spat out');
     cy.get('#dose-given').check({ force: true });
     cy.get('#dose-amount').clear().type('0.5');
+    cy.contains('This is not what was prescribed').should('be.visible');
     cy.contains('button', 'Save record').click();
     cy.contains('e2e: half was spat out', { timeout: 30000 }).should('be.visible');
     api(userFor('Nurse'), 'GET', url()).then(({ body }) => {

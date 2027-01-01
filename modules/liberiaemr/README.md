@@ -161,7 +161,7 @@ The prescriptions of an admitted client and the doses recorded on the ward
 
 | Request to `/ws/rest/v1/liberiaemr/medicationchart/{patient}` | Does |
 |---|---|
-| **GET** | `now`, `admitted`, `admittedSince`, `leftAt`, `mayRecord`, `medicines[]`, `doses[]` since the admission, `reasons[]`, `routes[]`, `allergies` |
+| **GET** | `now`, `utcOffset` in minutes, `admitted`, `admittedSince`, `leftAt`, `mayRecord`, `medicines[]`, `doses[]` since the admission, `reasons[]`, `routes[]`, `allergies` |
 | **POST** `/dose` | Records one: `order`, `time` (ISO 8601 with its offset), `given`, then `amount` or `amountText` and `route`, or `reason` and `reasonText`. `seen[]`: the records of this medicine on the screen. `confirmed[]`: those the user confirmed |
 | **POST** `/dose/{uuid}/correction` | The same with `why`, or `{"remove": true, "why": "..."}` |
 

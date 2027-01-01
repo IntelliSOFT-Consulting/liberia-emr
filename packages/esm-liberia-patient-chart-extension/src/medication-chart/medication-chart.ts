@@ -30,6 +30,14 @@ export interface Medicine {
   instructions?: string | null;
   start?: string;
   end?: string | null;
+  careSetting?: 'OUTPATIENT' | 'INPATIENT' | null;
+}
+
+/** An amount and a route, prescribed or given. */
+export interface AmountAndRoute {
+  amount?: number | string | null;
+  unit?: Named | null;
+  route?: Named | null;
 }
 
 export interface Dose {
@@ -44,6 +52,8 @@ export interface Dose {
   amountText?: string | null;
   unit?: Named | null;
   route?: Named | null;
+  /** Only when another amount or route was given than prescribed. */
+  prescribed?: AmountAndRoute | null;
   reason?: Named | null;
   reasonText?: string | null;
   by?: string | null;
@@ -63,6 +73,8 @@ export interface AllergyList {
 
 export interface Chart {
   now: string;
+  /** Minutes from UTC on the server. */
+  utcOffset?: number;
   admitted: boolean;
   admittedSince: string | null;
   leftAt: string | null;
@@ -93,6 +105,25 @@ export function sections(medicines: Medicine[]): Array<{ section: Section; medic
 /** The records of this medicine that still count, newest first, from any prescription of it. */
 export function dosesOf(medicine: Medicine, doses: Dose[]): Dose[] {
   return doses.filter((dose) => !dose.corrected && dose.same !== undefined && dose.same === medicine.same).reverse();
+}
+
+const DAY = 86_400_000;
+
+/** Every dose of this stay from the last 24 hours that still counts, newest first, hidden ones too. */
+export function lastDay(chart: Chart, now: Date): Dose[] {
+  return chart.doses.filter((dose) => !dose.corrected && now.getTime() - Date.parse(dose.time) <= DAY).reverse();
+}
+
+/** "250 mg · Oral" */
+export function amountAndRoute({ amount, unit, route }: AmountAndRoute): string {
+  return [[amount, unit?.display].filter((part) => part != null && part !== '').join(' '), route?.display].filter(Boolean).join(' · ');
+}
+
+/** The server's zone, such as "UTC+05:30", when this computer shows times in another one. Null when they agree. */
+export function otherZone({ utcOffset }: Chart, now: Date): string | null {
+  if (utcOffset === undefined || utcOffset === -now.getTimezoneOffset()) return null;
+  const minutes = Math.abs(utcOffset);
+  return `UTC${utcOffset < 0 ? '-' : '+'}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
 /** A corrected record has another in its place. A removed one has not. */
@@ -198,11 +229,19 @@ export function request(entry: Entry, medicine: Medicine, seen: string[], confir
   };
 }
 
-/** True when the amount or the route entered is not the one prescribed. Said, not stopped. */
-export function differs(entry: Entry, medicine: Medicine): boolean {
-  if (entry.outcome !== 'given') return false;
-  const amount = medicine.doseUnit && medicine.dose != null && entry.amount !== '' && Number(entry.amount) !== medicine.dose;
-  return Boolean(amount || (medicine.route && entry.route && entry.route !== medicine.route.uuid));
+/** What was prescribed and what was entered, when they are not the same. Said, not stopped: there is no limit here. */
+export function difference(entry: Entry, medicine: Medicine, routes: Named[]): { prescribed: string; entered: string } | null {
+  if (entry.outcome !== 'given') return null;
+  const amount = medicine.doseUnit && medicine.dose != null && entry.amount.trim() !== '' && Number(entry.amount) !== medicine.dose;
+  if (!amount && !(medicine.route && entry.route && entry.route !== medicine.route.uuid)) return null;
+  return {
+    prescribed: amountAndRoute({ amount: medicine.dose, unit: medicine.doseUnit, route: medicine.route }),
+    entered: amountAndRoute({
+      amount: medicine.doseUnit ? entry.amount.trim() : entry.amountText.trim(),
+      unit: medicine.doseUnit,
+      route: [medicine.route, ...routes].find((route) => route?.uuid === entry.route),
+    }),
+  };
 }
 
 export type Saved =

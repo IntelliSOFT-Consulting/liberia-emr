@@ -56,6 +56,13 @@
   padding: layout.$spacing-04;
 }
 
+.warning {
+  background-color: #fcf4d6; // Carbon yellow 10
+  border: 2px solid #f1c21b; // Carbon yellow 30
+  color: #161616;
+  padding: layout.$spacing-04;
+}
+
 .buttons {
   display: flex;
   gap: layout.$spacing-03;
