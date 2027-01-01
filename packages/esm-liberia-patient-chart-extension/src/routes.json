@@ -126,6 +126,32 @@
       }
     },
     {
+      "name": "liberia-medication-chart-link",
+      "component": "medicationChartLink",
+      "slot": "patient-chart-dashboard-slot",
+      "order": 4.5,
+      "online": true,
+      "offline": false,
+      "meta": {
+        "slot": "patient-chart-medication-chart-dashboard-slot",
+        "path": "medication-chart",
+        "title": "Medication chart",
+        "columns": 1,
+        "columnSpan": 1,
+        "hideDashboardTitle": true
+      }
+    },
+    {
+      "name": "liberia-medication-chart",
+      "component": "medicationChart",
+      "slot": "patient-chart-medication-chart-dashboard-slot",
+      "online": true,
+      "offline": false,
+      "meta": {
+        "fullWidth": true
+      }
+    },
+    {
       "name": "liberia-sensitive-control",
       "component": "sensitiveControl",
       "slot": "patient-banner-tags-slot",

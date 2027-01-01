@@ -40,7 +40,8 @@ One table per programme, named `traceability-<programme>.csv` and sharing the co
 [`traceability-srh.csv`](traceability-srh.csv) process EMR.SRH of the DAK document,
 [`traceability-sick-child.csv`](traceability-sick-child.csv) process EMR.CH of the DAK document,
 [`traceability-registration.csv`](traceability-registration.csv) SMS consent, EMR.A.NDE7 of the DAK document,
-[`traceability-emergency.csv`](traceability-emergency.csv) process EMR.EMG of the DAK document, and
+[`traceability-emergency.csv`](traceability-emergency.csv) process EMR.EMG of the DAK document,
+[`traceability-medication-chart.csv`](traceability-medication-chart.csv) step 4 of process EMR.G of the DAK document, and
 [`traceability-referral.csv`](traceability-referral.csv) process EMR.L of the DAK document; another programme
 starts its own file rather than extending one of these. The counts below are for MCH.
 

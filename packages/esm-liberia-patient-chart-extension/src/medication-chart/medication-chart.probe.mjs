@@ -1,0 +1,31 @@
+/** Renders the medication chart in the states a user can meet and prints the HTML of each. */
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const { default: MedicationChart } = await import('./medication-chart.component.tsx');
+const { default: DoseForm } = await import('./dose-form.component.tsx');
+const { chart, medicine, dose } = JSON.parse(readFileSync(0, 'utf8'));
+const common = { serverNow: () => new Date(chart.now), save: async () => ({ result: 'saved' }), onClose() {} };
+const render = (part = {}, props = {}) =>
+  renderToStaticMarkup(createElement(MedicationChart, { ...common, chart: { ...chart, ...part }, ...props }));
+const open = { initialOpen: { medicine } };
+
+console.log(JSON.stringify({
+  list: render(),
+  reader: render({ mayRecord: false, medicines: [{ ...medicine, canRecord: false }] }),
+  stopped: render({ medicines: [{ ...medicine, canRecord: false, state: 'STOPPED' }] }),
+  form: render({}, open),
+  unread: render({ allergies: { status: 'NOT_READ' } }, open),
+  unknown: render({ allergies: undefined }, open),
+  notRecorded: render({ allergies: { status: 'NOT_RECORDED', names: [] } }),
+  none: render({ allergies: { status: 'NONE', names: [] } }),
+  earlier: renderToStaticMarkup(createElement(DoseForm, { ...common, chart, medicine, initialEarlier: [dose] })),
+  history: render({ doses: [
+    { ...dose, corrected: true, why: 'Wrong time', correctedBy: 'QA Midwife', correctedAt: chart.now },
+    { ...dose, uuid: 'b', replaces: dose.uuid },
+  ] }),
+  notAdmitted: render({ admitted: false, admittedSince: null, medicines: [{ ...medicine, canRecord: false }] }),
+  hidden: render({ medicines: [{ uuid: 'h', state: 'ACTIVE', canRecord: false, hidden: true }], doses: [{ uuid: 'd', time: chart.now, hidden: true }] }),
+  old: render({}, { isOld: true }),
+}));
