@@ -213,7 +213,8 @@ describe('The ways back to an account that must change its password', () => {
       ].forEach(({ url, body }) =>
         admin().then((auth) =>
           api(auth, 'POST', url, body, false).then((answer) => {
-            expect(answer.status, url).to.be.at.least(400);
+            // REST has no status of its own for this refusal.
+            expect(answer.status, url).to.eq(500);
             expect(JSON.stringify(answer.body), url).to.match(reason);
           }),
         ),
@@ -230,6 +231,9 @@ describe('The ways back to an account that must change its password', () => {
           expect(status).to.eq(400);
           expect(body.error.message).to.match(reason);
         });
+        // Each refusal left the password as it was.
+        api({ ...user, password: second }, 'GET', `${REST}/session`).its('body.authenticated').should('eq', true);
+        api({ ...user, password: second }, 'GET', PATIENTS).its('status').should('eq', 200);
         const third = runPassword('Third');
         confirm(third).its('status').should('eq', 200);
         worksWith({ ...user, password: second }, third);

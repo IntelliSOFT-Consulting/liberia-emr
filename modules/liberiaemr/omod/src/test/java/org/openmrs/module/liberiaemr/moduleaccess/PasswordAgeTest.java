@@ -16,7 +16,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -44,6 +46,7 @@ import org.openmrs.module.liberiaemr.api.dao.PasswordResetTokenDao;
 import org.openmrs.module.liberiaemr.api.impl.LiberiaEMRServiceImpl;
 import org.openmrs.module.liberiaemr.web.controller.PasswordAccountsController;
 import org.openmrs.module.liberiaemr.web.moduleaccess.PasswordChangeFilter;
+import org.openmrs.module.liberiaemr.web.moduleaccess.PasswordChangeFilterTest;
 import org.openmrs.module.liberiaemr.web.session.PasswordChangeSessionAdvice;
 import org.openmrs.module.webservices.rest.web.filter.AuthorizationFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
@@ -55,6 +58,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.servlet.DispatcherServlet;
 
 /** How old a password may become, and which ones cannot be chosen again (LE-711). Made-up accounts and passwords. */
 @ContextConfiguration(locations = "classpath:anc-lookup-test-context.xml")
@@ -321,11 +325,104 @@ public class PasswordAgeTest extends BaseModuleContextSensitiveTest {
 
 	private static final long HOURS_AWAY = 5 * PasswordAge.HOUR;
 
-	@Test public void theTablesMissingKeepsNobodyOut() throws Exception {
+	@Test public void aFaultKeepsNobodyFromSigningIn() {
 		rules(90, 3);
 		User user = user(password(1));
-		sql("DELETE FROM liberiaemr_password_state");
+		PasswordAge.clock = () -> { throw new IllegalStateException("made up"); };
 		assertNull(PasswordAge.due(user));
+	}
+
+	/** The state has one row. When it is lost, passwords can still be set, and it is made again. */
+	@Test public void aLostStateIsMadeAgain() {
+		rules(90, 3);
+		User user = user(password(1));
+		for (Runnable set : new Runnable[] { () -> change(stored(user), password(2)), () -> reset(user, password(3)), () -> user(password(1)) }) {
+			sql("DELETE FROM liberiaemr_password_state");
+			set.run();
+			Context.flushSession();
+			assertEquals(1, rows("SELECT state_id, applied_days FROM liberiaemr_password_state WHERE applied_days = 90").size());
+		}
+		sql("DELETE FROM liberiaemr_password_state");
+		assertEquals("signing in", 90, PasswordAge.due(user).daysLeft);
+		refused(user, password(2));
+	}
+
+	/** The notice can be turned off. The services still have to be named before the first password ends. */
+	@Test public void withoutANoticeNoneEndsAtOnce() {
+		List<User> staff = staff(20);
+		set(PasswordAge.GP_NOTICE, "0");
+		rules(90, 3);
+		for (User user : staff) { assertTrue(PasswordAge.due(user).daysLeft >= 14); }
+		rules(10, 3);
+		for (User user : staff) { assertTrue("a short limit", PasswordAge.due(user).daysLeft >= 9); }
+		rules(1, 3);
+		assertEquals(0, passed(staff));
+	}
+
+	/** On MariaDB two new users at the same moment would wait for each other. H2 has no such locks, so the statements are read. */
+	@Test public void aNewUserTakesNoLock() {
+		rules(90, 3);
+		User user = user(password(1));
+		sql("DELETE FROM liberiaemr_password");
+		List<String> sent = new ArrayList<>();
+		Context.getRegisteredComponents(DbSessionFactory.class).get(0).getCurrentSession().doWork(connection -> {
+			Connection recorded = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class }, (proxy, method, sentValues) -> {
+				if ("prepareStatement".equals(method.getName())) { sent.add((String) sentValues[0]); }
+				return method.invoke(connection, sentValues);
+			});
+			PasswordAge.note(recorded, user.getUserId(), null, new PasswordAge.Stored("made-up", "salt"), 3, 90);
+		});
+		assertEquals(1, kept(user));
+		assertTrue(sent.toString(), sent.stream().anyMatch(sql -> sql.startsWith("INSERT INTO liberiaemr_password ")));
+		for (String sql : sent) {
+			assertFalse(sql, sql.contains("FROM liberiaemr_password ") && (sql.contains("FOR UPDATE") || sql.contains("DELETE")));
+		}
+	}
+
+	// --- the pages and the answers of REST ------------------------------------------------------------------------
+
+	/** They look for the mark themselves. For the age, they are led to their own page for the password. */
+	@Test public void theLegacyPagesAskToo() throws Exception {
+		rules(90, 3);
+		User user = user(password(1));
+		signIn(user, password(1));
+		assertEquals(200, send(in(new MockHttpSession(), "GET /admin/index.htm")).getStatus());
+		use(90);
+		signIn(user, password(1));
+		MockHttpSession session = new MockHttpSession();
+		for (String page : new String[] { "GET /admin/index.htm", "GET /index.htm", "POST /admin/users/user.form", "GET /patientDashboard.form" }) {
+			assertEquals(page, "/openmrs/admin/users/changePassword.form", send(in(session, page)).getRedirectedUrl());
+		}
+		for (String needed : new String[] { "GET /admin/users/changePassword.form", "POST /admin/users/changePassword.form", "GET /logout", "GET /ms/logout",
+		        "GET /csrfguard", "GET /openmrs.js", "GET /images/alert.gif", "GET /health/started", "GET /spa/home" }) {
+			assertNull(needed, send(in(session, needed)).getRedirectedUrl());
+		}
+		changeOwn(password(1), password(2));
+		assertNull(send(in(session, "GET /admin/index.htm")).getRedirectedUrl());
+		use(90);
+		set(PasswordChange.GP_ENFORCED, "false");
+		signIn(user, password(2));
+		assertNull("with the setting only", send(in(new MockHttpSession(), "GET /admin/index.htm")).getRedirectedUrl());
+	}
+
+	/** What REST makes of the refusal. PasswordReset.cy.ts expects the same of a running server. */
+	@Test public void anAdministratorIsToldWhyByRest() throws Exception {
+		rules(90, 3);
+		User user = user(password(1));
+		change(user, password(2));
+		DispatcherServlet servlet = PasswordChangeFilterTest.servlet(applicationContext);
+		for (String[] sent : new String[][] { { "/rest/v1/password/", "newPassword" }, { "/rest/v1/user/", "password" } }) {
+			MockHttpServletRequest request = request("POST /ws" + sent[0] + user.getUuid());
+			request.setServletPath("/ws");
+			request.setPathInfo(sent[0] + user.getUuid());
+			request.setContentType("application/json");
+			request.setContent(("{\"" + sent[1] + "\":\"" + password(1) + "\"}").getBytes(StandardCharsets.UTF_8));
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			servlet.service(request, response);
+			assertEquals(sent[0] + response.getContentAsString(), 500, response.getStatus());
+			assertTrue(response.getContentAsString(), response.getContentAsString().contains("one of your last 3 passwords"));
+			undo();
+		}
 	}
 
 	// --- one of the last passwords ---------------------------------------------------------------------------

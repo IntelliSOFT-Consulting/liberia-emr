@@ -54,6 +54,10 @@ public class PasswordChangeFilter implements Filter {
 	static final Set<String> SERVED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("GET /ws/rest/v1/session",
 	    "DELETE /ws/rest/v1/session", "POST " + PASSWORD, "POST /ws/liberiaemr/passwordReset/request",
 	    "POST /ws/liberiaemr/passwordReset/confirm", "GET /ws/liberiaemr/health")));
+	static final String LEGACY_CHANGE = "/admin/users/changePassword.form";
+	/** The page to change the password, signing out, the files of a page, and what is no legacy page. */
+	private static final Pattern LEGACY_SERVED = Pattern.compile("(?i)/admin/users/changePassword\\.form|(/ms(/legacyui)?)?/logout|/csrfguard"
+	        + "|/spa(/.*)?|/health(/.*)?|.*\\.(js|withjstl|css|gif|jpe?g|png|ico|svg|woff2?|ttf|map)");
 	private static final Pattern WEB_SERVICES = Pattern.compile("/ws(?:[/;]|$)|/(?:" + NoStoreFilter.FHIR_PATH + ")(?:[/;]|$)");
 	private static final String MESSAGE = "You must change your password before you can continue.";
 	private static final String REST_BODY = "{\"error\":{\"message\":\"" + MESSAGE + "\",\"code\":\"" + CODE + "\",\"detail\":\"\"}}";
@@ -78,6 +82,11 @@ public class PasswordChangeFilter implements Filter {
 		remember(http.getSession(false), user);
 		String path = ClinicalResponseFilter.resolved(http);
 		if (!webService(path) && !webService(http.getRequestURI()) || ClinicalResponseFilter.describesTheServer(http)) {
+			// The legacy pages look for the mark themselves, and do not know the age.
+			if (page(path) && !PasswordChange.asked(user) && waiting(http, user)) {
+				((HttpServletResponse) response).sendRedirect((http.getContextPath() == null ? "" : http.getContextPath()) + LEGACY_CHANGE);
+				return;
+			}
 			chain.doFilter(request, response);
 			return;
 		}
@@ -100,6 +109,9 @@ public class PasswordChangeFilter implements Filter {
 		}
 		finally { RequestUserContext.end(own); }
 	}
+
+	/** Whether this is a page that waits for the new password, and not what the page for it needs. */
+	private static boolean page(String path) { return path != null && !LEGACY_SERVED.matcher(path).matches(); }
 
 	private static boolean webService(String path) { return path != null && WEB_SERVICES.matcher(path).find(); }
 

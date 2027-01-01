@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -73,6 +74,8 @@ public final class PasswordAge {
 	static final long GAP = 14 * DAY;
 	/** A clock that went back is believed after this time. */
 	static final long BELIEVED = 7 * DAY;
+	/** More passwords than are ever kept for one user. */
+	private static final int MANY = 100000;
 	private static final Log log = LogFactory.getLog(PasswordAge.class);
 	/** Changed by tests only. */
 	static volatile LongSupplier clock = System::currentTimeMillis;
@@ -130,7 +133,7 @@ public final class PasswordAge {
 		Stored kept = latest(connection, user, false);
 		if (!present.same(kept)) {
 			// Set past OpenMRS, or not seen before. Looked at again, because another sign-in may have noted it just now.
-			state(connection, true);
+			if (state(connection, true) == null) { restore(connection); }
 			kept = latest(connection, user, true);
 			if (!present.same(kept)) {
 				insert(connection, user, present, false, today);
@@ -172,6 +175,9 @@ public final class PasswordAge {
 	public static int days() { return number(GP_DAYS, 0, 90); }
 
 	private static int last() { return number(GP_LAST, 0, 3); }
+
+	/** The first day on which one of many passwords ends, whatever the notice is: services have to be named before that. */
+	private static long start(int days) { return Math.max(1, Math.min(14, days - 1)) * DAY; }
 
 	/** At least one day is left for the change itself. */
 	private static int notice(int days) { return Math.min(number(GP_NOTICE, 14, 14), days - 1); }
@@ -224,7 +230,8 @@ public final class PasswordAge {
 	private static long today(Connection connection, int days) throws SQLException {
 		long now = now();
 		State state = state(connection, false);
-		if (state.days == days && state.seen != null) {
+		if (state == null) { restore(connection); }
+		else if (state.days == days && state.seen != null) {
 			if (state.back == null && now >= state.seen && now - state.seen < HOUR) { return now; }
 			if (state.back != null && now >= state.back && now < state.seen && now - state.back < BELIEVED) { return state.seen; }
 		}
@@ -234,7 +241,7 @@ public final class PasswordAge {
 	/**
 	 * Keeps a whole facility from being asked on one day. Passwords that the limit would end together only because the
 	 * limit is new or shorter, because the server was off, or because its clock was wrong, get days of their own: one
-	 * after the other from the end of the notice, and closer when there are more of them than days in the limit. A
+	 * after the other, the first after 14 days, and closer when there are more of them than days in the limit. A
 	 * password that had ended already stays as it is.
 	 *
 	 * <p>When the clock goes back, as on a server whose battery is empty, the last day that was seen goes on. After a
@@ -255,7 +262,7 @@ public final class PasswordAge {
 		}
 		boolean changed = days != state.days;
 		if (changed || believed || now - seen > GAP) {
-			long soon = changed ? today + notice(days) * DAY : today;
+			long soon = changed ? today + start(days) : today;
 			List<Account> together = new ArrayList<>();
 			for (Account account : all(connection)) {
 				boolean known = account.present.same(account.kept);
@@ -267,7 +274,7 @@ public final class PasswordAge {
 				boolean ended = state.days > 0 && account.kept.from + state.days * DAY <= seen;
 				if (account.kept.from > today || !ended && account.kept.from + days * DAY <= soon) { together.add(account); }
 			}
-			long first = today + notice(days) * DAY;
+			long first = today + start(days);
 			long step = Math.min(DAY, (today + days * DAY - first) / Math.max(1, together.size()));
 			for (int i = 0; i < together.size(); i++) {
 				Account account = together.get(i);
@@ -314,13 +321,7 @@ public final class PasswordAge {
 				if (typed == null ? before.get(i).same(present) : before.get(i).is(typed)) { throw new UsedBefore(last); }
 			}
 			inTransaction(connection -> {
-				long today = days > 0 ? today(connection, days) : now();
-				Stored kept = latest(connection, changed.getUserId(), true);
-				// The call that OpenMRS makes to itself has noted it.
-				if (present.same(kept)) { return null; }
-				if (!before.isEmpty() && !before.get(0).same(kept)) { insert(connection, changed.getUserId(), before.get(0), false, today); }
-				insert(connection, changed.getUserId(), present, true, today);
-				forget(connection, changed.getUserId(), Math.max(1, last));
+				note(connection, changed.getUserId(), before.isEmpty() ? null : before.get(0), present, last, days);
 				return null;
 			});
 			return result;
@@ -336,10 +337,27 @@ public final class PasswordAge {
 		}
 	}
 
+	/**
+	 * Takes no lock on the rows of a user. On MariaDB a lock for a user without rows also covers the place where the rows
+	 * of the next new user go, so two new users at the same moment would wait for each other.
+	 */
+	static void note(Connection connection, int user, Stored before, Stored present, int last, int days) throws SQLException {
+		long today = days > 0 ? today(connection, days) : now();
+		Stored kept = latest(connection, user, false);
+		// The call that OpenMRS makes to itself has noted it.
+		if (present.same(kept)) { return; }
+		if (before != null && !before.same(kept)) { insert(connection, user, before, false, today); }
+		insert(connection, user, present, true, today);
+		List<Stored> all = kept(connection, user, MANY, false);
+		for (Stored old : all.subList(Math.min(all.size(), Math.max(1, last)), all.size())) {
+			update(connection, "DELETE FROM liberiaemr_password WHERE password_id = ?", old.id);
+		}
+	}
+
 	// --- the tables ------------------------------------------------------------------------------------------
 
 	/** A password as OpenMRS stores it. */
-	private static final class Stored {
+	static final class Stored {
 		final String hash;
 		final String salt;
 		int id;
@@ -378,13 +396,20 @@ public final class PasswordAge {
 		try (PreparedStatement select = connection.prepareStatement(
 		    "SELECT last_seen, back_since, applied_days FROM liberiaemr_password_state WHERE state_id = 1" + (lock ? " FOR UPDATE" : ""));
 		        ResultSet row = select.executeQuery()) {
-			if (!row.next()) { throw new SQLException("liberiaemr_password_state is empty"); }
+			if (!row.next()) { return null; }
 			State state = new State();
 			state.seen = time(row.getTimestamp(1));
 			state.back = time(row.getTimestamp(2));
 			state.days = row.getInt(3);
 			return state;
 		}
+	}
+
+	/** The one row was lost, for example with a restored table. It starts again as after an upgrade. */
+	private static void restore(Connection connection) throws SQLException {
+		log.warn("liberiaemr_password_state was empty. The row is made again");
+		try { update(connection, "INSERT INTO liberiaemr_password_state (state_id, applied_days) VALUES (1, 0)"); }
+		catch (SQLIntegrityConstraintViolationException another) { log.debug("Another request has made it"); }
 	}
 
 	private static Long time(Timestamp value) { return value == null ? null : value.getTime(); }
@@ -460,11 +485,6 @@ public final class PasswordAge {
 	private static void insert(Connection connection, int user, Stored password, boolean setNow, long from) throws SQLException {
 		update(connection, "INSERT INTO liberiaemr_password (user_id, password_hash, salt, date_set, counted_from) VALUES (?, ?, ?, ?, ?)",
 		    user, password.hash, password.salt, setNow ? new Timestamp(from) : null, new Timestamp(from));
-	}
-
-	private static void forget(Connection connection, int user, int count) throws SQLException {
-		List<Stored> kept = kept(connection, user, count, true);
-		update(connection, "DELETE FROM liberiaemr_password WHERE user_id = ? AND password_id < ?", user, kept.get(kept.size() - 1).id);
 	}
 
 	private static void update(Connection connection, String sql, Object... values) throws SQLException {
