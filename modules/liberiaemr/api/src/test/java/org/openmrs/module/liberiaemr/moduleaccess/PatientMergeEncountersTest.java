@@ -13,6 +13,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -36,6 +39,9 @@ import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** What a merge opens, and for whom (LE-351). The merge itself is in PrivateConsultationRolesTest. */
 public class PatientMergeEncountersTest extends BaseModuleContextSensitiveTest {
@@ -118,6 +124,51 @@ public class PatientMergeEncountersTest extends BaseModuleContextSensitiveTest {
 			assertEquals("the other request", NOTHING, inAnotherRequest(PatientMergeEncountersTest::opened));
 		});
 		assertEquals("after the merge", NOTHING, opened());
+	}
+
+	/**
+	 * MariaDB keeps what a connection saw in its first read until a commit. H2 does the same when it is asked for this isolation
+	 * level. So what is saved while a merge waits is seen only when nothing that was read before is still open.
+	 */
+	@Test public void aMergeSeesWhatWasSavedAfterTheReadsBeforeIt() throws Exception {
+		String url = session().doReturningWork(connection -> connection.getMetaData().getURL());
+		try (Connection other = DriverManager.getConnection(url, "sa", ""); Statement saved = other.createStatement()) {
+			String before = described();
+			try {
+				for (boolean superUser : new boolean[] { false, true }) {
+					String after = "QA " + superUser;
+					assertEquals(after, inAnotherRequest(() -> {
+						if (superUser) { Context.authenticate("admin", "test"); }
+						String[] seen = new String[1];
+						session().doWork(connection -> {
+							connection.setAutoCommit(false);
+							connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+						});
+						try {
+							if (superUser) { described(); }
+							merge(() -> {
+								assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+								saved.execute("update encounter_type set description = '" + after + "' where encounter_type_id = 2");
+								seen[0] = new TransactionTemplate(Context.getRegisteredComponent("transactionManager",
+								    PlatformTransactionManager.class)).execute(status -> described());
+							});
+						}
+						finally {
+							session().doWork(connection -> {
+								connection.rollback();
+								connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+							});
+						}
+						return seen[0];
+					}));
+				}
+			}
+			finally { saved.execute("update encounter_type set description = '" + before + "' where encounter_type_id = 2"); }
+		}
+	}
+
+	private static String described() {
+		return (String) session().createNativeQuery("select description from encounter_type where encounter_type_id = 2").uniqueResult();
 	}
 
 	@Test public void nothingStaysOpenAfterAMergeThatFails() throws Exception {

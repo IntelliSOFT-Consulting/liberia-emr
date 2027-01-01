@@ -424,6 +424,8 @@ holds for users outside the matrix as well.
   order to assign it*, also when they save another change to an account that has the role. Nothing is saved then.
 * `PatientMergeEncounters` lets a merge move the encounters that the user may not read, for every encounter type with a view
   privilege (HIV and SRH as well). The user is shown none of them. Who may merge has not changed.
+* A merge holds both clients from its start, so a dose, an imaging result or a print of a notification that is being saved is moved too. When a
+  merge fails because of another save at the same moment, nothing is merged: repeat it.
 * `VisitVoids` refuses to delete a visit that holds an encounter, over REST (400) and FHIR (422), with one answer for every such
   visit. Remove or move its encounters first. A super user may delete it. An empty visit is deleted as before.
 * A client in whose record something was recorded can be deleted only by a super user. Anyone else gets the same answer for

@@ -62,7 +62,8 @@ change voids the group with the reason and adds a new one that names it as its p
 
 The OCL exports of the reference application were searched: they have CIEL 12 for a chest X-ray. Their hip X-rays (161332 to 161334) are for
 two views and are not used. ⚠ The full CIEL and the MOH's collections were not searched, so the other terms are local. An examination is added in
-`imaging-opd-ipd.csv` and its sets, without code.
+`radiology-opd-ipd.csv` and its sets, without code. The name of that file matters: files without an order load by name, and this one needs the answers in
+`queue_priority_and_status-national.csv`.
 
 Encounters and observations are what sync already sends and what the audit log already records. **Nothing else writes them:** every other way to
 save, change or delete one is refused for every user (`DoseWrites`, as for the [medication chart](medication-chart.md)). Merging two records of a client moves them along.
