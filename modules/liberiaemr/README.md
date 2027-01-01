@@ -245,6 +245,28 @@ recorded, with its per-location changes, in `liberiaemr_mfl_sync_run` and
 There is no global property for the credentials or the allowed hosts: global properties are
 readable over REST.
 
+### SMS gateway
+Sends one SMS through the provider that `liberiaemr.sms.provider` names. Off by default; nothing sends to a
+patient yet. The decision is [ADR 0017](../../docs/adr/0017-sms-gateway.md); settings, accounts and the REST
+addresses are in the [runbook](../../docs/runbooks/sms-gateway.md).
+
+A job calls one method, outside a long transaction:
+
+```java
+SmsResult result = Context.getRegisteredComponent("liberiaemr.SmsGatewayService", SmsGatewayService.class)
+        .send(new SmsRequest(SmsPurpose.APPOINTMENT_REMINDER, key, phoneNumber, text, consent));
+```
+
+- `key` names this one message for ever, for example the appointment's uuid and the date it reminds of. At most one
+  message is sent for a key.
+- `consent` is `SmsConsent.given()` only when the caller has checked it for this message, now. Anything else, or null,
+  sends nothing.
+- `TRY_LATER`, and `NOT_SENT` with a `getNextAttempt()`, mean: offer the same key again from that time, with consent
+  checked again. Every other status is final, except `NOT_SENT` once its reason is gone.
+
+An adapter implements `SmsProvider` and is listed in `SmsProviders`. It answers `UNKNOWN` whenever the message may have
+gone out.
+
 ### Audit log viewer
 Backs the ICT Unit's audit log page (MOH ICT SOP control B3, `docs/runbooks/audit-log.md`):
 a read-only view of `auditlog_audit_log`, the table the auditlog module writes (control C1).

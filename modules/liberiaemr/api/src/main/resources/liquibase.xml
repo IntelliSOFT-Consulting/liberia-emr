@@ -486,4 +486,72 @@
 		</createIndex>
 	</changeSet>
 
+	<!--
+		The SMS gateway's send record (ADR 0017): a masked number, never the text. It is this server's
+		own record and stays out of sync: it is not in eip.watchedTables, and validate-content.sh fails
+		if it is added.
+	-->
+	<changeSet id="liberiaemr-2027-01-01-sms-message" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="liberiaemr_sms_message"/></not>
+		</preConditions>
+		<comment>One row per SMS offered to a provider (LE-16). message_key is a hash and is unique.</comment>
+		<createTable tableName="liberiaemr_sms_message">
+			<column name="message_id" type="int" autoIncrement="true">
+				<constraints primaryKey="true" nullable="false"/>
+			</column>
+			<column name="uuid" type="char(38)">
+				<constraints nullable="false" unique="true"/>
+			</column>
+			<column name="message_key" type="char(64)">
+				<constraints nullable="false" unique="true"/>
+			</column>
+			<column name="purpose" type="varchar(50)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="provider" type="varchar(50)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="masked_number" type="varchar(20)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="status" type="varchar(20)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="reason" type="varchar(100)"/>
+			<column name="provider_message_id" type="varchar(100)"/>
+			<column name="attempts" type="int" defaultValueNumeric="0">
+				<constraints nullable="false"/>
+			</column>
+			<column name="requested_by" type="int"/>
+			<column name="date_created" type="datetime">
+				<constraints nullable="false"/>
+			</column>
+			<column name="date_last_attempt" type="datetime">
+				<constraints nullable="false"/>
+			</column>
+			<column name="date_next_attempt" type="datetime"/>
+		</createTable>
+		<addForeignKeyConstraint constraintName="liberiaemr_sms_requested_by_fk"
+			baseTableName="liberiaemr_sms_message" baseColumnNames="requested_by"
+			referencedTableName="users" referencedColumnNames="user_id"/>
+		<createIndex indexName="liberiaemr_sms_last_attempt_idx" tableName="liberiaemr_sms_message">
+			<column name="date_last_attempt"/>
+		</createIndex>
+	</changeSet>
+
+	<!--
+		Two settings for an SMS address and key were declared before there was a gateway and were never
+		read. Only empty ones are removed: a value is an administrator's, and the runbook says what to do.
+	-->
+	<changeSet id="liberiaemr-2027-01-01-sms-old-settings" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="global_property"/>
+		</preConditions>
+		<comment>Remove the unused settings liberiaemr.sms.provider.url and .apiKey where they are empty</comment>
+		<delete tableName="global_property">
+			<where>property IN ('liberiaemr.sms.provider.url', 'liberiaemr.sms.provider.apiKey') AND (property_value IS NULL OR property_value = '')</where>
+		</delete>
+	</changeSet>
+
 </databaseChangeLog>

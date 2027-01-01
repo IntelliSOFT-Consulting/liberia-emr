@@ -127,6 +127,12 @@ services:
       LIBERIAEMR_MFL_PASSWORD: ${LIBERIAEMR_MFL_PASSWORD:-}
       LIBERIAEMR_MFL_PASSWORD_FILE: ${LIBERIAEMR_MFL_PASSWORD_FILE:-}
       LIBERIAEMR_MFL_ALLOWED_HOSTS: ${LIBERIAEMR_MFL_ALLOWED_HOSTS:-dhis2.moh.gov.lr}
+      # SMS gateway (liberiaemr module, ADR 0017), off until an administrator turns it on. The
+      # account is a deployment secret; the hosts are where it may be sent. All empty: no SMS.
+      LIBERIAEMR_SMS_USERNAME: ${LIBERIAEMR_SMS_USERNAME:-}
+      LIBERIAEMR_SMS_SECRET: ${LIBERIAEMR_SMS_SECRET:-}
+      LIBERIAEMR_SMS_SECRET_FILE: ${LIBERIAEMR_SMS_SECRET_FILE:-}
+      LIBERIAEMR_SMS_ALLOWED_HOSTS: ${LIBERIAEMR_SMS_ALLOWED_HOSTS:-}
       # Remote Search of the central server (liberiaemr module). They come from the environment
       # only: the URL must be https, and the service account is never read from a global
       # property. The password is a deployment secret: mount the password file and leave the
@@ -164,6 +170,8 @@ services:
       # /run/secrets/mfl-password to use it. Unset, /dev/null is mounted: an empty password,
       # so the MFL sync is unavailable. See docs/runbooks/mfl-sync.md.
       - ${LIBERIAEMR_MFL_PASSWORD_HOST_FILE:-/dev/null}:/run/secrets/mfl-password:ro
+      # The SMS provider's secret, the same way. See docs/runbooks/sms-gateway.md.
+      - ${LIBERIAEMR_SMS_SECRET_HOST_FILE:-/dev/null}:/run/secrets/sms-secret:ro
       # The Remote Search service account's password, the same way: a host file, mode 0400 and
       # owned by uid 1001, mounted read-only. Set LIBERIAEMR_REMOTE_PASSWORD_FILE to
       # /run/secrets/remote-search-password to use it. Unset, /dev/null is mounted: an empty

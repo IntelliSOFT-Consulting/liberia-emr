@@ -106,6 +106,12 @@ services:
       LIBERIAEMR_MFL_PASSWORD: ${LIBERIAEMR_MFL_PASSWORD:-}
       LIBERIAEMR_MFL_PASSWORD_FILE: ${LIBERIAEMR_MFL_PASSWORD_FILE:-}
       LIBERIAEMR_MFL_ALLOWED_HOSTS: ${LIBERIAEMR_MFL_ALLOWED_HOSTS:-dhis2.moh.gov.lr}
+      # SMS gateway (liberiaemr module, ADR 0017), off until an administrator turns it on. The
+      # account is a deployment secret; the hosts are where it may be sent. All empty: no SMS.
+      LIBERIAEMR_SMS_USERNAME: ${LIBERIAEMR_SMS_USERNAME:-}
+      LIBERIAEMR_SMS_SECRET: ${LIBERIAEMR_SMS_SECRET:-}
+      LIBERIAEMR_SMS_SECRET_FILE: ${LIBERIAEMR_SMS_SECRET_FILE:-}
+      LIBERIAEMR_SMS_ALLOWED_HOSTS: ${LIBERIAEMR_SMS_ALLOWED_HOSTS:-}
       # Empty turns the sync status page off. A facility points it at its own monitoring.
       LIBERIAEMR_SYNC_MONITORING_URL: ${LIBERIAEMR_SYNC_MONITORING_URL:-http://prometheus:9090}
       # Read by the Sync conflicts page; empty turns it off. The window is for display only.
@@ -131,6 +137,8 @@ services:
       # /run/secrets/mfl-password to use it. Unset, /dev/null is mounted: an empty password,
       # so the MFL sync is unavailable. See docs/runbooks/mfl-sync.md.
       - ${LIBERIAEMR_MFL_PASSWORD_HOST_FILE:-/dev/null}:/run/secrets/mfl-password:ro
+      # The SMS provider's secret, the same way. See docs/runbooks/sms-gateway.md.
+      - ${LIBERIAEMR_SMS_SECRET_HOST_FILE:-/dev/null}:/run/secrets/sms-secret:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/openmrs/health/started"]
       interval: 20s
