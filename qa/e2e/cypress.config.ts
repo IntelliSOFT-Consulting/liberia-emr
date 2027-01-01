@@ -1,4 +1,5 @@
 import { defineConfig } from 'cypress'
+import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -94,6 +95,27 @@ export default defineConfig({
             }
           }
           return files
+        },
+        // PasswordReset.cy.ts: runs the statements of docs/runbooks/deploy.md that make a reset link, as they
+        // are written there, in the database container of the local stack. Yields the token.
+        runbookResetToken(systemId: string) {
+          const runbook = fs.readFileSync(path.resolve('../../docs/runbooks/deploy.md'), 'utf8')
+          const sql = [...runbook.matchAll(/```sql\n([\s\S]*?)```/g)]
+            .map(([, block]) => block)
+            .find((block) => block.includes('INSERT INTO liberiaemr_password_reset_token'))
+          if (!sql?.includes('<system id>') || !/^[\w-]+$/.test(systemId)) {
+            throw new Error('docs/runbooks/deploy.md has no statements for a reset link, or the system id is not plain')
+          }
+          const db = execFileSync('docker', ['ps', '-q', '--filter', 'label=com.docker.compose.project=liberiaemr-facility',
+            '--filter', 'label=com.docker.compose.service=db'], { encoding: 'utf8' }).trim()
+          const out = execFileSync('docker', ['exec', '-i', db, 'sh', '-c',
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb --skip-column-names -uroot "$MYSQL_DATABASE"'],
+          { encoding: 'utf8', input: sql.replace('<system id>', systemId) })
+          const [links, token] = (out.trim().split('\n').pop() ?? '').split('\t')
+          if (links !== '1' || !/^[0-9a-f]{64}$/.test(token)) {
+            throw new Error(`The runbook made ${links} links`)
+          }
+          return token
         },
         readDownload(prefix: string) {
           const dir = downloads()

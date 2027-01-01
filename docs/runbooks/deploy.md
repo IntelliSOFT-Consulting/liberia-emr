@@ -147,11 +147,14 @@ SELECT u.username, u.system_id FROM users u JOIN user_property p ON p.user_id = 
 WHERE p.property = 'forcePassword' AND LOWER(p.property_value) = 'true' AND u.retired = 0;
 ```
 
-Run it before setting `liberiaemr.passwordChange.enforced` to `true`. An account that a service signs in with must not
-be on the list, because a service cannot choose a password.
+Until then the server answers everything else with `403`, because the national content package sets
+`liberiaemr.passwordChange.enforced` to `true`. Run the query before the upgrade that brings this setting, and after
+marking accounts. An account that a service signs in with must not be on the list, because a service cannot choose a
+password.
 
 An administrator without the mark can turn the waiting off with `liberiaemr.passwordChange.enforced` set to `false`. That
 applies at once. A marked administrator cannot: the server answers `403` until the password is changed.
+An upgrade can set it to `true` again, so first change the passwords that wait.
 
 **Nobody can get in, because the administrators' passwords are not known.** First use "Forgot password?" on the login
 page. It needs [mail](#password-reset-email) and an email address on the account. Without them, make the same link in

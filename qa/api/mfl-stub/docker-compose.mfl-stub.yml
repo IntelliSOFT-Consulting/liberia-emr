@@ -26,6 +26,9 @@
 #
 # What it changes on the gateway: it listens on 127.0.0.1 only, like the stub. GitHub's runners
 # have their own proxy on 127.0.0.2:443, and with it 0.0.0.0:443 cannot be opened.
+#
+# It also adds mail-stub (qa/api/mail-stub), the relay that PasswordReset.cy.ts reads the reset mail
+# from. It sends nothing on.
 services:
   gateway:
     ports: !override
@@ -42,6 +45,13 @@ services:
         -Djavax.net.ssl.trustStore=/run/qa-mfl/truststore.p12
         -Djavax.net.ssl.trustStorePassword=changeit
         -Djavax.net.ssl.trustStoreType=PKCS12
+      LIBERIAEMR_SMTP_HOST: mail-stub
+      LIBERIAEMR_SMTP_PORT: "1025"
+      LIBERIAEMR_SMTP_USER: ""
+      LIBERIAEMR_FRONTEND_URL: https://localhost/openmrs/spa
+    depends_on:
+      mail-stub:
+        condition: service_healthy
     extra_hosts:
       - "dhis2.moh.gov.lr:127.0.0.1"
     volumes:
@@ -83,3 +93,21 @@ services:
         # redirect-cross-host scenario sends the backend here to prove it will not follow a
         # redirect to another host with credentials attached.
         aliases: [mfl-stub-elsewhere]
+
+  mail-stub:
+    image: python:3.12-alpine
+    user: "65534:65534"
+    restart: "no"
+    command: [python, /stub/mail_stub.py]
+    volumes:
+      - ${QA_MFL_STUB_DIR:?set QA_MFL_STUB_DIR}/../mail-stub:/stub:ro
+    # The tests read the mails from the host, on loopback only.
+    ports:
+      - "127.0.0.1:${QA_MAIL_STUB_PORT:-18025}:8025"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8025/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - liberiaemr

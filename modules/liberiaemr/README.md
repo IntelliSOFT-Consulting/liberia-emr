@@ -211,8 +211,8 @@ password: `PasswordChangeFilter` answers `403` with the code `liberiaemr.passwor
 the session, signing out and `POST /ws/rest/v1/password`. This holds for a session and for a request that brings its
 own user name and password, so do not mark an account that a service uses.
 
-The property is `false` by default. The server then refuses nothing, but the login app asks marked users all the same,
-and a refused password gets a clear reason for everybody. Turn it on together with a pinned login app that has the page: an older one shows such a user the location page without
+The national content package sets it to `true` (`gp-security.xml`). In the module alone it is `false`: the server then refuses nothing, but the login app asks marked users all the same,
+and a refused password gets a clear reason for everybody. It needs a pinned login app that has the page: an older one shows such a user the location page without
 locations.
 
 - A mark that is set while the user is signed in counts from the next sign-in, so that it does not interrupt work that is
