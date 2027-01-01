@@ -10,12 +10,14 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterType;
 import org.openmrs.Form;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.util.PrivilegeConstants;
 
 /**
@@ -24,6 +26,9 @@ import org.openmrs.util.PrivilegeConstants;
  * asking it once for each form gives the same answer as asking it for each encounter.
  */
 public final class EncounterListAccess {
+	/** Held by Nurse and Midwife. */
+	public static final String RECORD_DOSES = "Record Medication Doses";
+
 	private EncounterListAccess() { }
 
 	/**
@@ -54,4 +59,18 @@ public final class EncounterListAccess {
 		}
 		return readable;
 	}
+
+	/**
+	 * Whether the caller reads the medication chart (LE-710): the prescriptions of a patient, as on the medicines page of
+	 * the chart, and the doses recorded for them.
+	 */
+	public static boolean readsDoses() {
+		boolean orders = ModulePrivileges.matrixRole()
+		        ? ModulePrivileges.own(PrivilegeConstants.GET_ORDERS) || ModulePrivileges.own(ModulePrivileges.READ_MODULE_ORDERS)
+		        : Context.isAuthenticated() && Context.hasPrivilege(PrivilegeConstants.GET_ORDERS);
+		return orders && !readableForms(ContentUuids.get("var.encountertype.medication-dose.uuid"), Collections.singleton(null)).isEmpty();
+	}
+
+	/** Whether the caller records doses. The privilege must be in the caller's own roles. */
+	public static boolean recordsDoses() { return ModulePrivileges.own(RECORD_DOSES) && readsDoses(); }
 }

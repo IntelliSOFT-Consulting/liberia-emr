@@ -181,6 +181,10 @@ export const externalRecordsDashboard = getAsyncLifecycle(
   options,
 );
 
+/** Medication chart of an admitted client (LE-710): a page of the patient chart, and its link. */
+export const medicationChartLink = getAsyncLifecycle(() => import('./medication-chart/medication-chart-link.extension'), options);
+export const medicationChart = getAsyncLifecycle(() => import('./medication-chart/medication-chart.extension'), options);
+
 /** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
 export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
 

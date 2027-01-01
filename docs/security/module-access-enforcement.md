@@ -496,6 +496,24 @@ query itself. The page, the CSV file and every total come from the same rows, an
 Administrator read their own. Giving it to another role is one word in that role's row, with the review that a
 change of roles needs.
 
+## Doses on the medication chart
+
+A dose given or not given on the ward (LE-710) is a *Medication Dose Record (given or not given)* encounter of the Pharmacy module. It is read with the
+prescription that it names. The page, its rules and who records are in
+[medication-chart.md](../metadata-specs/medication-chart.md).
+
+| Action | Who |
+|---|---|
+| Read the chart | Whoever reads the medicine orders of a patient: a matrix role that reads Pharmacy and holds Get Orders or Read Module Orders, and another user with Get Orders, Get Encounters and Get Observations |
+| Record, correct, remove a dose | The same, with `Record Medication Doses` in the user's own roles. Nurse and Midwife hold it |
+| Write a dose in any other way | Nobody. `DoseWrites` refuses it in EncounterService, ObsService and the FHIR DAOs, for every user |
+
+- Merging, voiding and restoring a patient move the doses along.
+- At central the chart is read only.
+- The names of hidden sensitive medicines are left out, and they take no dose (ADR 0016).
+
+Giving `Record Medication Doses` to another role is one word in that role's row, with the review that a change of roles needs.
+
 ## Frontend
 
 Display conditions are presentation. Matrix roles hold Get People, so a module

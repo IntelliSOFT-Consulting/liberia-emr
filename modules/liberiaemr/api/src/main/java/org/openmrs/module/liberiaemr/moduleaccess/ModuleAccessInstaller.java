@@ -80,6 +80,7 @@ public final class ModuleAccessInstaller {
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
 		AllergyLists.install();
+		DoseWrites.install();
 		installed = true;
 	}
 
@@ -556,6 +557,11 @@ public final class ModuleAccessInstaller {
 
 		@Override
 		public Object invoke(MethodInvocation invocation) throws Throwable {
+			Object[] arguments = invocation.getArguments() == null ? new Object[0] : invocation.getArguments();
+			for (Object argument : arguments) {
+				if (argument instanceof String) { DoseWrites.requireDelete(recordType, (String) argument); }
+				else { DoseWrites.require(argument); }
+			}
 			if (!ModulePrivileges.matrixRole()) { return invocation.proceed(); }
 			boolean delete = "delete".equals(invocation.getMethod().getName());
 			List<String> proxied = new ArrayList<>();
