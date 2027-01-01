@@ -82,9 +82,11 @@ public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 				expect(name + " reads the patient", true, without);
 				assertFalse(name, without.getContentAsString().toLowerCase().contains("allerg"));
 			}
-			MockHttpServletResponse status = read("patient", patient.getUuid(), "custom:(uuid,allergyStatus)", null);
-			expect(name + " reads the status", reads, status);
-			assertEquals(name, reads, status.getContentAsString().contains("\"allergyStatus\":"));
+			for (String named : new String[] { "custom:(uuid,allergyStatus)", "custom:(uuid,allergyStacustom:tus)" }) {
+				MockHttpServletResponse status = read("patient", patient.getUuid(), named, null);
+				expect(name + " reads the status", reads, status);
+				assertEquals(name, reads, status.getContentAsString().contains("\"allergyStatus\":"));
+			}
 		}
 	}
 
@@ -99,23 +101,33 @@ public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 		Context.flushSession();
 		String uuid = encounter.getUuid();
 		Context.clearSession();
-		String named = "custom:(uuid,allergies:(uuid,comment))";
+		String[] named = { "custom:(uuid,allergies:(uuid,comment))", "custom:(uuid,allercustom:gies:(uuid,comment))" };
 		Set<String> reader = new HashSet<>(Arrays.asList(PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_ENCOUNTERS));
+		Map<String, Set<String>> without = new java.util.LinkedHashMap<>();
+		without.put("QA reader", reader);
+		for (String role : new String[] { "Lab Technician", "Records Officer" }) { without.put(role, ShippedRoles.all().get(role)); }
+		for (Map.Entry<String, Set<String>> role : without.entrySet()) {
+			ShippedRoles.signIn(role.getKey(), role.getValue());
+			for (String representation : named) {
+				MockHttpServletResponse refused = read("encounter", uuid, representation, null);
+				expect(role.getKey(), false, refused);
+				assertFalse(refused.getContentAsString().contains("QA encounter"));
+			}
+		}
 		ShippedRoles.signIn("QA reader", reader);
 		for (String representation : new String[] { null, "full" }) {
 			MockHttpServletResponse usual = read("encounter", uuid, representation, null);
 			expect("as usual", true, usual);
 			assertFalse(usual.getContentAsString().contains("QA encounter"));
 		}
-		MockHttpServletResponse refused = read("encounter", uuid, named, null);
-		expect("without the privilege", false, refused);
-		assertFalse(refused.getContentAsString().contains("QA encounter"));
 
 		reader.add(PrivilegeConstants.GET_ALLERGIES);
 		ShippedRoles.signIn("QA reader", reader);
-		MockHttpServletResponse shown = read("encounter", uuid, named, null);
-		expect("with the privilege", true, shown);
-		assertTrue(shown.getContentAsString().contains("QA encounter"));
+		for (String representation : named) {
+			MockHttpServletResponse shown = read("encounter", uuid, representation, null);
+			expect("with the privilege", true, shown);
+			assertTrue(shown.getContentAsString().contains("QA encounter"));
+		}
 	}
 
 	/** REST signs a caller in from the header of the request, after the filter has started. */

@@ -39,6 +39,8 @@ set, a member or a severity is missing.
   ([pharmacy.md](pharmacy.md)).
 - Reactions stay at the facility that recorded them
   ([sync-entity-coverage.md](../architecture/sync-entity-coverage.md) §4.2).
+- *Known allergies* on the Inpatient Admission Form is free text. It is saved as an observation and is read and
+  written with that form's module, not with Get Allergies. It does not add to the allergy list.
 
 ## 4. Questions for the MOH
 

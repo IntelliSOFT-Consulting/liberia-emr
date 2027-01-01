@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -78,6 +79,7 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern OBS_TREE = Pattern.compile("/ws/rest/.*/obstree([/.]|$)");
 	private static final Pattern FHIR_RESOURCE = Pattern.compile("/(Encounter|Observation|DiagnosticReport)(?:[/;$]|$)");
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
+	private static final String CUSTOM = "custom:";
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
 	/** The allergies of an encounter, and whether a patient has any. REST shows either only when it is asked by name. */
@@ -152,10 +154,16 @@ public class ClinicalResponseFilter implements Filter {
 		String[] representations = request.getParameterValues("v");
 		if (representations == null) { return false; }
 		for (String representation : representations) {
-			if (representation.startsWith("custom:") && asks.test(representation)) { return true; }
+			if (representation.startsWith(CUSTOM) && asks.test(asRestReads(representation))) { return true; }
 		}
 		return false;
 	}
+
+	/**
+	 * A representation, or a query that holds one, as REST reads it: {@code RestServiceImpl.getRepresentation} takes out
+	 * the prefix wherever it stands, once and in this case only. Search a representation only after this.
+	 */
+	static String asRestReads(String representation) { return representation.replace(CUSTOM, ""); }
 
 	private static boolean readsAllergies() {
 		boolean opened = false;
@@ -189,7 +197,7 @@ public class ClinicalResponseFilter implements Filter {
 		boolean hold = clinical || diagnosis;
 		// Any other REST resource can reach an encounter's diagnoses through its representation.
 		boolean diagnosesOnly = diagnosis || (!clinical && (namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http))))
-		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http.getQueryString()));
+		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http));
 		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
 		if (hasAnswers(resolved(http))) { ModuleAccessGuard.holdReadsWithAnswers(); }
 		else if (hold) { ModuleAccessGuard.holdReads(); }
@@ -283,13 +291,30 @@ public class ClinicalResponseFilter implements Filter {
 
 	private static boolean isRest(String uri) { return uri != null && uri.contains("/ws/rest/"); }
 
-	/** Full and default encounter representations include diagnoses, so naming an encounter is enough. */
+	/** The query as it was written, and the representation as the container reads it, which may come in a form body. */
+	static boolean canNestDiagnoses(HttpServletRequest request) {
+		if (canNestDiagnoses(request.getQueryString())) { return true; }
+		String[] representations = request.getParameterValues("v");
+		if (representations == null) { return false; }
+		for (String representation : representations) { if (namesDiagnoses(representation)) { return true; } }
+		return false;
+	}
+
 	static boolean canNestDiagnoses(String query) {
 		if (query == null) { return false; }
 		String decoded;
 		try { decoded = java.net.URLDecoder.decode(query, "UTF-8"); }
 		catch (IOException | IllegalArgumentException e) { return true; }
-		return decoded.contains("diagnoses") || decoded.contains("encounter") || decoded.contains("full");
+		return namesDiagnoses(decoded);
+	}
+
+	/**
+	 * Full and default encounter representations include diagnoses, so naming an encounter is enough. A visit also has
+	 * its encounters under longer names, such as {@code nonVoidedEncounters}.
+	 */
+	private static boolean namesDiagnoses(String representation) {
+		String read = asRestReads(representation).toLowerCase(Locale.ROOT);
+		return read.contains("diagnoses") || read.contains("encounter") || read.contains("full");
 	}
 
 	/** The path the container dispatches on, decoded and normalized. The raw URI may be written differently. */

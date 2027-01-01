@@ -37,6 +37,8 @@ import javax.servlet.http.HttpServletResponse;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.CodedOrFreeText;
+import org.openmrs.Condition;
+import org.openmrs.ConditionClinicalStatus;
 import org.openmrs.ConditionVerificationStatus;
 import org.openmrs.Diagnosis;
 import org.openmrs.Encounter;
@@ -174,6 +176,34 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		physicianAssistant(false);
 		String body = get("visit", visit.getUuid(), "custom:(uuid,nonVoidedEncounters:(uuid,diagnoses:(uuid,display),allObs:(uuid,value)))");
 		complete("[anc-initial]", body);
+	}
+
+	/** A condition names the encounter it was recorded in. Its path alone does not say so. */
+	@Test public void theDiagnosesOfAnEncounterAreDecidedInAnotherResource() throws Exception {
+		Map<String, String> conditions = new LinkedHashMap<>();
+		for (String kind : new String[] { "anc-initial", "mch-family-planning" }) {
+			Condition condition = new Condition();
+			condition.setPatient(patient);
+			condition.setCondition(new CodedOrFreeText(null, null, "problem " + kind));
+			condition.setClinicalStatus(ConditionClinicalStatus.ACTIVE);
+			condition.setEncounter(stored.get(kind));
+			conditions.put(kind, Context.getConditionService().saveCondition(condition).getUuid());
+		}
+		as("Midwife", "Manage ANC", PrivilegeConstants.GET_ENCOUNTERS, PrivilegeConstants.GET_DIAGNOSES, PrivilegeConstants.GET_CONDITIONS);
+		for (String representation : new String[] { "custom:(uuid,encounter:(uuid,diagnoses:(uuid,display)))",
+		        "custom:(uuid,encoucustom:nter:(uuid,diagcustom:noses:(uuid,display)))" }) {
+			assertTrue(rendered(conditions.get("anc-initial"), representation).contains("finding anc-initial"));
+			assertFalse(rendered(conditions.get("mch-family-planning"), representation).contains("finding"));
+		}
+	}
+
+	/** With the query string that a server also has. */
+	private static String rendered(String condition, String representation) throws Exception {
+		MockHttpServletRequest request = request("condition/" + condition, representation);
+		request.setQueryString("v=" + java.net.URLEncoder.encode(representation, "UTF-8"));
+		MockHttpServletResponse response = send(request, "condition", condition);
+		assertEquals(response.getContentAsString(), 200, response.getStatus());
+		return response.getContentAsString();
 	}
 
 	@Test public void aTextSearchCountsAndPagesOnlyWhatTheRoleReads() throws Exception {
