@@ -118,7 +118,8 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 		return Arrays.asList("obs?patient=" + patient, "obs?patient=" + patient + "&concept=c607c80f-1ea9-4da3-bb88-6276ce8868dd&v=full", "obs?encounter=" + encounter,
 		    "obs/search/default?patient=" + patient, "encounter?patient=" + patient + "&v=full", "encounter?s=default&patient=" + patient, "order?patient=" + patient,
 		    "order?patient=" + patient + "&orderTypes=" + DRUGS, "visit?patient=" + patient + "&v=full", "visit?patient=" + patient + "&v=custom:(encounters:(obs,orders:full))",
-		    "encounter/" + encounter + "?v=custom:(uuid,obs,orders,diagnoses)", "visit/a?v=full", "queue-entry?patient=" + patient + "&" + QUEUE);
+		    "encounter/" + encounter + "?v=custom:(uuid,obs,orders,diagnoses)", "visit/a?v=full", "patient/" + patient + "?v=custom:(uuid,allergyStatus)", "patient/" + patient + "/allergy?v=full",
+		    "queue-entry?patient=" + patient + "&" + QUEUE);
 	}
 
 	private static List<String> ofPages() {
@@ -155,6 +156,19 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 		}
 		ShippedRoles.signIn("Lab Technician", ShippedRoles.all().get("Lab Technician"));
 		assertEquals(200, send("GET", LABORATORY).getStatus());
+	}
+
+	/** The response filter refuses a role without Get Allergies before this, with a message of its own (LE-697, LE-703). */
+	@Test public void aListDoesNotShowTheAllergiesOfEveryPatient() throws Exception {
+		for (Map.Entry<String, Set<String>> role : ShippedRoles.all().entrySet()) {
+			ShippedRoles.signIn(role.getKey(), role.getValue());
+			for (String address : new String[] { "patient?q=a&v=custom:(uuid,allergyStatus)", "patient?q=a&v=custom:(uuid,allergyStacustom:tus)",
+			        "patient/search/default?v=custom:(allergyStatus)", "patient?v=custom:(allergyStatus:ref)", "patient?q=a&v=custom:(uuid)&v=custom:(allergyStatus)",
+			        "location?v=custom:(patient:(allergies))" }) {
+				if (role.getValue().contains(PrivilegeConstants.GET_ALLERGIES)) { assertRefused(role.getKey(), "GET", address); }
+				else { assertEquals(role.getKey() + address, 403, send("GET", address).getStatus()); }
+			}
+		}
 	}
 
 	/** The modules that serve these are not on the class path. */
