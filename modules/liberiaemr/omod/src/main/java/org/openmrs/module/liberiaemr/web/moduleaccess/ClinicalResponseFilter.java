@@ -16,6 +16,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -79,6 +80,10 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
+	/** The allergies of an encounter, and whether a patient has any. REST shows either only when it is asked by name. */
+	private static final Pattern ALLERGIES = Pattern.compile("\\b(allergies|allergyStatus)\\b", Pattern.CASE_INSENSITIVE);
+	private static final String ALLERGIES_REFUSED = "{\"error\":{\"message\":\"[Privileges required: "
+	        + PrivilegeConstants.GET_ALLERGIES + "]\",\"code\":\"\",\"detail\":\"\"}}";
 	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
 	        + "\"code\":\"\",\"detail\":\"\"}}";
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
@@ -94,9 +99,13 @@ public class ClinicalResponseFilter implements Filter {
 		HttpServletRequest http = (HttpServletRequest) request;
 		FilterMarks.ran(request, ClinicalResponseFilter.class);
 		if (namesAPath(http)) {
-			((HttpServletResponse) response).setStatus(HttpServletResponse.SC_BAD_REQUEST);
-			response.setContentType("application/json;charset=UTF-8");
-			write((HttpServletResponse) response, PATH_REFUSED.getBytes(StandardCharsets.UTF_8));
+			refuse((HttpServletResponse) response, HttpServletResponse.SC_BAD_REQUEST, PATH_REFUSED);
+			return;
+		}
+		boolean allergies = namesAllergies(http);
+		boolean signedIn = allergies && Context.isAuthenticated();
+		if (signedIn && !readsAllergies()) {
+			refuse((HttpServletResponse) response, HttpServletResponse.SC_FORBIDDEN, ALLERGIES_REFUSED);
 			return;
 		}
 		if (describesTheServer(http)) {
@@ -104,8 +113,25 @@ public class ClinicalResponseFilter implements Filter {
 			return;
 		}
 		RequestUserContext own = RequestUserContext.begin(resolved(http));
-		try { filter(http, response, chain); }
+		try {
+			// REST signs a caller in further inside, from the header of the request, so that one is asked afterwards.
+			if (allergies && !signedIn) { filterAllergies(http, (HttpServletResponse) response, chain); }
+			else { filter(http, response, chain); }
+		}
 		finally { RequestUserContext.end(own); }
+	}
+
+	private void filterAllergies(HttpServletRequest http, HttpServletResponse response, FilterChain chain)
+	        throws IOException, ServletException {
+		Buffer buffer = new Buffer(response);
+		filter(http, buffer, chain);
+		byte[] rendered = buffer.bytes();
+		if (response.getStatus() < HttpServletResponse.SC_BAD_REQUEST && !readsAllergies()) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			byte[] message = ALLERGIES_REFUSED.getBytes(StandardCharsets.UTF_8);
+			write(response, isGzip(rendered) ? gzip(message) : message);
+		}
+		else { write(response, rendered); }
 	}
 
 	/**
@@ -113,15 +139,48 @@ public class ClinicalResponseFilter implements Filter {
 	 * accept {@code a.b} and {@code a[0]}. No app of the distribution asks for that, so it is refused for everyone.
 	 */
 	static boolean namesAPath(HttpServletRequest request) {
+		return customRepresentation(request, custom -> custom.indexOf('.') >= 0 || custom.indexOf('[') >= 0);
+	}
+
+	/** Allergies, or the allergy status, inside another record. They need Get Allergies as the allergies themselves do. */
+	static boolean namesAllergies(HttpServletRequest request) {
+		return customRepresentation(request, custom -> ALLERGIES.matcher(custom).find());
+	}
+
+	private static boolean customRepresentation(HttpServletRequest request, Predicate<String> asks) {
 		if (!isRest(request.getRequestURI()) && !isRest(resolved(request))) { return false; }
 		String[] representations = request.getParameterValues("v");
 		if (representations == null) { return false; }
 		for (String representation : representations) {
-			if (representation.startsWith("custom:") && (representation.indexOf('.') >= 0 || representation.indexOf('[') >= 0)) {
-				return true;
-			}
+			if (representation.startsWith("custom:") && asks.test(representation)) { return true; }
 		}
 		return false;
+	}
+
+	private static boolean readsAllergies() {
+		boolean opened = false;
+		try {
+			if (!Context.isSessionOpen()) {
+				Context.openSession();
+				opened = true;
+			}
+			return Context.hasPrivilege(PrivilegeConstants.GET_ALLERGIES);
+		}
+		catch (RuntimeException e) {
+			return false;
+		}
+		finally {
+			if (opened) {
+				try { Context.closeSession(); }
+				catch (RuntimeException ignored) { }
+			}
+		}
+	}
+
+	private static void refuse(HttpServletResponse response, int status, String body) throws IOException {
+		response.setStatus(status);
+		response.setContentType("application/json;charset=UTF-8");
+		write(response, body.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private void filter(HttpServletRequest http, ServletResponse response, FilterChain chain) throws IOException, ServletException {

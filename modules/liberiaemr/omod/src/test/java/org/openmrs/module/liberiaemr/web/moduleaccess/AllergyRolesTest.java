@@ -27,11 +27,13 @@ import org.openmrs.AllergenType;
 import org.openmrs.Allergies;
 import org.openmrs.Allergy;
 import org.openmrs.AllergyReaction;
+import org.openmrs.Encounter;
 import org.openmrs.Patient;
 import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.webservices.rest.SimpleObject;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.MainResourceController;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.MainSubResourceController;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
@@ -39,7 +41,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 
-/** Every shipped role reads, adds, corrects and removes allergies through the REST module, or is refused (LE-690). */
+/** Every shipped role reads, adds, corrects and removes allergies through the REST module, or is refused (LE-690, LE-697). */
 @ContextConfiguration(locations = "classpath:anc-lookup-test-context.xml")
 public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 	private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -60,6 +62,79 @@ public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 	private void load() {
 		patient = Context.getPatientService().getPatient(8);
 		without = Context.getPatientService().getPatient(7);
+	}
+
+	/** The list, one entry, and the allergy status of the patient. */
+	@Test public void eachShippedRoleReadsTheListOrIsRefused() throws Exception {
+		for (Map.Entry<String, Set<String>> role : ShippedRoles.all().entrySet()) {
+			String name = role.getKey();
+			boolean reads = RECORD.contains(name) || VIEW.contains(name) || name.matches(GENERAL);
+			entry();
+			ShippedRoles.signIn(name, role.getValue());
+
+			MockHttpServletResponse list = send("GET", patient, null, null);
+			expect(name + " lists", reads, list);
+			assertEquals(name, reads, list.getContentAsString().contains(entry));
+			expect(name + " opens one", reads, send("GET", patient, entry, null));
+			if (!role.getValue().contains(PrivilegeConstants.GET_PATIENTS)) { continue; }
+			for (String plain : new String[] { null, "full", "custom:(uuid,display)" }) {
+				MockHttpServletResponse without = read("patient", patient.getUuid(), plain, null);
+				expect(name + " reads the patient", true, without);
+				assertFalse(name, without.getContentAsString().toLowerCase().contains("allerg"));
+			}
+			MockHttpServletResponse status = read("patient", patient.getUuid(), "custom:(uuid,allergyStatus)", null);
+			expect(name + " reads the status", reads, status);
+			assertEquals(name, reads, status.getContentAsString().contains("\"allergyStatus\":"));
+		}
+	}
+
+	/** An entry that was recorded in an encounter is rendered there when it is asked for by name. */
+	@Test public void theAllergiesOfAnEncounterNeedThePrivilegeOfTheList() throws Exception {
+		entry();
+		Encounter encounter = Context.getEncounterService().getEncounter(3);
+		Allergy allergy = new Allergy(encounter.getPatient(),
+		        new Allergen(AllergenType.DRUG, Context.getConceptService().getConcept(88), null), null, "QA encounter", null);
+		encounter.addAllergy(allergy);
+		Context.getPatientService().saveAllergy(allergy);
+		Context.flushSession();
+		String uuid = encounter.getUuid();
+		Context.clearSession();
+		String named = "custom:(uuid,allergies:(uuid,comment))";
+		Set<String> reader = new HashSet<>(Arrays.asList(PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_ENCOUNTERS));
+		ShippedRoles.signIn("QA reader", reader);
+		for (String representation : new String[] { null, "full" }) {
+			MockHttpServletResponse usual = read("encounter", uuid, representation, null);
+			expect("as usual", true, usual);
+			assertFalse(usual.getContentAsString().contains("QA encounter"));
+		}
+		MockHttpServletResponse refused = read("encounter", uuid, named, null);
+		expect("without the privilege", false, refused);
+		assertFalse(refused.getContentAsString().contains("QA encounter"));
+
+		reader.add(PrivilegeConstants.GET_ALLERGIES);
+		ShippedRoles.signIn("QA reader", reader);
+		MockHttpServletResponse shown = read("encounter", uuid, named, null);
+		expect("with the privilege", true, shown);
+		assertTrue(shown.getContentAsString().contains("QA encounter"));
+	}
+
+	/** REST signs a caller in from the header of the request, after the filter has started. */
+	@Test public void aCallerWhoSignsInWithTheRequestIsAskedAfterwards() throws Exception {
+		entry();
+		String named = "custom:(uuid,allergyStatus)";
+		Set<String> reader = new HashSet<>(Arrays.asList(PrivilegeConstants.GET_PATIENTS));
+		String username = ShippedRoles.signIn("QA reader", reader);
+		Context.logout();
+		MockHttpServletResponse refused = read("patient", patient.getUuid(), named, username);
+		expect("without the privilege", false, refused);
+		assertFalse(refused.getContentAsString().contains("\"allergyStatus\":"));
+
+		reader.add(PrivilegeConstants.GET_ALLERGIES);
+		username = ShippedRoles.signIn("QA reader", reader);
+		Context.logout();
+		MockHttpServletResponse shown = read("patient", patient.getUuid(), named, username);
+		expect("with the privilege", true, shown);
+		assertTrue(shown.getContentAsString().contains("\"allergyStatus\":"));
 	}
 
 	@Test public void eachShippedRoleRecordsViewsOrIsRefused() throws Exception {
@@ -124,6 +199,28 @@ public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 		catch (APIAuthenticationException refused) { return false; }
 	}
 
+	private static MockHttpServletResponse read(String resource, String uuid, String representation, String signsIn) throws Exception {
+		String path = "/rest/v1/" + resource + "/" + uuid;
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/openmrs/ws" + path);
+		request.setContextPath("/openmrs");
+		request.setServletPath("/ws");
+		request.setPathInfo(path);
+		if (representation != null) { request.addParameter("v", representation); }
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MainResourceController rest = Context.getRegisteredComponents(MainResourceController.class).get(0);
+		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> {
+			Object rendered;
+			if (signsIn != null) { Context.authenticate(signsIn, ShippedRoles.PASSWORD); }
+			try { rendered = rest.retrieve(resource, uuid, request, response); }
+			catch (Exception e) {
+				try { rendered = rest.handleException(e, request, response); }
+				catch (Exception unexpected) { throw new IllegalStateException(unexpected); }
+			}
+			res.getOutputStream().write(MAPPER.writeValueAsString(rendered).getBytes(StandardCharsets.UTF_8));
+		});
+		return response;
+	}
+
 	private boolean sees() {
 		try { return Context.getPatientService().getAllergyByUuid(entry) != null; }
 		catch (APIAuthenticationException refused) { return false; }
@@ -170,7 +267,11 @@ public class AllergyRolesTest extends BaseModuleContextSensitiveTest {
 		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> {
 			Object rendered;
 			try {
-				if ("PUT".equals(method)) { rendered = rest.put("patient", of.getUuid(), "allergy", SimpleObject.parseJson(body), request, response); }
+				if ("GET".equals(method)) {
+					rendered = uuid == null ? rest.get("patient", of.getUuid(), "allergy", request, response)
+					        : rest.retrieve("patient", of.getUuid(), "allergy", uuid, request, response);
+				}
+				else if ("PUT".equals(method)) { rendered = rest.put("patient", of.getUuid(), "allergy", SimpleObject.parseJson(body), request, response); }
 				else if ("purge".equals(body)) { rendered = rest.purge("patient", of.getUuid(), "allergy", uuid, request, response); }
 				else if ("DELETE".equals(method)) { rendered = rest.delete("patient", of.getUuid(), "allergy", uuid, "web service call", request, response); }
 				else if (uuid == null) { rendered = rest.create("patient", of.getUuid(), "allergy", SimpleObject.parseJson(body), request, response); }

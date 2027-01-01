@@ -195,6 +195,11 @@ jobs:
           ./scripts/validate/pharmacy-dispensing.sh
           ./scripts/validate/tests/pharmacy-dispensing.test.sh
           node --test distribution/frontend/patch-dispensing-pharmacy.test.cjs
+      # LE-697: references only here, as above.
+      - name: The allergy form has its lists
+        run: |
+          ./scripts/validate/allergy-lists.sh
+          ./scripts/validate/tests/allergy-lists.test.sh
       # LE-33: stock locations, alert jobs, email off, roles and menu. No OCL exports here.
       - name: The stock content is consistent
         run: |

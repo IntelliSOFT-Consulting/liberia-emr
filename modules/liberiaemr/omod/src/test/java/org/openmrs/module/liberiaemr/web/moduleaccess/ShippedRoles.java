@@ -27,7 +27,7 @@ import org.openmrs.util.PrivilegeConstants;
 
 /** For tests: the roles of roles-common.csv, with what they inherit, and a user who holds one of them alone. */
 final class ShippedRoles {
-	private static final String PASSWORD = "Module-access-password1";
+	static final String PASSWORD = "Module-access-password1";
 
 	private ShippedRoles() { }
 
@@ -72,8 +72,8 @@ final class ShippedRoles {
 		Context.getUserService().saveRole(authenticated);
 	}
 
-	/** Signs in a new user who holds this role alone. */
-	static void signIn(String roleName, Set<String> privileges) throws Exception {
+	/** Signs in a new user who holds this role alone, and gives the username. */
+	static String signIn(String roleName, Set<String> privileges) throws Exception {
 		Context.authenticate("admin", "test");
 		Role role = Context.getUserService().getRole(roleName);
 		if (role == null) { role = new Role(roleName, roleName); }
@@ -89,6 +89,7 @@ final class ShippedRoles {
 		Context.getUserService().createUser(user, PASSWORD);
 		Context.flushSession();
 		Context.authenticate(username, PASSWORD);
+		return username;
 	}
 
 	private static Privilege privilege(String name) {

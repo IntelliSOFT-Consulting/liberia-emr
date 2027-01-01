@@ -549,6 +549,23 @@
       "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Add Orders') || session.user.privileges.some(p => p.display == 'Manage Pharmacy') || !session.user.privileges.some(p => p.display == 'Get People'))"
     }
   },
+  "@openmrs/esm-patient-allergies-app": {
+    "_comment_concepts": "LE-697. The lists of the allergy form are the members of these CIEL sets. CIELAllergySet, one of the shared exports that lift-common-content.sh fetches, brings them. scripts/validate/allergy-lists.sh checks that it does.",
+    "concepts": {
+      "drugAllergenUuid": "${var.concept.ciel.162552.uuid}",
+      "foodAllergenUuid": "${var.concept.ciel.162553.uuid}",
+      "environmentalAllergenUuid": "${var.concept.ciel.162554.uuid}",
+      "allergyReactionUuid": "${var.concept.ciel.162555.uuid}",
+      "mildReactionUuid": "${var.concept.ciel.1498.uuid}",
+      "moderateReactionUuid": "${var.concept.ciel.1499.uuid}",
+      "severeReactionUuid": "${var.concept.ciel.1500.uuid}",
+      "otherConceptUuid": "${var.concept.ciel.5622.uuid}"
+    },
+    "_comment_display": "Allergies are read with Get Allergies. For a role without it the chart leaves out the Allergies page and the allergy line, which would otherwise show an error and Unknown.",
+    "Display conditions": {
+      "privileges": ["Get Allergies"]
+    }
+  },
   "@openmrs/esm-patient-tests-app": {
     "Display conditions": {
       "expression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Add Orders') || session.user.privileges.some(p => p.display == 'Manage Laboratory') || !session.user.privileges.some(p => p.display == 'Get People'))"

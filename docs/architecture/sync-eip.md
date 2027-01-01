@@ -623,7 +623,8 @@ clinical-usefulness one. Recorded in [ADR 0007](../adr/0007-pulled-record-scope.
 Demographics plus a **named, enumerated summary**:
 
 - Active problems / conditions
-- Allergies and intolerances
+- Allergies and intolerances, without the reactions: dbsync does not send them
+  ([coverage](sync-entity-coverage.md) §4.2)
 - Current medications
 - Immunisations
 - MCH programme enrolments and current state (ANC, Labour & Delivery, PNC, Family Planning)

@@ -69,7 +69,7 @@ public final class ModuleAccessInstaller {
 		adviseRecurringAppointmentWrites();
 		advisePasswordChanges();
 		OwnAlerts.install();
-		AllergyListWrites.install();
+		AllergyLists.install();
 		installed = true;
 	}
 

@@ -121,8 +121,14 @@ Allergies are not a module. The privileges of OpenMRS decide them, for every use
 * To remove is to void. The entry stays in the database with who removed it, when, and why. REST offers no purge, and
   a FHIR delete voids as well.
 * A correction changes the entry itself. The audit log keeps the change.
-* `AllergyListWrites` asks for Add or Edit Allergies when the whole list is saved, which is how REST records *no known
-  allergies*. REST and FHIR check the other writes through OpenMRS.
+* `AllergyLists` asks for Get Allergies when the whole list is read, and for Add or Edit Allergies when it is saved,
+  which is how REST records *no known allergies* (LE-697). REST and FHIR check the other reads and writes through OpenMRS.
+  OpenMRS reads the list to refuse a second entry for the same allergen, so recording needs Get Allergies as well.
+* REST shows the allergies of an encounter, or the allergy status of a patient, only when `v=custom:` names them. That
+  needs Get Allergies too, and is answered with 403 without it. The default and full representations hold neither.
+* For a role without Get Allergies the chart leaves out the Allergies page and the allergy line (`config-national.json`,
+  *Display conditions* of the allergies app). These are Lab Technician, Registrar, Records Officer, Facility in-charge,
+  Finance and Systems Administrator. Nothing else in their charts changes.
 * The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
 
 ### Roles that open forms

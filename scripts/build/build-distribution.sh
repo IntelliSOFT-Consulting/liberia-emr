@@ -206,6 +206,10 @@ echo "== checking the laboratory test catalogue against the shipped exports =="
 echo "== checking dispensing content against the shipped exports =="
 "$ROOT/scripts/validate/pharmacy-dispensing.sh"
 
+# Without these sets the allergy form opens with empty lists (LE-697).
+echo "== checking the allergy lists against the shipped exports =="
+"$ROOT/scripts/validate/allergy-lists.sh"
+
 # Builds the content ZIPs and, with them, target/configuration — the tree with ${var.*}
 # resolved. The backend image builds these again inside its own content stage; the local
 # build is what the frontend config collection below reads.
