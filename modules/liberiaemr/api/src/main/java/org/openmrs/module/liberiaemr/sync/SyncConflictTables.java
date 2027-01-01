@@ -13,7 +13,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** dbsync's TableToSyncEnum: the tables it keeps hashes for, by model class. */
+/** dbsync's TableToSyncEnum, with distribution/sync/patches: the tables it keeps hashes for, by model class. */
 public final class SyncConflictTables {
 
 	private static final Map<String, String> TABLE_BY_MODEL;
@@ -33,6 +33,7 @@ public final class SyncConflictTables {
 		tables.put("ConditionModel", "conditions");
 		tables.put("PersonNameModel", "person_name");
 		tables.put("AllergyModel", "allergy");
+		tables.put("AllergyReactionModel", "allergy_reaction");
 		tables.put("PersonAddressModel", "person_address");
 		tables.put("PatientIdentifierModel", "patient_identifier");
 		tables.put("OrderModel", "orders");

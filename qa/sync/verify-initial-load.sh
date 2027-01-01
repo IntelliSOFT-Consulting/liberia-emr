@@ -95,7 +95,7 @@ sender_log() { docker logs --since "$1" "$SENDER" 2>&1 || true; }
 # Tables the sender watches that carry a uuid; patient and the order subclasses share theirs
 # with person and orders.
 TABLES="person person_name person_address person_attribute patient_identifier relationship visit
-visit_attribute encounter encounter_provider encounter_diagnosis obs conditions allergy
+visit_attribute encounter encounter_provider encounter_diagnosis obs conditions allergy allergy_reaction
 diagnosis_attribute patient_program patient_state patient_program_attribute orders order_group
 order_attribute order_group_attribute users provider"
 # Skipped at central by design: the receiver's excluded records and dbsync's daemon user.
@@ -151,6 +151,7 @@ docker stop "$SENDER" >/dev/null
 PATIENT="$(register_patient SyncLoad)"
 echo "   patient $PATIENT"
 record_clinical_day "$PATIENT"
+record_allergy "$PATIENT"
 pass "a patient and their clinical day are recorded while the sender is stopped"
 
 echo "== starting the sender with no saved position =="
@@ -184,6 +185,7 @@ empty="$(awk '$2 == 0 {print $1}' "$WORK/counts" | paste -sd' ' -)"
 [[ -z "$empty" ]] || echo "   nothing to compare in: $empty"
 clinical_day_at_central && at_central "patient/$PATIENT" \
   || fail "the patient recorded while the sender was stopped reaches central with their clinical day"
+reactions_are "$PATIENT" "$REACTION_1" "QA first text" || fail "their allergy arrives with both reactions"
 pass "the patient recorded while the sender was stopped arrives with their clinical day"
 
 receiver_log="$(docker logs --since "$started" "$RECEIVER" 2>&1 || true)"

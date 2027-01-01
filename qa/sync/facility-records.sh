@@ -117,6 +117,45 @@ record_clinical_day() { # patient
   echo "   visit $VISIT, encounter $ENCOUNTER, obs $OBS, enrolment $ENROLMENT, orders $TEST_ORDER $DRUG_ORDER"
 }
 
+# Saves reactions on an allergy, as the allergy form does: each save replaces them all.
+REACTION_OTHER=5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA # CIEL Other, which a free-text reaction is saved with
+reactions_json() { # coded-concept-uuid free-text
+  python3 -c 'import json,sys
+print(json.dumps([{"reaction": {"uuid": sys.argv[1]}},
+                  {"reaction": {"uuid": sys.argv[2]}, "reactionNonCoded": sys.argv[3]}]))' "$1" "$REACTION_OTHER" "$2"
+}
+set_members() { # concept set uuid: its first two members other than Other
+  facility "$FACILITY_URL/openmrs/ws/rest/v1/concept/$1?v=custom:(setMembers:(uuid))" | python3 -c 'import json,sys
+r = [m["uuid"] for m in json.load(sys.stdin).get("setMembers", []) if m["uuid"] != sys.argv[1]]
+len(r) > 1 or sys.exit("the facility has no allergy list " + sys.argv[2])
+print(r[0], r[1])' "$REACTION_OTHER" "$1"
+}
+# Records an allergy with one coded and one free-text reaction. Sets ALLERGY, and REACTION_1 and
+# REACTION_2, two reactions of the list the allergy form offers.
+record_allergy() { # patient
+  local allergens reactions
+  allergens="$(set_members 162554AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)" # CIEL, other allergens
+  reactions="$(set_members 162555AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)" # CIEL, reactions
+  read -r REACTION_1 REACTION_2 <<<"$reactions"
+  ALLERGY="$(facility "$FACILITY_URL/openmrs/ws/rest/v1/patient/$1/allergy" -d '{
+    "allergen": {"allergenType": "OTHER", "codedAllergen": {"uuid": "'"${allergens% *}"'"}},
+    "reactions": '"$(reactions_json "$REACTION_1" "QA first text")"'}' | uuid_or_error allergy)"
+}
+change_reactions() { # patient coded-concept-uuid free-text
+  facility "$FACILITY_URL/openmrs/ws/rest/v1/patient/$1/allergy/$ALLERGY" \
+    -d '{"reactions": '"$(reactions_json "$2" "$3")"'}' | uuid_or_error "changed allergy" >/dev/null
+}
+# The reactions central holds for the allergy, one "concept text" per line, sorted.
+reactions_at_central() { # patient
+  central "$CENTRAL_URL/openmrs/ws/rest/v1/patient/$1/allergy/$ALLERGY?v=custom:(uuid,reactions:(reaction:(uuid),reactionNonCoded))" \
+    | python3 -c 'import json,sys
+for line in sorted((r["reaction"]["uuid"] + " " + (r.get("reactionNonCoded") or "")).strip() for r in json.load(sys.stdin)["reactions"]):
+    print(line)' 2>/dev/null
+}
+reactions_are() { # patient coded-concept-uuid free-text
+  [[ "$(reactions_at_central "$1")" == "$(printf '%s\n' "$2" "$REACTION_OTHER $3" | LC_ALL=C sort)" ]]
+}
+
 clinical_day_at_central() {
   local r
   for r in "visit/$VISIT" "encounter/$ENCOUNTER" "obs/$OBS" "programenrollment/$ENROLMENT" \

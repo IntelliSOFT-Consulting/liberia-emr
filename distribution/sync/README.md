@@ -16,8 +16,13 @@ deployment run platform 2.8.8. `patches/0001-allow-openmrs-2.8.patch` widens the
 whitelist by one line; the patch header carries the justification and test evidence, and
 `packages/modify-pr/.patches/` tracks the upstream PR
 ([mekomsolutions/openmrs-dbsync#12](https://github.com/mekomsolutions/openmrs-dbsync/pull/12))
-that retires it. When it merges and releases, delete the patch and switch this
-Dockerfile to the released `-exe.jar`s from Mekom's Nexus.
+that retires it.
+
+`patches/0002-sync-allergy-reactions.patch` adds the table `allergy_reaction`, which stock dbsync does not
+sync ([coverage](../../docs/architecture/sync-entity-coverage.md) §4.2).
+
+When both are released upstream, delete the patches and switch this Dockerfile to the released
+`-exe.jar`s from Mekom's Nexus.
 
 ## What the sender needs (facility)
 

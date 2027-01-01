@@ -387,8 +387,9 @@ facility start sync
 ```
 
 Records central already has are applied again unchanged. Records that were deleted outright at
-the facility since the sender last read are not resent; OpenMRS voids rather than deletes, so
-this is rare. Check the load finished as in section 1 step 6, then remove the dated copy:
+the facility since the sender last read are not resent, and stay at central. OpenMRS voids rather
+than deletes, except for the reactions of an allergy: editing an allergy replaces them, so central can
+then show the earlier ones as well. Check the load finished as in section 1 step 6, then remove the dated copy:
 
 ```bash
 facility run --rm --no-deps --entrypoint sh sync -c 'rm -rf /opt/eip/.debezium.before-resend-<date>'
@@ -404,6 +405,41 @@ facility start sync
 ```
 
 `qa/sync/verify-initial-load.sh` rehearses the same steps on staging.
+
+### One table only
+
+For a table that is new in `eip.watchedTables`. A sender with a saved position does not send the rows that were there before.
+This puts each row of the table in the sender's own queue, and the clinic can keep working.
+
+The reactions of allergies need it once, at each facility that was already syncing before LE-706. Central and the
+facility must both run the new release first. With the sender running:
+
+```bash
+facility exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "INSERT INTO openmrs_mgmt.debezium_event_queue (table_name, primary_key_id, identifier, operation, snapshot, date_created) SELECT '\''allergy_reaction'\'', allergy_reaction_id, uuid, '\''r'\'', 0, NOW(3) FROM openmrs.allergy_reaction WHERE uuid IS NOT NULL ORDER BY allergy_reaction_id"'
+```
+
+Use the facility's own `SYNC_MGMT_DB_NAME` and database name if they differ. Running it twice does no harm. It is done
+when `openmrs_dbsync_watcher_db_events` is back at 0 and nothing waits for the receiver.
+
+Then compare the two ends. Central holds the reactions of every facility, so its count alone says nothing about one.
+This lists each allergy with its reactions at both ends, and prints what differs for this facility's allergies:
+
+```bash
+pairs='SELECT a.uuid, r.uuid FROM allergy a JOIN allergy_reaction r ON r.allergy_id = a.allergy_id'
+all='SELECT uuid, 0 FROM allergy'
+facility exec -T db sh -c "mariadb -N -uroot -p\"\$MARIADB_ROOT_PASSWORD\" openmrs -e '$pairs UNION ALL $all'" > facility.tsv
+central exec -T db sh -c "mariadb -N -uroot -p\"\$MARIADB_ROOT_PASSWORD\" openmrs -e '$pairs'" > central.tsv
+awk -F'\t' 'NR==FNR { if ($2 == "0") own[$1]; else here[$2]; next }
+  { there[$2] } ($1 in own) && !($2 in here) { print "only at central:", $2 }
+  END { for (r in here) if (!(r in there)) print "not at central:", r }' facility.tsv central.tsv
+```
+
+- *not at central*: still on its way, or waiting in a retry queue (section 8).
+- *only at central*: a reaction that was removed at the facility while its sender did not watch the table. Central would
+  show it beside the present ones. Look at the allergy at both ends, then delete the row at central by its uuid.
+
+Do this while nobody edits allergies, or run it again for the lines it prints. The two files name no client; delete
+them afterwards.
 
 ## 12. Records every install shares
 
@@ -714,8 +750,10 @@ stopped at a facility for central's upgrade.
    sync, so dbsync's stored hashes no longer match and the next facility update to each such
    row becomes a conflict. A release that changes only content (concepts, forms, locations)
    does not. Note the tables, if any, for step 6.
+   A table added to `eip.watchedTables` needs its existing rows sent once after step 5 (section 11,
+   *One table only*).
    A new `sync.dbsync` or `war.openmrs` also needs the checks in sync-eip.md 1.8 run again:
-   the platform-version patch in `distribution/sync/patches/` and streaming from MariaDB.
+   the patches in `distribution/sync/patches/` and streaming from MariaDB.
 3. **Back up central:** the OpenMRS database, the management schema (`SYNC_MGMT_DB_NAME`), the
    identity schema, and the `receiver-state` and `broker-data` volumes, at the same point in
    time ([backup-restore.md](backup-restore.md)).
@@ -747,6 +785,10 @@ stopped at a facility for central's upgrade.
 **Rolling back.** Roll facilities back before central, never central below any facility's
 release, for the same content reason. Restoring central's database from the step 3 backup loses
 what arrived since; send those facilities' records again (section 11).
+
+A sender from before LE-706 does not watch the reactions of allergies. While a facility runs one after a rollback, the
+reactions that it removes are not removed at central. After the next upgrade, run the step *One table only* of section 11 there
+again, with its comparison. The same holds when a facility's database is restored from an older backup.
 
 This order has not yet been rehearsed on a staging pair; do that before the first production
 upgrade.

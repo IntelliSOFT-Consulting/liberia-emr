@@ -144,6 +144,7 @@ public class RecordComparisonTest {
 		assertEquals("person", SyncConflictTables.tableOf("org.openmrs.eip.dbsync.model.PersonModel"));
 		assertEquals("obs", SyncConflictTables.tableOf("org.openmrs.eip.dbsync.model.ObservationModel"));
 		assertEquals("conditions", SyncConflictTables.tableOf("org.openmrs.eip.dbsync.model.ConditionModel"));
+		assertEquals("allergy_reaction", SyncConflictTables.tableOf("org.openmrs.eip.dbsync.model.AllergyReactionModel"));
 		assertNull(SyncConflictTables.tableOf("org.openmrs.eip.dbsync.model.ConceptModel"));
 		assertNull(SyncConflictTables.tableOf(null));
 	}
@@ -153,6 +154,27 @@ public class RecordComparisonTest {
 		assertEquals("person", SyncConflictTables.parentOf("patient")[0]);
 		assertEquals("orders", SyncConflictTables.parentOf("drug_order")[0]);
 		assertNull(SyncConflictTables.parentOf("obs"));
+	}
+
+	@Test
+	public void compare_shouldReadTheColumnsOfAnAllergyReaction() {
+		Map<String, Object> facility = new LinkedHashMap<String, Object>();
+		facility.put("allergyUuid", "AllergyLight(" + CREATOR + ")");
+		facility.put("reactionConceptUuid", "ConceptLight(" + EDITOR + ")");
+		facility.put("reactionNonCoded", "Dizzy");
+		Map<String, Object> central = new LinkedHashMap<String, Object>();
+		central.put("allergy_id", 1);
+		central.put("reaction_concept_id", 7);
+		central.put("reaction_non_coded", "Itchy");
+
+		List<Map<String, Object>> lines = RecordComparison.compare(facility, central,
+		    (column, id) -> Integer.valueOf(1).equals(id) ? CREATOR : EDITOR);
+
+		assertEquals(3, lines.size());
+		for (Map<String, Object> line : lines) {
+			assertEquals(line.toString(), true, line.get("compared"));
+			assertEquals(line.toString(), "reactionNonCoded".equals(line.get("field")), line.get("differs"));
+		}
 	}
 
 	@Test
