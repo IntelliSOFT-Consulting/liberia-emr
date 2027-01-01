@@ -13,7 +13,13 @@ internet. Both need the right time.
 
 ## 1. Turn it on
 
-1. **Make the key** of this server. It encrypts what the phones and the server share. Every server has its own:
+1. **Check the login app.** It must be newer than `10.0.0-pre.528`: that one has no field for the code, so nobody with a
+   second step could sign in. The server has the right one when this finds something:
+
+   ```bash
+   curl -sS https://<server>/openmrs/spa/routes.registry.json | grep -o second-step-link
+   ```
+2. **Make the key** of this server. It encrypts what the phones and the server share. Every server has its own:
 
    ```bash
    openssl rand -base64 32
@@ -22,10 +28,10 @@ internet. Both need the right time.
    Put it in `facility.env` (or `central.env`) as `LIBERIAEMR_SECOND_STEP_KEY`. Or store it in a file, mount it read-only
    into the backend, and give its path there as `LIBERIAEMR_SECOND_STEP_KEY_FILE`. Recreate the backend afterwards.
    Keep a copy in the MOH secret store, apart from the database backup: who has both can make the codes.
-2. **Check the clock** of the server with `timedatectl`. It must say that it is synchronised. Codes are taken when the
+3. **Check the clock** of the server with `timedatectl`. It must say that it is synchronised. Codes are taken when the
    clocks of phone and server differ by up to one minute.
-3. **Have two administrators** who can sign in. Each can then help the other.
-4. **Turn it on**, as an administrator with Manage Global Properties. `curl` asks for the password:
+4. **Have two administrators** who can sign in. Each can then help the other.
+5. **Turn it on**, as an administrator with Manage Global Properties. `curl` asks for the password:
 
    ```bash
    curl -sS -u '<user name>' -H 'Content-Type: application/json' -d '{"value": "true"}' \
@@ -44,17 +50,25 @@ on `liberiaemr.secondStep.roles`, for example `{"value": "Systems Administrator,
 - **Name the accounts of services first** in `liberiaemr.password.serviceAccounts` ([how to find them](deploy.md#password-age)).
   They are left out. Any other program with such a role gets `403` with the code `liberiaemr.secondStepRequired`, and the
   backend log names the user once.
-- Without the key of step 1 nobody has to set it up, and the backend log says that the key is missing.
+- Without the key of step 2 nobody has to set it up, and the backend log says that the key is missing.
+
+- **Check the names.** They are those that `SELECT role FROM role ORDER BY role;` lists; small and capital letters do not matter. After
+  the next sign-in of anybody, look for `names what is no role` in the backend log. Such a name holds for nobody, so
+  correct it. Then sign in as a user of each role.
+
+**Sessions that are open go on.** Turning it on, naming a role and setting up a phone all count from the next sign-in, and do not end
+other sessions of the user. They end when the user logs out, or after ten minutes without use. To end them all at once, recreate the backend
+container (`docker compose ... up -d --force-recreate backend`).
 
 The content packages leave both settings alone, so an upgrade keeps them.
 
 ## 2. Set it up, as a user
 
-User menu, **Two-Factor Authentication**, **Set up**. Scan the picture with the app, or type the key, and enter the code
-that the app shows. Then write down the ten recovery codes. They are shown once. Each takes the place of a code once, for
+User menu, **Two-Factor Authentication**, **Set up**. Enter the password, scan the picture with the app, or type the key, and enter the code
+that the app shows. Then write down the ten recovery codes, each of four groups of four. They are shown once. Each takes the place of a code once, for
 example when the phone is at home. New ones can be made on the same page with a code, and the earlier ones then end.
 
-To use another phone, choose **Use another phone** and enter a code of the present one, or a recovery code.
+After five wrong passwords the session ends. To use another phone, choose **Use another phone** and enter a code of the present one, or a recovery code.
 
 ## 3. What the sign-in page says
 
@@ -124,9 +138,9 @@ part. Everybody signs in with the password and sets it up again. Do the same whe
 Set `liberiaemr.secondStep.enabled` to `false` with the call of section 1. The password alone is then enough for
 everybody. What users have set up is kept, and counts again when it is turned on.
 
-**Every sign-in is answered with `503`.** It is on, and the server cannot ask for the code. The backend log says `The
-second step of signing in is on, and cannot be asked for`. The OpenMRS authentication module is then missing or did not start. Turn
-it off in the database, and restart the backend:
+**Every sign-in is answered with `503`.** It is on, and the server cannot ask for the code, or the database does not say whether it
+is on. The backend log says `The second step of signing in is on, and cannot be asked for`. If the database answers, the OpenMRS
+authentication module is missing or did not start, or somebody has set another `authentication.scheme`. Turn it off in the database, and restart the backend:
 
 ```sql
 UPDATE global_property SET property_value = 'false' WHERE property = 'liberiaemr.secondStep.enabled';

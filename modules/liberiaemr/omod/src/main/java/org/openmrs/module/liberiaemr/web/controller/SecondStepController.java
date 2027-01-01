@@ -38,6 +38,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 public class SecondStepController {
 	static final String RESET = "org.openmrs.module.liberiaemr.SecondStepReset";
 	private static final String OFFERED = SecondStepController.class.getName() + ".offered";
+	private static final String WRONG_PASSWORDS = SecondStepController.class.getName() + ".wrongPasswords";
+	private static final int MOST_WRONG_PASSWORDS = 5;
 	private static final long OFFER_ENDS = 15 * 60_000L;
 
 	@Autowired
@@ -50,10 +52,13 @@ public class SecondStepController {
 		final String secret;
 		final Integer user;
 		final long until;
+		/** Whose place it takes. Null when nothing was set up. */
+		final String replaced;
 
-		Offered(String secret, Integer user, long until) {
+		Offered(String secret, Integer user, long until, String replaced) {
 			this.secret = secret;
 			this.user = user;
+			this.replaced = replaced;
 			this.until = until;
 		}
 	}
@@ -70,23 +75,41 @@ public class SecondStepController {
 		return new ResponseEntity<>(answer, HttpStatus.OK);
 	}
 
-	/** A new secret. A user who has one already, and wants to use another phone, gives a code of it, or a recovery code. */
+	/** A new secret, for the present password. Who has one already, and wants to use another phone, gives a code of it, or a recovery code. */
 	@RequestMapping(value = "/start", method = RequestMethod.POST)
 	@ResponseBody
 	public ResponseEntity<Map<String, Object>> start(@RequestBody Map<String, String> sent, HttpSession session) {
 		User user = Context.getAuthenticatedUser();
 		if (user == null) { return refused(HttpStatus.UNAUTHORIZED, "signedOut"); }
 		if (!SecondStep.available()) { return refused(HttpStatus.SERVICE_UNAVAILABLE, "unavailable"); }
+		String replaced = null;
 		if (SecondStep.enrolled(user)) {
 			SecondStep.Attempt attempt = SecondStep.confirm(user, sent.get("code"));
 			if (attempt.outcome() != SecondStep.Outcome.DONE) { return refused(attempt); }
+			replaced = attempt.phone();
 		}
+		else if (sent.get("password") == null) { return refused(HttpStatus.BAD_REQUEST, "passwordRequired"); }
+		else if (!SecondStep.isPassword(user, sent.get("password"))) { return wrongPassword(session); }
+		session.removeAttribute(WRONG_PASSWORDS);
 		SecondStep.Offer offer = SecondStep.offer(user);
-		session.setAttribute(OFFERED, new Offered(offer.secret, user.getUserId(), System.currentTimeMillis() + OFFER_ENDS));
+		session.setAttribute(OFFERED, new Offered(offer.secret, user.getUserId(), System.currentTimeMillis() + OFFER_ENDS, replaced));
 		Map<String, Object> answer = new LinkedHashMap<>();
 		answer.put("secret", offer.secret);
 		answer.put("qrCodeUri", offer.qrCode);
 		return new ResponseEntity<>(answer, HttpStatus.OK);
+	}
+
+	/** The fifth one ends the session, so that an open page is no place to try passwords. */
+	private static ResponseEntity<Map<String, Object>> wrongPassword(HttpSession session) {
+		Object before = session.getAttribute(WRONG_PASSWORDS);
+		int wrong = before instanceof Integer ? (Integer) before + 1 : 1;
+		if (wrong < MOST_WRONG_PASSWORDS) {
+			session.setAttribute(WRONG_PASSWORDS, wrong);
+			return refused(HttpStatus.BAD_REQUEST, "passwordWrong");
+		}
+		Context.logout();
+		session.invalidate();
+		return refused(HttpStatus.UNAUTHORIZED, "signedOut");
 	}
 
 	@RequestMapping(value = "/confirm", method = RequestMethod.POST)
@@ -100,9 +123,11 @@ public class SecondStepController {
 			session.removeAttribute(OFFERED);
 			return refused(HttpStatus.BAD_REQUEST, "expired");
 		}
-		List<String> recovery = SecondStep.enrol(user, offered.secret, sent.get("code"));
+		List<String> recovery = SecondStep.enrol(user, offered.secret, sent.get("code"), offered.replaced);
 		if (recovery == null) { return refused(HttpStatus.BAD_REQUEST, "wrong"); }
 		session.removeAttribute(OFFERED);
+		// Meanwhile another phone was set up, or taken away.
+		if (recovery.isEmpty()) { return refused(HttpStatus.BAD_REQUEST, "expired"); }
 		return new ResponseEntity<>(Collections.<String, Object> singletonMap("recoveryCodes", recovery), HttpStatus.OK);
 	}
 

@@ -417,6 +417,11 @@ public final class PasswordAge {
 
 	private static Long time(Timestamp value) { return value == null ? null : value.getTime(); }
 
+	static boolean isPresent(User user, String typed) {
+		Stored present = inTransaction(connection -> present(connection, user.getUserId()));
+		return present != null && present.is(typed);
+	}
+
 	/** The password that the user signs in with. Null for an account without one. */
 	private static Stored present(Connection connection, int user) throws SQLException {
 		try (PreparedStatement select = connection.prepareStatement("SELECT password, salt FROM users WHERE user_id = ?")) {
@@ -490,13 +495,13 @@ public final class PasswordAge {
 		    user, password.hash, password.salt, setNow ? new Timestamp(from) : null, new Timestamp(from));
 	}
 
-	static void update(Connection connection, String sql, Object... values) throws SQLException {
+	static int update(Connection connection, String sql, Object... values) throws SQLException {
 		try (PreparedStatement update = connection.prepareStatement(sql)) {
 			for (int i = 0; i < values.length; i++) {
 				if (values[i] == null) { update.setNull(i + 1, sql.startsWith("INSERT") && i == 2 ? java.sql.Types.VARCHAR : java.sql.Types.TIMESTAMP); }
 				else { update.setObject(i + 1, values[i]); }
 			}
-			update.executeUpdate();
+			return update.executeUpdate();
 		}
 	}
 }

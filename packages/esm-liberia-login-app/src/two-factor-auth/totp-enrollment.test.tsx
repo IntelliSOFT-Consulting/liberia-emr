@@ -13,6 +13,11 @@ const refuses = (responseBody: object) => mockFetch.mockRejectedValueOnce(Object
 const sent = (call: number) => [String(mockFetch.mock.calls[call][0]).split('/').pop(), mockFetch.mock.calls[call][1].body];
 const offer = { secret: 'ABCDEFGH', qrCodeUri: 'data:image/png;base64,x' };
 
+const givePassword = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.type(screen.getByLabelText(/enter your password/i), 'made-up');
+  await user.click(screen.getByRole('button', { name: /continue/i }));
+};
+
 describe('Setting up an authenticator app', () => {
   const close = vi.fn();
   beforeEach(() => {
@@ -23,11 +28,17 @@ describe('Setting up an authenticator app', () => {
 
   it('shows the picture and the key, takes a code, and shows the recovery codes until they are kept', async () => {
     const user = userEvent.setup();
-    answers(offer);
     render(<TotpEnrollment close={close} />);
+    expect(mockFetch).not.toHaveBeenCalled();
+    refuses({ outcome: 'passwordWrong' });
+    await givePassword(user);
+    expect(await screen.findByText(/not your password/i)).toBeInTheDocument();
+    mockFetch.mockReset();
+    answers(offer);
+    await user.click(screen.getByRole('button', { name: /continue/i }));
     expect(await screen.findByAltText(/scan the qr code/i)).toHaveAttribute('src', offer.qrCodeUri);
     expect(screen.getByText('ABCD EFGH')).toBeInTheDocument();
-    expect(sent(0)).toEqual(['start', {}]);
+    expect(sent(0)).toEqual(['start', { password: 'made-up' }]);
 
     const confirm = screen.getByRole('button', { name: /confirm and enable/i });
     await user.type(screen.getByLabelText(/6-digit code/i), '12345');
@@ -50,13 +61,15 @@ describe('Setting up an authenticator app', () => {
 
   it('starts again when the offer has ended', async () => {
     const user = userEvent.setup();
-    answers(offer);
     render(<TotpEnrollment close={close} />);
+    answers(offer);
+    await givePassword(user);
     await user.type(await screen.findByLabelText(/6-digit code/i), '123456');
     refuses({ outcome: 'expired' });
     await user.click(screen.getByRole('button', { name: /confirm and enable/i }));
     answers({ ...offer, secret: 'NEWNEWNE' });
-    await user.click(await screen.findByRole('button', { name: /try again/i }));
+    await screen.findByText(/start again with a new qr code/i);
+    await givePassword(user);
     expect(await screen.findByText('NEWN EWNE')).toBeInTheDocument();
   });
 

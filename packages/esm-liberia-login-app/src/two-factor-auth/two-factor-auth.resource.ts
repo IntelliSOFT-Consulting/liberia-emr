@@ -4,7 +4,7 @@ import { asUtf8 } from '../login.resource';
 const url = `${restBaseUrl}/liberiaemr/secondstep`;
 
 /** Why the server did not take a code. `required`: none was sent. */
-export type Outcome = 'required' | 'wrong' | 'late' | 'used' | 'locked' | 'unavailable' | 'expired';
+export type Outcome = 'required' | 'wrong' | 'late' | 'used' | 'locked' | 'unavailable' | 'expired' | 'passwordRequired' | 'passwordWrong' | 'signedOut';
 
 export interface Stopped {
   outcome: Outcome;
@@ -37,8 +37,8 @@ const post = <T>(path: string, body: object) =>
     ({ data }) => data,
   );
 
-/** With a code of the phone that is set up already, or a recovery code, when another one takes its place. */
-export const startSetup = (code?: string) => post<Offer>('start', code ? { code } : {});
+/** With the password for a first phone. With a code of the phone that is set up already, or a recovery code, when another one takes its place. */
+export const startSetup = (proof: { password: string } | { code: string }) => post<Offer>('start', proof);
 
 export const confirmSetup = (code: string) => post<{ recoveryCodes: Array<string> }>('confirm', { code });
 

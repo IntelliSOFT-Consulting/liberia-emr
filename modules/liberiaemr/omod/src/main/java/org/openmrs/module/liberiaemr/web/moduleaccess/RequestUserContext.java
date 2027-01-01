@@ -124,6 +124,13 @@ final class RequestUserContext extends UserContext {
 		}
 	}
 
+	/** Nobody can sign in at the moment: see {@link SecondStepFilter#ready}. Not an exception, for the same reason. */
+	static final class NotPossible extends Error {
+		private static final long serialVersionUID = 1L;
+
+		NotPossible() { super("Signing in is not possible at the moment", null, false, false); }
+	}
+
 	/** OpenMRS tells its privilege listeners of each check. They are not told of one that a temporary privilege answers. */
 	@Override
 	public boolean hasPrivilege(String privilege) { return temporary.contains(privilege) || session.hasPrivilege(privilege); }
@@ -150,10 +157,19 @@ final class RequestUserContext extends UserContext {
 
 	@Override
 	public Authenticated authenticate(Credentials credentials) throws ContextAuthenticationException {
+		// Here, so that it holds for every way of signing in, and costs nothing at an address where nobody does.
+		if (!SecondStepFilter.ready()) { throw new NotPossible(); }
 		Authenticated authenticated = session.authenticate(credentials);
 		reader = session.getAuthenticatedUser();
 		boolean mustChange = endWhenWaiting && PasswordChangeFilter.waiting(reader);
-		if (mustChange || endWithoutSecondStep && SecondStepFilter.required(reader)) {
+		boolean mustSetUp;
+		try { mustSetUp = !mustChange && endWithoutSecondStep && SecondStepFilter.required(reader); }
+		catch (RuntimeException e) {
+			// The filter that signs a user in would go on after it.
+			logout();
+			throw new NotPossible();
+		}
+		if (mustChange || mustSetUp) {
 			Integer user = reader.getUserId();
 			logout();
 			throw new Waiting(user, !mustChange);

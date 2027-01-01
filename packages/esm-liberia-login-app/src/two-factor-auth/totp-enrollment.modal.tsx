@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
   CodeSnippet,
   Form,
-  InlineLoading,
   InlineNotification,
   ModalBody,
   ModalFooter,
   ModalHeader,
+  PasswordInput,
   TextInput,
 } from '@carbon/react';
 import { refetchCurrentUser } from '@openmrs/esm-framework';
@@ -28,10 +28,10 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
   const [offer, setOffer] = useState<Offer | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<Array<string> | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [isKept, setIsKept] = useState(false);
-  const hasStarted = useRef(false);
 
   const run = useCallback(
     async (action: () => Promise<void>) => {
@@ -40,6 +40,7 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
       try {
         await action();
         setCode('');
+        setPassword('');
       } catch (reason: unknown) {
         const stopped = stoppedBy(reason);
         setError(
@@ -56,18 +57,6 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
     [t],
   );
 
-  const start = useCallback(
-    (confirmation?: string) => run(async () => setOffer(await startSetup(confirmation))),
-    [run],
-  );
-
-  useEffect(() => {
-    if (purpose === 'setup' && !hasStarted.current) {
-      hasStarted.current = true;
-      void start();
-    }
-  }, [purpose, start]);
-
   const isCodeOfOldPhone = purpose !== 'setup' && !offer;
 
   const submit = (event: React.FormEvent) => {
@@ -80,7 +69,7 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
     } else if (purpose === 'recovery') {
       void run(async () => setRecoveryCodes((await newRecoveryCodes(code)).recoveryCodes));
     } else if (!offer) {
-      void start(purpose === 'setup' ? undefined : code);
+      void run(async () => setOffer(await startSetup(purpose === 'setup' ? { password } : { code })));
     } else {
       void run(async () => setRecoveryCodes((await confirmSetup(code)).recoveryCodes));
     }
@@ -96,7 +85,7 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
       ? /^\d{6}$/.test(code)
       : isCodeOfOldPhone
         ? code.trim().length >= 6
-        : true;
+        : Boolean(password);
 
   return (
     <Form onSubmit={submit}>
@@ -129,8 +118,16 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
                 </div>
               </>
             )}
-            {!offer && !isCodeOfOldPhone && isBusy && (
-              <InlineLoading description={t('generatingQrCode', 'Generating QR Code...')} />
+            {!offer && !isCodeOfOldPhone && (
+              <PasswordInput
+                id="present-password"
+                autoComplete="current-password"
+                disabled={isBusy}
+                labelText={t('enterPresentPassword', 'Enter your password')}
+                onChange={(event) => setPassword(event.target.value)}
+                showPasswordLabel={t('showPassword', 'Show password')}
+                value={password}
+              />
             )}
             {(offer || isCodeOfOldPhone) && (
               <TextInput
@@ -167,9 +164,7 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close, purpose = 'setup
             ? t('done', 'Done')
             : offer
               ? t('confirmAndEnable', 'Confirm and enable authenticator app')
-              : isCodeOfOldPhone
-                ? t('continue', 'Continue')
-                : t('tryAgain', 'Try Again')}
+              : t('continue', 'Continue')}
         </Button>
       </ModalFooter>
     </Form>

@@ -100,8 +100,8 @@ public class SecondStepModuleTest extends BaseModuleContextSensitiveTest {
 		SecondStep.Offer offer = SecondStep.offer(user);
 		assertEquals(32, offer.secret.length());
 		assertTrue(offer.qrCode.startsWith("data:image/png;base64,"));
-		assertNull(SecondStep.enrol(user, offer.secret, "000000".equals(code(offer, 0)) ? "000001" : "000000"));
-		assertEquals(SecondStep.RECOVERY_CODES, SecondStep.enrol(user, offer.secret, code(offer, -1)).size());
+		assertNull(SecondStep.enrol(user, offer.secret, "000000".equals(code(offer, 0)) ? "000001" : "000000", null));
+		assertEquals(SecondStep.RECOVERY_CODES, SecondStep.enrol(user, offer.secret, code(offer, -1), null).size());
 
 		assertEquals("required", signIn(user, null));
 		assertFalse(Context.isAuthenticated());

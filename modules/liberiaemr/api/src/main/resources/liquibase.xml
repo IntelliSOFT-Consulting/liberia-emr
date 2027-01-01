@@ -645,10 +645,7 @@
 			<column name="date_enrolled" type="datetime">
 				<constraints nullable="false"/>
 			</column>
-			<column name="used_codes" type="varchar(255)"/>
-			<column name="last_code_at" type="bigint" defaultValueNumeric="0">
-				<constraints nullable="false"/>
-			</column>
+			<column name="used_codes" type="varchar(2000)"/>
 			<column name="wrong_codes" type="int" defaultValueNumeric="0">
 				<constraints nullable="false"/>
 			</column>

@@ -20,6 +20,11 @@ export function outcomeMessage(t: TFunction, { outcome, minutes, serverTime }: S
       return t('codeUsed', 'This code was used already. Wait until the app shows the next one.');
     case 'locked':
       return t('codeLocked', 'Too many wrong codes. Try again in {{minutes}} minutes.', { minutes: minutes ?? 5 });
+    case 'passwordRequired':
+    case 'passwordWrong':
+      return t('passwordNotRight', 'This is not your password. Try again.');
+    case 'signedOut':
+      return t('signedOutByPasswords', 'Too many wrong passwords. Log in again.');
     case 'expired':
       return t('setupExpired', 'This took too long. Start again with a new QR code.');
     default:

@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
+import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletResponse;
 import org.junit.After;
 import org.junit.Before;
@@ -42,7 +43,9 @@ import org.openmrs.PersonName;
 import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.User;
+import org.openmrs.api.AdministrationService;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.ServiceContext;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.api.context.UserContext;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
@@ -79,7 +82,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 	static void tables() {
 		// Before any user is made: H2 commits when a table is created. As in liquibase.xml.
 		sql("CREATE TABLE IF NOT EXISTS liberiaemr_second_step (user_id INT PRIMARY KEY, secret VARCHAR(255) NOT NULL, salt VARCHAR(128) NOT NULL,"
-		        + " date_enrolled TIMESTAMP NOT NULL, used_codes VARCHAR(255), last_code_at BIGINT DEFAULT 0 NOT NULL, wrong_codes INT DEFAULT 0 NOT NULL,"
+		        + " date_enrolled TIMESTAMP NOT NULL, used_codes VARCHAR(2000), wrong_codes INT DEFAULT 0 NOT NULL,"
 		        + " locks INT DEFAULT 0 NOT NULL, locked_until BIGINT DEFAULT 0 NOT NULL)");
 		sql("CREATE TABLE IF NOT EXISTS liberiaemr_recovery_code (code_id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,"
 		        + " code_hash VARCHAR(128) NOT NULL, salt VARCHAR(128) NOT NULL, date_used TIMESTAMP)");
@@ -183,6 +186,16 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 			signIn(user, PASSWORD, code(away));
 			assertTrue(String.valueOf(away), Context.isAuthenticated());
 		}
+		// One that lies ahead was seen by whoever stood by, and would be right later.
+		User fast = enrolled();
+		String ahead = code(5 * MINUTE);
+		assertEquals("late", outcome(signIn(fast, PASSWORD, ahead)));
+		now += 4 * MINUTE;
+		assertEquals("used", outcome(signIn(fast, PASSWORD, ahead)));
+		now += MINUTE;
+		assertEquals("used", outcome(signIn(fast, PASSWORD, ahead)));
+		signIn(fast, PASSWORD, code(MINUTE));
+		assertTrue("the next one is right", Context.isAuthenticated());
 		for (long away : new long[] { -2 * MINUTE, -9 * MINUTE, 9 * MINUTE }) {
 			Map<String, Object> told = signIn(enrolled(), PASSWORD, code(away));
 			assertEquals("late", outcome(told));
@@ -219,6 +232,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		User user = user("Edits nobody");
 		List<String> codes = enrolled(user);
 		assertEquals(SecondStep.RECOVERY_CODES, new HashSet<>(codes).size());
+		for (String code : codes) { assertTrue("80 random bits in groups of four", code.matches("([A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}")); }
 		signIn(user, PASSWORD, codes.get(3).toLowerCase().replace("-", " "));
 		assertEquals(user, Context.getAuthenticatedUser());
 		assertEquals(9, controller.status().getBody().get("recoveryCodesLeft"));
@@ -261,7 +275,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		signIn(user, PASSWORD, codes.get(0));
 		assertTrue(Context.isAuthenticated());
 		environment.put(SecondStep.ENV_KEY, null);
-		assertEquals(503, controller.start(sent(), new MockHttpSession()).getStatusCode().value());
+		assertEquals(503, controller.start(sent("password", PASSWORD), new MockHttpSession()).getStatusCode().value());
 	}
 
 	@Test public void settingItUpNeedsACodeOfThatSecret() throws Exception {
@@ -269,7 +283,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		signIn(user, PASSWORD, null);
 		MockHttpSession session = new MockHttpSession();
 		assertEquals("expired", controller.confirm(sent("code", code(0)), session).getBody().get("outcome"));
-		Map<String, Object> offer = controller.start(sent(), session).getBody();
+		Map<String, Object> offer = controller.start(sent("password", PASSWORD), session).getBody();
 		assertEquals(TestPhone.SECRET, offer.get("secret"));
 		assertFalse("nothing is stored yet", SecondStep.enrolled(user));
 		for (String code : new String[] { null, "", "12345", wrong() }) {
@@ -279,9 +293,26 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		assertTrue(SecondStep.enrolled(user));
 		assertEquals("once", "expired", controller.confirm(sent("code", code(0)), session).getBody().get("outcome"));
 
+		// An offer of an open page from before that does not take the place of the phone that is set up now.
+		User second = user("Edits nobody");
+		signIn(second, PASSWORD, null);
+		MockHttpSession open = new MockHttpSession();
+		assertEquals(200, controller.start(sent("password", PASSWORD), open).getStatusCode().value());
+		enrolled(second);
+		String phone = phone(second);
+		assertEquals("expired", controller.confirm(sent("code", code(0)), open).getBody().get("outcome"));
+		assertEquals("the owner's phone stays", phone, phone(second));
+		now += MINUTE;
+		assertEquals(200, controller.start(sent("code", code(0)), open).getStatusCode().value());
+		SecondStep.reset(second, () -> { });
+		assertEquals("taken away meanwhile", "expired", controller.confirm(sent("code", code(0)), open).getBody().get("outcome"));
+		assertFalse(SecondStep.enrolled(second));
+		signIn(user, PASSWORD, code(0));
+		now += MINUTE;
+
 		// Another phone: an open page alone is not enough for that.
 		now += MINUTE;
-		assertEquals("required", controller.start(sent(), session).getBody().get("outcome"));
+		assertEquals("required", controller.start(sent("password", PASSWORD), session).getBody().get("outcome"));
 		assertEquals("wrong", controller.start(sent("code", wrong()), session).getBody().get("outcome"));
 		assertEquals(200, controller.start(sent("code", code(0)), session).getStatusCode().value());
 
@@ -291,7 +322,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		assertEquals("expired", controller.confirm(sent("code", code(0)), session).getBody().get("outcome"));
 		set(SecondStep.GP_ENABLED, "false");
 		signIn(next, PASSWORD, null);
-		assertEquals("off", 503, controller.start(sent(), session).getStatusCode().value());
+		assertEquals("off", 503, controller.start(sent("password", PASSWORD), session).getStatusCode().value());
 	}
 
 	// --- roles that must have it ------------------------------------------------------------------------------------
@@ -315,7 +346,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		}
 		assertEquals("/openmrs/spa/two-factor-auth", send("GET /index.htm", session).getRedirectedUrl());
 
-		assertEquals(200, controller.start(sent(), session).getStatusCode().value());
+		assertEquals(200, controller.start(sent("password", PASSWORD), session).getStatusCode().value());
 		assertEquals(200, controller.confirm(sent("code", code(0)), session).getStatusCode().value());
 		assertEquals(299, send("GET /ws/rest/v1/patient", session).getStatus());
 		assertEquals(299, send("GET /index.htm", session).getStatus());
@@ -369,6 +400,25 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		assertFalse(SecondStep.required(user));
 	}
 
+	@Test public void aFirstPhoneNeedsThePassword() throws Exception {
+		User user = user("Edits nobody");
+		signIn(user, PASSWORD, null);
+		MockHttpSession session = new MockHttpSession();
+		assertEquals("passwordRequired", controller.start(sent(), session).getBody().get("outcome"));
+		for (int i = 1; i < 5; i++) { assertEquals("passwordWrong", controller.start(sent("password", "wrong"), session).getBody().get("outcome")); }
+		assertEquals(200, controller.start(sent("password", PASSWORD), session).getStatusCode().value());
+		for (int i = 1; i < 5; i++) { controller.start(sent("password", "wrong"), session); }
+		assertTrue(Context.isAuthenticated());
+		assertEquals(401, controller.start(sent("password", "wrong"), session).getStatusCode().value());
+		assertFalse("the fifth one ends the session", Context.isAuthenticated());
+		assertTrue(session.isInvalid());
+	}
+
+	@Test public void aNameThatIsNoRoleIsFound() {
+		String role = user("Is one").getRoles().iterator().next().getRole().toLowerCase();
+		assertEquals(Collections.singleton("made-up role"), SecondStep.unknownRoles(new HashSet<>(Arrays.asList(role, "made-up role"))));
+	}
+
 	// --- an administrator ---------------------------------------------------------------------------------------------
 
 	@Test public void whoMayEditTheAccountTakesItAway() throws Exception {
@@ -419,6 +469,21 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		MockHttpServletResponse answer = new MockHttpServletResponse();
 		send(basic(request("GET", "/ws/rest/v1/session"), user, PASSWORD), answer, (req, res) -> { });
 		assertEquals(503, answer.getStatus());
+		// Whatever the address is, and also when Spring wraps it.
+		for (String address : new String[] { "/ms/legacyui/loginServlet", "/login%53ervlet", "/made-up.form" }) {
+			for (boolean wrapped : new boolean[] { false, true }) {
+				MockHttpServletResponse page = new MockHttpServletResponse();
+				send(request("POST", address), page, (req, res) -> {
+					try { Context.authenticate(user.getUsername(), PASSWORD); }
+					catch (Error e) {
+						if (!wrapped) { throw e; }
+						throw new ServletException("as Spring does", e);
+					}
+				});
+				assertEquals(address, 503, page.getStatus());
+				assertFalse(Context.isAuthenticated());
+			}
+		}
 		for (String open : new String[] { "GET /ws/rest/v1/session", "GET /ws/liberiaemr/health", "POST /ws/liberiaemr/passwordReset/request", "GET /index.htm" }) {
 			boolean[] served = new boolean[1];
 			send(request(open.split(" ")[0], open.split(" ")[1]), new MockHttpServletResponse(), (req, res) -> served[0] = true);
@@ -426,7 +491,39 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		}
 	}
 
+	/** The setting cannot be read, and may be on. Only who signs in is refused. */
+	@Test public void aFaultOfTheDatabaseStopsSigningInAndNothingElse() throws Exception {
+		set(SecondStep.GP_ENABLED, "false");
+		User user = user("Edits nobody");
+		AdministrationService before = Context.getAdministrationService();
+		AdministrationService broken = mock(AdministrationService.class, call -> {
+			if (call.getArguments().length > 0 && String.valueOf((Object) call.getArgument(0)).startsWith("liberiaemr.secondStep")) { throw new IllegalStateException("made up"); }
+			return call.getMethod().invoke(before, call.getArguments());
+		});
+		ServiceContext.getInstance().setAdministrationService(broken);
+		try {
+			for (boolean signedIn : new boolean[] { false, true }) {
+				if (!signedIn) { Context.logout(); }
+				else { Context.setUserContext(new UserContext(new org.openmrs.api.context.UsernamePasswordAuthenticationScheme())); Context.authenticate("admin", "test"); }
+				for (String open : new String[] { "GET /health/started", "GET /ws/liberiaemr/health", "GET /spa/home", "GET /spa/main.js" }) {
+					MockHttpServletResponse answer = new MockHttpServletResponse();
+					send(request(open.split(" ")[0], open.split(" ")[1]), answer, (req, res) -> ((HttpServletResponse) res).setStatus(299));
+					assertEquals(signedIn + " " + open, 299, answer.getStatus());
+				}
+			}
+			assertEquals(503, withPassword(user, "/ws/rest/v1/patient").getStatus());
+		}
+		finally { ServiceContext.getInstance().setAdministrationService(before); }
+		assertEquals(299, withPassword(user, "/ws/rest/v1/patient").getStatus());
+	}
+
 	// --- helpers -----------------------------------------------------------------------------------------------------------
+
+	/** Which setting up of this user is stored. */
+	private static String phone(User user) {
+		List<?> salt = rows("SELECT salt FROM liberiaemr_second_step WHERE user_id = " + user.getUserId());
+		return salt.isEmpty() ? null : (String) salt.get(0);
+	}
 
 	private String code(long away) { return TestPhone.code(TestPhone.SECRET, now + away); }
 
@@ -448,7 +545,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		long before = now;
 		try {
 			if (!SecondStep.enrolled(user)) { now -= 10 * MINUTE; }
-			return SecondStep.enrol(user, TestPhone.SECRET, code(0));
+			return SecondStep.enrol(user, TestPhone.SECRET, code(0), phone(user));
 		}
 		finally { now = before; }
 	}
@@ -565,7 +662,7 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static List<Object[]> rows(String sql) { return Context.getRegisteredComponents(DbSessionFactory.class).get(0).getCurrentSession().createSQLQuery(sql).list(); }
+	private static <T> List<T> rows(String sql) { return Context.getRegisteredComponents(DbSessionFactory.class).get(0).getCurrentSession().createSQLQuery(sql).list(); }
 
 	static void sql(String sql) { Context.getRegisteredComponents(DbSessionFactory.class).get(0).getCurrentSession().createSQLQuery(sql).executeUpdate(); }
 }

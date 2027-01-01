@@ -133,8 +133,9 @@ app pin includes the watcher and both layers have been runtime-verified.
 An account can be protected with an authenticator app. It works without the internet on both sides, so a facility can
 use it. It is off as shipped, and turning it on is a decision of the MOH ICT Unit.
 
-- The codes are those of the OpenMRS authentication module (2.6.0). The `liberiaemr` module adds what it does not have: each
-  code works once, wrong codes are limited (five, then five minutes, then twice as long each time), and ten recovery codes.
+- The codes are those of the OpenMRS authentication module (2.6.0). In the `liberiaemr` module each
+  code works once, wrong codes are limited (five, then five minutes, then twice as long each time), and there are ten recovery
+  codes. A first phone needs the password, another one a code.
 - It holds for the login page, REST and FHIR alike. Who has not set it up notices nothing, unless a role must have it:
   the roles are named in `liberiaemr.secondStep.roles`, and none is named as shipped. Accounts of services are left out (A4).
 - The secrets are encrypted with a key that is only in the settings of the server. Recovery codes are kept as salted hashes.

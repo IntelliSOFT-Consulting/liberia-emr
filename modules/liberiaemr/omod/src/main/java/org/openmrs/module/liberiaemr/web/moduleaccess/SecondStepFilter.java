@@ -72,20 +72,18 @@ public class SecondStepFilter implements Filter {
 		boolean webService = PasswordChangeFilter.webService(path) || PasswordChangeFilter.webService(http.getRequestURI());
 		boolean served = ClinicalResponseFilter.describesTheServer(http)
 		        || (webService ? PasswordChangeFilter.served(http, path, SERVED) : !PasswordChangeFilter.page(path));
-		if (Context.isAuthenticated()) {
-			// Also for what is served, so that the session remembers it once it is set up.
-			if (!waiting(http, Context.getAuthenticatedUser()) || served) { chain.doFilter(request, response); }
-			else if (webService) { PasswordChangeFilter.refuse(http, answer, REQUIRED, MESSAGE); }
+		if (!Context.isAuthenticated()) {
+			HttpSession session = http.getSession(false);
+			if (session != null) { session.removeAttribute(FREE); }
+		}
+		// Also for what REST serves, so that the session remembers it once it is set up. The files of the app, and the health
+		// of the server, need no setting.
+		else if ((!served || path != null && path.startsWith("/ws/rest/")) && waiting(http, Context.getAuthenticatedUser()) && !served) {
+			if (webService) { PasswordChangeFilter.refuse(http, answer, REQUIRED, MESSAGE); }
 			else { answer.sendRedirect((http.getContextPath() == null ? "" : http.getContextPath()) + PAGE); }
 			return;
 		}
-		HttpSession session = http.getSession(false);
-		if (session != null) { session.removeAttribute(FREE); }
-		if (!PasswordChangeFilter.inSession(SecondStep::prepare) && (http.getHeader("Authorization") != null || http.getRequestURI().contains("loginServlet"))) {
-			RestAddresses.refuse(answer, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-			    "Signing in is not possible at the moment. An administrator has to look at the log of the server");
-			return;
-		}
+		RequestUserContext own = RequestUserContext.begin();
 		if (webService && !served) { RequestUserContext.endWithoutSecondStep(); }
 		SecondStep.begin(http.getHeader(CODE_HEADER));
 		try { chain.doFilter(request, response); }
@@ -98,7 +96,32 @@ public class SecondStepFilter implements Filter {
 			response.reset();
 			PasswordChangeFilter.refuse(http, answer, REQUIRED, MESSAGE);
 		}
-		finally { SecondStep.end(); }
+		catch (RequestUserContext.NotPossible refused) { notPossible(answer); }
+		catch (ServletException e) {
+			// A page of Spring wraps it.
+			if (!(e.getRootCause() instanceof RequestUserContext.NotPossible)) { throw e; }
+			notPossible(answer);
+		}
+		finally {
+			SecondStep.end();
+			RequestUserContext.end(own);
+		}
+	}
+
+	private static void notPossible(HttpServletResponse response) throws IOException {
+		if (response.isCommitted()) { return; }
+		response.reset();
+		RestAddresses.refuse(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+		    "Signing in is not possible at the moment. An administrator has to look at the log of the server");
+	}
+
+	/** Asked by {@link RequestUserContext} at each sign-in. False when the second step is on, or may be, and cannot be asked for. */
+	static boolean ready() {
+		try { return PasswordChangeFilter.inSession(SecondStep::prepare); }
+		catch (RuntimeException e) {
+			log.error("The setting of the second step of signing in cannot be read", e);
+			return false;
+		}
 	}
 
 	/** Costs nothing in a session that began without it. */

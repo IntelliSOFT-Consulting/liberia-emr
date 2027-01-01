@@ -43,12 +43,13 @@ describe('A code after the password', () => {
 
   /** Over REST, with the code of now. Yields the secret and the recovery codes. */
   const enrol = (user: Auth) =>
-    api(user, 'POST', `${STEP}/start`, {}).then(({ body: offer }) => {
+    api(user, 'POST', `${STEP}/start`, { password: user.password }).then(({ body: offer }) => {
       expect(offer.qrCodeUri).to.match(/^data:image\/png;base64,/);
       return codeOf(offer.secret, 0).then((code) =>
         // In the session of the first request, which holds the secret.
         cy.request({ method: 'POST', url: `${STEP}/confirm`, body: { code } }).then(({ body }) => {
           expect(body.recoveryCodes).to.have.length(10);
+          expect(body.recoveryCodes[0]).to.match(/^(\w{4}-){3}\w{4}$/);
           return cy.wrap({ secret: offer.secret as string, recoveryCodes: body.recoveryCodes as Array<string> }, { log: false });
         }),
       );
@@ -136,6 +137,30 @@ describe('A code after the password', () => {
     });
   });
 
+  it('needs the password for a first phone, and a code for another one', () => {
+    turn('true');
+    account('proof').then(({ user }) => {
+      const start = (body: Cypress.RequestBody) => api(user, 'POST', `${STEP}/start`, body, false);
+      start({}).its('body.outcome').should('eq', 'passwordRequired');
+      start({ password: 'made-up' }).its('body.outcome').should('eq', 'passwordWrong');
+      enrol(user).then(({ secret }) =>
+        codeOf(secret, 1).then((code) => {
+          cy.clearCookie('JSESSIONID');
+          cy.request({
+            method: 'POST',
+            url: `${STEP}/start`,
+            auth: user,
+            headers: { 'X-Totp-Code': code },
+            body: { password: user.password },
+            failOnStatusCode: false,
+          })
+            .its('body.outcome')
+            .should('eq', 'required');
+        }),
+      );
+    });
+  });
+
   it('is taken away by an administrator', () => {
     turn('true');
     account('reset').then(({ user, uuid }) => {
@@ -209,6 +234,8 @@ describe('A code after the password', () => {
 
       cy.visit('/openmrs/spa/two-factor-auth');
       cy.contains('button', 'Set up', { timeout: 30000 }).click();
+      cy.get('#present-password', { timeout: 30000 }).type(user.password, { log: false });
+      cy.contains('button', 'Continue').should('be.enabled').click();
       cy.get('img[alt="Scan the QR Code"]', { timeout: 30000 }).should('be.visible');
       cy.contains('code', /^[A-Z2-7 ]{16,}$/)
         .invoke('text')

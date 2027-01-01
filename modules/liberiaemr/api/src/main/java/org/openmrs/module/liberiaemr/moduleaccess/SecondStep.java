@@ -20,14 +20,18 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import javax.crypto.Cipher;
@@ -43,8 +47,8 @@ import org.openmrs.util.Security;
 
 /**
  * A code of an authenticator app after the password (LE-712), off unless {@link #GP_ENABLED} is true. The codes are those
- * of the OpenMRS authentication module ({@link SecondStepCodes}). What it does not have is here: a code works once, wrong
- * codes are limited, and there are recovery codes.
+ * of the OpenMRS authentication module ({@link SecondStepCodes}). Here a code works once, wrong codes are limited, and there
+ * are recovery codes.
  *
  * <p>The tables {@code liberiaemr_second_step} and {@code liberiaemr_recovery_code} are written past Hibernate, so the
  * audit log does not see them, and they are not in {@code eip.watchedTables}. The secret is encrypted with a key that is
@@ -64,8 +68,12 @@ public final class SecondStep {
 	static final int RECOGNISED = 20;
 	static final int WRONG_CODES = 5;
 	static final int RECOVERY_CODES = 10;
-	/** Characters of the hash of a used code that are kept, with a space after them. */
-	private static final int MARK = 25;
+	/** Letters of a recovery code, of five random bits each, in groups of four. */
+	private static final int RECOVERY_LETTERS = 16;
+	/** A code of the phone is right for no longer than this after it was sent, also one that was ten minutes ahead. */
+	private static final int KEPT_MINUTES = 12;
+	/** There can be no more different codes in that time. */
+	private static final int KEPT_CODES = 70;
 	private static final long MINUTE = 60_000L;
 	/** Without letters and digits that look alike. */
 	private static final String LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -73,6 +81,8 @@ public final class SecondStep {
 	private static final SecureRandom RANDOM = new SecureRandom();
 	/** What the request brings, and what came of it. */
 	private static final ThreadLocal<Attempt> ATTEMPT = new ThreadLocal<>();
+	/** The setting {@link #GP_ROLES} whose names were looked up last. */
+	private static volatile String checkedRoles = "";
 	/** Changed by tests only. */
 	static volatile SecondStepCodes codes = new SecondStepCodes();
 	static volatile Function<String, String> environment = System::getenv;
@@ -87,6 +97,7 @@ public final class SecondStep {
 		private final String code;
 		private Outcome outcome;
 		private long minutes;
+		private String phone;
 
 		Attempt(String code) { this.code = code; }
 
@@ -95,6 +106,9 @@ public final class SecondStep {
 
 		/** How long to wait, when it is locked. */
 		public long minutes() { return minutes; }
+
+		/** Which setting up the code belongs to. It changes when another phone takes its place. */
+		public String phone() { return phone; }
 	}
 
 	/** Not an error of the program: the sign-in is refused as one with a wrong password is. */
@@ -108,14 +122,18 @@ public final class SecondStep {
 
 	public static boolean enabled() { return "true".equalsIgnoreCase(PasswordAge.setting(GP_ENABLED)); }
 
-	/** Before a sign-in, so that it always follows the setting. False when the second step could not be asked for. */
+	/**
+	 * Before a sign-in, so that it always follows the setting. False when the second step is on and could not be asked for, and
+	 * when the setting cannot be read: it may be on, and the sign-in needs the same database.
+	 */
 	public static boolean prepare() {
-		boolean enabled = enabled();
-		try { return codes.use(enabled) == enabled; }
-		catch (RuntimeException e) {
-			log.error("The second step of signing in is on, and cannot be asked for", e);
-			return false;
+		try {
+			boolean enabled = enabled();
+			if (codes.use(enabled) == enabled) { return true; }
+			log.error("The second step of signing in is on, and cannot be asked for: another authentication.scheme is set");
 		}
+		catch (RuntimeException e) { log.error("The second step of signing in is on, and cannot be asked for, or its setting cannot be read", e); }
+		return false;
 	}
 
 	public static Attempt begin(String code) {
@@ -134,7 +152,7 @@ public final class SecondStep {
 		Attempt attempt = ATTEMPT.get() == null ? new Attempt("") : ATTEMPT.get();
 		attempt.outcome = null;
 		PasswordAge.inTransaction(connection -> {
-			Row row = row(connection, user.getUserId(), true);
+			Row row = locked(connection, user.getUserId());
 			if (row != null) { verify(connection, row, attempt); }
 			return null;
 		});
@@ -146,9 +164,12 @@ public final class SecondStep {
 	public static Attempt confirm(User user, String code) {
 		Attempt attempt = new Attempt(code == null ? "" : code.trim());
 		PasswordAge.inTransaction(connection -> {
-			Row row = row(connection, user.getUserId(), true);
+			Row row = locked(connection, user.getUserId());
 			if (row == null) { attempt.outcome = Outcome.WRONG; }
-			else { verify(connection, row, attempt); }
+			else {
+				attempt.phone = row.salt;
+				verify(connection, row, attempt);
+			}
 			return null;
 		});
 		return attempt;
@@ -170,18 +191,20 @@ public final class SecondStep {
 		attempt.outcome = typed.matches("\\d{6}") ? app(row, typed, now) : recovery(connection, row.user, typed, now) ? Outcome.DONE : Outcome.WRONG;
 		if (attempt.outcome == Outcome.DONE) {
 			boolean app = typed.length() == 6;
-			PasswordAge.update(connection, "UPDATE liberiaemr_second_step SET wrong_codes = 0, locks = 0, locked_until = 0, used_codes = ?, "
-			        + "last_code_at = ? WHERE user_id = ?", app ? used(row, now) + mark(typed, row.salt) : row.usedCodes, app ? now : row.lastCodeAt, row.user);
+			PasswordAge.update(connection, "UPDATE liberiaemr_second_step SET wrong_codes = 0, locks = 0, locked_until = 0, used_codes = ? WHERE user_id = ?",
+			    app ? used(row, typed, now) : row.usedCodes, row.user);
 		}
 		else if (attempt.outcome == Outcome.WRONG || attempt.outcome == Outcome.LATE) {
 			boolean lock = row.wrong + 1 >= WRONG_CODES;
+			// It may lie ahead, and would be right later.
+			String used = attempt.outcome == Outcome.LATE ? used(row, typed, now) : row.usedCodes;
 			if (lock) {
 				attempt.outcome = Outcome.LOCKED;
 				attempt.minutes = minutes(row.locks);
 				log.warn("Too many wrong codes for user " + row.user + ". No code is taken for " + attempt.minutes + " minutes");
 			}
-			PasswordAge.update(connection, "UPDATE liberiaemr_second_step SET wrong_codes = ?, locks = ?, locked_until = ? WHERE user_id = ?",
-			    lock ? 0 : row.wrong + 1, lock ? row.locks + 1 : row.locks, lock ? now + attempt.minutes * MINUTE : 0L, row.user);
+			PasswordAge.update(connection, "UPDATE liberiaemr_second_step SET wrong_codes = ?, locks = ?, locked_until = ?, used_codes = ? WHERE user_id = ?",
+			    lock ? 0 : row.wrong + 1, lock ? row.locks + 1 : row.locks, lock ? now + attempt.minutes * MINUTE : 0L, used, row.user);
 		}
 	}
 
@@ -201,13 +224,25 @@ public final class SecondStep {
 		return codes.matches(secret, code, RECOGNISED) ? Outcome.LATE : Outcome.WRONG;
 	}
 
-	/** The codes that were used and could still be in time. More than nine cannot be. */
+	/** The codes that were sent and could still be right, each as a part of its hash and the minute of it. */
 	private static String used(Row row, long now) {
-		if (row.usedCodes == null || Math.abs(now - row.lastCodeAt) >= 5 * MINUTE) { return ""; }
-		return row.usedCodes.substring(Math.max(0, row.usedCodes.length() - 9 * MARK));
+		if (row.usedCodes == null) { return ""; }
+		List<String> kept = new ArrayList<>();
+		for (String entry : row.usedCodes.trim().split(" ")) {
+			int at = entry.indexOf(':');
+			if (at > 0 && Math.abs(now / MINUTE - Long.parseLong(entry.substring(at + 1), 36)) <= KEPT_MINUTES) { kept.add(entry); }
+		}
+		return String.join(" ", kept.subList(Math.max(0, kept.size() - KEPT_CODES), kept.size()));
 	}
 
-	private static String mark(String code, String salt) { return hash(code, salt).substring(0, MARK - 1) + " "; }
+	private static String used(Row row, String code, long now) {
+		String before = used(row, now);
+		return before.contains(mark(code, row.salt)) ? before : (before + " " + entry(code, row.salt, now)).trim();
+	}
+
+	private static String entry(String code, String salt, long now) { return mark(code, salt) + Long.toString(now / MINUTE, 36); }
+
+	private static String mark(String code, String salt) { return hash(code, salt).substring(0, 16) + ":"; }
 
 	private static boolean recovery(Connection connection, int user, String code, long now) throws SQLException {
 		try (PreparedStatement select = connection.prepareStatement(
@@ -216,7 +251,8 @@ public final class SecondStep {
 			try (ResultSet row = select.executeQuery()) {
 				while (row.next()) {
 					if (!hash(code, row.getString(3)).equals(row.getString(2))) { continue; }
-					PasswordAge.update(connection, "UPDATE liberiaemr_recovery_code SET date_used = ? WHERE code_id = ?", new Timestamp(now), row.getInt(1));
+					if (PasswordAge.update(connection, "UPDATE liberiaemr_recovery_code SET date_used = ? WHERE code_id = ? AND date_used IS NULL",
+					    new Timestamp(now), row.getInt(1)) != 1) { return false; }
 					log.info("User " + user + " signed in with a recovery code");
 					return true;
 				}
@@ -250,9 +286,33 @@ public final class SecondStep {
 		Set<String> roles = new HashSet<>();
 		for (String role : PasswordAge.setting(GP_ROLES).split(",")) { roles.add(role.trim().toLowerCase(Locale.ROOT)); }
 		roles.remove("");
+		warnOfUnknownRoles(roles);
 		return !roles.isEmpty() && user.getAllRoles().stream().anyMatch(role -> roles.contains(role.getRole().toLowerCase(Locale.ROOT)))
 		        && !PasswordAge.service(user) && !enrolled(user) && available();
 	}
+
+	/** Once for each value of the setting. A name that is no role holds for nobody. */
+	private static void warnOfUnknownRoles(Set<String> roles) {
+		String value = String.join(",", new TreeSet<>(roles));
+		if (value.equals(checkedRoles)) { return; }
+		checkedRoles = value;
+		try {
+			Set<String> unknown = unknownRoles(roles);
+			if (!unknown.isEmpty()) { log.warn(GP_ROLES + " names what is no role: " + String.join(", ", unknown) + ". Nobody has to set up a second step because of it"); }
+		}
+		catch (RuntimeException e) { log.warn("The names in " + GP_ROLES + " could not be compared with the roles", e); }
+	}
+
+	static Set<String> unknownRoles(Set<String> roles) {
+		Set<String> unknown = new TreeSet<>(roles);
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ROLES);
+		try { Context.getUserService().getAllRoles().forEach(role -> unknown.remove(role.getRole().toLowerCase(Locale.ROOT))); }
+		finally { Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_ROLES); }
+		return unknown;
+	}
+
+	/** Whether this is the present password of the user. */
+	public static boolean isPassword(User user, String typed) { return typed != null && PasswordAge.isPresent(user, typed); }
 
 	/** A secret for a new phone. It is not stored before a code has confirmed it. */
 	public static final class Offer {
@@ -274,9 +334,11 @@ public final class SecondStep {
 	/**
 	 * Stores the secret when the code shows that the phone has it, in place of an earlier one.
 	 *
-	 * @return the recovery codes, which cannot be read again, or null when the code is not the one of this secret
+	 * @param replaced the {@link Attempt#phone()} that was confirmed for this, or null when nothing was set up yet
+	 * @return the recovery codes, which cannot be read again, or null when the code is not the one of this secret. None when
+	 *         another phone was set up, or taken away, since then
 	 */
-	public static List<String> enrol(User user, String secret, String code) {
+	public static List<String> enrol(User user, String secret, String code, String replaced) {
 		String typed = code == null ? "" : code.replaceAll("\\s", "");
 		if (!typed.matches("\\d{6}") || !codes.matches(secret, typed, ACCEPTED)) { return null; }
 		int id = user.getUserId();
@@ -286,16 +348,21 @@ public final class SecondStep {
 		String salt = Security.getRandomToken();
 		long now = clock.getAsLong();
 		return PasswordAge.inTransaction(connection -> {
-			remove(connection, id);
-			PasswordAge.update(connection, "INSERT INTO liberiaemr_second_step (user_id, secret, salt, date_enrolled, used_codes, last_code_at, "
-			        + "wrong_codes, locks, locked_until) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0)", id, encrypted, salt, new Timestamp(now), mark(typed, salt), now);
+			Row row = locked(connection, id);
+			if (!Objects.equals(row == null ? null : row.salt, replaced)) { return Collections.emptyList(); }
+			if (row != null) { remove(connection, id); }
+			try {
+				PasswordAge.update(connection, "INSERT INTO liberiaemr_second_step (user_id, secret, salt, date_enrolled, used_codes, "
+			        + "wrong_codes, locks, locked_until) VALUES (?, ?, ?, ?, ?, 0, 0, 0)", id, encrypted, salt, new Timestamp(now), entry(typed, salt, now));
+			}
+			catch (SQLIntegrityConstraintViolationException another) { return Collections.emptyList(); }
 			return recoveryCodes(connection, id);
 		});
 	}
 
 	/** New ones. The earlier ones no longer work. */
 	public static List<String> newRecoveryCodes(User user) {
-		return PasswordAge.inTransaction(connection -> row(connection, user.getUserId(), true) == null ? null : recoveryCodes(connection, user.getUserId()));
+		return PasswordAge.inTransaction(connection -> locked(connection, user.getUserId()) == null ? null : recoveryCodes(connection, user.getUserId()));
 	}
 
 	public static int recoveryCodesLeft(User user) {
@@ -314,7 +381,7 @@ public final class SecondStep {
 	/** Takes the second step away. {@code audit} runs first, in the same transaction. */
 	public static boolean reset(User user, Runnable audit) {
 		return PasswordAge.inTransaction(connection -> {
-			if (row(connection, user.getUserId(), true) == null) { return false; }
+			if (locked(connection, user.getUserId()) == null) { return false; }
 			audit.run();
 			remove(connection, user.getUserId());
 			return true;
@@ -326,11 +393,11 @@ public final class SecondStep {
 		List<String> shown = new ArrayList<>();
 		for (int i = 0; i < RECOVERY_CODES; i++) {
 			StringBuilder code = new StringBuilder();
-			for (int letter = 0; letter < 10; letter++) { code.append(LETTERS.charAt(RANDOM.nextInt(LETTERS.length()))); }
+			for (int letter = 0; letter < RECOVERY_LETTERS; letter++) { code.append(LETTERS.charAt(RANDOM.nextInt(LETTERS.length()))); }
 			String salt = Security.getRandomToken();
 			PasswordAge.update(connection, "INSERT INTO liberiaemr_recovery_code (user_id, code_hash, salt) VALUES (?, ?, ?)", user,
 			    hash(code.toString(), salt), salt);
-			shown.add(code.insert(5, '-').toString());
+			shown.add(String.join("-", code.toString().split("(?<=\\G.{4})")));
 		}
 		return shown;
 	}
@@ -342,14 +409,18 @@ public final class SecondStep {
 		String secret;
 		String salt;
 		String usedCodes;
-		long lastCodeAt;
 		int wrong;
 		int locks;
 		long lockedUntil;
 	}
 
+	/** Locks nothing for a user without a row: on MariaDB that would also cover the rows of users who set it up now. */
+	private static Row locked(Connection connection, int user) throws SQLException {
+		return row(connection, user, false) == null ? null : row(connection, user, true);
+	}
+
 	private static Row row(Connection connection, int user, boolean lock) throws SQLException {
-		try (PreparedStatement select = connection.prepareStatement("SELECT secret, salt, used_codes, last_code_at, wrong_codes, locks, locked_until "
+		try (PreparedStatement select = connection.prepareStatement("SELECT secret, salt, used_codes, wrong_codes, locks, locked_until "
 		        + "FROM liberiaemr_second_step WHERE user_id = ?" + (lock ? " FOR UPDATE" : ""))) {
 			select.setInt(1, user);
 			try (ResultSet found = select.executeQuery()) {
@@ -359,10 +430,9 @@ public final class SecondStep {
 				row.secret = found.getString(1);
 				row.salt = found.getString(2);
 				row.usedCodes = found.getString(3);
-				row.lastCodeAt = found.getLong(4);
-				row.wrong = found.getInt(5);
-				row.locks = found.getInt(6);
-				row.lockedUntil = found.getLong(7);
+				row.wrong = found.getInt(4);
+				row.locks = found.getInt(5);
+				row.lockedUntil = found.getLong(6);
 				return row;
 			}
 		}
@@ -377,7 +447,7 @@ public final class SecondStep {
 
 	// --- the secret ----------------------------------------------------------------------------------------------
 
-	/** Null when the server has none. OpenMRS has a key of its own, which is the same on every server unless it is changed. */
+	/** Null when the server has none. Each server has a key of its own. */
 	private static SecretKeySpec key() {
 		String value = environment.apply(ENV_KEY);
 		String file = environment.apply(ENV_KEY_FILE);
