@@ -1,6 +1,6 @@
 # promtool unit tests for rules-central.yml. Run with:
 #   docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
-#     prom/prometheus:v2.53.4 test rules /m/tests/rules-central-test.yml
+#     prom/prometheus:v2.53.5 test rules /m/tests/rules-central-test.yml
 # Test time starts at unix 0, so a value of N days * 86400 means "expires in N days".
 rule_files:
   - ../rules-central.yml

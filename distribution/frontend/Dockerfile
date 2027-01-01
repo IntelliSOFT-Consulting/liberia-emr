@@ -197,7 +197,7 @@ RUN node /app/patch-picked-dates.cjs
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 
 ARG LIBERIAEMR_VERSION=1.0.0-SNAPSHOT
 LABEL org.opencontainers.image.title="LiberiaEMR Frontend" \

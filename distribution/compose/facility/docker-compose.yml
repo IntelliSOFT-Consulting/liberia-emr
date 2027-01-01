@@ -376,7 +376,7 @@ services:
   # it monitors nothing else. UI binds loopback by default: reach it over an SSH tunnel,
   # or set PROM_BIND_ADDR consciously.
   prometheus:
-    image: prom/prometheus:v2.53.4
+    image: prom/prometheus:v2.53.5
     restart: unless-stopped
     profiles: ["sync"]
     ports:

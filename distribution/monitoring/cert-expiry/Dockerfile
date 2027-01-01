@@ -3,7 +3,7 @@
 # Reads the sync broker's mounted enrolment and exposes certificate and revocation-list
 # expiry on :9101/metrics for the central Prometheus. See cert-expiry.sh.
 
-FROM alpine:3.20.3
+FROM alpine:3.20.10
 
 ARG LIBERIAEMR_VERSION=1.0.0-SNAPSHOT
 LABEL org.opencontainers.image.title="LiberiaEMR Certificate Expiry Exporter" \

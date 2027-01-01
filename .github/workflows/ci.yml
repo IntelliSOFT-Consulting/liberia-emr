@@ -707,7 +707,7 @@ jobs:
       # elsewhere). exit-code: '0' means this reports findings without
       # failing the job — a first rollout of a new base-image scan would
       # almost certainly turn up existing CVEs in openmrs/openmrs-core,
-      # nginx:1.27-alpine etc. that haven't been triaged yet. Tighten to
+      # the nginx base image etc. that haven't been triaged yet. Tighten to
       # exit-code: '1' (with a --severity filter) once there's been a
       # chance to review what it actually finds.
       - name: Trivy scan — backend
@@ -915,11 +915,11 @@ jobs:
       - name: Central alert rules behave (promtool unit tests)
         run: |
           docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
-            prom/prometheus:v2.53.4 test rules /m/tests/rules-central-test.yml
+            prom/prometheus:v2.53.5 test rules /m/tests/rules-central-test.yml
       - name: Facility alert rules behave (promtool unit tests)
         run: |
           docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
-            prom/prometheus:v2.53.4 test rules /m/tests/rules-facility-test.yml
+            prom/prometheus:v2.53.5 test rules /m/tests/rules-facility-test.yml
       - name: Capture exporter tells a stalled sender from a quiet one
         run: |
           docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint sh \
