@@ -100,17 +100,23 @@ problem-list Condition is not a module record and is not decided here.
 Any other REST resource can show an encounter or a visit inside its own records: a condition, a queue entry, an
 order, a bed request. `NestedRecords` decides each encounter, observation, order, and diagnosis found there, as
 the same record read on its own (LE-702). This holds for every representation, and for a resource of a new module.
+The emrapi module answers below any REST path, so an address is taken as one of emrapi wherever that name stands in it.
 
 * The record that was asked for is not decided again. Its own service did that.
 * An encounter in a list, such as the encounters of a visit, is left out when its module may not be read.
-* A single encounter of another module keeps its uuid, display, date, location, providers, patient, and visit for a
-  user with Get Encounters. The ward and laboratory lists show these. Everything else in it is left out. Without Get
-  Encounters the encounter is left out.
+* A single encounter of another module keeps its uuid, date, patient, and voided mark for a user with Get Encounters.
+  Its `display` is the date alone. Of its visit, the uuid, patient, and start and stop times are left, which the
+  laboratory and medicines pages need. The encounter of a bed request (`dispositionEncounter`) also keeps the names of
+  its location and providers, which the ward page shows. Everything else in it is left out. Without Get Encounters the
+  encounter is left out.
 * A nested record without a uuid is left out. So is an encounter under any name that has an encounter type.
+  A form (`form`, or a name that ends in `Form`) has one too and is kept.
 * The records of a response are loaded together, 500 at a time, so a long list costs a few queries. A response that
   names no such record is passed on as it is.
 * Not read: definitions, accounts and settings, the endpoints of this module, and reports, which hold no such records
   or decide them themselves (`SensitiveValueFilter.NOT_COVERED`), the observation tree, and the content of files.
+* A file, such as a photo or a PDF, is sent on while it is written. It is a file when its content type says so and it does
+  not begin as JSON, XML, or a compressed answer does. Anything else is held and decided, whatever its content type is.
 * Only JSON is decided. An XML answer that could hold such a record is emptied for a matrix role.
 
 ### Alerts

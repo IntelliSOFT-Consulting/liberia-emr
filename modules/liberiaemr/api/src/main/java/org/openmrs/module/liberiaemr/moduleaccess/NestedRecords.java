@@ -12,8 +12,10 @@ package org.openmrs.module.liberiaemr.moduleaccess;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.hibernate.FlushMode;
 import org.hibernate.Session;
@@ -32,6 +34,7 @@ public final class NestedRecords {
 	private static final int AT_ONCE = 500;
 	private final ModuleAccessGuard guard;
 	private final Set<String> privileges = ModulePrivileges.current();
+	private final Map<String, String> dates = new HashMap<>();
 
 	public NestedRecords(ModuleAccessGuard guard) { this.guard = guard; }
 
@@ -40,10 +43,17 @@ public final class NestedRecords {
 		boolean had = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
 		Set<String> kept = new HashSet<>();
 		for (Object found : load("from org.openmrs.Encounter r left join fetch r.form where r.uuid in (:uuids)", uuids)) {
-			if (guard.keepEncounter((Encounter) found, privileges, had)) { kept.add(((Encounter) found).getUuid()); }
+			Encounter encounter = (Encounter) found;
+			if (guard.keepEncounter(encounter, privileges, had)) { kept.add(encounter.getUuid()); }
+			else if (encounter.getEncounterDatetime() != null) {
+				dates.put(encounter.getUuid(), Context.getDateFormat().format(encounter.getEncounterDatetime()));
+			}
 		}
 		return kept;
 	}
+
+	/** The date of an encounter that was asked for and may not be read, or null. */
+	public String date(String uuid) { return uuid == null ? null : dates.get(uuid); }
 
 	public Set<String> observations(Collection<String> uuids) {
 		boolean had = ModulePrivileges.own(PrivilegeConstants.GET_OBS);

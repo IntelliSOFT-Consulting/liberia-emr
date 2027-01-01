@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -130,9 +132,12 @@ public final class ClinicalJson {
 
 		/** Of these uuids, the ones the caller may read. */
 		Set<String> readable(Nested kind, Set<String> uuids);
+
+		/** The date of an encounter that {@link #readable} left out, as text, or null. */
+		default String date(String uuid) { return null; }
 	}
 
-	private static final Pattern NESTED_ENCOUNTER = Pattern.compile("encounter|\\w+Encounter|mostRecentVisitNote");
+	private static final Pattern NESTED_ENCOUNTER = Pattern.compile("encounter|\\w+Encounter|encounterAssigningTo\\w+|mostRecentVisitNote");
 	private static final Pattern NESTED_ENCOUNTERS = Pattern.compile("encounters|\\w+Encounters");
 	private static final Pattern NESTED_OBSERVATION = Pattern.compile("obs|\\w+Obs|obsGroup|\\w+ObsGroup|groupMembers|observations?|"
 	        + "\\w+Observations?|visitNotes");
@@ -142,13 +147,71 @@ public final class ClinicalJson {
 	private static final Pattern MAY_NEST = Pattern.compile("encounter|obs|diagnos|order|groupMembers|visitNote|previousVersion",
 	    Pattern.CASE_INSENSITIVE);
 
-	/** What is left of an encounter of another module: when, where, and by whom, as the pages that name one show it. */
-	private static final Set<String> ENCOUNTER_HEADER = new HashSet<>(Arrays.asList("uuid", "display", "links", "resourceVersion",
-	        "encounterDatetime", "location", "encounterProviders", "patient", "visit", "voided"));
+	/** What is left of an encounter of another module. Its display names the service, so the date takes its place. */
+	private static final Set<String> ENCOUNTER_HEADER = new HashSet<>(Arrays.asList("uuid", "links", "resourceVersion",
+	        "encounterDatetime", "patient", "voided"));
+	/** The ward page shows who asked for a bed, and where. */
+	private static final String BED_REQUEST = "dispositionEncounter";
+	private static final Set<String> NAMED = new HashSet<>(Arrays.asList("uuid", "display"));
+	/** The laboratory and the medicines page record an order in the visit of its encounter. */
+	private static final Set<String> VISIT = new HashSet<>(Arrays.asList("uuid", "startDatetime", "stopDatetime", "patient"));
+	/** A form, such as the admission form in the settings of emrapi, names its encounter type as an encounter does. */
+	private static final Pattern FORM = Pattern.compile("form|\\w+Form");
 
 	/** Whether {@link #filterNested} has anything to decide. A body that is not text, such as a file, has not. */
 	static boolean mayNest(byte[] body) {
-		return structured(body) && MAY_NEST.matcher(new String(body, StandardCharsets.UTF_8)).find();
+		return structured(body) && (wide(body) || MAY_NEST.matcher(new String(body, StandardCharsets.UTF_8)).find());
+	}
+
+	/** Whether this is JSON, or anything that begins as XML does. What merely starts with the same byte is not. */
+	static boolean document(byte[] body) {
+		for (int i = 0; i < body.length; i++) {
+			if (blank(body[i])) { continue; }
+			if (body[i] == '<') {
+				for (int next = i + 1; next < body.length; next++) {
+					if (body[next] != 0) { return Character.isLetter(body[next]) || body[next] == '?' || body[next] == '!' || body[next] == '_'; }
+				}
+				return false;
+			}
+			if (body[i] != '{' && body[i] != '[') { return marked(body); }
+			break;
+		}
+		try (JsonParser parser = MAPPER.getFactory().createParser(body)) {
+			while (parser.nextToken() != null) { }
+			return true;
+		}
+		catch (IOException e) { return false; }
+	}
+
+	/** Written with two or four bytes for a character, which Jackson reads and a search for a word does not. */
+	static boolean wide(byte[] body) {
+		for (int i = 0; i < Math.min(4, body.length); i++) { if (body[i] == 0) { return true; } }
+		return body.length > 1 && ((body[0] & 0xff) >= 0xfe) && ((body[1] & 0xff) >= 0xfe);
+	}
+
+	/** A byte order mark, and not only its first byte. */
+	private static boolean marked(byte[] body) {
+		int first = body.length > 0 ? body[0] & 0xff : 0;
+		int second = body.length > 1 ? body[1] & 0xff : 0;
+		return (first == 0xfe && second == 0xff) || (first == 0xff && second == 0xfe)
+		        || (first == 0xef && second == 0xbb && body.length > 2 && (body[2] & 0xff) == 0xbf);
+	}
+
+	/** A space, or half of a wide character. */
+	static boolean blank(byte b) { return b == ' ' || b == '\t' || b == '\r' || b == '\n' || b == 0; }
+
+	/**
+	 * Whether an answer that starts like this can be JSON or XML, or a compressed answer, which can be either. Null when
+	 * these bytes do not tell yet.
+	 */
+	static Boolean startsText(byte[] start) {
+		int first = 0;
+		while (first < start.length && blank(start[first])) { first++; }
+		if (first == start.length) { return null; }
+		int value = start[first] & 0xff;
+		if (value == '{' || value == '[' || value == '<' || value == 0x1f) { return true; }
+		if (value != 0xef && value < 0xfe) { return false; }
+		return start.length - first < 3 ? null : marked(Arrays.copyOfRange(start, first, start.length));
 	}
 
 	/**
@@ -162,7 +225,7 @@ public final class ClinicalJson {
 		try {
 			JsonNode root = MAPPER.readTree(body);
 			if (root == null) { return body; }
-			NestedWalk walk = new NestedWalk(references);
+			NestedWalk walk = new NestedWalk(rule, references);
 			walk.collect(root, null);
 			for (Map.Entry<Nested, Set<String>> kind : walk.asked.entrySet()) {
 				walk.readable.put(kind.getKey(), rule.readable(kind.getKey(), kind.getValue()));
@@ -178,12 +241,16 @@ public final class ClinicalJson {
 	}
 
 	private static final class NestedWalk {
+		private final NestedRule rule;
 		private final boolean references;
 		private final Map<Nested, Set<String>> asked = new EnumMap<>(Nested.class);
 		private final Map<Nested, Set<String>> readable = new EnumMap<>(Nested.class);
 		private boolean changed;
 
-		NestedWalk(boolean references) { this.references = references; }
+		NestedWalk(NestedRule rule, boolean references) {
+			this.rule = rule;
+			this.references = references;
+		}
 
 		private static Nested kind(JsonNode node, String field) {
 			if (field != null) {
@@ -195,7 +262,7 @@ public final class ClinicalJson {
 				if (NESTED_PREVIOUS.matcher(field).matches()) { return Nested.PREVIOUS_VERSION; }
 			}
 			// An encounter under any other name. A form names its encounter type as well.
-			return node.path("encounterType").isObject() && !"form".equals(field) ? Nested.ENCOUNTER_LIST : null;
+			return node.path("encounterType").isObject() && (field == null || !FORM.matcher(field).matches()) ? Nested.ENCOUNTER_LIST : null;
 		}
 
 		/** An encounter that shows no more than its header needs no decision from a caller who may see that it took place. */
@@ -239,25 +306,55 @@ public final class ClinicalJson {
 			}
 			if (!node.isObject()) { return node; }
 			Nested kind = kind(node, field);
-			boolean header = false;
 			if (kind != null && !reads(kind, text(node, "uuid"))) {
 				if (kind != Nested.ENCOUNTER || !references) {
 					changed = true;
 					return null;
 				}
-				header = true;
+				return header((ObjectNode) node, field);
 			}
 			ObjectNode copy = MAPPER.createObjectNode();
 			Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
 			while (fields.hasNext()) {
 				Map.Entry<String, JsonNode> entry = fields.next();
-				if (path(entry.getKey()) || (header && !ENCOUNTER_HEADER.contains(entry.getKey()))) {
+				if (path(entry.getKey())) {
 					changed = true;
 					continue;
 				}
 				JsonNode walked = walk(entry.getValue(), entry.getKey());
 				if (walked != null) { copy.set(entry.getKey(), walked); }
 			}
+			return copy;
+		}
+
+		/** When the encounter took place, and what the pages need that name one. */
+		private ObjectNode header(ObjectNode node, String field) {
+			ObjectNode copy = MAPPER.createObjectNode();
+			Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+			while (fields.hasNext()) {
+				Map.Entry<String, JsonNode> entry = fields.next();
+				String name = entry.getKey();
+				JsonNode value = entry.getValue();
+				if ("display".equals(name)) {
+					String date = rule.date(text(node, "uuid"));
+					if (date != null) { copy.put(name, date); }
+				}
+				else if (ENCOUNTER_HEADER.contains(name)) { copy.set(name, walk(value, name)); }
+				else if ("visit".equals(name)) { copy.set(name, only(value, VISIT)); }
+				else if (BED_REQUEST.equals(field) && "location".equals(name)) { copy.set(name, only(value, NAMED)); }
+				else if (BED_REQUEST.equals(field) && "encounterProviders".equals(name)) {
+					ArrayNode providers = copy.putArray(name);
+					for (JsonNode provider : value) { providers.addObject().set("provider", only(provider.path("provider"), NAMED)); }
+				}
+			}
+			changed |= !copy.equals(node);
+			return copy;
+		}
+
+		private JsonNode only(JsonNode node, Set<String> names) {
+			if (!node.isObject()) { return node.isValueNode() ? node : MAPPER.nullNode(); }
+			ObjectNode copy = MAPPER.createObjectNode();
+			node.fields().forEachRemaining(entry -> { if (names.contains(entry.getKey())) { copy.set(entry.getKey(), walk(entry.getValue(), entry.getKey())); } });
 			return copy;
 		}
 	}
@@ -309,9 +406,8 @@ public final class ClinicalJson {
 
 	private static boolean structured(byte[] body) {
 		for (byte b : body) {
-			if (b == ' ' || b == '\t' || b == '\r' || b == '\n') { continue; }
-			// The first byte of a UTF-8 or UTF-16 byte order mark counts as text.
-			return b == '{' || b == '[' || b == '<' || (b & 0xff) >= 0xef;
+			if (blank(b)) { continue; }
+			return b == '{' || b == '[' || b == '<' || marked(body);
 		}
 		return false;
 	}
