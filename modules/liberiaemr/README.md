@@ -129,6 +129,9 @@ is changed, and `ReminderAnswerMerge` keeps the cautious one when records are me
 task, sends the reminders of a facility server through the SMS gateway. It is off by default. Rules, settings and counts:
 [appointments.md](../../docs/metadata-specs/appointments.md), section 5.
 
+`AppointmentCleanup`, called by a scheduled task on every server, cancels future appointments after a death or the end of a
+pregnancy, and restores them when that record is voided (section 3.1). `ReminderOutcomes` reads the records for both.
+
 ### End of day takings
 **GET** `/ws/rest/v1/liberiaemr/takings` and `/ws/rest/v1/liberiaemr/takings/export` (CSV)
 

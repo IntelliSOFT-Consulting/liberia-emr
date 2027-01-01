@@ -1,10 +1,11 @@
-import { byName, type Context, day, patientWithVisit, voidPatient, formSchema, type FormSchema, obs, type ObsPayload, answer, saveAs } from '../support/clinical-api';
+import { byName, type Context, day, now, patientWithVisit, voidPatient, formSchema, type FormSchema, obs, type ObsPayload, answer, saveAs } from '../support/clinical-api';
 import { api, asAdmin, type Auth, createUser, REST, runPassword } from '../support/users';
 
 /**
  * EMR.K appointment states over REST (LE-16): book, check in, complete, miss, cancel and reschedule,
  * as a role that may manage appointments; a view-only role is refused; a next-visit date on a form
- * books one appointment for that form's service and moves it when the date is edited. The answer about SMS reminders is kept;
+ * books one appointment for that form's service and moves it when the date is edited; a client marked as
+ * deceased keeps no future appointment. The answer about SMS reminders is kept;
  * nothing is sent.
  */
 
@@ -57,14 +58,16 @@ describe('Appointments', () => {
     });
   };
 
-  const expectCancelled = (deadline = Date.now() + 30000): void => {
+  /** @param before what to do before each look */
+  const expectCancelled = (what: string, before: () => void = () => {}, deadline = Date.now() + 30000): void => {
+    before();
     mine().then((rows) => {
       const found = rows.map(({ status }) => status);
       if (!Cypress._.isEqual(found, ['Cancelled']) && Date.now() < deadline) {
-        cy.wait(500).then(() => expectCancelled(deadline));
+        cy.wait(500).then(() => expectCancelled(what, before, deadline));
         return;
       }
-      expect(found, 'cancelled with its form').to.deep.eq(['Cancelled']);
+      expect(found, what).to.deep.eq(['Cancelled']);
     });
   };
 
@@ -81,7 +84,7 @@ describe('Appointments', () => {
       expectBooked(day(21), service, 'moved, not added');
       // Deleting the form cancels the appointment that it made, on the same thread as above.
       asAdmin('DELETE', `${REST}/encounter/${body.uuid}?reason=QA`);
-      expectCancelled();
+      expectCancelled('cancelled with its form');
     });
   };
 
@@ -137,6 +140,18 @@ describe('Appointments', () => {
   // The Midwife may only view appointments: the server books, not the user.
   it('books an Antenatal Care appointment from an antenatal form saved by a Midwife, and moves it', () => {
     formSchema('ANC Follow-up Visit').then((schema) => bookThenEdit(midwife, schema, 'returnDate', 'Antenatal Care'));
+  });
+
+  // The clean-up runs every ten minutes. This runs it at once.
+  it('cancels a booking by hand when the client is marked as deceased', () => {
+    book(nurse, booking('Postnatal Care', 5)).its('status').should('eq', 200);
+    asAdmin('GET', `${REST}/concept?source=CIEL&code=1065&v=custom:(uuid)`).then(({ body }) => {
+      // Any concept will do as the cause.
+      asAdmin('POST', `${REST}/person/${context.patient}`, { dead: true, deathDate: now(-5), causeOfDeath: body.results[0].uuid });
+    });
+    expectCancelled('cancelled by the clean-up', () => {
+      asAdmin('POST', `${REST}/taskaction`, { action: 'runtask', tasks: ['LiberiaEMR Appointment Clean-up'] });
+    });
   });
 
   it('records the answer about SMS reminders, and keeps the earlier one when it is changed', () => {

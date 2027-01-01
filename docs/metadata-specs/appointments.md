@@ -72,6 +72,69 @@ Do not turn them on until all three are true:
 The app shows missed appointments day by day. A missed list across days with contact history
 (EMR.K.FXNREQ.N3) is not available in the pinned versions.
 
+### 3.1 Cancelling after a death or the end of a pregnancy
+
+Decided by the product owner on 1 January 2027, ⚠ **interim until the Ministry of Health confirms it** (§5.7, question 10).
+Such an appointment would be listed as missed, and staff would call the family. The system therefore cancels it.
+
+| Recorded | Cancelled |
+| --- | --- |
+| A death, anywhere that §5.2 lists, or the client is marked as deceased in registration | Every future `Scheduled` appointment of the client, of any service, also those booked by hand |
+| The end of a pregnancy, as in §5.2, on or after the day of the booking | Future `Scheduled` **Antenatal Care** appointments only. Never Postnatal Care or another service |
+| *Transferred out*, *Lost to follow-up*, antenatal programme completed | Nothing |
+
+Rules:
+
+- **Only what was booked before the record was entered.** An appointment that staff book afterwards stays: they may plan
+  a new pregnancy, or know that the record is wrong. An appointment from a form still counts as booked before when
+  the record was entered up to ten minutes earlier, because a form books in the background after it is saved.
+- **In doubt, nothing is cancelled.** A missed cancellation is better than a pregnant woman who drops off the list. So the end
+  of a pregnancy counts only if it was on or after the day of the booking, and if there is no antenatal visit on a later day.
+  A delivery before the booking can be that of an earlier pregnancy, entered late. Completing the antenatal programme
+  never counts alone: staff also complete an enrolment that was left open from an earlier pregnancy. What does count is a
+  delivery, a loss, a labour or postnatal record, or the start of the labour or postnatal programme.
+- **Once.** If staff put a cancelled appointment back to `Scheduled`, it stays, until something new is recorded. Correcting
+  the date or a comment of the same record is not new.
+- Never an appointment that has started or is over, and never one that is `CheckedIn`, `Completed`, `Missed`, `Requested` or
+  already `Cancelled`.
+- **A record made by mistake.** When it is voided, or the client is no longer marked as deceased, the system restores what it had
+  cancelled for it, also bookings by hand, because the appointment's history says exactly which those are. It restores
+  nothing that staff cancelled, that staff changed since, that is over, or when staff have booked the client for the same service
+  again. The same happens when an antenatal visit on a later day shows that she is pregnant. **Staff should look at the client's appointments after correcting such a record**, and tell the client.
+- **No reason is shown.** The appointment says only *Cancelled*. Its history says *Changed automatically by the system*. The
+  log has two counts and no client.
+
+`AppointmentCleanup` is called by the scheduled task *LiberiaEMR Appointment Clean-up* every ten minutes, on every server,
+whether or not reminders are on. It reads the records with the same code as the reminders (`ReminderOutcomes`).
+
+**Why a task and not a listener.** A death can be recorded as an answer, a programme state, an enrolment or a mark on the
+client, so a listener would have to follow four kinds of records, and would miss whatever is written to the database
+without an event or while it fails. The task looks at what is there. It makes up for what it missed, and saving a form
+takes no longer. The price is up to ten minutes' delay. A reminder is not affected: it checks the records itself (§5.2).
+
+**At the same time as others.** The task and the form bookings (§4) take turns. Each appointment is a transaction of its own:
+its row is locked, and the appointment and the records are read again before it is changed.
+
+**Volumes.** The list of future appointments reads the whole appointment table, because the module has no index on the
+date. The records are read for 500 clients at a time, by the indexes of core. On MariaDB 10.11 with 200,000 appointments, 4,000
+of them in the future, 400,000 encounters and 4 million observations (made-up data), a run took about one second.
+
+Known limits:
+
+- When somebody was marked as deceased, or a programme was closed with a death, is not stored. The last change of the
+  person or the enrolment is used. Editing either later can therefore cancel, once, an appointment that staff had booked on purpose.
+- A record counts from when it was first entered. One that was entered elsewhere before the booking, and arrives
+  later, cancels nothing. Today no such records arrive at a facility: sync goes from the facility to central.
+- A pregnancy that ended before the booking, when whoever booked did not know it, cancels nothing. Staff cancel by hand.
+- A record of an earlier pregnancy that is entered late **with the day of entry** instead of its own, or a postnatal enrolment
+  opened late with that day, looks like the end of this one, and cancels. Staff can put the appointment back.
+- After two records are merged, what comes from the other record as an answer counts as new, and cancels. A delivery that
+  is known only from an encounter keeps its own time. Appointments of the merged-away record are left alone; the module
+  does not show them.
+- An appointment from a form that was deleted while the appointment was cancelled is restored too, if the record is then
+  voided.
+- A date that is edited on a form after the record was entered books a new appointment, which stays.
+
 ## 4. Bookings from forms
 
 `NextContactDateEventListener` in `modules/liberiaemr` books an appointment when an observation of
@@ -84,14 +147,17 @@ record it are in §4.1. Any later form that records this concept books too.
 - **Editing the date moves the appointment.** Core saves an edited observation as a new one, so
   each edit used to add another appointment and leave the old one in place. The appointment is
   moved only while it is still `Scheduled`; one that was attended, missed or cancelled stays, and
-  the new date is booked separately. An edit that keeps the date changes nothing.
+  the new date is booked separately. An edit that keeps the date changes nothing. A date that is edited several
+  times in a row still moves the one appointment, wherever the earlier edits had left it.
 - **Merging two records keeps the next visit.** It is booked again for the record that is kept,
   because the module does not show appointments of the merged-away one.
 - **Clearing the date, or deleting the form, cancels the appointment** that the form made, if it is still
-  `Scheduled`. Never a booking by hand: forms book as the system's own user. Never another form's: an
+  `Scheduled` **and the system changed it last**. If staff changed it last, such as its provider or comment, they have
+  made it their own, and it stays: cancel it by hand if it is not needed. Never a booking by hand: forms book as the system's own user. Never another form's: an
   appointment is cancelled only if the client's other forms need fewer of them for that time and service.
   In doubt it stays.
-- **Restoring the form restores the same appointment**, unless staff had cancelled it or its day is over.
+- **Restoring the form restores the same appointment**, unless staff or the clean-up (§3.1) had cancelled it, or its day
+  is over.
 - A date before today books nothing: the form was entered late.
 - ANC Follow-up Visit records it too since v1.3 (LE-346), and books the same way as ANC initial.
 - Antenatal Follow-up Attempt records it when a woman is re-booked (LE-671,
@@ -208,7 +274,8 @@ is not met gives the reason. Anything missing or unreadable is a no.
 | `CHECK_FAILED` | Something could not be read |
 
 **`CARE_ENDED`.** Several forms record a death or the end of a pregnancy and neither mark the client as deceased
-nor cancel anything. A family must not get a reminder then, so one record is enough, whoever wrote it. The count
+nor cancel the appointment themselves. The clean-up does that (§3.1), within ten minutes. A family must not get a
+reminder in between, or for an appointment that the clean-up leaves, so one record is enough, whoever wrote it. The count
 does not say which it was. A record made by mistake is voided, and then no longer counts.
 
 | What is recorded | Where | Stops |
@@ -219,11 +286,13 @@ does not say which it was. A record made by mistake is voided, and then no longe
 | *She has delivered*, *Pregnancy loss* | Antenatal follow-up attempt | Antenatal Care, from the earlier day |
 | Labour, delivery, partograph or postnatal record | Any encounter of these types, and the older postnatal form | Antenatal Care, from the earlier day |
 | Birth outcome, stillbirth included | Third stage of labour, or any other form | Antenatal Care, from the earlier day |
-| Antenatal programme completed; labour or postnatal programme started | Programmes | Antenatal Care, from the earlier day |
+| Labour or postnatal programme started | Programmes | Antenatal Care, from the earlier day |
+| Antenatal programme completed, with no other antenatal enrolment that is open or was started later | Programmes | Antenatal Care, from the day of the booking |
 | *Transferred out*, *Lost to follow-up* | Antenatal follow-up attempt | Antenatal Care, from the day of the booking. A later booking means that she came back |
 
 *The earlier day* is that of the last antenatal visit or that of the booking, whichever comes first. So a record from
-before the booking also counts when it is after the last visit. One consequence: a woman who is booked by hand
+before the booking also counts when it is after the last visit. This is wider than for cancelling (§3.1), because a
+reminder too few does less harm than one after a loss. One consequence: a woman who is booked by hand
 for a new pregnancy is not reminded before her first antenatal visit if an earlier pregnancy ended after her last one.
 Records on the baby's chart do not count for the mother. What is written only as free text or as a diagnosis, such as an
 abortion, is not found.
@@ -346,8 +415,11 @@ Until the job is turned on, the date is written on the client's card, as EMR.K d
 7. Is the English wording right, and are other languages needed?
 8. When two records of a client are merged and only one has a Yes, the client is asked again. Is that right?
 9. Records of one person at two facilities stay separate. Must a No at one facility count at the other?
-10. When a death or the end of a pregnancy is recorded, the reminder is stopped but the appointment stays
-    Scheduled. Should it be cancelled automatically?
+10. **Decided for now** by the product owner (1 January 2027): when a death or the end of a pregnancy is recorded, the
+    appointment is cancelled automatically (§3.1). Does the Ministry confirm this? Is it right that a death also
+    cancels bookings by hand, that the end of a pregnancy cancels only Antenatal Care, and that *Transferred out* and
+    *Lost to follow-up* cancel nothing? A delivery or loss from before the booking cancels nothing, because it can belong to an
+    earlier pregnancy. Is there a rule that tells the two apart?
 11. Is it right that each facility sends its own reminders? Who pays, and is there one account or one for each
     facility?
 
@@ -355,7 +427,11 @@ Until the job is turned on, the date is written on the client's card, as EMR.K d
 
 - `NextContactDateEventListenerTest`: one date gives one appointment, before and after edits, for the form's
   service; bookings from before the change; two forms for one day; a setting that cannot be used; a date that is
-  removed, edited or restored, with its events in either order, and what must not be cancelled.
+  removed, edited, edited twice or restored, with its events in either order, and what must not be cancelled, such as
+  an appointment that staff changed last.
+- `AppointmentCleanupTest` (§3.1): what each kind of record cancels and what it does not, bookings made afterwards, records
+  that are corrected or voided, merged records, and changes at the same time. The appointment rows are in tables made
+  for the test.
 - `ReminderOutcomesTest`: each record that ends care, with real records, and what does not.
 - `appointment-services.sh`: every encounter type and service in the setting exists and is active, every
   published form that books has been decided on, and no sensitive form is listed.
@@ -373,4 +449,5 @@ Until the job is turned on, the date is written on the client's card, as EMR.K d
 - `SmsGateway.cy.ts`: the job is off on a running server, and its state needs the privilege. Sending is not tested
   there, because it depends on the time of day.
 - `Appointments.cy.ts`: the answers over REST on a running server, and that a date on an antenatal form
-  books Antenatal Care, moves when it is edited, and is cancelled when the form is deleted.
+  books Antenatal Care, moves when it is edited, and is cancelled when the form is deleted. Marking a client as
+  deceased cancels a booking by hand when the clean-up runs.
