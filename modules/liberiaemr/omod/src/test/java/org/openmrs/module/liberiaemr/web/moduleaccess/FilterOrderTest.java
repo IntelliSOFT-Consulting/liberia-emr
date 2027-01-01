@@ -46,6 +46,7 @@ import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.After;
 import org.junit.Before;
@@ -237,8 +238,13 @@ public class FilterOrderTest {
 		List<Filter> filters = WebModuleUtil.getFiltersForRequest(request).stream()
 		        .filter(filter -> !filter.getClass().equals(left)).collect(Collectors.toList());
 		List<ResponseEntity<String>> answers = new ArrayList<>();
-		ModuleFilterChain.getInstance(filters, (req, res) -> answers.add(new ModuleHealthController().health((HttpServletRequest) req)))
-		        .doFilter(request, new MockHttpServletResponse());
+		ModuleFilterChain.getInstance(filters, (req, res) -> {
+			// Spring's part, without which the answer is that the module is down.
+			ResponseEntity<String> before = new ModuleHealthController().health((HttpServletRequest) req);
+			assertEquals(503, before.getStatusCodeValue());
+			assertTrue(new RestAddresses().preHandle((HttpServletRequest) req, (HttpServletResponse) res, null));
+			answers.add(new ModuleHealthController().health((HttpServletRequest) req));
+		}).doFilter(request, new MockHttpServletResponse());
 		ResponseEntity<String> answer = answers.get(0);
 		boolean up = answer.getStatusCodeValue() == 200;
 		assertEquals(up ? "{\"status\":\"UP\"}" : "{\"status\":\"DOWN\"}", answer.getBody());

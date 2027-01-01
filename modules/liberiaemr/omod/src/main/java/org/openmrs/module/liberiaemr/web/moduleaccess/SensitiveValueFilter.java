@@ -137,7 +137,7 @@ public class SensitiveValueFilter implements Filter {
 		}
 		// A validator would describe the real values.
 		ClinicalResponseFilter.Buffer buffer = new ClinicalResponseFilter.Buffer(NoStoreFilter.noStore(answer));
-		chain.doFilter(new NoStoreFilter.Unconditional(request), buffer);
+		chain.doFilter(NoStoreFilter.unconditional(request), buffer);
 		byte[] body = buffer.bytes();
 		if (body.length == 0 || answer.isCommitted()) { return; }
 		boolean compressed = ClinicalResponseFilter.isGzip(body);
