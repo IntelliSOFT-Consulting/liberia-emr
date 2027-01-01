@@ -192,7 +192,7 @@ public class ModuleRecordClassifierTest {
 	}
 
 	@Test public void frozenPncVersionsStayPnc() {
-		for (String form : new String[] { "mother-pnc.v1-0", "newborn-pnc.v1-0" }) {
+		for (String form : new String[] { "mother-pnc.v1-0", "mother-pnc.v1-1", "newborn-pnc.v1-0", "newborn-pnc.v1-1" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.mch-pnc"));
 			assertEquals(form, ModuleAccess.PNC, frozen.module);
 			assertFalse(form, frozen.ambiguous);

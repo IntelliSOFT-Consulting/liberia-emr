@@ -125,6 +125,7 @@ FROM (SELECT r.*,
                   WHERE e.voided = 0
                     AND et.uuid = '${var.encountertype.mch-pnc.uuid}'
                     AND f.uuid IN ('${var.form.pnc-visit.uuid}',
-                                   '${var.form.mother-pnc.v1-0.uuid}')) d) r) s;
+                                   '${var.form.mother-pnc.v1-0.uuid}',
+                                   '${var.form.mother-pnc.v1-1.uuid}')) d) r) s;
 
 -- $END

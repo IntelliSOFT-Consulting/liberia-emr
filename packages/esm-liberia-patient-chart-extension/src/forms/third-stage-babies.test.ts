@@ -98,7 +98,7 @@ describe('labour and postnatal form versions', () => {
       assert.ok(delivery.includes(`'\${var.form.${key}.uuid}'`), key);
     }
     const pnc = read(`${etl}sp_mamba_fact_rmncah_mother_pnc.sql`);
-    for (const key of ['pnc-visit', 'mother-pnc.v1-0']) {
+    for (const key of ['pnc-visit', 'mother-pnc.v1-0', 'mother-pnc.v1-1']) {
       assert.ok(pnc.includes(`'\${var.form.${key}.uuid}'`), key);
     }
   });

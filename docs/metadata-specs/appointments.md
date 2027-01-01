@@ -96,6 +96,8 @@ record it are in §4.1. Any later form that records this concept books too.
 - ANC Follow-up Visit records it too since v1.3 (LE-346), and books the same way as ANC initial.
 - Antenatal Follow-up Attempt records it when a woman is re-booked (LE-671,
   [antenatal-followup.md](antenatal-followup.md)).
+- Mother PNC and Newborn PNC record it since v1.2 (LE-700). There it is optional, and a blank date books
+  nothing ([mch.md](mch.md), *Return date on the postnatal forms*).
 
 Known limits:
 
@@ -121,6 +123,7 @@ listed, a service that is missing or retired, or a setting that cannot be read g
 | ANC Initial Visit (1.2 to 1.6) | Return date | **Antenatal Care** |
 | ANC Follow-up Visit (1.3 to 1.5) | Return date | **Antenatal Care** |
 | Antenatal Follow-up Attempt (1.0) | New date agreed | **Antenatal Care** |
+| Mother PNC (1.2), Newborn PNC (1.2) | Return date, optional | **Postnatal Care**, on the record of the mother or of the baby |
 | Family Planning (2.0 to 2.3) | Repeat pregnancy test due | Outpatient Department, for now: see below (question 1) |
 | OPD Consultation (1.0 to 2.4) | Follow-up date | Outpatient Department |
 | Sick Child Assessment (1.0) | Follow-up date | Outpatient Department. There is no child health service |
@@ -139,8 +142,7 @@ listed, a service that is missing or retired, or a setting that cannot be read g
   2. In `scripts/validate/appointment-services.sh`, take `Family Planning Visit` off `DEFAULT`, and in its
      tests take out the case `family-planning-mapped`.
   3. Change the table above. Reminders do not change: the service is not on their list (§5.3).
-- **No postnatal or immunization booking comes from a form.** The postnatal forms have no next-visit
-  date, and the immunization form saves its return date on another concept.
+- **No immunization booking comes from a form.** The immunization form saves its return date on another concept.
 - **Bookings from before this change** are Outpatient ones and stay so. When the date is changed on the
   form, the same appointment moves and gets the form's service; provider and location stay. It is not
   moved when another form of the client booked an Outpatient visit for the same time and only one is
@@ -157,7 +159,6 @@ Questions for the Ministry of Health:
    and staff outside the clinic would see the name on the lists. Until this is decided it books
    Outpatient Department.
 2. Should there be services for child health, nutrition and NCD?
-3. Should the postnatal forms have a next-visit date?
 
 ## 5. SMS reminders: built, and off
 
@@ -242,8 +243,9 @@ reminded. A new service is not reminded until it is added.
 | Family Planning | No | Sensitive, for now |
 | Outpatient Department, General Medicine service | No | Any visit can be booked there, also a sensitive one |
 
-Bookings from the antenatal forms are Antenatal Care ones (§4.1), so they may be reminded. Those made before
-that change are Outpatient ones and are not, until the form moves them. The other forms book services that are
+Bookings from the antenatal forms are Antenatal Care ones and those from Mother PNC are Postnatal Care ones (§4.1),
+so they may be reminded. A baby's are not: a client under 18 gets no message. Antenatal bookings made before that
+change are Outpatient ones and are not, until the form moves them. The other forms book services that are
 not on the list.
 
 ### 5.4 The message

@@ -14,8 +14,8 @@ is recorded against the existing concepts, using the variables — never a bare 
 | ANC Follow-up Visit | `${var.form.anc-followup.uuid}` | ANC Follow-up Visit | released (`anc-followup.json`, v1.5; v1.0 to v1.4 frozen as `var.form.anc-follow-up-visit.v1-*.uuid`) |
 | Antenatal Follow-up Attempt | `${var.form.anc-followup-attempt.uuid}` | Antenatal Follow-up Attempt | released (`anc_followup_attempt-mch.json`, v1.0). Opened from the overdue list, not from the chart |
 | Delivery Summary | `${var.form.delivery-summary.uuid}` | Delivery | not written |
-| Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.1; v1.0 frozen as `var.form.mother-pnc.v1-0.uuid`) |
-| Newborn PNC | `${var.form.newborn-pnc.uuid}` | Postnatal Visit | released (`newborn-pnc.json`, v1.1; v1.0 frozen as `var.form.newborn-pnc.v1-0.uuid`). Recorded on the newborn's own chart |
+| Mother PNC | `${var.form.pnc-visit.uuid}` | Postnatal Visit | released (`pnc-visit.json`, v1.2; v1.0 and v1.1 frozen as `var.form.mother-pnc.v1-*.uuid`) |
+| Newborn PNC | `${var.form.newborn-pnc.uuid}` | Postnatal Visit | released (`newborn-pnc.json`, v1.2; v1.0 and v1.1 frozen as `var.form.newborn-pnc.v1-*.uuid`). Recorded on the newborn's own chart |
 | 3. Family Planning | `${var.form.family-planning.uuid}` | Family Planning Visit | released (`family_planning.json`, v2.3; v2.2 frozen as `var.form.3-family-planning.v2-2.uuid`) |
 
 The `Variable` column is the repository alias for each form's **runtime Form UUID**.
@@ -94,6 +94,10 @@ changed.
 ANC Initial Visit 1.6 and ANC Follow-up Visit 1.5 save blood pressure on CIEL 5085 and 5086, as Vitals and
 Triage do, so the readings show on the Vitals page. Nothing else changed. Records saved on earlier versions
 keep the national concepts, and readers take both.
+
+Mother PNC 1.2 and Newborn PNC 1.2 add an optional return date, which books an appointment
+([mch.md](../../../../../docs/metadata-specs/mch.md), *Return date on the postnatal forms*). No earlier
+question changed.
 
 ## Before writing any of these
 
