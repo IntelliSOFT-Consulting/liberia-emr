@@ -199,8 +199,9 @@ jobs:
       # apps from npm. An update that asks for more fails here, and not as a 403 on the page.
       - name: The server answers the lists that the pinned apps ask for
         run: |
-          node --test scripts/validate/tests/page-lists.test.cjs
-          node scripts/validate/page-lists.cjs
+          node scripts/validate/page-lists.cjs --download "$RUNNER_TEMP/page-apps"
+          node scripts/validate/page-lists.cjs "$RUNNER_TEMP/page-apps"
+          PAGE_APPS="$RUNNER_TEMP/page-apps" node --test scripts/validate/tests/page-lists.test.cjs
       # LE-697: references only here, as above.
       - name: The allergy form has its lists
         run: |
