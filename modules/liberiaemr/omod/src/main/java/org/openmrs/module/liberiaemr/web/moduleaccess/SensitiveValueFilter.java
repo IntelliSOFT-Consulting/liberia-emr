@@ -218,7 +218,8 @@ public class SensitiveValueFilter implements Filter {
 		return covers(uri) ? (path == null || path.isEmpty() ? uri : path) : null;
 	}
 
-	private static boolean covers(String path) {
+	/** Whether a REST address can answer with a patient's records. */
+	static boolean covers(String path) {
 		if (path == null) { return false; }
 		if (FHIR.matcher(path).find()) { return true; }
 		Matcher rest = REST.matcher(path);

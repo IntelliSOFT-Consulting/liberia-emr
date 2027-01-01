@@ -93,9 +93,25 @@ the results themselves. The direct order resource is filtered again only for a r
 see "Orders of a patient".
 Appointments are not filtered; the appointments module authorizes them.
 A FHIR Condition that is an encounter diagnosis is decided the same way. A
-problem-list Condition is not a module record and is not decided here. On the
-diagnosis resources, the emrapi patient visit list, and any other REST resource
-whose representation can reach an encounter, only the nested diagnoses are decided.
+problem-list Condition is not a module record and is not decided here.
+
+### Records nested in other REST resources
+
+Any other REST resource can show an encounter or a visit inside its own records: a condition, a queue entry, an
+order, a bed request. `NestedRecords` decides each encounter, observation, order, and diagnosis found there, as
+the same record read on its own (LE-702). This holds for every representation, and for a resource of a new module.
+
+* The record that was asked for is not decided again. Its own service did that.
+* An encounter in a list, such as the encounters of a visit, is left out when its module may not be read.
+* A single encounter of another module keeps its uuid, display, date, location, providers, patient, and visit for a
+  user with Get Encounters. The ward and laboratory lists show these. Everything else in it is left out. Without Get
+  Encounters the encounter is left out.
+* A nested record without a uuid is left out. So is an encounter under any name that has an encounter type.
+* The records of a response are loaded together, 500 at a time, so a long list costs a few queries. A response that
+  names no such record is passed on as it is.
+* Not read: definitions, accounts and settings, the endpoints of this module, and reports, which hold no such records
+  or decide them themselves (`SensitiveValueFilter.NOT_COVERED`), the observation tree, and the content of files.
+* Only JSON is decided. An XML answer that could hold such a record is emptied for a matrix role.
 
 ### Alerts
 
@@ -355,8 +371,8 @@ decision:
 
 * `EncounterViewPrivilege` decides an encounter, its observations and group members, and its diagnoses.
   `ModuleAccessGuard` uses it for the encounter, observation, and diagnosis reads, and
-  `ClinicalResponseFilter` for REST and FHIR payloads, including visits, the emrapi resources, orders,
-  and queue entries that name an encounter.
+  `ClinicalResponseFilter` for REST and FHIR payloads, including every REST resource that shows an
+  encounter inside its records.
 * A type that names no view privilege is not affected. When the caller holds every privilege that the
   types name, the response is returned byte for byte.
 * The privilege is checked with `Context.hasPrivilege`, so super users, daemon threads, and a proxy for

@@ -326,6 +326,21 @@ describe('Facility work as the real roles', () => {
       }));
   }));
 
+  it('shows the Lab Technician no medicine through the visit of a test (LE-702)', () => {
+    // REST adds the type to every order.
+    type Order = { uuid: string; type: string };
+    const nested = 'custom:(uuid,encounter:(uuid,visit:(uuid,encounters:(uuid,orders:(uuid)))))';
+    const typesIn = (body: { encounter: { visit: { encounters: Array<{ orders?: Array<Order> }> } } }) =>
+      [...new Set(body.encounter.visit.encounters.flatMap(({ orders }) => (orders ?? []).map(({ type }) => type)))].sort();
+    asAdmin('GET', `${REST}/order?patient=${woman.patient}&excludeDiscontinueOrders=true&v=custom:(uuid)&limit=100`).then(({ body }) => {
+      const test = body.results.find(({ type }: Order) => type === 'testorder');
+      expect(test, 'a test on file').to.exist;
+      const url = `${REST}/order/${test.uuid}?v=${nested}`;
+      asAdmin('GET', url).then(({ body: all }) => expect(typesIn(all), 'on file').to.include.members(['drugorder', 'testorder']));
+      api(userFor('Lab Technician'), 'GET', url).then(({ body: shown }) => expect(typesIn(shown), 'shown').to.deep.eq(['testorder']));
+    });
+  });
+
   ['Physician Assistant', 'Facility in-charge'].forEach((role) => it(`shows the medicine and the result on the chart and on the Discharge Summary to the ${role} (LE-668, LE-694)`, () => {
     loginAs(userFor(role), 'role-workflows');
     cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/medications`);

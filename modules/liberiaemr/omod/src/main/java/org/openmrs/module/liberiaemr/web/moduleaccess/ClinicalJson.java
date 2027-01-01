@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -80,24 +81,12 @@ public final class ClinicalJson {
 	}
 
 	public static byte[] filter(byte[] body, Keeper keeper) {
-		return filter(body, keeper, false);
-	}
-
-	/**
-	 * Decides only objects nested under {@code diagnoses}, for a resource whose own service already
-	 * authorizes it but whose custom representation can reach an encounter's diagnoses.
-	 */
-	public static byte[] filterDiagnoses(byte[] body, Keeper keeper) {
-		return filter(body, keeper, true);
-	}
-
-	private static byte[] filter(byte[] body, Keeper keeper, boolean diagnosesOnly) {
 		if (body == null || body.length == 0 || keeper == null) {
 			return body;
 		}
 		try {
 			JsonNode root = MAPPER.readTree(body);
-			JsonNode filtered = walk(root, null, keeper, diagnosesOnly);
+			JsonNode filtered = walk(root, null, keeper);
 			return MAPPER.writeValueAsBytes(filtered == null ? MAPPER.createObjectNode() : filtered);
 		}
 		catch (Exception e) {
@@ -111,28 +100,166 @@ public final class ClinicalJson {
 		        StandardCharsets.UTF_8);
 	}
 
-	private static JsonNode walk(JsonNode node, String field, Keeper keeper, boolean diagnosesOnly) {
+	private static JsonNode walk(JsonNode node, String field, Keeper keeper) {
 		if (node == null || node.isNull()) { return node; }
 		if (node.isArray()) {
 			ArrayNode copy = MAPPER.createArrayNode();
 			for (JsonNode child : node) {
-				JsonNode walked = walk(child, field, keeper, diagnosesOnly);
+				JsonNode walked = walk(child, field, keeper);
 				if (walked != null) { copy.add(walked); }
 			}
 			return copy;
 		}
 		if (!node.isObject()) { return node; }
-		if (diagnosesOnly ? dropDiagnosis((ObjectNode) node, field, keeper) : drop((ObjectNode) node, field, keeper)) {
-			return diagnosesOnly ? null : visitOnly((ObjectNode) node, field, keeper);
-		}
+		if (drop((ObjectNode) node, field, keeper)) { return visitOnly((ObjectNode) node, field, keeper); }
 		ObjectNode copy = MAPPER.createObjectNode();
 		node.fields().forEachRemaining(entry -> {
 			if (path(entry.getKey())) { return; }
-			JsonNode walked = walk(entry.getValue(), entry.getKey(), keeper, diagnosesOnly);
+			JsonNode walked = walk(entry.getValue(), entry.getKey(), keeper);
 			if (walked != null) { copy.set(entry.getKey(), walked); }
 		});
 		// A bundle entry is only its resource, so it goes with it.
 		return "entry".equals(field) && node.path("resource").isObject() && !copy.has("resource") ? null : copy;
+	}
+
+	/** What a record nested in another resource is, by the name of its property. */
+	enum Nested { ENCOUNTER, ENCOUNTER_LIST, OBSERVATION, ORDER, DIAGNOSIS, PREVIOUS_VERSION }
+
+	/** Loads the decisions for every record of a payload together. */
+	interface NestedRule {
+
+		/** Of these uuids, the ones the caller may read. */
+		Set<String> readable(Nested kind, Set<String> uuids);
+	}
+
+	private static final Pattern NESTED_ENCOUNTER = Pattern.compile("encounter|\\w+Encounter|mostRecentVisitNote");
+	private static final Pattern NESTED_ENCOUNTERS = Pattern.compile("encounters|\\w+Encounters");
+	private static final Pattern NESTED_OBSERVATION = Pattern.compile("obs|\\w+Obs|obsGroup|\\w+ObsGroup|groupMembers|observations?|"
+	        + "\\w+Observations?|visitNotes");
+	private static final Pattern NESTED_ORDER = Pattern.compile("orders?|\\w+Orders?|ordersWithoutOrderGroups");
+	private static final Pattern NESTED_DIAGNOSES = Pattern.compile("diagnoses|\\w+Diagnoses");
+	private static final Pattern NESTED_PREVIOUS = Pattern.compile("previousVersions?");
+	private static final Pattern MAY_NEST = Pattern.compile("encounter|obs|diagnos|order|groupMembers|visitNote|previousVersion",
+	    Pattern.CASE_INSENSITIVE);
+
+	/** What is left of an encounter of another module: when, where, and by whom, as the pages that name one show it. */
+	private static final Set<String> ENCOUNTER_HEADER = new HashSet<>(Arrays.asList("uuid", "display", "links", "resourceVersion",
+	        "encounterDatetime", "location", "encounterProviders", "patient", "visit", "voided"));
+
+	/** Whether {@link #filterNested} has anything to decide. A body that is not text, such as a file, has not. */
+	static boolean mayNest(byte[] body) {
+		return structured(body) && MAY_NEST.matcher(new String(body, StandardCharsets.UTF_8)).find();
+	}
+
+	/**
+	 * Decides each encounter, observation, order, and diagnosis that a resource renders inside its own records, which its
+	 * service has decided. One without a uuid cannot be decided and is left out. An encounter in a list is left out
+	 * when it may not be read, as in a visit.
+	 *
+	 * @param references whether the caller may see that an encounter took place, which Get Encounters allows
+	 */
+	static byte[] filterNested(byte[] body, NestedRule rule, boolean references) {
+		try {
+			JsonNode root = MAPPER.readTree(body);
+			if (root == null) { return body; }
+			NestedWalk walk = new NestedWalk(references);
+			walk.collect(root, null);
+			for (Map.Entry<Nested, Set<String>> kind : walk.asked.entrySet()) {
+				walk.readable.put(kind.getKey(), rule.readable(kind.getKey(), kind.getValue()));
+			}
+			JsonNode kept = walk.walk(root, null);
+			if (!walk.changed) { return body; }
+			return MAPPER.writeValueAsBytes(kept == null ? MAPPER.createObjectNode() : kept);
+		}
+		catch (Exception e) {
+			log.warn("Nested record filter failed closed", e);
+			return empty(body);
+		}
+	}
+
+	private static final class NestedWalk {
+		private final boolean references;
+		private final Map<Nested, Set<String>> asked = new EnumMap<>(Nested.class);
+		private final Map<Nested, Set<String>> readable = new EnumMap<>(Nested.class);
+		private boolean changed;
+
+		NestedWalk(boolean references) { this.references = references; }
+
+		private static Nested kind(JsonNode node, String field) {
+			if (field != null) {
+				if (NESTED_ENCOUNTER.matcher(field).matches()) { return Nested.ENCOUNTER; }
+				if (NESTED_ENCOUNTERS.matcher(field).matches()) { return Nested.ENCOUNTER_LIST; }
+				if (NESTED_OBSERVATION.matcher(field).matches()) { return Nested.OBSERVATION; }
+				if (NESTED_ORDER.matcher(field).matches()) { return Nested.ORDER; }
+				if (NESTED_DIAGNOSES.matcher(field).matches()) { return Nested.DIAGNOSIS; }
+				if (NESTED_PREVIOUS.matcher(field).matches()) { return Nested.PREVIOUS_VERSION; }
+			}
+			// An encounter under any other name. A form names its encounter type as well.
+			return node.path("encounterType").isObject() && !"form".equals(field) ? Nested.ENCOUNTER_LIST : null;
+		}
+
+		/** An encounter that shows no more than its header needs no decision from a caller who may see that it took place. */
+		private boolean headerOnly(JsonNode node) {
+			Iterator<String> names = node.fieldNames();
+			while (names.hasNext()) { if (!ENCOUNTER_HEADER.contains(names.next())) { return false; } }
+			return true;
+		}
+
+		void collect(JsonNode node, String field) {
+			if (node.isArray()) {
+				for (JsonNode child : node) { collect(child, field); }
+				return;
+			}
+			if (!node.isObject()) { return; }
+			Nested kind = kind(node, field);
+			String uuid = text(node, "uuid");
+			if (kind != null && uuid != null && !(kind == Nested.ENCOUNTER && references && headerOnly(node))) {
+				Set<String> uuids = asked.get(stored(kind));
+				if (uuids == null) { asked.put(stored(kind), uuids = new HashSet<>()); }
+				uuids.add(uuid);
+			}
+			node.fields().forEachRemaining(entry -> collect(entry.getValue(), entry.getKey()));
+		}
+
+		private static Nested stored(Nested kind) { return kind == Nested.ENCOUNTER_LIST ? Nested.ENCOUNTER : kind; }
+
+		private boolean reads(Nested kind, String uuid) {
+			Set<String> uuids = readable.get(stored(kind));
+			return uuid != null && uuids != null && uuids.contains(uuid);
+		}
+
+		JsonNode walk(JsonNode node, String field) {
+			if (node.isArray()) {
+				ArrayNode copy = MAPPER.createArrayNode();
+				for (JsonNode child : node) {
+					JsonNode walked = walk(child, field);
+					if (walked != null) { copy.add(walked); }
+				}
+				return copy;
+			}
+			if (!node.isObject()) { return node; }
+			Nested kind = kind(node, field);
+			boolean header = false;
+			if (kind != null && !reads(kind, text(node, "uuid"))) {
+				if (kind != Nested.ENCOUNTER || !references) {
+					changed = true;
+					return null;
+				}
+				header = true;
+			}
+			ObjectNode copy = MAPPER.createObjectNode();
+			Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+			while (fields.hasNext()) {
+				Map.Entry<String, JsonNode> entry = fields.next();
+				if (path(entry.getKey()) || (header && !ENCOUNTER_HEADER.contains(entry.getKey()))) {
+					changed = true;
+					continue;
+				}
+				JsonNode walked = walk(entry.getValue(), entry.getKey());
+				if (walked != null) { copy.set(entry.getKey(), walked); }
+			}
+			return copy;
+		}
 	}
 
 	private static JsonNode visitOnly(ObjectNode node, String field, Keeper keeper) {
@@ -140,15 +267,9 @@ public final class ClinicalJson {
 		if (!"encounter".equals(field) || uuid == null || !keeper.keep(VISIT_ONLY, uuid, null, null)) { return null; }
 		ObjectNode copy = MAPPER.createObjectNode();
 		copy.put("uuid", uuid);
-		JsonNode visit = walk(node.get("visit"), "visit", keeper, false);
+		JsonNode visit = walk(node.get("visit"), "visit", keeper);
 		if (visit != null) { copy.set("visit", visit); }
 		return copy;
-	}
-
-	/** Whether {@link #filterDiagnoses} has anything to decide. */
-	static boolean mayNestRecords(byte[] body) {
-		String text = new String(body, StandardCharsets.UTF_8);
-		return text.contains("diagnoses") || text.contains("visitNotes") || text.contains("dispositionObsGroup");
 	}
 
 	/**
@@ -156,18 +277,6 @@ public final class ClinicalJson {
 	 * {@code encounters[0].form}. Records are named one level at a time, so such a property is left out.
 	 */
 	static boolean path(String name) { return THROUGH_A_RECORD.matcher(name).find(); }
-
-	/** As with other nested records, one without a uuid cannot be decided and is dropped. */
-	private static boolean dropDiagnosis(ObjectNode node, String field, Keeper keeper) {
-		String uuid = text(node, "uuid");
-		try {
-			if (LOOSE_OBSERVATIONS.contains(field)) { return !keeper.keep("looseObs", uuid, null, null); }
-			return "diagnoses".equals(field) && (uuid == null || !keeper.keep("diagnosis", uuid, null, null));
-		}
-		catch (RuntimeException e) {
-			return true;
-		}
-	}
 
 	/**
 	 * Leaves out each encounter, observation, or diagnosis whose encounter type names a view privilege the
