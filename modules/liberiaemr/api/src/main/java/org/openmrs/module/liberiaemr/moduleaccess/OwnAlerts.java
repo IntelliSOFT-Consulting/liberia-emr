@@ -12,6 +12,8 @@ package org.openmrs.module.liberiaemr.moduleaccess;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,6 +40,14 @@ import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
  */
 public final class OwnAlerts implements MethodInterceptor {
 	private static final Log log = LogFactory.getLog(OwnAlerts.class);
+
+	/**
+	 * As OpenMRS lists them, the last changed first, and then the newest first. OpenMRS leaves the order of alerts that
+	 * were never changed to the database, so that two pages could hold the same alert.
+	 */
+	private static final Comparator<Alert> LAST_CHANGED_FIRST = Comparator
+	        .comparing(Alert::getDateChanged, Comparator.nullsLast(Comparator.<Date> reverseOrder()))
+	        .thenComparing(Alert::getAlertId, Comparator.reverseOrder());
 
 	private OwnAlerts() { }
 
@@ -68,6 +78,7 @@ public final class OwnAlerts implements MethodInterceptor {
 				// This query goes through the recipients and can give Hibernate proxies, which core 2.6 cannot validate.
 				alerts.add(HibernateUtil.getRealObjectFromProxy(alert));
 			}
+			alerts.sort(LAST_CHANGED_FIRST);
 			return alerts;
 		}
 		return own(invocation.proceed());
