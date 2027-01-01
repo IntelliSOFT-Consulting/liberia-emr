@@ -55,7 +55,7 @@ public class ModuleAccessLifecycleTest {
 				ModuleAccessInstaller.install();
 				for (Advised proxy : proxies) { assertEquals(1, proxy.getAdvisors().length); }
 				for (Advised proxy : doses) { assertEquals(2, proxy.getAdvisors().length); }
-				assertEquals(4, visits.getAdvisors().length);
+				assertEquals(5, visits.getAdvisors().length);
 				assertEquals(2, provider.getAdvisors().length);
 			}
 		}

@@ -38,6 +38,7 @@ One table per programme, named `traceability-<programme>.csv` and sharing the co
 [`traceability-ncd.csv`](traceability-ncd.csv) process EMR.NCD of the DAK document,
 [`traceability-hiv.csv`](traceability-hiv.csv) process EMR.HIV of the DAK document and the HIV tab,
 [`traceability-srh.csv`](traceability-srh.csv) process EMR.SRH of the DAK document,
+[`traceability-gbv.csv`](traceability-gbv.csv) process EMR.GBV of the DAK document,
 [`traceability-sick-child.csv`](traceability-sick-child.csv) process EMR.CH of the DAK document,
 [`traceability-registration.csv`](traceability-registration.csv) SMS consent, EMR.A.NDE7 of the DAK document,
 [`traceability-emergency.csv`](traceability-emergency.csv) process EMR.EMG of the DAK document,

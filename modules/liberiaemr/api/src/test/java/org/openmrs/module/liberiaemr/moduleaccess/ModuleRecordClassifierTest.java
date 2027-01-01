@@ -152,6 +152,17 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void aPrivateConsultationIsAModuleOfItsOwn() {
+		String type = "encountertype.private-consultation";
+		assertEquals(ModuleAccess.PRIVATE_CONSULTATION, classifier.assessStoredEncounter(encounter("private-consultation", type)).module);
+		assertEquals(ModuleAccess.PRIVATE_CONSULTATION, classifier.assessStoredEncounter(encounter(null, type)).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("private-consultation", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("private-consultation", "encountertype.vitals")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("opd-consultation", type)).ambiguous);
+		assertEquals(java.util.Collections.singleton(org.openmrs.module.liberiaemr.ContentUuids.get("var." + type + ".uuid")),
+		    classifier.encounterTypes(ModuleAccess.PRIVATE_CONSULTATION));
+	}
+
 	@Test public void frozenAncVersionsStayAnc() {
 		String[][] frozen = { { "anc-initial-visit.v1-0", "anc-initial" }, { "anc-initial-visit.v1-1", "anc-initial" },
 		        { "anc-initial-visit.v1-2", "anc-initial" }, { "anc-initial-visit.v1-3", "anc-initial" },

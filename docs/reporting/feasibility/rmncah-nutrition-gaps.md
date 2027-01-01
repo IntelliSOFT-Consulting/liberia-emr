@@ -67,7 +67,8 @@ missing from 1.0.5 is CIEL 160085, which was added in 1.0.8.
      follow-up/discharge form. The outcome is a programme state. **No indicator reads it**: NUT-007
      and NUT-011 wait on their definitions. See [`nutrition.md`](../../metadata-specs/nutrition.md),
      section 5. NUT-010 is built from the cause of death instead (gap 9).
-4. **No SGBV case form.** This blocks RMNCAH-022 and RMNCAH-029.
+4. **No SGBV case form.** This blocks RMNCAH-022 and RMNCAH-029. *Update (LE-351): the Private Consultation form
+   records the data. The two reports are not built. See [gbv.md](../../metadata-specs/gbv.md).*
    * **Ask:** a clinical-management-of-rape/GBV form with type of violence, hours since
      incident, HTS offered and result, PEP given, and EC given.
    * Also add a levonorgestrel 1.5 mg Drug row to `drugs-pharmacy.csv`. CIEL 78796 exists as a

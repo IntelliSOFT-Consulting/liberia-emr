@@ -107,8 +107,8 @@ Each role that can use the forms can already read HIV results, on Mother PNC or 
 row of the matrix holds all the roles that can, so the narrower choice was made. A counsellor needs one of
 the roles in the first line.
 
-Merge two records of one client with an account that holds *Manage General Consultation*. With another
-account the HIV encounters are not moved.
+Merging two records of one client moves these encounters as well, whoever merges. That user
+still does not see them.
 
 ## 7. ⚠ Open items
 

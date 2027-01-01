@@ -348,6 +348,10 @@ central is still running (sync runbook section 1). Upgrading does not make a
 facility enrolled before this release send its earlier records: it already has a saved position,
 so nothing is backfilled. Send them with section 11 of the sync runbook.
 
+**Private consultations (LE-351).** Upgrade central before any facility uses the *Private Consultation* form, and check that
+central runs the new version. Central knows only after its upgrade that these records stay out of an import at another
+facility. Give nobody the role *Private Consultation Provider* until then ([gbv.md](../metadata-specs/gbv.md), section 5).
+
 1. Announce the window; stop clinical use.
 2. **Back up the database and verify the backup restores** — not just that the file exists.
 3. `docker compose --env-file ../../env/facility.env pull`

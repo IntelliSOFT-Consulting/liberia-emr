@@ -1,0 +1,66 @@
+Uuid,Void/Retire,Fully specified name:en,Short name:en,Description:en,Data class,Data type,Answers
+${var.concept.gbv.not-disclosed.uuid},,GBV not disclosed,Not disclosed,The client chose not to say. Not the same as a blank answer,Misc,N/A,
+${var.concept.gbv.visit-first.uuid},,GBV first visit,First visit,First visit for this event,Misc,N/A,
+${var.concept.gbv.visit-follow-up.uuid},,GBV follow-up visit,Follow-up visit,Later visit for an event that was recorded before,Misc,N/A,
+${var.concept.gbv.type-sexual.uuid},,GBV sexual violence,Sexual,Type of violence reported by the client,Misc,N/A,
+${var.concept.gbv.type-physical.uuid},,GBV physical violence,Physical,Type of violence reported by the client,Misc,N/A,
+${var.concept.gbv.type-emotional.uuid},,GBV emotional violence,Emotional or psychological,Type of violence reported by the client,Misc,N/A,
+${var.concept.gbv.type-controlling.uuid},,GBV controlling behaviour,Controlling behaviour,Type of violence reported by the client,Misc,N/A,
+${var.concept.gbv.type-economic.uuid},,GBV economic violence,Economic,Type of violence reported by the client,Misc,N/A,
+${var.concept.gbv.time-exact.uuid},,GBV event time exact,Exact,The client knows the date and time,Misc,N/A,
+${var.concept.gbv.time-estimate.uuid},,GBV event time estimated,Estimate,The date or the time is an estimate,Misc,N/A,
+${var.concept.gbv.time-not-known.uuid},,GBV event time not known,Not known,The client does not know when it happened,Misc,N/A,
+${var.concept.gbv.relationship-partner.uuid},,GBV partner or former partner,Partner or former partner,Relationship only. Never a name,Misc,N/A,
+${var.concept.gbv.relationship-family.uuid},,GBV other family member,Other family member,Relationship only. Never a name,Misc,N/A,
+${var.concept.gbv.relationship-acquaintance.uuid},,GBV friend or acquaintance,Friend or acquaintance,Relationship only. Never a name,Misc,N/A,
+${var.concept.gbv.relationship-stranger.uuid},,GBV stranger,Stranger,Relationship only. Never a name,Misc,N/A,
+${var.concept.gbv.care-not-offered.uuid},,GBV care not offered,Not offered,This care was not offered at this visit,Misc,N/A,
+${var.concept.gbv.care-declined.uuid},,GBV care offered and declined,Offered and declined,The client declined this care,Misc,N/A,
+${var.concept.gbv.care-accepted.uuid},,GBV care accepted and not yet given,"Accepted, not yet given",The client accepted this care and it was not given yet,Misc,N/A,
+${var.concept.gbv.care-given.uuid},,GBV care accepted and given,Accepted and given,The client accepted this care and it was given or done,Misc,N/A,
+${var.concept.gbv.care-not-needed.uuid},,GBV care not needed,Not needed,The provider judged that this care is not needed,Misc,N/A,
+${var.concept.gbv.plan-made.uuid},,GBV safety plan made,Made,A safety plan was made with the client,Misc,N/A,
+${var.concept.gbv.plan-declined.uuid},,GBV safety plan declined,Declined,The client declined a safety plan,Misc,N/A,
+${var.concept.gbv.referral-agreed.uuid},,GBV referral agreed,Agreed,The client agreed to this referral,Misc,N/A,
+${var.concept.gbv.referral-declined.uuid},,GBV referral declined,Declined,The client declined this referral,Misc,N/A,
+${var.concept.gbv.referral-not-offered.uuid},,GBV referral not offered,Not offered,This referral was not offered at this visit,Misc,N/A,
+${var.concept.gbv.contact-call.uuid},,GBV safe contact by phone call,Phone call,Way to contact the client that the client says is safe,Misc,N/A,
+${var.concept.gbv.contact-text.uuid},,GBV safe contact by text message,Text message,Way to contact the client that the client says is safe,Misc,N/A,
+${var.concept.gbv.contact-person.uuid},,GBV safe contact through a trusted person,Through a person the client trusts,Way to contact the client that the client says is safe,Misc,N/A,
+${var.concept.gbv.contact-none.uuid},,GBV do not contact,Do not contact,The client does not want to be contacted,Misc,N/A,
+${var.concept.gbv.visit-kind.uuid},,GBV visit kind,First or follow-up visit,Keeps one event from being counted twice,Question,Coded,${var.concept.gbv.visit-first.uuid};${var.concept.gbv.visit-follow-up.uuid}
+${var.concept.gbv.consent-examination.uuid},,GBV consent to an examination,Consent: an examination,Whether the client agreed to an examination. Blank means that it was not asked,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.gbv.consent-genital.uuid},,GBV consent to a genital examination,Consent: a genital examination,Whether the client agreed to a genital examination. Blank means that it was not asked,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.gbv.consent-evidence.uuid},,GBV consent to the collection of evidence,Consent: the collection of evidence,Whether the client agreed to the collection of evidence. Blank means that it was not asked,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.gbv.consent-photo.uuid},,GBV consent to photographs,Consent: photographs,Whether the client agreed to photographs. Blank means that it was not asked,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.gbv.consent-sharing.uuid},,GBV consent to the sharing of information,Consent: the sharing of information,Whether the client agreed to the sharing of information. Blank means that it was not asked,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.gbv.sharing-details.uuid},,GBV information that may be shared,What may be shared,What the client agreed to share and with which service,Question,Text,
+${var.concept.gbv.consent-referral.uuid},,GBV consent to a referral,Consent: a referral,Whether the client agreed to a referral. Blank means that it was not asked,Question,Coded,${var.concept.ciel.yes.uuid};${var.concept.ciel.no.uuid}
+${var.concept.gbv.violence-type.uuid},,GBV type of violence,Type of violence,As reported by the client. Not a legal finding,Question,Coded,${var.concept.gbv.type-sexual.uuid};${var.concept.gbv.type-physical.uuid};${var.concept.gbv.type-emotional.uuid};${var.concept.gbv.type-controlling.uuid};${var.concept.gbv.type-economic.uuid};${var.concept.ciel.5622.uuid};${var.concept.gbv.not-disclosed.uuid}
+${var.concept.gbv.event-datetime.uuid},,GBV event date and time,Date and time of the event,"The latest event, if there were several",Question,Datetime,
+${var.concept.gbv.event-time-known.uuid},,GBV event time certainty,How sure is the date and time,Whether the date and time of the event is exact,Question,Coded,${var.concept.gbv.time-exact.uuid};${var.concept.gbv.time-estimate.uuid};${var.concept.gbv.time-not-known.uuid}
+${var.concept.gbv.relationship.uuid},,GBV relationship to perpetrator,Relationship,Relationship only. The name is never asked,Question,Coded,${var.concept.gbv.relationship-partner.uuid};${var.concept.gbv.relationship-family.uuid};${var.concept.gbv.relationship-acquaintance.uuid};${var.concept.gbv.relationship-stranger.uuid};${var.concept.ciel.5622.uuid};${var.concept.ciel.1067.uuid};${var.concept.gbv.not-disclosed.uuid}
+${var.concept.gbv.injuries-head.uuid},,GBV injuries head face and neck,"Head, face and neck","Injuries that were found, in words. No body drawing",Question,Text,
+${var.concept.gbv.injuries-trunk.uuid},,GBV injuries chest and back,Chest and back,"Injuries that were found, in words. No body drawing",Question,Text,
+${var.concept.gbv.injuries-abdomen.uuid},,GBV injuries abdomen,Abdomen,"Injuries that were found, in words. No body drawing",Question,Text,
+${var.concept.gbv.injuries-arms.uuid},,GBV injuries arms and hands,Arms and hands,"Injuries that were found, in words. No body drawing",Question,Text,
+${var.concept.gbv.injuries-legs.uuid},,GBV injuries buttocks legs and feet,"Buttocks, legs and feet","Injuries that were found, in words. No body drawing",Question,Text,
+${var.concept.gbv.injuries-genital.uuid},,GBV injuries genital and anal area,Genital and anal area,"Injuries that were found, in words. No body drawing",Question,Text,
+${var.concept.gbv.care-hiv-test.uuid},,GBV HIV test offer,HIV test,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-pep.uuid},,GBV HIV post-exposure prophylaxis,HIV post-exposure prophylaxis (PEP),"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-pregnancy-test.uuid},,GBV pregnancy test,Pregnancy test,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-ec.uuid},,GBV emergency contraception,Emergency contraception,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-sti.uuid},,GBV STI treatment,Treatment for sexually transmitted infections,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-tetanus.uuid},,GBV tetanus vaccine,Tetanus vaccine,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-hepatitis-b.uuid},,GBV hepatitis B vaccine,Hepatitis B vaccine,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-counselling.uuid},,GBV counselling,Counselling or psychological first aid,"Whether this care was offered, accepted and given",Question,Coded,${var.concept.gbv.care-not-offered.uuid};${var.concept.gbv.care-declined.uuid};${var.concept.gbv.care-accepted.uuid};${var.concept.gbv.care-given.uuid};${var.concept.gbv.care-not-needed.uuid}
+${var.concept.gbv.care-notes.uuid},,GBV notes on care,Notes on care,Free text by the provider,Question,Text,
+${var.concept.gbv.safety-plan.uuid},,GBV safety plan,Safety plan,Whether a safety plan was made,Question,Coded,${var.concept.gbv.plan-made.uuid};${var.concept.gbv.plan-declined.uuid}
+${var.concept.gbv.referral-health.uuid},,GBV referral to other health care,Other health care,Whether the client agreed to this referral. The form sends nothing,Question,Coded,${var.concept.gbv.referral-agreed.uuid};${var.concept.gbv.referral-declined.uuid};${var.concept.gbv.referral-not-offered.uuid}
+${var.concept.gbv.referral-psychosocial.uuid},,GBV referral to psychosocial support,Psychosocial support,Whether the client agreed to this referral. The form sends nothing,Question,Coded,${var.concept.gbv.referral-agreed.uuid};${var.concept.gbv.referral-declined.uuid};${var.concept.gbv.referral-not-offered.uuid}
+${var.concept.gbv.referral-legal.uuid},,GBV referral to legal services,Legal services,Whether the client agreed to this referral. The form sends nothing,Question,Coded,${var.concept.gbv.referral-agreed.uuid};${var.concept.gbv.referral-declined.uuid};${var.concept.gbv.referral-not-offered.uuid}
+${var.concept.gbv.referral-police.uuid},,GBV referral to police,Police,Whether the client agreed to this referral. The form sends nothing,Question,Coded,${var.concept.gbv.referral-agreed.uuid};${var.concept.gbv.referral-declined.uuid};${var.concept.gbv.referral-not-offered.uuid}
+${var.concept.gbv.referral-shelter.uuid},,GBV referral to safe shelter,Safe shelter,Whether the client agreed to this referral. The form sends nothing,Question,Coded,${var.concept.gbv.referral-agreed.uuid};${var.concept.gbv.referral-declined.uuid};${var.concept.gbv.referral-not-offered.uuid}
+${var.concept.gbv.safe-contact.uuid},,GBV safe contact,Safe contact,Ways of contact that the client says are safe,Question,Coded,${var.concept.gbv.contact-call.uuid};${var.concept.gbv.contact-text.uuid};${var.concept.gbv.contact-person.uuid};${var.concept.gbv.contact-none.uuid}
+${var.concept.gbv.safe-contact-details.uuid},,GBV safe contact details,Details of safe contact,"Number, safe times and what may be said",Question,Text,
+${var.concept.gbv.follow-up-date.uuid},,GBV follow-up date,Follow-up date,Agreed with the client. Books no appointment,Question,Date,

@@ -1,0 +1,1049 @@
+{
+  "name": "Private Consultation",
+  "uuid": "${var.form.private-consultation.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Private Consultation",
+  "processor": "EncounterFormProcessor",
+  "referencedForms": [],
+  "description": "Private consultation. Orders nothing, books nothing and sends nothing.",
+  "pages": [
+    {
+      "label": "Private Consultation",
+      "sections": [
+        {
+          "label": "Visit",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "privacy_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**See the client alone and in private. Urgent care comes first.** The client may decline any step or question and still receive care. Leave a question blank if it was not asked.",
+                "Only the date and time of the visit are required. Do not write the name of the person who did this, or of anyone else, in any box."
+              ]
+            },
+            {
+              "label": "Date and time of the visit",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionInfo": "Filled in when the form is opened. Change it if the client was seen earlier.",
+              "questionOptions": {
+                "rendering": "datetime",
+                "calculate": {
+                  "calculateExpression": "encounterDate"
+                }
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Is this the first visit for this event?",
+              "id": "visit_kind",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.visit-kind.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.visit-first.uuid}",
+                    "label": "First visit"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.visit-follow-up.uuid}",
+                    "label": "Follow-up visit"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Consent for each step",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "consent_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Explain each step and ask about each one.** The client may change any answer at any time. If an answer changes to No, edit this form: what was recorded under that step is then removed."
+              ]
+            },
+            {
+              "label": "Does the client agree to an examination?",
+              "id": "consent_examination",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.consent-examination.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Does the client agree to a genital examination?",
+              "id": "consent_genital",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.consent-genital.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Does the client agree to the collection of evidence?",
+              "id": "consent_evidence",
+              "type": "obs",
+              "questionInfo": "This form records the answer only. It does not record samples.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.consent-evidence.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Does the client agree to photographs?",
+              "id": "consent_photo",
+              "type": "obs",
+              "questionInfo": "This form records the answer only. It stores no photographs. Do not add them to the chart as attachments.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.consent-photo.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Does the client agree that information is shared with another service?",
+              "id": "consent_sharing",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.consent-sharing.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "What may be shared, and with which service?",
+              "id": "sharing_details",
+              "type": "obs",
+              "questionInfo": "Share only what is written here.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.sharing-details.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_sharing !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Does the client agree to be referred?",
+              "id": "consent_referral",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.consent-referral.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "What happened",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "history_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Ask only what you need for care. Use *Not disclosed* when the client does not want to say."
+              ]
+            },
+            {
+              "label": "Type of violence (select all that apply)",
+              "id": "violence_type",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.gbv.violence-type.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.type-sexual.uuid}",
+                    "label": "Sexual"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.type-physical.uuid}",
+                    "label": "Physical"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.type-emotional.uuid}",
+                    "label": "Emotional or psychological"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.type-controlling.uuid}",
+                    "label": "Controlling behaviour"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.type-economic.uuid}",
+                    "label": "Economic"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.not-disclosed.uuid}",
+                    "label": "Not disclosed"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "violence_type?.includes('${var.concept.gbv.not-disclosed.uuid}') && violence_type?.length > 1",
+                  "message": "Choose Not disclosed on its own."
+                }
+              ]
+            },
+            {
+              "label": "Date and time of the event",
+              "id": "event_datetime",
+              "type": "obs",
+              "questionInfo": "If there were several events, enter the latest one. If the exact time is not known, enter the best estimate and say so below.",
+              "questionOptions": {
+                "rendering": "datetime",
+                "concept": "${var.concept.gbv.event-datetime.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                },
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(encounterDate, myValue)",
+                  "message": "The event cannot be after the visit."
+                }
+              ]
+            },
+            {
+              "label": "How sure is the date and time?",
+              "id": "event_time_known",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.event-time-known.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.time-exact.uuid}",
+                    "label": "Exact"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.time-estimate.uuid}",
+                    "label": "Estimate"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.time-not-known.uuid}",
+                    "label": "Not known"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(event_datetime) && event_time_known === '${var.concept.gbv.time-not-known.uuid}'",
+                  "message": "Choose Estimate, or clear the date and time."
+                }
+              ]
+            },
+            {
+              "label": "Who did this? Relationship to the client (select all that apply)",
+              "id": "relationship",
+              "type": "obs",
+              "questionInfo": "Do not write a name.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.gbv.relationship.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.relationship-partner.uuid}",
+                    "label": "Partner or former partner"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.relationship-family.uuid}",
+                    "label": "Other family member"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.relationship-acquaintance.uuid}",
+                    "label": "Friend or acquaintance"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.relationship-stranger.uuid}",
+                    "label": "Stranger"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.5622.uuid}",
+                    "label": "Other"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1067.uuid}",
+                    "label": "Not known"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.not-disclosed.uuid}",
+                    "label": "Not disclosed"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "relationship?.includes('${var.concept.gbv.not-disclosed.uuid}') && relationship?.length > 1",
+                  "message": "Choose Not disclosed on its own."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Injuries",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "no_examination_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "These questions open when the client agrees to an examination."
+              ],
+              "hide": {
+                "hideWhenExpression": "consent_examination === '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "id": "injuries_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Describe what you see: the kind of injury, its size and its exact place. Write *None* if you looked and found nothing. Do not write a conclusion about what happened."
+              ],
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Head, face and neck",
+              "id": "injuries_head",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.injuries-head.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Chest and back",
+              "id": "injuries_trunk",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.injuries-trunk.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Abdomen",
+              "id": "injuries_abdomen",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.injuries-abdomen.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Arms and hands",
+              "id": "injuries_arms",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.injuries-arms.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Buttocks, legs and feet",
+              "id": "injuries_legs",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.injuries-legs.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Genital and anal area",
+              "id": "injuries_genital",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.injuries-genital.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "consent_examination !== '${var.concept.ciel.yes.uuid}' || consent_genital !== '${var.concept.ciel.yes.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Care",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "time_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Time-limited care after sexual violence**",
+                "- **HIV post-exposure prophylaxis (PEP):** as soon as possible, and no later than 72 hours after the event. Source: WHO, UNFPA and UNHCR, *Clinical management of rape and intimate partner violence survivors*, 2020, page 24.",
+                "- **Emergency contraception:** as soon as possible, and within 5 days (120 hours) of the event. Source: the same document, pages 23 and 61 (Step 5, Prevent pregnancy).",
+                "This is information only. The form does not check the time, choose care or give a dose. You decide with the client, following the national guideline."
+              ],
+              "hide": {
+                "hideWhenExpression": "!isEmpty(violence_type) && !violence_type?.includes('${var.concept.gbv.type-sexual.uuid}')"
+              }
+            },
+            {
+              "id": "care_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "For each kind of care, record what was offered and what the client chose. This form does not order a test or a medicine."
+              ]
+            },
+            {
+              "label": "HIV test",
+              "id": "care_hiv_test",
+              "type": "obs",
+              "questionInfo": "The test and its result here are not copied to the HIV Testing form.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-hiv-test.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet done"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and done"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Final HIV test result",
+              "id": "hiv_test_result",
+              "type": "obs",
+              "questionInfo": "Leave blank until the final result is known, then edit this form.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.hiv.test-result.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.703.uuid}",
+                    "label": "Positive"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.664.uuid}",
+                    "label": "Negative"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.1138.uuid}",
+                    "label": "Inconclusive"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "care_hiv_test !== '${var.concept.gbv.care-given.uuid}' && isEmpty(hiv_test_result)"
+              }
+            },
+            {
+              "label": "HIV post-exposure prophylaxis (PEP)",
+              "id": "care_pep",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-pep.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Pregnancy test",
+              "id": "care_pregnancy_test",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-pregnancy-test.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet done"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and done"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "sex === 'M' && isEmpty(care_pregnancy_test)"
+              }
+            },
+            {
+              "label": "Emergency contraception",
+              "id": "care_ec",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-ec.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "sex === 'M' && isEmpty(care_ec)"
+              }
+            },
+            {
+              "label": "Treatment for sexually transmitted infections",
+              "id": "care_sti",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-sti.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Tetanus vaccine",
+              "id": "care_tetanus",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-tetanus.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Hepatitis B vaccine",
+              "id": "care_hepatitis_b",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-hepatitis-b.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Counselling or psychological first aid",
+              "id": "care_counselling",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.care-counselling.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.care-not-offered.uuid}",
+                    "label": "Not offered"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-declined.uuid}",
+                    "label": "Offered and declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-accepted.uuid}",
+                    "label": "Accepted, not yet given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-given.uuid}",
+                    "label": "Accepted and given"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.care-not-needed.uuid}",
+                    "label": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Notes on care",
+              "id": "care_notes",
+              "type": "obs",
+              "questionInfo": "Only what the client agrees to have written. No names of other people.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.care-notes.uuid}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Safety and referral",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Safety plan",
+              "id": "safety_plan",
+              "type": "obs",
+              "questionInfo": "Make the plan with the client. Ask whether it is safe for the client to keep papers at home.",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.safety-plan.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.plan-made.uuid}",
+                    "label": "Made"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.plan-declined.uuid}",
+                    "label": "Declined"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "referral_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "**Refer only where the client agrees.** This form sends nothing and informs nobody. The Referral form can be read by other staff: write there only what the client agreed to share."
+              ],
+              "hide": {
+                "hideWhenExpression": "consent_referral !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Other health care",
+              "id": "referral_health",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.referral-health.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.referral-agreed.uuid}",
+                    "label": "Agreed"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-declined.uuid}",
+                    "label": "Declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-not-offered.uuid}",
+                    "label": "Not offered"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent_referral !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Psychosocial support",
+              "id": "referral_psychosocial",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.referral-psychosocial.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.referral-agreed.uuid}",
+                    "label": "Agreed"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-declined.uuid}",
+                    "label": "Declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-not-offered.uuid}",
+                    "label": "Not offered"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent_referral !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Legal services",
+              "id": "referral_legal",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.referral-legal.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.referral-agreed.uuid}",
+                    "label": "Agreed"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-declined.uuid}",
+                    "label": "Declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-not-offered.uuid}",
+                    "label": "Not offered"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent_referral !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Police",
+              "id": "referral_police",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.referral-police.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.referral-agreed.uuid}",
+                    "label": "Agreed"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-declined.uuid}",
+                    "label": "Declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-not-offered.uuid}",
+                    "label": "Not offered"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent_referral !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Safe shelter",
+              "id": "referral_shelter",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.gbv.referral-shelter.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.referral-agreed.uuid}",
+                    "label": "Agreed"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-declined.uuid}",
+                    "label": "Declined"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.referral-not-offered.uuid}",
+                    "label": "Not offered"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "consent_referral !== '${var.concept.ciel.yes.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Safe contact and follow-up",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Which ways of contact are safe for the client? (select all that apply)",
+              "id": "safe_contact",
+              "type": "obs",
+              "questionInfo": "The phone number in the registration may not be safe. Ask again at each visit.",
+              "questionOptions": {
+                "rendering": "checkbox",
+                "concept": "${var.concept.gbv.safe-contact.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.gbv.contact-call.uuid}",
+                    "label": "Phone call"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.contact-text.uuid}",
+                    "label": "Text message"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.contact-person.uuid}",
+                    "label": "Through a person the client trusts"
+                  },
+                  {
+                    "concept": "${var.concept.gbv.contact-none.uuid}",
+                    "label": "Do not contact"
+                  }
+                ]
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "safe_contact?.includes('${var.concept.gbv.contact-none.uuid}') && safe_contact?.length > 1",
+                  "message": "Choose Do not contact on its own."
+                }
+              ]
+            },
+            {
+              "label": "Details of safe contact",
+              "id": "safe_contact_details",
+              "type": "obs",
+              "questionInfo": "For example a safe number, safe times, and what may be said.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.gbv.safe-contact-details.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "safe_contact?.includes('${var.concept.gbv.contact-none.uuid}')"
+              }
+            },
+            {
+              "label": "Follow-up date",
+              "id": "follow_up_date",
+              "type": "obs",
+              "questionInfo": "Agree a date that is safe for the client. WHO suggests 2 weeks, 1 month, 3 months and 6 months. This books no appointment and sends no message. If you book one, use the ordinary outpatient service and write no reason.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.gbv.follow-up-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isDateBefore(myValue, dayjs(encounterDate).startOf('day').toDate())",
+                  "message": "The follow-up date cannot be before the visit."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

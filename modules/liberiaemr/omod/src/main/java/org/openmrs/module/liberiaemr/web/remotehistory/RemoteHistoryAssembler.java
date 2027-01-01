@@ -110,6 +110,9 @@ class RemoteHistoryAssembler {
 
 		/** Concepts the MOH names as sensitive: a record coded with one is never returned. */
 		Set<String> excludedConceptUuids = Collections.emptySet();
+
+		/** Encounter types that stay at the facility: neither the encounter nor anything recorded in it is returned. */
+		Set<String> excludedEncounterTypeUuids = Collections.emptySet();
 	}
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -138,26 +141,28 @@ class RemoteHistoryAssembler {
 		for (Record record : records) {
 			Location home = facilityOf(record.patient);
 			for (Allergy allergy : record.allergies) {
-				if (allergy.getAllergen() != null && excluded(allergy.getAllergen().getCodedAllergen())) {
+				if (excluded(allergy.getEncounter())
+				        || (allergy.getAllergen() != null && excluded(allergy.getAllergen().getCodedAllergen()))) {
 					continue;
 				}
 				add(sources, requesting, facilityOf(allergy.getEncounter(), home), allergyIntolerance(allergy));
 			}
 			for (Condition condition : record.activeConditions) {
-				if (condition.getCondition() != null && excluded(condition.getCondition().getCoded())) {
+				if (excluded(condition.getEncounter())
+				        || (condition.getCondition() != null && excluded(condition.getCondition().getCoded()))) {
 					continue;
 				}
 				add(sources, requesting, facilityOf(condition.getEncounter(), home), condition(condition));
 			}
 			for (DrugOrder order : record.activeDrugOrders) {
-				if (excluded(order.getConcept())) {
+				if (excluded(order.getEncounter()) || excluded(order.getConcept())) {
 					continue;
 				}
 				add(sources, requesting, facilityOf(order.getEncounter(), home), medicationRequest(order));
 			}
 			for (Obs group : record.immunizations) {
 				Obs vaccine = member(group, scope.vaccineConceptUuid);
-				if (vaccine == null || excluded(vaccine.getValueCoded())) {
+				if (vaccine == null || excluded(group.getEncounter()) || excluded(vaccine.getValueCoded())) {
 					continue;
 				}
 				Location at = group.getLocation() != null ? facilities.facilityOf(group.getLocation())
@@ -174,6 +179,9 @@ class RemoteHistoryAssembler {
 			}
 			Encounter lastAnc = null;
 			for (Encounter encounter : record.encounters) {
+				if (excluded(encounter)) {
+					continue;
+				}
 				add(sources, requesting, facilityOf(encounter, home), encounterIndex(encounter));
 				if (encounter.getEncounterType() != null
 				        && scope.ancEncounterTypeUuids.contains(encounter.getEncounterType().getUuid())
@@ -256,6 +264,11 @@ class RemoteHistoryAssembler {
 
 	private boolean excluded(Concept concept) {
 		return concept != null && scope.excludedConceptUuids.contains(concept.getUuid());
+	}
+
+	private boolean excluded(Encounter encounter) {
+		return encounter != null && encounter.getEncounterType() != null
+		        && scope.excludedEncounterTypeUuids.contains(encounter.getEncounterType().getUuid());
 	}
 
 	private static boolean after(Encounter a, Encounter b) {

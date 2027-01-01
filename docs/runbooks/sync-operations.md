@@ -293,6 +293,8 @@ Hashes"). The receiver runs it by itself for decisions recorded on the Sync conf
 2. **Review** shows the facility's version next to central's. Central's `changedByUuid` names
    the account that changed it. The facility shown is the one the sender claims (sync-eip.md
    7.2).
+   For a private consultation the page shows which fields differ and *Not shown* for their values. Agree the
+   right version with the provider at the facility (step 3).
 3. Agree the right version with the clinical owner at the facility and record it with a reason
    naming who you agreed it with, never the patient. "Central's change is right" means the
    facility makes the same change; until then central holds the facility's version.
