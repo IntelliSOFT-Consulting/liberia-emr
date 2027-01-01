@@ -183,7 +183,7 @@ const apps = [
   },
   {
     // After patch-dispensing-pharmacy.cjs.
-    name: 'esm-dispensing-app-1.11.1', from: '-liberia2', to: '-liberia3',
+    name: 'esm-dispensing-app-1.11.1', from: '-liberia4', to: '-liberia5',
     rules: [
       rule('dispensing date in the form', 1,
         'var <n>=<q>.whenHandedOver?<y>()(ID.whenHandedOver):null,<t>=ID()(<e>);<u>({whenHandedOver:(null==ID?void 0:ID.isSame(ID,"day"))?ID.toISOString():ID.toISOString()})},value:ID()(ID.whenHandedOver).toDate()',

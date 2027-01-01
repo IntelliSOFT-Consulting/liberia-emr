@@ -18,6 +18,9 @@ const path = require('node:path');
  * The encounter query also searched by patient and sorted newest first. MedicationRequest search
  * can do the first through patient.identifier or patient.name. It cannot sort: fhir2 4.2.0 always
  * answers oldest first, so newestFirst reads the pages from the end.
+ *
+ * When a dispense, pause or close is refused, the app showed only that the server had answered with an
+ * error. It now shows the reason that the FHIR answer gives.
  */
 const version = '1.11.1';
 const originalDirName = `openmrs-esm-dispensing-app-${version}`;
@@ -53,7 +56,10 @@ function newestFirst(fetcher) {
 // The fetch argument of the worklist's useSWR call. No other call follows a joined location list.
 const worklistFetch = /(\.join\(","\)\):null,)([a-z]\.openmrsFetch)(,\{refreshInterval:)/g;
 
-// Both the main bundle and the dispensing chunk contain each string.
+const message = 'subtitle:null==e?void 0:e.message';
+const reason = 'subtitle:e?.responseBody?.issue?.[0]?.diagnostics||e?.message';
+
+// Both the main bundle and the dispensing chunk contain each string, except the messages of the three forms.
 // status is counted before the date template that contains one of the two copies is replaced.
 const replacements = [
   ['"Task: dispensing.create.dispense"', '"Manage Pharmacy"', 2],
@@ -65,6 +71,8 @@ const replacements = [
   [encounterRows, medicationRows, 4],
   ['?"&patientSearchTerm=${patientSearchTerm}":""', `?"${patientSearch}":""`, 4],
   ['&location=${location}', '', 4],
+  [`"Error updating dispense record"),${message}`, `"Error updating dispense record"),${reason}`, 1],
+  [`"Error updating dispense record"),kind:"error",${message}`, `"Error updating dispense record"),kind:"error",${reason}`, 2],
 ];
 
 /** Returns the changed files. Throws when an anchor count differs from the pinned bundle. */
@@ -99,9 +107,9 @@ function patchSources(sources) {
 }
 
 function main(spaDir = process.env.SPA_DIR || '/app/spa') {
-  // nginx serves bundles with a one-year cache. -liberia1 held the first version of this patch, so
-  // the name must change whenever the patch does.
-  const patchedDirName = `${originalDirName}-liberia2`;
+  // nginx serves bundles with a one-year cache. The name must change whenever the patch does:
+  // -liberia1 and -liberia2 held earlier versions, and -liberia3 is taken by patch-picked-dates.cjs (LE-686).
+  const patchedDirName = `${originalDirName}-liberia4`;
   const moduleDir = path.join(spaDir, originalDirName);
   if (!fs.existsSync(moduleDir)) {
     throw new Error(`Dispensing app ${version} was not assembled under ${spaDir}`);
@@ -141,4 +149,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { newestFirst, patchSources, patientSearch };
+module.exports = { newestFirst, patchSources, patientSearch, reason };
