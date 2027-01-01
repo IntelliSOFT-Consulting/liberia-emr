@@ -108,6 +108,20 @@
 	<build>
 		<finalName>${project.parent.artifactId}-${project.parent.version}</finalName>
 
+		<testResources>
+			<!-- The roles as they are shipped, as in api/pom.xml. -->
+			<testResource>
+				<directory>${liberiaemr.content.dir}/content-common/configuration/backend_configuration</directory>
+				<includes>
+					<include>roles/roles-common.csv</include>
+				</includes>
+				<targetPath>module-access-content</targetPath>
+			</testResource>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+		</testResources>
+
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

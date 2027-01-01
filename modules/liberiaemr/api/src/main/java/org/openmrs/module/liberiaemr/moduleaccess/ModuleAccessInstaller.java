@@ -75,6 +75,7 @@ public final class ModuleAccessInstaller {
 		advisePasswordChanges();
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
+		AllergyListWrites.install();
 		installed = true;
 	}
 

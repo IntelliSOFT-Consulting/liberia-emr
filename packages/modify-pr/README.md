@@ -20,6 +20,7 @@ build that applies it can reach it, because each is a Docker build input:
 | --- | --- | --- |
 | Frontend ESMs (compiled bundle) | `distribution/frontend/patch-*.cjs` | a `COPY` + `RUN node …` pair in `distribution/frontend/Dockerfile`, after `openmrs assemble` |
 | dbsync (source) | `distribution/sync/patches/*.patch` | `distribution/sync/Dockerfile`, which applies everything in `patches/` |
+| auditlog module (source) | `distribution/backend/patches/auditlog/*.patch` | the `auditlog` stage of `distribution/backend/Dockerfile` |
 | bedmanagement module (source) | `distribution/backend/patches/bedmanagement/*.patch` | the `bedmanagement` stage of `distribution/backend/Dockerfile` |
 
 ```
@@ -45,6 +46,7 @@ The sidecar records:
 | `openmrs-dbsync` (`sync.dbsync=4.0.0`) | `distribution/sync/patches/0001-allow-openmrs-2.8.patch` | [`0001-openmrs-dbsync-allow-openmrs-2.8.md`](.patches/0001-openmrs-dbsync-allow-openmrs-2.8.md) | [mekomsolutions/openmrs-dbsync#12](https://github.com/mekomsolutions/openmrs-dbsync/pull/12) |
 | `openmrs-module-bedmanagement` (`source.bedmanagement.commit=c346b7b`, tag 7.2.0) | `distribution/backend/patches/bedmanagement/0001-end-visit-without-bed-write-privileges.patch` | [`0005-openmrs-module-bedmanagement-end-visit-without-bed-write.md`](.patches/0005-openmrs-module-bedmanagement-end-visit-without-bed-write.md) | [openmrs/openmrs-module-bedmanagement#119](https://github.com/openmrs/openmrs-module-bedmanagement/pull/119) |
 | `openmrs-module-bedmanagement` (`source.bedmanagement.commit=c346b7b`, tag 7.2.0) | `distribution/backend/patches/bedmanagement/0002-backport-bed-39-prevent-premature-flush.patch` | [`0006-openmrs-module-bedmanagement-backport-bed-39.md`](.patches/0006-openmrs-module-bedmanagement-backport-bed-39.md) | [openmrs/openmrs-module-bedmanagement#116](https://github.com/openmrs/openmrs-module-bedmanagement/pull/116) (merged; backport) |
+| `openmrs-module-auditlog` (`source.auditlog.commit=63579af`) | `distribution/backend/patches/auditlog/0001-previous-items-of-a-list.patch` | [`0021-openmrs-module-auditlog-list-collections.md`](.patches/0021-openmrs-module-auditlog-list-collections.md) | **none yet** (sidecar says TODO) |
 | `esm-service-queues-app` (`11.1.0`) | `distribution/frontend/patch-service-queues-location.cjs` | [`0001-esm-service-queues-app-default-queue-location.md`](.patches/0001-esm-service-queues-app-default-queue-location.md) | **none yet** (sidecar says TODO) |
 | `esm-service-queues-app` (`11.1.0`) | `distribution/frontend/patch-service-queues-serve-redirect.cjs` | [`0008-esm-service-queues-app-serve-redirect.md`](.patches/0008-esm-service-queues-app-serve-redirect.md) | **none yet** (sidecar says TODO) |
 | `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-checkbox.cjs` | [`0007-esm-form-engine-app-checkbox-required.md`](.patches/0007-esm-form-engine-app-checkbox-required.md) | [openmrs/openmrs-esm-form-engine-lib#840](https://github.com/openmrs/openmrs-esm-form-engine-lib/pull/840) |

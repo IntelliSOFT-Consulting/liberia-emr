@@ -133,6 +133,25 @@ own code reads settings as before.
 A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an
 address to visitors, add it to `OPEN` with the reason. That needs a second reviewer.
 
+### Allergies
+
+Allergies are not a module. The privileges of OpenMRS decide them, for every user (LE-690):
+
+| Role | View | Add, correct, *no known allergies* | Remove | Privileges |
+|---|---|---|---|---|
+| Clinician, Physician Assistant, Nurse, Midwife | Yes | Yes | Yes | Get, Add and Remove Allergies |
+| Pharmacist | Yes | No | No | Get Allergies |
+
+* Add Allergies covers a correction as well: OpenMRS accepts it, or Edit Allergies, for both. The roles hold only one.
+* The chart does not change the allergen of a saved entry. To correct a wrong one, the user removes the entry and adds
+  the right one. So the roles that record allergies also hold Remove Allergies.
+* To remove is to void. The entry stays in the database with who removed it, when, and why. REST offers no purge, and
+  a FHIR delete voids as well.
+* A correction changes the entry itself. The audit log keeps the change.
+* `AllergyListWrites` asks for Add or Edit Allergies when the whole list is saved, which is how REST records *no known
+  allergies*. REST and FHIR check the other writes through OpenMRS.
+* The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
+
 ### Roles that open forms
 
 Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get
@@ -148,7 +167,8 @@ encounter roles before it shows a form. For such a role:
   to find the previous encounter. See "FHIR searches" below.
 
 `Get Observations` without `Get Encounters` adds Triage and Vitals observations to the role's modules, and
-nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645). An observation in an
+nothing else. The Physician Assistant holds it for the vitals on the chart (LE-645), and the Facility in-charge for the
+laboratory results (LE-694). An observation in an
 encounter that belongs to no module stays closed. If one of the FHIR Encounter, Observation, or DiagnosticReport
 reads cannot be advised when the module starts, that is logged as an error, and the response filter gives these
 roles none of its records.
@@ -156,14 +176,14 @@ roles none of its records.
 | Role | Encounters | Observations |
 |---|---|---|
 | Physician Assistant | Its modules | Its modules, Triage and Vitals |
-| Facility in-charge | Its modules | Its modules |
+| Facility in-charge | Its modules | Its modules, Triage and Vitals |
 
 A role that holds Get Encounters is not affected by this section.
 
 ### Orders of a patient
 
 `Read Module Orders` shows a matrix role without Get Orders the laboratory and medicine orders of a patient, if it
-reads those modules (LE-668). The Physician Assistant holds it. The Discharge Summary lists results and medicines
+reads those modules (LE-668). The Physician Assistant and the Facility in-charge (LE-694) hold it. The Discharge Summary lists results and medicines
 from the orders.
 
 * It applies to `GET /order?patient=`, `GET /order/{uuid}`, and `GET /obs`, where a result names its order. It does
@@ -175,6 +195,10 @@ from the orders.
 * An order names the encounter it was placed in. If the role may not read that encounter, only its uuid and its visit
   are left. The order pages of the chart need the visit.
 * It is not Get Orders. The laboratory work list on the home page asks for Get Orders and stays closed.
+
+The privilege changes no write. What a role may write follows from its modules: the Facility in-charge holds Manage
+Laboratory and Manage Pharmacy, which allow orders, results and dispensing. The buttons on the chart do not follow
+privileges.
 
 An app cannot tell from an empty list that the user may not read orders. It asks for Get Orders or Read Module Orders
 as well as the privilege of the module.

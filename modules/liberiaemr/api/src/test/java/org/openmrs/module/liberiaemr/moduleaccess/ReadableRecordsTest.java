@@ -407,7 +407,8 @@ public class ReadableRecordsTest extends BaseModuleContextSensitiveTest {
 		}
 		as("Facility in-charge");
 		assertPages("Facility in-charge", encounterDao, guarded(Encounter.class));
-		for (String role : new String[] { "Facility in-charge", "Systems Administrator", "Pharmacist" }) {
+		assertPages("Facility in-charge", obsDao, guarded(Obs.class));
+		for (String role : new String[] { "Systems Administrator", "Pharmacist" }) {
 			as(role);
 			refused(() -> obsDao.getSearchResultsCount(0, 10));
 			refused(() -> obsDao.getSearchResults(0, 10));

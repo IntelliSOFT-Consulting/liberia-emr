@@ -5,7 +5,7 @@ import { admin, api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST
 /**
  * The work a facility does, as the role that does it and never as admin (LE-645): opening a chart,
  * enrolling in antenatal care, ordering a test and recording its result (LE-30), prescribing and
- * dispensing in parts (LE-31). What each step stored is read back; the roles that must not are refused.
+ * dispensing in parts (LE-31), recording allergies (LE-690). What each step stored is read back; the roles that must not are refused.
  */
 
 const run = `${Date.now()}`;
@@ -230,45 +230,101 @@ describe('Facility work as the real roles', () => {
     });
   });
 
+  it('lets four roles record allergies, lets the Pharmacist read them, and refuses every other write (LE-690)', () => {
+    const url = () => `${REST}/patient/${woman.patient}/allergy`;
+    const readers = ['Pharmacist', 'Lab Technician', 'Registrar', 'Facility in-charge'];
+    const state = () => asAdmin('GET', url());
+    const statusOf = (role: string, method: string, path: string, body?: Cypress.RequestBody) =>
+      api(userFor(role), method, path, body, false).then(({ status }) => status);
+
+    readers.forEach((role) => cy.then(() => statusOf(role, 'PUT', url(), {})).should('eq', 403));
+    cy.then(state).its('status').should('eq', 204);
+    cy.then(() => statusOf('Clinician', 'PUT', url(), {})).should('be.within', 200, 204);
+    cy.then(state).should(({ status, body }) => expect([status, body.results], 'no known allergies').to.deep.eq([200, []]));
+
+    asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,concept:(uuid))&limit=1`).then(({ body: drugs }) => ciel(21).then((other) => {
+      const allergy = (comment: string, ...more: Array<string>) => ({
+        allergen: { allergenType: 'DRUG', codedAllergen: { uuid: drugs.results[0].concept.uuid } }, comment,
+        reactions: [other, ...more].map((uuid) => ({ reaction: { uuid } })),
+      });
+      const stored = (uuid: string) => asAdmin('GET', `${url()}/${uuid}?v=full`).its('body');
+      ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife'].forEach((role) => {
+        api(userFor(role), 'POST', url(), allergy('QA added'), false).then(({ status, body }) => {
+          expect(status, `${role} adds: ${JSON.stringify(body?.error?.message ?? '')}`).to.eq(201);
+          const entry = `${url()}/${body.uuid}`;
+          const fhir = `${FHIR}/AllergyIntolerance/${body.uuid}`;
+          // As the form of the chart does it: the allergen and every reaction, kept or new, are sent again.
+          const correct = (what: string, sent: Cypress.RequestBody) =>
+            api(userFor(role), 'POST', entry, sent, false).then(({ status: answer, body: saved }) =>
+              expect(answer, `${role} corrects ${what}: ${JSON.stringify(saved?.error?.message ?? '')}`).to.eq(200));
+          const reactions = (count: number) => stored(body.uuid).should((kept) => expect(kept.reactions, 'reactions').to.have.length(count));
+          // CIEL 1499 Moderate and 5622 Other, as the form sends them.
+          correct('the severity', { ...allergy('QA added'), severity: { uuid: '1499'.padEnd(36, 'A') } });
+          correct('the reactions', allergy('QA added', '5622'.padEnd(36, 'A')));
+          reactions(2);
+          correct('the comment', allergy('QA corrected'));
+          reactions(1);
+          readers.forEach((reader) => {
+            statusOf(reader, 'POST', url(), allergy('QA refused')).should('eq', 403);
+            statusOf(reader, 'POST', entry, allergy('QA refused')).should('eq', 403);
+            statusOf(reader, 'DELETE', entry).should('eq', 403);
+            statusOf(reader, 'DELETE', fhir).should('be.at.least', 400);
+          });
+          api(userFor('Pharmacist'), 'GET', fhir).then(({ body: resource }) =>
+            statusOf('Pharmacist', 'PUT', fhir, { ...resource, note: [{ text: 'QA refused' }] }).should('be.at.least', 400));
+          // What prescribing and dispensing show.
+          ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((viewer) =>
+            api(userFor(viewer), 'GET', `${FHIR}/AllergyIntolerance?patient=${woman.patient}`).then(({ body: bundle }) =>
+              expect((bundle.entry ?? []).map((row: { resource: { id: string } }) => row.resource.id), viewer).to.deep.eq([body.uuid])));
+          stored(body.uuid).should((kept) => expect([kept.comment, kept.voided]).to.deep.eq(['QA corrected', false]));
+          statusOf(role, 'DELETE', `${entry}?purge=true`).should('be.at.least', 400);
+          statusOf(role, 'DELETE', entry).should('eq', 204);
+          stored(body.uuid).should((kept) => expect([kept.comment, kept.voided], 'removed, and kept on file').to.deep.eq(['QA corrected', true]));
+        });
+      });
+    }));
+  });
+
   // The orders that the tests above placed: haemoglobin with its result, and amoxicillin.
-  it('lists the orders of the client to the Physician Assistant, and to no role that may not read them (LE-668)', () => {
+  ['Physician Assistant', 'Facility in-charge'].forEach((role) => it(`lists the orders of the client to the ${role}, and to no role that may not read them (LE-668, LE-694)`, () => {
     type Order = { uuid: string; encounter?: Record<string, unknown> };
     const list = `${REST}/order?patient=${woman.patient}&excludeDiscontinueOrders=true&totalCount=true&limit=100` +
       '&v=custom:(uuid,encounter:(uuid,encounterDatetime,visit:(uuid)))';
     const uuids = (rows: Array<Order>) => rows.map(({ uuid }) => uuid).sort();
-    const assistant = userFor('Physician Assistant');
+    const reader = userFor(role);
     asAdmin('GET', list).then(({ body: all }) => {
       expect(all.results, 'orders on file').to.have.length.greaterThan(1);
-      api(assistant, 'GET', list).then(({ body }) => {
+      api(reader, 'GET', list).then(({ body }) => {
         expect(uuids(body.results)).to.deep.eq(uuids(all.results));
         expect(body.totalCount).to.eq(all.results.length);
         body.results.forEach(({ encounter }: Order) =>
           expect(Object.keys(encounter ?? {}).sort(), 'nothing else of an encounter outside the modules').to.deep.eq(['uuid', 'visit']));
       });
-      api(userFor('Facility in-charge'), 'GET', list, undefined, false).then(({ body }) => expect(body.results ?? []).to.deep.eq([]));
       api(userFor('Registrar'), 'GET', list, undefined, false).its('status').should('be.at.least', 400);
     });
-    api(assistant, 'GET', `${REST}/order?excludeDiscontinueOrders=true&v=custom:(uuid)&limit=5`, undefined, false)
+    api(reader, 'GET', `${REST}/order?excludeDiscontinueOrders=true&v=custom:(uuid)&limit=5`, undefined, false)
       .then(({ body }) => expect(body.results ?? [], 'no work list over all patients').to.deep.eq([]));
     ciel(21).then((haemoglobin) =>
-      api(assistant, 'GET', `${REST}/obs?patient=${woman.patient}&concepts=${haemoglobin}&v=custom:(uuid,value,order:(uuid))`).then(({ body }) => {
+      api(reader, 'GET', `${REST}/obs?patient=${woman.patient}&concepts=${haemoglobin}&v=custom:(uuid,value,order:(uuid))`).then(({ body }) => {
         expect(body.results, 'results').to.have.length.greaterThan(0);
         body.results.forEach((row: { value: number; order?: { uuid: string } }) => {
           expect(row.value).to.eq(11.4);
           expect(row.order?.uuid, 'the result names its test').to.be.a('string');
         });
       }));
-  });
+  }));
 
-  it('shows the medicine on the chart, and the result on the Discharge Summary, to the Physician Assistant (LE-668)', () => {
-    loginAs(userFor('Physician Assistant'), 'role-workflows');
+  ['Physician Assistant', 'Facility in-charge'].forEach((role) => it(`shows the medicine and the result on the chart and on the Discharge Summary to the ${role} (LE-668, LE-694)`, () => {
+    loginAs(userFor(role), 'role-workflows');
     cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/medications`);
     cy.contains(/amoxicillin/i, { timeout: 60000 }).should('exist');
+    cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/results`);
+    cy.contains(/\b11\.4\b/, { timeout: 60000 }).should('exist');
     cy.visit(`/openmrs/spa/patient/${woman.patient}/chart/patient-summary`);
     cy.get('button[aria-label="Clinical forms"]', { timeout: 60000 }).click();
     cy.contains('a.cds--link', 'Discharge Summary', { timeout: 30000 }).scrollIntoView().click();
     cy.contains(/ha?emoglobin.*11\.4/i, { timeout: 60000 }).should('exist');
     cy.contains('No laboratory tests found for this period').should('not.exist');
     cy.contains('No prescribed medicines found for this period').should('not.exist');
-  });
+  }));
 });
