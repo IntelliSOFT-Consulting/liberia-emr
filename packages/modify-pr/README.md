@@ -55,6 +55,7 @@ The sidecar records:
 | `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-refused-values.cjs` | [`0016-esm-form-engine-app-refused-values.md`](.patches/0016-esm-form-engine-app-refused-values.md) | **none yet** (sidecar says TODO) |
 | `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-blank-answers.cjs` | [`0018-esm-form-engine-app-blank-answers.md`](.patches/0018-esm-form-engine-app-blank-answers.md) | **none yet** (sidecar says TODO) |
 | `esm-form-engine-app` (`12.3.4`) | `distribution/frontend/patch-form-engine-visit-date.cjs` | [`0019-esm-form-engine-app-visit-date.md`](.patches/0019-esm-form-engine-app-visit-date.md) | **none yet** (sidecar says TODO) |
+| Programs, conditions, orders, medications, tests, chart, banner and task list apps (`12.3.4`), `esm-appointments-app` (`11.1.0`), `esm-dispensing-app` (`1.11.1`) | `distribution/frontend/patch-picked-dates.cjs` | [`0020-esm-apps-picked-dates.md`](.patches/0020-esm-apps-picked-dates.md) | **none yet** (sidecar says TODO) |
 | `esm-patient-registration-app` (`11.1.0`) | `distribution/frontend/patch-patient-registration.cjs` | **none** | **none recorded** |
 | `esm-patient-registration-app` (`11.1.0`) | `distribution/frontend/patch-patient-registration.cjs` (skip logic and radio entries) | [`0009-esm-patient-registration-app-skip-logic.md`](.patches/0009-esm-patient-registration-app-skip-logic.md) | [openmrs/openmrs-esm-patient-management#2741](https://github.com/openmrs/openmrs-esm-patient-management/pull/2741) |
 | `esm-patient-orders-app` (`12.3.4`) | `distribution/frontend/patch-patient-orders.cjs` | **none** | **none recorded** |
@@ -63,7 +64,7 @@ The sidecar records:
 | `esm-billing-app` (`1.3.1`) | `distribution/frontend/patch-billing-cancelled-payments.cjs` | [`0021-esm-billing-app-cancelled-payments.md`](.patches/0021-esm-billing-app-cancelled-payments.md) | **none yet** (sidecar says TODO) |
 | `esm-patient-orders-app` and `esm-patient-medications-app` (`12.3.4`) | `distribution/frontend/patch-order-server-time.cjs` | [`0010-esm-patient-chart-order-server-time.md`](.patches/0010-esm-patient-chart-order-server-time.md) | [openmrs/openmrs-esm-patient-chart#3507](https://github.com/openmrs/openmrs-esm-patient-chart/pull/3507) (merged; same fix for 12.3.4) |
 
-The two service-queues patches, five form-engine patches (schema, reopened rows, refused values, blank answers and visit date), the dispensing patch, the vitals patch and the rows without a sidecar
+The two service-queues patches, five form-engine patches (schema, reopened rows, refused values, blank answers and visit date), the dispensing patch, the vitals patch, the picked-dates patch and the rows without a sidecar
 break [the rule](#the-rule) as things stand: no upstream PR link, and two have no sidecar at all.
 
 ## Before adding a patch

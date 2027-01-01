@@ -187,6 +187,13 @@ RUN node /app/patch-form-engine-blank-answers.cjs
 COPY patch-form-engine-visit-date.cjs /app/patch-form-engine-visit-date.cjs
 RUN node /app/patch-form-engine-visit-date.cjs
 
+# Programs, conditions, orders, medications, tests, chart, banner, tasks, appointments and dispensing
+# apps send a date that is picked without a time as midnight in the browser's time zone, so a date picked
+# in Nairobi is saved as the day before (LE-686). The patch sends and shows the day that was picked. Runs
+# after every other patch of these apps, because it takes their last -liberiaN directory.
+COPY patch-picked-dates.cjs /app/patch-picked-dates.cjs
+RUN node /app/patch-picked-dates.cjs
+
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime configuration + branding
 # ---------------------------------------------------------------------------

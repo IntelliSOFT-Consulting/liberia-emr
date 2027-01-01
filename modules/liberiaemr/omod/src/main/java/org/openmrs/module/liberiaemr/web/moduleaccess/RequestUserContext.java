@@ -45,6 +45,7 @@ final class RequestUserContext extends UserContext {
 	private final transient List<String> temporary = new CopyOnWriteArrayList<>();
 	/** The user of this request, from the start or from the moment it signed in. Null for a visitor. */
 	private transient User reader;
+	private transient boolean endWhenWaiting;
 
 	RequestUserContext(UserContext session) {
 		super(null);
@@ -88,6 +89,20 @@ final class RequestUserContext extends UserContext {
 		if (own != null) { Context.setUserContext(own.session); }
 	}
 
+	/** See {@link PasswordChangeFilter}. A user who signs in with this request, and waits for a new password, ends it. */
+	void endWhenWaiting() { endWhenWaiting = true; }
+
+	/** Not an exception, because the filter that signs a user in goes on after any exception. */
+	static final class Waiting extends Error {
+		private static final long serialVersionUID = 1L;
+		final Integer user;
+
+		Waiting(Integer user) {
+			super("The password has to be changed", null, false, false);
+			this.user = user;
+		}
+	}
+
 	/** OpenMRS tells its privilege listeners of each check. They are not told of one that a temporary privilege answers. */
 	@Override
 	public boolean hasPrivilege(String privilege) { return temporary.contains(privilege) || session.hasPrivilege(privilege); }
@@ -116,6 +131,11 @@ final class RequestUserContext extends UserContext {
 	public Authenticated authenticate(Credentials credentials) throws ContextAuthenticationException {
 		Authenticated authenticated = session.authenticate(credentials);
 		reader = session.getAuthenticatedUser();
+		if (endWhenWaiting && PasswordChangeFilter.waiting(reader)) {
+			Integer user = reader.getUserId();
+			logout();
+			throw new Waiting(user);
+		}
 		return authenticated;
 	}
 
