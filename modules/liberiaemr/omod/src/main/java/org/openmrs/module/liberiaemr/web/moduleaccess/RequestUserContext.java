@@ -161,9 +161,12 @@ final class RequestUserContext extends UserContext {
 		if (!SecondStepFilter.ready()) { throw new NotPossible(); }
 		Authenticated authenticated = session.authenticate(credentials);
 		reader = session.getAuthenticatedUser();
-		boolean mustChange = endWhenWaiting && PasswordChangeFilter.waiting(reader);
+		boolean mustChange;
 		boolean mustSetUp;
-		try { mustSetUp = !mustChange && endWithoutSecondStep && SecondStepFilter.required(reader); }
+		try {
+			mustChange = endWhenWaiting && PasswordChangeFilter.waiting(reader);
+			mustSetUp = !mustChange && endWithoutSecondStep && SecondStepFilter.required(reader);
+		}
 		catch (RuntimeException e) {
 			// The filter that signs a user in would go on after it.
 			logout();
