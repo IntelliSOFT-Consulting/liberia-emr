@@ -15,10 +15,13 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Map;
 
 import org.openmrs.module.liberiaemr.api.LiberiaEMRService;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordAge;
 import org.openmrs.module.liberiaemr.moduleaccess.PasswordCharacters;
+import org.openmrs.module.liberiaemr.web.moduleaccess.RefusedPasswordResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -99,6 +102,13 @@ public class PasswordResetController {
 			liberiaEMRService.confirmPasswordReset(token.trim(), newPassword);
 			log.info("AUDIT: Password reset confirmation successful for token fingerprint: {}", tokenRef);
 			return new ResponseEntity<>("Password reset successful", HttpStatus.OK);
+		}
+		catch (PasswordAge.UsedBefore e) {
+			// Only who holds a link that works gets here, and the link still works.
+			log.warn("AUDIT: Password reset confirmation refused for token fingerprint: {}. Reason: one of the last passwords", tokenRef);
+			HttpHeaders json = new HttpHeaders();
+			json.set(HttpHeaders.CONTENT_TYPE, "application/json;charset=UTF-8");
+			return new ResponseEntity<>(RefusedPasswordResolver.reason(e.getMessage()).toString(), json, HttpStatus.BAD_REQUEST);
 		}
 		catch (Exception e) {
 			log.warn("AUDIT: Password reset confirmation failed for token fingerprint: {}. Reason: {}", tokenRef,

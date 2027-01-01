@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
@@ -30,6 +31,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordAge;
 import org.openmrs.module.liberiaemr.moduleaccess.PasswordChange;
 
 /**
@@ -81,7 +83,7 @@ public class PasswordChangeFilter implements Filter {
 		}
 		boolean served = served(http, path);
 		// Also for what is served, so that the session no longer says it once the password is changed.
-		if (waiting(user) && !notYet(http, user) && !served) {
+		if (waiting(http, user) && !served) {
 			refuse(http, (HttpServletResponse) response);
 			return;
 		}
@@ -90,7 +92,8 @@ public class PasswordChangeFilter implements Filter {
 		try { chain.doFilter(request, response); }
 		catch (RequestUserContext.Waiting signedIn) {
 			if (LOGGED.add(signedIn.user)) {
-				log.warn("User " + signedIn.user + " must change the password. Until then its requests are refused");
+				log.warn("User " + signedIn.user + " must change the password. Until then its requests are refused."
+				        + " If a service signs in with this account, name it in " + PasswordAge.GP_SERVICES);
 			}
 			response.reset();
 			refuse(http, (HttpServletResponse) response);
@@ -110,7 +113,7 @@ public class PasswordChangeFilter implements Filter {
 	private static void remember(HttpSession session, User user) {
 		if (session == null) { return; }
 		if (user == null) { session.removeAttribute(UNMARKED); }
-		else if (!PasswordChange.asked(user) && !user.getUuid().equals(session.getAttribute(UNMARKED))) {
+		else if (!PasswordChange.asked(user) && !user.getUuid().equals(session.getAttribute(UNMARKED)) && !tooOld(user)) {
 			session.setAttribute(UNMARKED, user.getUuid());
 		}
 	}
@@ -121,16 +124,34 @@ public class PasswordChangeFilter implements Filter {
 		return user != null && session != null && user.getUuid().equals(session.getAttribute(UNMARKED));
 	}
 
-	/** Costs nothing for a user without the mark. */
+	/** Costs nothing in a session that began without the mark and with a password that was not too old. */
+	private static boolean waiting(HttpServletRequest http, User user) {
+		boolean notYet = notYet(http, user);
+		return (!notYet || PasswordChange.asked(user)) && waiting(user) && !notYet;
+	}
+
+	/** Whether this user has to change the password, because of the mark or because it is too old. */
 	static boolean waiting(User user) {
-		if (!PasswordChange.asked(user)) { return false; }
+		if (user == null) { return false; }
+		return inSession(() -> {
+			if (PasswordChange.asked(user)) {
+				if (PasswordChange.stored(user)) { return PasswordChange.enforced(); }
+				PasswordChange.done(user);
+			}
+			return tooOld(user) && PasswordChange.enforced();
+		});
+	}
+
+	/** See {@link PasswordAge}. Asked at the sign-in, and again until the password is changed. */
+	private static boolean tooOld(User user) {
+		PasswordAge.Due due = inSession(() -> PasswordAge.due(user));
+		return due != null && due.passed;
+	}
+
+	private static <T> T inSession(Supplier<T> ask) {
 		boolean opened = !Context.isSessionOpen();
 		if (opened) { Context.openSession(); }
-		try {
-			if (PasswordChange.stored(user)) { return PasswordChange.enforced(); }
-			PasswordChange.done(user);
-			return false;
-		}
+		try { return ask.get(); }
 		finally {
 			if (opened) { Context.closeSession(); }
 		}

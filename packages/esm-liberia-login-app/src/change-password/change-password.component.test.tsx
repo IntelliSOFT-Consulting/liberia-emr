@@ -210,4 +210,10 @@ describe('ChangePassword page', () => {
     expect(screen.queryByText(/choose a new password/i)).not.toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+
+  it('says that the password is too old', () => {
+    mockUseSession.mockReturnValue(session(true, { passwordTooOld: true }));
+    render(page());
+    expect(screen.getByText(/your password is too old/i)).toBeInTheDocument();
+  });
 });

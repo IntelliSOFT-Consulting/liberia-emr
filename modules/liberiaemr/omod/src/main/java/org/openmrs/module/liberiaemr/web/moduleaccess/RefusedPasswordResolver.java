@@ -42,17 +42,22 @@ public class RefusedPasswordResolver implements HandlerExceptionResolver, Ordere
 		                && ((org.openmrs.module.webservices.validation.ValidationException) ex).getErrors() == null;
 	}
 
+	/** The answer of REST, with the reason. */
+	public static ObjectNode reason(String message) {
+		ObjectNode body = MAPPER.createObjectNode();
+		body.putObject("error").put("message", message).put("code", CODE).put("detail", "");
+		return body;
+	}
+
 	@Override
 	public ModelAndView resolveException(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
 		if (!isRefusal(ex) || response.isCommitted()
 		        || !PasswordChangeFilter.PASSWORD.equals(ClinicalResponseFilter.resolved(request))) {
 			return null;
 		}
-		ObjectNode body = MAPPER.createObjectNode();
-		body.putObject("error").put("message", ex.getMessage()).put("code", CODE).put("detail", "");
 		response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 		response.setContentType("application/json;charset=UTF-8");
-		try { ClinicalResponseFilter.write(response, MAPPER.writeValueAsBytes(body)); }
+		try { ClinicalResponseFilter.write(response, MAPPER.writeValueAsBytes(reason(ex.getMessage()))); }
 		catch (IOException e) { log.warn("The reason of a refused password was not sent", e); }
 		return new ModelAndView();
 	}

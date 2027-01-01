@@ -189,6 +189,56 @@ DELETE p FROM user_property p JOIN users u ON u.user_id = p.user_id
 WHERE p.property = 'forcePassword' AND u.system_id = '<system id>';
 ```
 
+### Password age
+
+A password must be changed at the first sign-in after 90 days, and cannot be one of the last three (LE-711). The user is
+told from 14 days before. The change itself works as [above](#passwords-that-must-be-changed), and so do the ways back:
+the reset link works for an old password too.
+
+| Setting | National value | |
+| --- | --- | --- |
+| `liberiaemr.password.expiryDays` | `90` | `0` turns the limit off |
+| `liberiaemr.password.noticeDays` | `14` | `0`: no notice |
+| `liberiaemr.password.history` | `3` | the present password included; `0` turns it off |
+| `liberiaemr.password.serviceAccounts` | empty | user names or system ids, divided by commas; set on each server |
+
+**Before the upgrade that brings this, find the accounts that services use**, on the central server and at every facility.
+They are `SYNC_REST_USER` of the same server and, on the central server, the `LIBERIAEMR_REMOTE_USER` of each facility.
+By their roles:
+
+```sql
+SELECT DISTINCT u.username, u.system_id, r.role FROM users u JOIN user_role r ON r.user_id = u.user_id
+WHERE r.role IN ('Sync Sender', 'Sync Receiver', 'Remote History Service') AND u.retired = 0;
+```
+
+Add any other account that a script or a monitor signs in with. Accounts of the database and of the mail relay are not
+OpenMRS accounts and have no such limit. Background tasks inside OpenMRS do not sign in over the web and go on.
+
+**Right after the upgrade**, set `liberiaemr.password.serviceAccounts` to these names, in the legacy administration page
+or through REST. Nothing ends in the first 14 days, so there is time. The content packages leave this setting alone, so a
+later upgrade keeps it. Still change these passwords by hand when somebody who knows them leaves.
+
+**Check the list**, as an administrator with Edit User Passwords:
+
+```bash
+curl -sS -u '<user name>' https://<server>/openmrs/ws/rest/v1/liberiaemr/passwordaccounts
+```
+
+Each account has `serviceAccount`, `dateSet`, `ageInDays`, `mustChangeOn` and `daysLeft`. `dateSet` is empty for a password
+from before the upgrade. Accounts on the list have no `mustChangeOn`.
+
+**A service is refused.** It gets `403` with the code `liberiaemr.passwordChangeRequired`, and the backend log says once
+`User <id> must change the password ... If a service signs in with this account, name it in
+liberiaemr.password.serviceAccounts`. Add the name. It applies to the next request, and nothing has to be restarted.
+
+**Existing passwords** are not asked for together. From the first sign-in after the upgrade they get a day each: the first
+after 14 days, then one account a day, and closer together when there are more accounts than days. The same happens when
+the limit is made shorter, when nobody has signed in for more than 14 days, and when the clock was wrong. A password that
+had ended before stays ended.
+
+**The clock.** When it goes back, for example after an empty battery, the server goes on with the last day it has seen,
+and believes the new one after a week. Set the clock right all the same: links and lockouts use it too.
+
 ### A new password that does not sign in
 
 A colon in a new password is refused since LE-688. Before that it was saved, but it could

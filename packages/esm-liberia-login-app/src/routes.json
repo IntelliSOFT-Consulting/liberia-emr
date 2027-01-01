@@ -68,6 +68,13 @@
       "order": 2
     },
     {
+      "name": "password-notice",
+      "slot": "top-nav-info-slot",
+      "component": "passwordNotice",
+      "online": true,
+      "offline": false
+    },
+    {
       "name": "two-factor-authentication",
       "slot": "user-panel-slot",
       "component": "twoFactorAuthLink",

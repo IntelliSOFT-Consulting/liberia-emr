@@ -45,6 +45,14 @@ time. Afterwards the user goes where a sign-in goes: to the location page, or to
 - The page asks whatever the server's setting is. The server refuses other requests until the change only when
   `liberiaemr.passwordChange.enforced` is `true` ([module README](../../modules/liberiaemr/README.md#a-password-that-must-be-changed)).
 
+### The age of a password
+
+The server tells in the session when a password is too old (`passwordTooOld`) or will be soon (`passwordDaysLeft`); see the
+[module README](../../modules/liberiaemr/README.md#the-age-of-a-password-and-the-last-passwords). The page then says that the
+password is too old. Before that, `password-notice` shows one message on the first page after signing in, with a button that
+opens the change. It goes away by itself and comes again only at the next sign-in. When one of the last passwords is chosen,
+the change page, the dialog and the reset page show the server's reason.
+
 ## Characters in a password
 
 The forms refuse a colon, as the server does
@@ -66,6 +74,7 @@ Pages (all rendered by one `root` router): `login`, `login/confirm`, `login/loca
 | `two-factor-authentication` | `user-panel-slot` (online only) |
 | `location-changer` | `top-nav-info-slot` |
 | `session-idle-watcher` | `top-nav-info-slot` (no visible UI; human-idle logout) |
+| `password-notice` | `top-nav-info-slot` (the notice before a password ends) |
 
 Modals: `change-password-modal`, `totp-enrollment-modal`. The two-factor page and modal call
 `/ws/rest/v1/auth/totp/enrollment` and `…/enrollment/verify`.

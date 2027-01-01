@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.api.APIException;
 import org.openmrs.module.liberiaemr.api.LiberiaEMRService;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordAge;
 import org.openmrs.module.liberiaemr.moduleaccess.PasswordCharacters;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -80,6 +81,20 @@ public class PasswordResetControllerTest {
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertEquals(PasswordCharacters.REFUSED, response.getBody());
 		verify(liberiaEMRService, never()).confirmPasswordReset(anyString(), anyString());
+	}
+
+	/** As REST says it for one's own change, so the login page shows it in the same way. */
+	@Test
+	public void confirmReset_shouldSayThatAPasswordWasUsedBefore() {
+		Map<String, String> payload = new HashMap<>();
+		payload.put("token", "made-up-token");
+		payload.put("newPassword", "Made-up-password1");
+		doThrow(new PasswordAge.UsedBefore(3)).when(liberiaEMRService).confirmPasswordReset("made-up-token", "Made-up-password1");
+
+		ResponseEntity<String> response = controller.confirmReset(payload);
+		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+		assertEquals("application/json;charset=UTF-8", response.getHeaders().getFirst("Content-Type"));
+		assertTrue(response.getBody(), response.getBody().contains("\"code\":\"liberiaemr.passwordRefused\""));
 	}
 
 	@Test

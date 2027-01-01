@@ -68,6 +68,18 @@ const assertApprovedBaseUrl = (baseUrl: string, allowlistedHosts: string[]) => {
 
 assertApprovedBaseUrl(defaultBaseUrl, parseHostAllowlist(configuredAllowlist))
 
+// Runs these statements in the database container of the local stack.
+const inLocalDatabase = (sql: string): string => {
+  const db = execFileSync('docker', ['ps', '-q', '--filter', 'label=com.docker.compose.project=liberiaemr-facility',
+    '--filter', 'label=com.docker.compose.service=db'], { encoding: 'utf8' }).trim()
+  if (!/^[0-9a-f]+$/.test(db)) {
+    throw new Error('Expected one running database container of the liberiaemr-facility stack')
+  }
+  return execFileSync('docker', ['exec', '-i', db, 'sh', '-c',
+    'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --skip-column-names -uroot "$MARIADB_DATABASE"'],
+  { encoding: 'utf8', input: sql })
+}
+
 export default defineConfig({
   allowCypressEnv: false,
   env: {
@@ -106,19 +118,21 @@ export default defineConfig({
           if (!sql?.includes('<system id>') || !/^[\w-]+$/.test(systemId)) {
             throw new Error('docs/runbooks/deploy.md has no statements for a reset link, or the system id is not plain')
           }
-          const db = execFileSync('docker', ['ps', '-q', '--filter', 'label=com.docker.compose.project=liberiaemr-facility',
-            '--filter', 'label=com.docker.compose.service=db'], { encoding: 'utf8' }).trim()
-          if (!/^[0-9a-f]+$/.test(db)) {
-            throw new Error('Expected one running database container of the liberiaemr-facility stack')
-          }
-          const out = execFileSync('docker', ['exec', '-i', db, 'sh', '-c',
-            'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --skip-column-names -uroot "$MARIADB_DATABASE"'],
-          { encoding: 'utf8', input: sql.replace('<system id>', systemId) })
+          const out = inLocalDatabase(sql.replace('<system id>', systemId))
           const [links, token] = (out.trim().split('\n').pop() ?? '').split('\t')
           if (links !== '1' || !/^[0-9a-f]{64}$/.test(token)) {
             throw new Error(`The runbook made ${links} links`)
           }
           return token
+        },
+        // PasswordReset.cy.ts: makes the present password of a made-up account this many days old.
+        agePassword({ username, days }: { username: string; days: number }) {
+          if (!/^e2e-[\w-]+$/.test(username) || !Number.isInteger(days)) {
+            throw new Error('Only an account of this run can be made older')
+          }
+          return Number(inLocalDatabase(`UPDATE liberiaemr_password p JOIN users u ON u.user_id = p.user_id
+            SET p.counted_from = NOW() - INTERVAL ${days} DAY WHERE u.username = '${username}';
+            SELECT ROW_COUNT();`).trim())
         },
         readDownload(prefix: string) {
           const dir = downloads()

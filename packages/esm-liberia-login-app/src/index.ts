@@ -2,6 +2,7 @@ import { defineConfigSchema, getAsyncLifecycle, getSyncLifecycle } from '@openmr
 import { configSchema } from './config-schema';
 import changeLocationLinkComponent from './change-location-link/change-location-link.extension';
 import changePasswordLinkComponent from './change-password/change-password-link.extension';
+import passwordNoticeComponent from './change-password/password-notice.extension';
 import { startPasswordChangeGuard } from './change-password/password-change-required';
 import { checkUserWhenPageIsRestored } from './fresh-page/fresh-page';
 import locationPickerComponent from './location-picker/location-picker-view.component';
@@ -30,6 +31,7 @@ export const root = getSyncLifecycle(rootComponent, options);
 export const locationPicker = getSyncLifecycle(locationPickerComponent, options);
 export const logoutButton = getSyncLifecycle(logoutButtonComponent, options);
 export const sessionIdle = getSyncLifecycle(sessionIdleComponent, options);
+export const passwordNotice = getSyncLifecycle(passwordNoticeComponent, options);
 export const changeLocationLink = getSyncLifecycle(changeLocationLinkComponent, options);
 export const changePasswordLink = getSyncLifecycle(changePasswordLinkComponent, options);
 export const changePasswordModal = getAsyncLifecycle(() => import('./change-password/change-password.modal'), options);

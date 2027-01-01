@@ -1,5 +1,5 @@
 import AuthenticationPage from '../pages/AuthenticationPage';
-import { api, asAdmin, type Auth, createUser, REST, runPassword } from '../support/users';
+import { admin, api, asAdmin, type Auth, createUser, REST, runPassword } from '../support/users';
 
 /**
  * The ways back to an account, on the pages of the login app, with the setting that the distribution ships (LE-680):
@@ -140,6 +140,100 @@ describe('The ways back to an account that must change its password', () => {
       cy.location('pathname', { timeout: 30000 }).should('not.match', /\/change-password$/);
       cy.get('input[name="loginLocations"]', { timeout: 30000 }).should('have.length.greaterThan', 0);
       worksWith(user, password);
+    });
+  });
+
+  /** An account with a password of its own, which is not marked. */
+  const working = (name: string) => {
+    const user: Auth = { username: `e2e-age-${name}-${Date.now()}`, password: runPassword('First') };
+    createUser(user, ['Nurse']);
+    return asAdmin('GET', `${REST}/user?q=${user.username}&v=custom:(uuid,username,systemId)`).then(({ body }) => {
+      const { uuid, systemId } = body.results.find((row: { username: string }) => row.username === user.username);
+      made.push(uuid);
+      return cy.wrap({ user, uuid: uuid as string, systemId: systemId as string }, { log: false });
+    });
+  };
+  const age = (user: Auth, days: number) =>
+    cy.task<number>('agePassword', { username: user.username, days }, { log: false }).should('be.greaterThan', 0);
+
+  it('asks for a new password when the present one is older than 90 days (LE-711)', () => {
+    working('old').then(({ user, uuid }) => {
+      api(user, 'GET', PATIENTS).its('status').should('eq', 200);
+      age(user, 85);
+      api(user, 'GET', `${REST}/session`).its('body.passwordDaysLeft').should('be.within', 4, 5);
+      api(user, 'GET', PATIENTS).its('status').should('eq', 200);
+
+      age(user, 91);
+      api(user, 'GET', PATIENTS, undefined, false).then(({ status, body }) => {
+        expect(status).to.eq(403);
+        expect(body.error.code).to.eq('liberiaemr.passwordChangeRequired');
+      });
+      api(user, 'GET', `${REST}/session`).its('body.passwordTooOld').should('eq', true);
+      asAdmin('GET', `${REST}/liberiaemr/passwordaccounts`).then(({ body }) => {
+        expect(body.expiryDays).to.eq(90);
+        const account = body.accounts.find((row: { uuid: string }) => row.uuid === uuid);
+        expect(account.daysLeft).to.eq(0);
+        expect(account.serviceAccount).to.eq(false);
+      });
+
+      const password = runPassword('Second');
+      const page = new AuthenticationPage();
+      cy.clearCookies();
+      page.visitPage();
+      page.verifyLoginPageLoaded();
+      cy.get('#username').type(user.username);
+      cy.get('#password').type(user.password, { log: false });
+      cy.contains('button', 'Log in').should('be.enabled').click();
+      cy.contains('Choose a new password', { timeout: 30000 }).should('be.visible');
+      cy.get('#oldPassword').type(user.password, { log: false });
+      cy.get('#newPassword').type(password, { log: false });
+      cy.get('#passwordConfirmation').type(password, { log: false });
+      cy.contains('button', 'Change password').should('be.enabled').click();
+      cy.location('pathname', { timeout: 30000 }).should('not.match', /\/change-password$/);
+      worksWith(user, password);
+      api({ ...user, password }, 'GET', `${REST}/session`).its('body').should('not.have.property', 'passwordTooOld');
+    });
+  });
+
+  it('refuses one of the last three passwords, and says why (LE-711)', () => {
+    const reason = /one of your last 3 passwords/;
+    working('used').then(({ user, uuid, systemId }) => {
+      const second = runPassword('Second');
+      const change = (from: string, to: string) =>
+        api({ ...user, password: from }, 'POST', `${REST}/password`, { oldPassword: from, newPassword: to }, false);
+      change(user.password, second).its('status').should('eq', 200);
+      change(second, user.password).then(({ status, body }) => {
+        expect(status).to.eq(400);
+        expect(body.error.code).to.eq('liberiaemr.passwordRefused');
+        expect(body.error.message).to.match(reason);
+      });
+      [
+        { url: `${REST}/password/${uuid}`, body: { newPassword: user.password } },
+        { url: `${REST}/user/${uuid}`, body: { password: user.password } },
+      ].forEach(({ url, body }) =>
+        admin().then((auth) =>
+          api(auth, 'POST', url, body, false).then((answer) => {
+            expect(answer.status, url).to.be.at.least(400);
+            expect(JSON.stringify(answer.body), url).to.match(reason);
+          }),
+        ),
+      );
+      cy.task<string>('runbookResetToken', systemId, { log: false }).then((token) => {
+        const confirm = (newPassword: string) =>
+          cy.request({
+            method: 'POST',
+            url: '/openmrs/ws/liberiaemr/passwordReset/confirm',
+            body: { token, newPassword },
+            failOnStatusCode: false,
+          });
+        confirm(user.password).then(({ status, body }) => {
+          expect(status).to.eq(400);
+          expect(body.error.message).to.match(reason);
+        });
+        const third = runPassword('Third');
+        confirm(third).its('status').should('eq', 200);
+        worksWith({ ...user, password: second }, third);
+      });
     });
   });
 });

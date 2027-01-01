@@ -19,7 +19,7 @@ import { pageAfterSignIn } from '../login/page-after-sign-in';
 import { returnPage, type ReturnState } from '../return-address/return-address';
 import SessionIdle from '../session-idle/session-idle.extension';
 import { changeUserPassword, refusalReason } from './change-password.resource';
-import { mustChangePassword, rememberPasswordChange } from './password-change-required';
+import { isPasswordTooOld, mustChangePassword, rememberPasswordChange } from './password-change-required';
 import { newPasswordSchema } from './password-rules';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
@@ -197,7 +197,9 @@ const ChangePassword: React.FC = () => {
           <>
             <h2 className={styles.heading}>{t('passwordChangeRequired', 'Choose a new password')}</h2>
             <p className={styles.explanation}>
-              {t('passwordChangeRequiredMessage', 'You must change your password before you can continue.')}
+              {isPasswordTooOld(session)
+                ? t('passwordTooOldMessage', 'Your password is too old. You must change it before you can continue.')
+                : t('passwordChangeRequiredMessage', 'You must change your password before you can continue.')}
             </p>
           </>
         )}
