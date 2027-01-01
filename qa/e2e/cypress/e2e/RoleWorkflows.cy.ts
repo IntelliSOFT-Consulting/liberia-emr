@@ -232,17 +232,23 @@ describe('Facility work as the real roles', () => {
     });
   });
 
-  it('lets four roles record allergies, lets the Pharmacist read them, and refuses every other write (LE-690)', () => {
+  it('lets four roles record allergies, lets two read them, and refuses every other write (LE-690, LE-705)', () => {
     const url = () => `${REST}/patient/${woman.patient}/allergy`;
-    const readers = ['Pharmacist', 'Lab Technician', 'Registrar', 'Facility in-charge'];
+    const viewers = ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist', 'Facility in-charge'];
+    // None of these may write.
+    const others = ['Pharmacist', 'Lab Technician', 'Registrar', 'Facility in-charge'];
     const state = () => asAdmin('GET', url());
     const statusOf = (role: string, method: string, path: string, body?: Cypress.RequestBody) =>
       api(userFor(role), method, path, body, false).then(({ status }) => status);
 
-    readers.forEach((role) => cy.then(() => statusOf(role, 'PUT', url(), {})).should('eq', 403));
+    others.forEach((role) => cy.then(() => statusOf(role, 'PUT', url(), {})).should('eq', 403));
     cy.then(state).its('status').should('eq', 204);
     cy.then(() => statusOf('Clinician', 'PUT', url(), {})).should('be.within', 200, 204);
     cy.then(state).should(({ status, body }) => expect([status, body.results], 'no known allergies').to.deep.eq([200, []]));
+    // Allergies are searched for one client (LE-703).
+    ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((role) =>
+      [`${FHIR}/AllergyIntolerance`, `${REST}/patient?q=QA&v=custom:(uuid,allergyStatus)`].forEach((all) =>
+        cy.then(() => statusOf(role, 'GET', all)).should('eq', 403)));
 
     asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,concept:(uuid))&limit=1`).then(({ body: drugs }) => ciel(21).then((other) => {
       const allergy = (comment: string, ...more: Array<string>) => ({
@@ -266,21 +272,21 @@ describe('Facility work as the real roles', () => {
           reactions(2);
           correct('the comment', allergy('QA corrected'));
           reactions(1);
-          readers.forEach((reader) => {
+          others.forEach((reader) => {
             statusOf(reader, 'POST', url(), allergy('QA refused')).should('eq', 403);
             statusOf(reader, 'POST', entry, allergy('QA refused')).should('eq', 403);
             statusOf(reader, 'DELETE', entry).should('eq', 403);
             statusOf(reader, 'DELETE', fhir).should('be.at.least', 400);
           });
-          api(userFor('Pharmacist'), 'GET', fhir).then(({ body: resource }) =>
-            statusOf('Pharmacist', 'PUT', fhir, { ...resource, note: [{ text: 'QA refused' }] }).should('be.at.least', 400));
+          ['Pharmacist', 'Facility in-charge'].forEach((viewer) => api(userFor(viewer), 'GET', fhir).then(({ body: resource }) =>
+            statusOf(viewer, 'PUT', fhir, { ...resource, note: [{ text: 'QA refused' }] }).should('be.at.least', 400)));
           // What prescribing and dispensing show.
-          ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((viewer) =>
+          viewers.forEach((viewer) =>
             api(userFor(viewer), 'GET', `${FHIR}/AllergyIntolerance?patient=${woman.patient}`).then(({ body: bundle }) =>
               expect((bundle.entry ?? []).map((row: { resource: { id: string } }) => row.resource.id), viewer).to.deep.eq([body.uuid])));
           // The same over REST, which the chart does not use to read (LE-697).
-          ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((viewer) => statusOf(viewer, 'GET', url()).should('eq', 200));
-          ['Lab Technician', 'Registrar', 'Facility in-charge'].forEach((outside) => statusOf(outside, 'GET', url()).should('eq', 403));
+          viewers.forEach((viewer) => statusOf(viewer, 'GET', url()).should('eq', 200));
+          ['Lab Technician', 'Registrar'].forEach((outside) => statusOf(outside, 'GET', url()).should('eq', 403));
           stored(body.uuid).should((kept) => expect([kept.comment, kept.voided]).to.deep.eq(['QA corrected', false]));
           statusOf(role, 'DELETE', `${entry}?purge=true`).should('be.at.least', 400);
           statusOf(role, 'DELETE', entry).should('eq', 204);

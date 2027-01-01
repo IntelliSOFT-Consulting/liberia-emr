@@ -25,14 +25,15 @@ import org.openmrs.TestOrder;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ClientSearches;
 import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
+import org.openmrs.module.liberiaemr.moduleaccess.PageLists;
 import org.openmrs.util.PrivilegeConstants;
 
 /**
  * Lists of clinical records over REST name one patient (LE-699). See {@link ClientSearches} for FHIR.
  *
- * <p>The pages that list records of all patients keep their own list, described below as the page asks for it: the
- * laboratory work list, the queues, the active visits, and the wards. A page that asks for something else after an
- * upgrade is answered with 403. Then compare its request with the one here.
+ * <p>The pages that list records of all patients keep their own list, as the page asks for it: the laboratory work
+ * list, the queues, the active visits, and the wards. {@link PageLists} holds them. A page that asks for something else
+ * is answered with 403. {@code scripts/validate/page-lists.cjs} compares the pinned apps with them.
  */
 final class ClientLists {
 	/** The resources that list records, also through {@code /{resource}/search/{handler}}. */
@@ -49,38 +50,22 @@ final class ClientLists {
 	/** One record, or what belongs to one patient. */
 	private static final Pattern ONE = Pattern.compile("\\{(uuid|patientUuid)(:[^/]*)?}(\\.\\*)?/?$|/\\{patientUuid}/");
 
-	/** What the laboratory app sends with its work list, and the two that page through any list. */
-	private static final Set<String> LABORATORY = new HashSet<>(Arrays.asList("orderTypes", "v", "fulfillerStatus", "excludeCanceledAndExpired",
-	    "excludeDiscontinueOrders", "activatedOnOrAfterDate", "activatedOnOrBeforeDate", "limit", "startIndex", "totalCount"));
+	/** What the laboratory app sends with its work list, and the three that page through any list. */
+	private static final Set<String> LABORATORY = new HashSet<>(Arrays.asList(PageLists.get("tests.parameters").split(",")));
 
 	// What the pages ask for. A list over all patients holds no other property, at any level: see contains().
-	private static final String VISITS = "uuid,patient:(uuid,identifiers:(identifier,uuid,identifierType:(name,uuid)),"
-	        + "person:(age,display,gender,uuid,attributes:(value,attributeType:(uuid,display)))),visitType:(uuid,name,display),"
-	        + "location:(uuid,name,display),startDatetime,stopDatetime";
-	private static final String ACTIVE_VISITS = VISITS + ",encounters:(encounterDatetime,obs:(uuid,concept:(uuid,display),value))";
-	private static final String PAST_ENTRIES = "uuid,display,queue,status,patient:(uuid,display,person,identifiers:(uuid,display,identifier,"
-	        + "identifierType)),visit:(uuid,display,startDatetime,attributes:(uuid,display,value,attributeType)),priority,priorityComment,sortWeight,"
-	        + "startedAt,endedAt,locationWaitingFor,queueComingFrom,providerWaitingFor";
-	private static final String ENTRIES = PAST_ENTRIES.replace("visit:(", "previousQueueEntry,visit:(encounters:(uuid,display,diagnoses,"
-	        + "encounterDatetime,encounterType,obs,encounterProviders,voided),");
-	private static final String INPATIENT = "uuid,identifiers,voided,person:(uuid,display,gender,age,birthdate,birthtime,preferredName,"
-	        + "preferredAddress,dead,deathDate)";
-	private static final String BED_REQUESTS = "dispositionLocation,dispositionType,disposition,dispositionEncounter:full,patient:(" + INPATIENT
-	        + "),dispositionObsGroup,visit";
-	private static final String ADMISSIONS = "visit,patient:(" + INPATIENT.replace("identifiers", "identifiers:(uuid,display,identifier,identifierType)")
-	        + "),encounterAssigningToCurrentInpatientLocation:(encounterDatetime),currentInpatientRequest:(dispositionLocation,dispositionType,"
-	        + "disposition:(uuid,display),dispositionEncounter:(uuid,display),dispositionObsGroup:(uuid,display),visit:(uuid),patient:(uuid)),"
-	        + "firstAdmissionOrTransferEncounter:(encounterDatetime),currentInpatientLocation";
-	private static final String TESTS = "uuid,orderNumber,patient:(uuid,display,person:(uuid,display,age,birthdate,gender),identifiers),"
-	        + "concept:(uuid,display),action,careSetting:(uuid,display,description,careSettingType),previousOrder,dateActivated,scheduledDate,"
-	        + "dateStopped,autoExpireDate,encounter:(uuid,display),orderer:(uuid,display),orderReason,orderReasonNonCoded,"
-	        + "orderType:(uuid,display,name,description,conceptClasses,parent),urgency,instructions,commentToFulfiller,display,fulfillerStatus,"
-	        + "fulfillerComment,accessionNumber,specimenSource,laterality,clinicalHistory,frequency,numberOfRepeats";
+	private static final String VISITS = PageLists.get("visits");
+	private static final String ACTIVE_VISITS = PageLists.get("visits.active");
+	private static final String ENTRIES = PageLists.get("queue.waiting");
+	private static final String PAST_ENTRIES = PageLists.get("queue.ended");
+	private static final String BED_REQUESTS = PageLists.get("ward.requests");
+	private static final String ADMISSIONS = PageLists.get("ward.admissions");
+	private static final String TESTS = PageLists.get("tests");
 
 	private static final Pattern PROPERTY = Pattern.compile("(\\w+)(?:\\s*:\\s*(\\(|\\w*))?");
 	/** In any other list. The names that OpenMRS gives to what belongs to a visit, an encounter, or an observation. */
 	private static final Pattern RECORD_PROPERTY = Pattern.compile("obs|obs(group|attoplevel)|\\w*(obs|observations?|encounters)|order|previousorder|"
-	        + "\\w*(orders|ordergroups?)|diagnos[ei]s|\\w*(conditions?|allergies|procedures?|dispenses?)|groupmembers", Pattern.CASE_INSENSITIVE);
+	        + "\\w*(orders|ordergroups?)|diagnos[ei]s|\\w*(conditions?|allergies|allergystatus|procedures?|dispenses?)|groupmembers", Pattern.CASE_INSENSITIVE);
 
 	private static final String CUSTOM = "custom:";
 

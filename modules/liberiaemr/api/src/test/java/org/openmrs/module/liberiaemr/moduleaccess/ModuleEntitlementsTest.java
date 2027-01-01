@@ -124,8 +124,8 @@ public class ModuleEntitlementsTest {
 		}
 	}
 
-	/** Four roles record allergies, the Pharmacist reads them, and no other facility role holds a right to them (LE-690). */
-	@Test public void fourRolesRecordAllergiesAndThePharmacistReadsThem() throws Exception {
+	/** Four roles record allergies, two read them, and no other facility role holds a right to them (LE-690, LE-705). */
+	@Test public void fourRolesRecordAllergiesAndTwoReadThem() throws Exception {
 		Map<String, String[]> rows = roles();
 		Set<String> names = new HashSet<>(Arrays.asList(ROLES));
 		names.addAll(Arrays.asList("Clinician", "Records Officer", "Remote History Service"));
@@ -137,7 +137,7 @@ public class ModuleEntitlementsTest {
 				// Add Allergies covers a correction. The chart corrects a wrong allergen by removing the entry.
 				expected.addAll(Arrays.asList("Get Allergies", "Add Allergies", "Remove Allergies"));
 			}
-			else if ("Pharmacist".equals(role)) { expected.add("Get Allergies"); }
+			else if (Arrays.asList("Pharmacist", "Facility in-charge").contains(role)) { expected.add("Get Allergies"); }
 			assertEquals(role, expected, held);
 		}
 	}

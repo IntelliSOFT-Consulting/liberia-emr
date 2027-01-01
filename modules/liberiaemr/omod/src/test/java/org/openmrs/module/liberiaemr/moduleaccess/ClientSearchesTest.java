@@ -60,6 +60,25 @@ public class ClientSearchesTest extends BaseModuleContextSensitiveTest {
 		}
 	}
 
+	@Test public void aSearchForAllergiesNamesOnePatientToo() throws Exception {
+		assertTrue(ClientSearches.RECORDS.contains("AllergyIntolerance"));
+		SearchDao patients = dao("Patient");
+		SearchDao allergies = dao("AllergyIntolerance");
+		Search one = new Search().with(PATIENT, null, all(reference("a")));
+		for (Map.Entry<String, Set<String>> role : ShippedRoles.all().entrySet()) {
+			ShippedRoles.signIn(role.getKey(), role.getValue());
+			assertRefused(role.getKey(), ask("GET", "AllergyIntolerance", new Search()));
+			assertRefused(role.getKey(), run("GET", () -> { patients.getSearchResults(new Search()); allergies.getSearchResults(one); }));
+			assertEquals(role.getKey(), 200, ask("GET", "AllergyIntolerance", one).getStatus());
+		}
+		ClientSearches.decided("AllergyIntolerance", false);
+		try {
+			assertRefused("not advised", at("GET AllergyIntolerance?patient=a"));
+			assertEquals(200, at("GET AllergyIntolerance/a").getStatus());
+		}
+		finally { ClientSearches.decided("AllergyIntolerance", true); }
+	}
+
 	private static List<Search> everybody() {
 		return Arrays.asList(new Search(), new Search().with("coded.search.handler", null, all(token("5089"))),
 		    new Search().with(PATIENT, null, all(reference("a"), reference("b"))), new Search().with(PATIENT, null, all(reference(""))),
