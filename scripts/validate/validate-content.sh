@@ -1533,12 +1533,14 @@ section "appointment settings"
 # LE-16, docs/metadata-specs/appointments.md. The appointments module can mark appointments
 # Missed or Completed at midnight and can text patients. Each switch is off, in one file.
 python3 - "$PKG_DIR" <<'PY' || err "appointment settings (see above)"
-import csv, glob, os, sys
+import csv, glob, json, os, re, sys
 import xml.etree.ElementTree as ET
 
 pkg_dir = sys.argv[1]
 NATIONAL = f"{pkg_dir}/content-liberia-national/configuration/backend_configuration"
 AUTHORITY = f"{NATIONAL}/globalproperties/gp-appointments.xml"
+SERVICES, WORDING = "liberiaemr.reminders.allowedServiceUuids", "liberiaemr.reminders.messageTemplate"
+reminders = {SERVICES: [], WORDING: []}
 SWITCHES = ("SchedulerMarksMissed", "SchedulerMarksComplete",
             "sms.enableAppointmentBookingSMSAlert", "sms.enableAppointmentReminderSMSAlert")
 problems = []
@@ -1551,6 +1553,8 @@ for f in sorted(glob.glob(f"{pkg_dir}/*/configuration/backend_configuration/glob
         value = (gp.findtext("value") or "").strip()
         if name in found:
             found[name].append((f, value))
+        if name in reminders:
+            reminders[name].append(value)
         if name.startswith("liberiaemr.sms."):
             problems.append(f"{name} is an administrator's setting (ADR 0017); a content package would undo it at each start: "
                             f"{os.path.relpath(f, pkg_dir)}")
@@ -1571,11 +1575,50 @@ for f in glob.glob(f"{NATIONAL}/appointmentservicedefinitions/*.csv"):
 if default_service not in offered:
     problems.append(f"liberiaemr.defaultAppointmentServiceUuid={default_service} is not an active appointment service")
 
+# SMS reminders, section 5. A service where a sensitive visit can be booked is not on the list.
+for name, values in reminders.items():
+    if len(values) != 1:
+        problems.append(f"{name} must be set once, found {len(values)}")
+allowed = {u.strip() for value in reminders[SERVICES] for u in value.split(",") if u.strip()}
+for uuid in sorted(allowed - offered):
+    problems.append(f"{SERVICES} names {uuid}, which is not an active appointment service")
+for service in ("family-planning", "outpatient-department", "general-medicine-service"):
+    if "${var.appointmentservicedefinitions." + service + ".uuid}" in allowed:
+        problems.append(f"{SERVICES} must not hold {service}: a sensitive visit can be booked there")
+for value in reminders[WORDING]:
+    parts = re.findall(r"\{[^}]*\}", value)
+    if sorted(parts) != ["{date}", "{facility}", "{time}"]:
+        problems.append(f"{WORDING} must hold {{facility}}, {{date}} and {{time}} once each and nothing else, found {parts}")
+    # 30 for the facility, "Wed 30 Sep 2026" and "12:30 PM" for the others.
+    if len(re.sub(r"\{[^}]*\}", "", value)) + 30 + 15 + 8 > 160:
+        problems.append(f"{WORDING} is too long for one SMS")
+
+# The two questions stand after the telephone number, are always shown, and are never forced.
+with open(f"{pkg_dir}/content-liberia-national/configuration/frontend_configuration/config-national.json") as fh:
+    registration = json.load(fh)["@openmrs/esm-patient-registration-app"]
+contact = next(s["fields"] for s in registration["sectionDefinitions"] if s["id"] == "contact")
+QUESTIONS = {"appointmentSmsAgreed": "appointment-sms-agreed", "phoneShared": "phone-shared"}
+if contact[contact.index("telephoneNumber") + 1:][:2] != list(QUESTIONS):
+    problems.append("registration must ask the SMS and shared phone questions right after the telephone number")
+with open(f"{NATIONAL}/personattributetypes/personattributetypes.csv", newline="") as fh:
+    formats = {r["Uuid"]: r["Format"] for r in csv.DictReader(fh) if (r["Void/Retire"] or "").lower() != "true"}
+ANSWERS = [("${var.concept.ciel.yes.uuid}", "Yes"), ("${var.concept.ciel.no.uuid}", "No"),
+           ("${var.concept.national.not-asked.uuid}", "Not asked")]
+for field, slug in QUESTIONS.items():
+    d = next((d for d in registration["fieldDefinitions"] if d["id"] == field), {})
+    uuid = "${var.personattributetypes." + slug + ".uuid}"
+    if d.get("uuid") != uuid or formats.get(uuid) != "org.openmrs.Concept":
+        problems.append(f"registration field {field} must be the coded person attribute {uuid}")
+    if [(a["uuid"], a["label"]) for a in d.get("customConceptAnswers", [])] != ANSWERS:
+        problems.append(f"registration field {field} must offer Yes, No and Not asked")
+    if "hideIf" in d or "hideIfAge" in d or d.get("validation", {}).get("required"):
+        problems.append(f"registration field {field} must be shown always and be optional")
+
 for p in problems:
     print(f"       {p}", file=sys.stderr)
 sys.exit(1 if problems else 0)
 PY
-ok "automatic status changes and SMS are off; form bookings use an active service"
+ok "automatic status changes and SMS are off; form bookings use an active service; reminder rules are complete"
 
 echo
 if [[ $fail -ne 0 ]]; then

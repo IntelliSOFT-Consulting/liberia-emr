@@ -4,11 +4,13 @@ import { api, asAdmin, type Auth, createUser, REST, runPassword } from '../suppo
 /**
  * EMR.K appointment states over REST (LE-16): book, check in, complete, miss, cancel and reschedule,
  * as a role that may manage appointments; a view-only role is refused; a next-visit date on a form
- * books one appointment and moves it when the date is edited. SMS reminders are not delivered.
+ * books one appointment and moves it when the date is edited. The answer about SMS reminders is kept;
+ * nothing is sent.
  */
 
 const run = Date.now();
 const nurse: Auth = { username: `e2e-appt-nurse-${run}`, password: runPassword('Appt') };
+const registrar: Auth = { username: `e2e-appt-registrar-${run}`, password: runPassword('Appt') };
 const midwife: Auth = { username: `e2e-appt-midwife-${run}`, password: runPassword('Appt') };
 
 type Appointment = { uuid: string; status: string; startDateTime: number; service: { name: string } };
@@ -21,6 +23,7 @@ describe('Appointments', () => {
   before(() => {
     createUser(nurse, ['Nurse']);
     createUser(midwife, ['Midwife']);
+    createUser(registrar, ['Registrar']);
     asAdmin('GET', `${REST}/appointmentService/all/full`).then(({ body }) => {
       NAMES.forEach((name) => { services[name] = byName(body, name); });
     });
@@ -112,5 +115,42 @@ describe('Appointments', () => {
         expectDays([day(21)], 'moved, not added');
       });
     });
+  });
+
+  it('records the answer about SMS reminders, and keeps the earlier one when it is changed', () => {
+    const concepts: Record<string, string> = {};
+    let type = '';
+    const save = (user: Auth, value: string) =>
+      api(user, 'POST', `${REST}/patient/${context.patient}`, { person: { attributes: [{ attributeType: type, value }] } }, false);
+    const answers = () =>
+      asAdmin('GET', `${REST}/person/${context.patient}/attribute?v=custom:(uuid,value,attributeType:(uuid))`)
+        .then(({ body }) => body.results.filter((row: { attributeType: { uuid: string } }) => row.attributeType.uuid === type));
+
+    asAdmin('GET', `${REST}/personattributetype?v=custom:(uuid,name)&limit=100`).then(({ body }) => {
+      type = byName(body.results, 'Appointment Reminders by SMS');
+      byName(body.results, 'Shared Phone');
+    });
+    ['1065', '1066'].forEach((code) => {
+      asAdmin('GET', `${REST}/concept?source=CIEL&code=${code}&v=custom:(uuid)`).then(({ body }) => { concepts[code] = body.results[0].uuid; });
+    });
+    cy.then(() => answers()).then((rows) => expect(rows, 'nobody has asked yet').to.have.length(0));
+    cy.then(() => save(registrar, concepts['1065'])).its('status').should('eq', 200);
+    cy.then(() => answers()).then((first) => {
+      expect(first).to.have.length(1);
+      expect(first[0].value.uuid).to.eq(concepts['1065']);
+      save(registrar, concepts['1066']).its('status').should('eq', 200);
+      answers().then((second) => {
+        expect(second).to.have.length(1);
+        expect(second[0].value.uuid).to.eq(concepts['1066']);
+        expect(second[0].uuid).not.to.eq(first[0].uuid);
+      });
+      asAdmin('GET', `${REST}/person/${context.patient}/attribute/${first[0].uuid}?v=custom:(uuid,voided,value,auditInfo)`).then(({ body }) => {
+        expect(body.voided, 'the earlier answer is kept').to.eq(true);
+        expect(body.value.uuid).to.eq(concepts['1065']);
+        expect(body.auditInfo.voidedBy.display).to.eq(registrar.username);
+        expect(body.auditInfo.dateVoided).to.be.a('string');
+      });
+    });
+    cy.then(() => save(nurse, concepts['1065'])).its('status').should('eq', 403);
   });
 });

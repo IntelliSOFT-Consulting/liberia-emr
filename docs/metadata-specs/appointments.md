@@ -4,8 +4,8 @@ Implements DAK process EMR.K, Appointment Scheduling, with the pinned community 
 appointments module 2.1.0 (Bahmni) and `@openmrs/esm-appointments-app` 11.1.0. Statements about
 them below were read from their source at those versions.
 
-> Status: booking and all attendance states work. **SMS reminders do not**: only the gateway for
-> them exists, and it is off. See §5.
+> Status: booking and all attendance states work. **SMS reminders are not sent**: the
+> gateway and the rules for them exist, the gateway is off, and nothing uses it for clients. See §5.
 
 ## 1. Steps and states
 
@@ -103,41 +103,136 @@ Known limits:
   Planning form the date is a repeat pregnancy test, not a method review
   ([mch.md](mch.md), open item 24), so form and service do not map one to one.
 
-## 5. SMS reminders: a gateway, but no reminders yet
+## 5. SMS reminders: the gateway and the rules exist, sending does not
 
-**The gateway exists and is off.** The `liberiaemr` module can send an SMS through a provider that a setting
-chooses: Orange, Africa's Talking, Twilio, Infobip, or another described by a template
-([ADR 0017](../adr/0017-sms-gateway.md), [runbook](../runbooks/sms-gateway.md)). Only an administrator's test
-message uses it. No message goes to a client.
+**No message goes to a client.** Three parts are needed:
 
-**What a reminder still needs:**
+| Part | State |
+| --- | --- |
+| Gateway: sends an SMS through a provider that a setting chooses | Built and **off**. Only an administrator's test message uses it. [ADR 0017](../adr/0017-sms-gateway.md), [runbook](../runbooks/sms-gateway.md) |
+| Rules: the client's answer, the decision whether a reminder may go, and its text | Built, interim. §5.1 to §5.4 |
+| Scheduled task that finds the appointments and calls the other two | Not built. §5.5 |
 
-- The consent of the client, recorded and checked. The gateway sends nothing unless its caller says that
-  consent was given.
-- A scheduled task that finds the appointments, checks consent, writes the text and calls the gateway once for
-  each. EMR.K allows the message only with the client's agreement and without the service name.
-- A decision which server sends, the facility or central. Appointments are not synced, so central does not have
-  them today. The options are in the ADR.
-- The hours in which messages may go out. Orange's terms for Liberia allow none from 22:00 to 06:00.
+### 5.1 Interim rules
 
-**The appointments module's own reminders stay off.** It has a task and two switches
-(`sms.enableAppointmentReminderSMSAlert`, `sms.enableAppointmentBookingSMSAlert`), both fixed to off.
-They do not use our gateway, and turning them on would not send reminders:
+Decided by the product owner on 1 January 2027. ⚠ **Interim, until the Ministry of Health confirms them.**
+Sources: EMR.K, and EMR.A.NDE7 *SMS consent*, which is proposed. Liberia has a Personal Data Protection and
+Privacy Act, approved on 9 March 2026. What it asks of consent must be confirmed.
 
-- Sending is done by Bahmni's separate *communication* module and an SMS service behind it.
-  Neither is in this distribution.
-- It reads the phone number from a person attribute named `phoneNumber`. Ours is *Telephone
-  Number*.
-- The reminder task stops at the first client with no phone number, so later clients are skipped.
-- There is no consent check. The standard text contains the client's name, identifier and the
-  service, and adds the provider's name.
-- Dates are written in the time zone `sms.timezone`, whose default is `IST`.
+1. The client is asked once, at registration: *May we send you appointment reminders by SMS?* Yes, No or
+   Not asked. No answer counts as Not asked, and means no message.
+2. Staff can change the answer at any later visit. Who changed it, and when, is kept.
+3. *Is this phone shared?* is asked too. The message is the same whatever the answer.
+4. The message holds the facility, the date and the time. No name, service or reason.
+5. No reminder for HIV or another sensitive visit.
+6. No reminder for a client under 18.
 
-Until reminders exist the date is written on the client's card, as EMR.K describes. The acceptance test "a
-reminder fires on a test number" stays open.
+The questions, their answers and how the history is kept: [registration.md](registration.md).
+
+### 5.2 May this reminder be sent?
+
+`ReminderDecisions` in `modules/liberiaemr` answers for one client and one appointment. The first rule that
+is not met gives the reason. Anything missing or unreadable is a no.
+
+| Reason | When |
+| --- | --- |
+| `APPOINTMENT_NOT_SCHEDULED` | The status is not Scheduled, or the appointment is voided |
+| `APPOINTMENT_NOT_AHEAD` | It has started or is over |
+| `DIFFERENT_PATIENT` | It is not this client's |
+| `PATIENT_VOIDED`, `PATIENT_DEAD` | The record says so |
+| `SERVICE_NOT_ALLOWED` | The service is not on the list (§5.3), or there is none |
+| `BIRTH_DATE_UNKNOWN` | There is none, or it is after the appointment |
+| `UNDER_18` | On the day of the appointment, in Liberia's time zone |
+| `AGE_UNCERTAIN` | The birth date is estimated and gives an age under 23 |
+| `REFUSED`, `NOT_ASKED` | The client's answer. With two answers, both must be Yes |
+| `NO_PHONE` | No number, or two different ones |
+| `CHECK_FAILED` | Something could not be read |
+
+An estimated birth date counts from 23, not 18: guessed ages are often rounded to a multiple of five. The
+margin is ours (question 5).
+
+### 5.3 Services
+
+`liberiaemr.reminders.allowedServiceUuids` (`gp-appointment-reminders.xml`) lists the services that may be
+reminded. A new service is not reminded until it is added.
+
+| Service | On the list | Why |
+| --- | --- | --- |
+| Antenatal Care, Postnatal Care, Rehabilitation service | Yes | The name says what the visit is, and it is not named as sensitive |
+| Immunization | Yes | In practice only for adults: a child is under 18 |
+| Family Planning | No | Sensitive, for now |
+| Outpatient Department, General Medicine service | No | Any visit can be booked there, also a sensitive one |
+
+⚠ **Every booking made by a form is an Outpatient one (§4), so it is not reminded.** This includes antenatal
+visits. The Family Planning and Cancer Screening forms book there too, and the appointment does not say
+which form made it. Forms would have to book their own service first (question 3).
+
+### 5.4 The message
+
+`liberiaemr.reminders.messageTemplate`: *You have an appointment at {facility} on {date} at {time}.*
+
+- `ReminderText` fills in these three and refuses any other wording: a missing or unknown part, a letter
+  outside plain English, or a text too long for one SMS of 160 characters. Then nothing can be sent.
+- The facility is the one this server belongs to, never the clinic or ward that was booked: *Maternity*
+  would name the service. A long name is cut.
+- Date and time are Liberia's: *Mon 11 Jan 2027*, *9:05 AM*. A form booking without a time is at 8:00 AM.
+- The fixed words are free text. Whoever changes them must not write a service into them.
+
+### 5.5 For the task that will send
+
+```java
+ReminderDecision decision = decisions.decide(appointment.getPatient(), appointment);
+if (decision.isAllowed()) {
+    String text = reminderText.forAppointment(appointment); // throws when it cannot be written safely
+    gateway.send(new SmsRequest(SmsPurpose.APPOINTMENT_REMINDER, "reminder:" + appointment.getUuid() + ":" + date,
+        decision.getPhoneNumber(), text, SmsConsent.given()));
+}
+```
+
+- Decide right before sending, not when the list is made: the client may have changed the answer.
+- After a merge of two records with different answers, the merged one says No or Not asked, never Yes
+  ([registration.md](registration.md), section 3). The caller has nothing to do for this.
+- Count the reasons. Never log one next to a client or an appointment: `REFUSED` is the client's answer.
+- One reminder for each appointment and date: the gateway sends at most one message for a key.
+- Still to decide: which server sends. Appointments are not synced, so central does not have them today. The
+  options are in the ADR.
+- Still to decide: the hours in which messages may go out. Orange's terms for Liberia allow none from 22:00 to
+  06:00.
+
+### 5.6 Why not the module's own reminders
+
+The appointments module has a reminder task and two switches (`sms.enableAppointmentReminderSMSAlert`,
+`sms.enableAppointmentBookingSMSAlert`). Both stay off, and neither uses our gateway. It needs Bahmni's
+*communication* module, which is not in this distribution. It checks no consent, its standard text holds the
+client's name, identifier and service, it reads the number from an attribute we do not have, it stops at the
+first client without a number, and it writes dates in the zone `sms.timezone`, by default `IST`.
+
+Until reminders are sent, the date is written on the client's card, as EMR.K describes. The acceptance test
+"a reminder fires on a test number" stays open.
+
+### 5.7 Questions for the Ministry of Health
+
+1. Are the six rules in §5.1 right? What do the Act and the Ministry ask of consent: the wording, whether a
+   spoken answer is enough, how long it is valid, and how a client can stop the messages?
+2. **Immunization clients are children, so there are no immunization reminders.** May a parent or guardian
+   agree for a child, and whose number is then used? May a client under 18 agree, for example a pregnant one?
+3. Which services are sensitive? Is Family Planning to stay out? Is antenatal care acceptable? May forms book
+   their own service, so that antenatal visits booked on a form can be reminded?
+4. When is a reminder sent: how many days before, and at what time of day?
+5. Is 23 a good limit when the birth date is estimated?
+6. If the phone is shared, is the neutral message acceptable, or should there be none?
+7. Is the English wording right, and are other languages needed?
+8. When two records of a client are merged and only one has a Yes, the client is asked again. Is that right?
+9. Records of one person at two facilities stay separate. Must a No at one facility count at the other?
 
 ## 6. Tests
 
 - `NextContactDateEventListenerTest`: one date gives one appointment, before and after edits.
 - `validate-content.sh`, section *appointment settings*: the four switches are off and defined
   once, and form bookings use an active service.
+- `ReminderDecisionsTest`: every reason, ages around 18 with exact and estimated birth dates, servers in three
+  time zones. `ReminderTextTest`: the text, its length and the wordings that are refused.
+- `ReminderAnswerHistoryTest`: what is kept when the registration form changes an answer.
+- `ReminderAnswerMergeTest`: the answers after a merge, in both directions.
+- `validate-content.sh`, the same section: the service list, the wording and the two questions.
+- `Appointments.cy.ts`: the answers over REST on a running server.
