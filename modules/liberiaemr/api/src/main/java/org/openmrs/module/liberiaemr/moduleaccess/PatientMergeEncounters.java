@@ -10,9 +10,7 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.hibernate.FlushMode;
@@ -28,11 +26,17 @@ import org.openmrs.util.PrivilegeConstants;
  * A merge moves every encounter of the client, also those that the user may not read (LE-351). Core lists and saves the
  * encounters as the user, so without this an encounter with a view privilege would stay on the record that is merged away.
  *
- * <p>For the length of the merge the thread holds the privileges of the modules and of the encounter types. Core asks the
- * roles of the user for the privileges of an encounter type, and a proxy does not count there, so the types are also read
- * without them in this session. They are marked read-only meanwhile and are never written. Nothing is returned to the user.
+ * <p>Core asks the roles of the user for the privileges of an encounter type, so for the length of the merge the types are
+ * read without them in this Hibernate session. They are marked read-only meanwhile and are never written. This module's own
+ * checks ask {@link #running}. It belongs to this thread: a temporary privilege would belong to the user context, which other
+ * requests of the same browser session can share. Nothing is returned to the user.
  */
 final class PatientMergeEncounters implements MethodInterceptor {
+	private static final ThreadLocal<Boolean> RUNNING = new ThreadLocal<>();
+
+	/** True on the thread that is merging, until the merge returns. */
+	static boolean running() { return RUNNING.get() != null; }
+
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
 		User user = Context.getAuthenticatedUser();
@@ -43,30 +47,19 @@ final class PatientMergeEncounters implements MethodInterceptor {
 		}
 		Session session = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
 		List<OpenType> opened = new ArrayList<>();
-		List<String> proxied = new ArrayList<>();
+		Boolean before = RUNNING.get();
 		try {
-			Set<String> needed = new LinkedHashSet<>();
-			for (ModuleAccess module : ModuleAccess.values()) {
-				if (!module.clinical()) { continue; }
-				needed.addAll(module.readPrivileges());
-				needed.addAll(module.writePrivileges());
-			}
 			for (Object type : session.createQuery("from EncounterType t where t.viewPrivilege is not null or t.editPrivilege is not null")
 			        .setHibernateFlushMode(FlushMode.MANUAL).list()) {
 				OpenType open = new OpenType(session, (EncounterType) type);
 				opened.add(open);
-				open.names(needed);
 				open.open();
 			}
-			for (String privilege : needed) {
-				if (ModulePrivileges.own(privilege)) { continue; }
-				Context.addProxyPrivilege(privilege);
-				proxied.add(privilege);
-			}
+			RUNNING.set(Boolean.TRUE);
 			return invocation.proceed();
 		}
 		finally {
-			for (String privilege : proxied) { Context.removeProxyPrivilege(privilege); }
+			if (before == null) { RUNNING.remove(); }
 			for (OpenType type : opened) { type.close(); }
 		}
 	}
@@ -85,11 +78,6 @@ final class PatientMergeEncounters implements MethodInterceptor {
 			view = type.getViewPrivilege();
 			edit = type.getEditPrivilege();
 			readOnly = session.isReadOnly(type);
-		}
-
-		void names(Set<String> names) {
-			if (view != null) { names.add(view.getPrivilege()); }
-			if (edit != null) { names.add(edit.getPrivilege()); }
 		}
 
 		void open() {

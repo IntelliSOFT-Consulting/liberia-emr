@@ -28,7 +28,7 @@ What they say, and what the form does:
 | Topic | WHO | In the form |
 | --- | --- | --- |
 | HIV PEP | As soon as possible, no later than 72 hours after the event (WHO 2020, p. 24; WHO 2014, pp. 55 and 56; WHO 2024 adds: ideally within 24 hours) | Shown as information |
-| Emergency contraception | As soon as possible, within 5 days or 120 hours (WHO 2020, pp. 22 and 61; WHO 2014, p. 51) | Shown as information |
+| Emergency contraception | As soon as possible, within 5 days or 120 hours (WHO 2020, pp. 23 and 61, Step 5 *Prevent pregnancy* and Annex 7; WHO 2014, p. 51) | Shown as information |
 | Consent | For each part of the examination, for evidence and for sharing. Any part can be refused (WHO 2020, pp. 15 and 45; WHO 2014, p. 44) | One question for each step. No refusal stops the form |
 | Records | Kept confidential and locked, seen only by those who need to know, with coding where possible (WHO 2020, pp. 9, 13 and 32; WHO 2014, pp. 12 and 28). The place of care does not show others why the client came (WHO 2020, p. 10) | A neutral name and an additional role: section 5 |
 | Findings | Described clearly, without a conclusion about rape (WHO 2020, p. 21) | Text for each body area |

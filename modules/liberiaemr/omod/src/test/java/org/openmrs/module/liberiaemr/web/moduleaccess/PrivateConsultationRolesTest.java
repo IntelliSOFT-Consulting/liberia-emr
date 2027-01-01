@@ -295,7 +295,7 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 		MockHttpServletResponse hidden = delete(visit);
 		// REST 3.5.0 answers 400 to a refusal of this kind. Older versions have no handler for it.
 		assertTrue(hidden.getStatus() >= 400);
-		assertTrue(hidden.getContentAsString().contains("something was recorded in it"));
+		assertTrue(hidden.getContentAsString().contains("This visit cannot be deleted. Ask a system administrator."));
 		MockHttpServletResponse other = delete(visible);
 		assertEquals(hidden.getStatus(), other.getStatus());
 		assertEquals(message(hidden), message(other));

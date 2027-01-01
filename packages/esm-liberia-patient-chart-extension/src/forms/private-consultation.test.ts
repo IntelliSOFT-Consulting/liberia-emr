@@ -79,7 +79,7 @@ describe('Private Consultation in the pinned form engine', () => {
     assert.ok(!probe.notSexual.includes('time_note'));
     assert.deepEqual(shown(probe.notSexual, care), care, 'every kind of care can still be recorded');
     assert.match(probe.notes.time_note, /no later than 72 hours.*WHO.*2020, page 24/);
-    assert.match(probe.notes.time_note, /within 5 days \(120 hours\).*pages 22 and 61/);
+    assert.match(probe.notes.time_note, /within 5 days \(120 hours\).*pages 23 and 61 \(Step 5, Prevent pregnancy\)/);
     assert.match(probe.notes.time_note, /information only/);
     assert.deepEqual(probe.calculated, ['encounterDate']);
   });

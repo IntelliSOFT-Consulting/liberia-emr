@@ -26,7 +26,7 @@ import org.springframework.validation.Errors;
  * whose encounters are voided already, is voided as before, and so is one whose encounters were moved to another visit.
  */
 final class VisitVoids implements MethodInterceptor {
-	static final String REFUSED = "This visit cannot be deleted, because something was recorded in it. Ask a system administrator.";
+	static final String REFUSED = "This visit cannot be deleted. Ask a system administrator.";
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
