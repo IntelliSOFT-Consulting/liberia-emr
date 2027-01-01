@@ -90,6 +90,7 @@ public class LiberiaEMRServiceImpl extends BaseOpenmrsService implements Liberia
 	@Override
 	@Transactional
 	public void requestPasswordReset(String email) throws APIException {
+		String resetLink;
 		try {
 			addProxyPrivilege("Get Users");
 			addProxyPrivilege("Get Global Properties");
@@ -127,21 +128,20 @@ public class LiberiaEMRServiceImpl extends BaseOpenmrsService implements Liberia
 			PasswordResetToken token = new PasswordResetToken(user, tokenStr, now, expiry);
 			tokenDao.savePasswordResetToken(token);
 			
-			// 5. Send Email
-			String frontendUrl = resolveFrontendUrl();
-			String resetLink = frontendUrl + "/login/reset-password?token=" + tokenStr;
-			
-			try {
-				emailService.sendPasswordResetEmail(email, resetLink);
-			}
-			catch (MessagingException e) {
-				log.error("Failed to send password reset email to " + email, e);
-				throw new APIException("Failed to send password reset email", e);
-			}
+			resetLink = resolveFrontendUrl() + "/login/reset-password?token=" + tokenStr;
 		}
 		finally {
 			removeProxyPrivilege("Get Users");
 			removeProxyPrivilege("Get Global Properties");
+		}
+		
+		// 5. Send Email. A relay can take long to answer, so the temporary privileges have ended by now.
+		try {
+			emailService.sendPasswordResetEmail(email, resetLink);
+		}
+		catch (MessagingException e) {
+			log.error("Failed to send password reset email to " + email, e);
+			throw new APIException("Failed to send password reset email", e);
 		}
 	}
 	

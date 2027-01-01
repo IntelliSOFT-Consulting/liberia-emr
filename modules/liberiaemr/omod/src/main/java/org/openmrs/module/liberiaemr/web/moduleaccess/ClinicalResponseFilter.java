@@ -131,7 +131,7 @@ public class ClinicalResponseFilter implements Filter {
 				return;
 			}
 		}
-		RequestUserContext own = RequestUserContext.begin(resolved(http));
+		RequestUserContext own = RequestUserContext.begin();
 		try {
 			// REST signs a caller in further inside, from the header of the request, so that one is asked afterwards.
 			if (allergies && !signedIn) { filterAllergies(http, (HttpServletResponse) response, chain); }

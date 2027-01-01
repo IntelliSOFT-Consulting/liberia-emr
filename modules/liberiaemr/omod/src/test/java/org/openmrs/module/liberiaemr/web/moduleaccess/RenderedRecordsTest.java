@@ -403,11 +403,9 @@ public class RenderedRecordsTest extends BaseModuleContextSensitiveTest {
 		}
 		physicianAssistant(true);
 		UserContext session = Context.getUserContext();
-		assertNull("signing in and out is left alone", RequestUserContext.begin("/ws/rest/v1/session"));
-		assertNull(RequestUserContext.begin("/spa/home"));
-		RequestUserContext own = RequestUserContext.begin("/ws/rest/v1/visit");
+		RequestUserContext own = RequestUserContext.begin();
 		try {
-			assertNull("once for each request", RequestUserContext.begin("/ws/fhir2/R4/Observation"));
+			assertNull("once for each request", RequestUserContext.begin());
 			assertSame(session.getAuthenticatedUser(), Context.getAuthenticatedUser());
 			Context.addProxyPrivilege("Temporary");
 			Context.addProxyPrivilege("Temporary");
