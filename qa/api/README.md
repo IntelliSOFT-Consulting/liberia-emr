@@ -40,6 +40,7 @@ The backend under test syncs from a stub that serves the LE-318 fixture
 | `mfl-stub/mfl_stub.py` | A DHIS2 2.40 stand-in, standard library only. It serves the fixture over TLS with basic auth, and answers `filter=`, `fields=` (nested), paging and `paging=false` as DHIS2 does. An unsupported filter is a 400 naming it, never a silent match. `/__stub/` switches scenarios and returns the request log. The log records whether credentials came and matched, never the credentials themselves |
 | `mfl-stub/gen-material.sh <dir>` | Throwaway material: a CA, the stub's certificate (`mfl-stub`, `mfl-stub-elsewhere`, `localhost`), a truststore of the JDK's CAs plus that CA for the backend, and a random stub password containing `&` |
 | `mfl-stub/docker-compose.mfl-stub.yml` | QA-only overlay on the facility demo stack. It adds the stub and gives the backend its credentials, from a password file, with `LIBERIAEMR_MFL_ALLOWED_HOSTS=mfl-stub`. It also points `dhis2.moh.gov.lr` at the container itself, so nothing in CI can reach the live MFL |
+| `mail-stub/mail_stub.py` | A mail relay that keeps every mail and sends none on, in the same overlay. `qa/e2e` reads the password reset mail from it |
 | `mfl/verify-mfl-sync.py` | The contract tests. It prints PASS/FAIL per check, carries on after a failure, and exits non-zero if any check failed. There is no skip |
 
 Stub scenarios, switched by `POST /__stub/scenario {"name": …}`:

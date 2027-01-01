@@ -45,5 +45,10 @@
       <value>300000</value>
       <description>Password-reset activation-key validity in milliseconds (5 minutes). Not account-lockout duration.</description>
     </globalProperty>
+    <globalProperty>
+      <property>liberiaemr.passwordChange.enforced</property>
+      <value>true</value>
+      <description>A user who must change the password is served nothing else until it is changed (LE-680). The way back is in docs/runbooks/deploy.md, "Passwords that must be changed"</description>
+    </globalProperty>
   </globalProperties>
 </config>
