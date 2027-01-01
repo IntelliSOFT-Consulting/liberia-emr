@@ -78,7 +78,7 @@ A corrected record is a voided encounter with its reason. The new *Given* observ
 version. The Visits page leaves voided encounters out, so a removed dose is not shown there. Encounters, observations and orders are what sync already sends, and what the audit log already records.
 
 **Nothing else writes a dose.** The encounter type is refused on every other way to save, change or delete an encounter or an
-observation, for every user (`DoseWrites`). Merging two records of a client moves the doses along.
+observation, for every user (`DoseWrites`). Deleting a whole visit is the one exception, for a super user. Merging two records of a client moves the doses along.
 
 ## 4. Who
 
@@ -120,7 +120,9 @@ Read from source on 1 January 2027.
   medicine does not see across them, nor across a combination and its parts.
 - A dose given before the prescription was stopped cannot be recorded after the stop (question 6).
 - The page shows the doses since the last admission. Earlier ones are on the Visits page, where each dose is an encounter.
-- A visit that holds doses cannot be deleted.
+- Only a super user can delete a visit that holds doses, or a client with such a visit. The doses are voided with it, and come back
+  when the visit is restored; a corrected or removed record stays so. REST deletes the visits of a client before the client, so
+  after that both have to be restored. Anyone else is told to ask a system administrator.
 - No printed chart, no list for a whole ward, and no fluids or infusion rates.
 
 ## 7. Checks
