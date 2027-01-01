@@ -20,7 +20,7 @@ ENV_FILE=facility.env
 DB=liberiaemr-facility-db-1
 BACKUPS="$HOME/liberiaemr-backups"
 
-compose() { LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file "$ENV_FILE" --profile sync "$@"; }
+compose() { LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true VACCINES_ON_ESTIMATED_AGE=true docker compose --env-file "$ENV_FILE" --profile sync "$@"; }
 log() { echo "[facility] $*"; }
 value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -1; }
 policy_ok() { [ ${#1} -ge 13 ] && [[ "$1" =~ [A-Z] ]] && [[ "$1" =~ [a-z] ]] && [[ "$1" =~ [0-9] ]] && [[ "$1" != *:* ]]; }

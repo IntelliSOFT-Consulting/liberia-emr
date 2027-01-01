@@ -11,6 +11,8 @@
  * documented in docs/architecture/vitamin-a-supplementation.md.
  */
 
+import { ESTIMATE_NOT_ALLOWED, isEstimateUsed } from '../immunizations/estimated-age.ts';
+
 export const VITAMIN_A_BLUE_START_MONTHS = 6;
 export const VITAMIN_A_RED_START_MONTHS = 12;
 /** Exclusive upper bound: the 5th birthday. */
@@ -533,6 +535,24 @@ export function evaluateVitaminADose(input: {
 /** Form-engine helper. '' when the child is outside both Vitamin A age bands. */
 export function vitaminACurrentStrength(birthDate: unknown, asOf: unknown): VitaminAStrength | '' {
   return vitaminAStrengthForAge(birthDate, asOf) ?? '';
+}
+
+/**
+ * What an estimated birth date means for Vitamin A on this visit date (LE-685), or '' for an exact one.
+ * `estimate` is the result of `estimatedBirthDate`. The strengths are offered by age, so
+ * without this note the user would see an empty list and no reason.
+ */
+export function vitaminAAgeNoteFor(estimate: unknown, asOf: unknown): string {
+  if (!estimate) return '';
+  if (estimate === ESTIMATE_NOT_ALLOWED) {
+    return 'Vitamin A cannot be given on an estimated birth date. Enter the birth date in registration, then open this form again.';
+  }
+  if (!isEstimateUsed(estimate)) {
+    return 'Vitamin A cannot be given because the estimated birth date could not be read. Open this form again.';
+  }
+  return vitaminAStrengthForAge(estimate, asOf)
+    ? "The age is estimated. Confirm it with the child's caregiver before you give Vitamin A."
+    : 'Vitamin A cannot be given. By the estimated birth date, the child is not 6 to 59 months old. If the date is wrong, correct it in registration and open this form again.';
 }
 
 /** Form-engine helper. Returns a block code, or '' when the value may be saved. */

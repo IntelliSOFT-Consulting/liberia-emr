@@ -5,7 +5,7 @@ const { evaluateExpression } = await import('@openmrs/esm-form-engine-lib/dist/u
 
 const VACCINE = {
   hpv1: concept('national.hpv1'), hpv2: concept('national.hpv2'), jj: concept('national.j-j'), opv1: concept('national.opv1'),
-  bcg: concept('national.bcg'), td1: concept('national.td'), pfizer1: concept('national.pediatric-pfizer-covid-19-dose-1'),
+  td1: concept('national.td'),
 };
 const route = concept('national.intradermal');
 const config = globalThis.__esmConfig.routineImmunizations;
@@ -35,7 +35,7 @@ async function run(patient, vaccine = 'hpv1', { history = [], historyDown = fals
   const sent = JSON.stringify(encounter.obs);
   return {
     saved, errors, gate: form.values.hpv_gate ?? null, status: form.values.hpv_status ?? null,
-    note: form.values.hpv_age_note || '', isNoteSent: sent.includes('estimated'),
+    note: form.values.age_note || '', isNoteSent: sent.includes('estimated'),
     offered: vaccine.startsWith('hpv') && isOffered(vaccine, patient, form.values),
   };
 }
@@ -89,12 +89,9 @@ out.offered = {
 const baby = girl('2026-10', '2026-10-20T00:00:00.000+0000', 0);
 out.others = {
   opv1: await run(baby, 'opv1'),
-  bcg: await run(baby, 'bcg'),
-  pfizer1: await run(girl('2018', '2018-08-28T00:00:00.000+0000', 8), 'pfizer1'),
   td1: await run(girl('1996', '1996-08-28T00:00:00.000+0000', 30), 'td1', { history: [pregnancy('2026-12-01')] }),
 };
 const { expressionHelpers } = getGlobalStore('forms-engine-store', {}).getState();
-out.others.vitaminA = expressionHelpers.vitaminACurrentStrength('2025-10', day(2026, 12, 28));
 
 // Form 1.17 with this extension: it does not pass the last argument, so nothing changes for it.
 const gate = expressionHelpers.hpvAdministrationGate;

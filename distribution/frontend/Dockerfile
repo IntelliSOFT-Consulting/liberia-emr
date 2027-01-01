@@ -53,7 +53,7 @@ RUN openmrs assemble --manifest --mode config --config /app/spa-assemble-config.
 # and does not template index.html at runtime the way the community frontend image does:
 # the SPA_PATH and API_URL environment variables in the compose files are inert against
 # this image, and these two values are what actually take effect. They must stay in step
-# with the gateway's routes (distribution/gateway/nginx.conf).
+# with the gateway's routes (distribution/gateway/default.conf.template).
 #
 # SPA_CONFIG_URLS is the collected layer order (scripts/build/collect-frontend-config.sh
 # writes it, build-distribution.sh passes it). It has to be baked in for the same reason:
@@ -205,7 +205,7 @@ LABEL org.opencontainers.image.title="LiberiaEMR Frontend" \
       org.opencontainers.image.vendor="Ministry of Health, Republic of Liberia"
 
 # Served UNDER /openmrs/spa/, matching --spa-path above and the location blocks in
-# nginx.conf. At the document root instead, every one of those blocks misses: nginx falls
+# default.conf.template. At the document root instead, every one of those blocks misses: nginx falls
 # back to its own welcome page and the config directory 404s.
 COPY --from=assemble /app/spa/ /usr/share/nginx/html/openmrs/spa/
 
@@ -220,4 +220,12 @@ COPY config/ /usr/share/nginx/html/openmrs/spa/config/
 # Liberia MOH branding assets referenced from the site package frontend config.
 COPY branding/ /usr/share/nginx/html/openmrs/spa/branding/
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Rendered at start-up by the stock nginx entrypoint, as in the gateway image. The filter keeps
+# envsubst to our own variable, so that $uri and the like stay in the configuration.
+COPY default.conf.template /etc/nginx/templates/default.conf.template
+COPY snippets/ /etc/nginx/snippets/
+ENV NGINX_ENVSUBST_FILTER=^VACCINES_ON_ESTIMATED_AGE
+
+# An interim clinical rule, off unless a server switches it on (LE-685). Do not change this default
+# before the clinical team confirms it: docs/metadata-specs/estimated-birth-date-vaccines.md.
+ENV VACCINES_ON_ESTIMATED_AGE=false

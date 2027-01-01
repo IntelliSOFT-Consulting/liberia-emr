@@ -72,9 +72,9 @@ describe('Immunization form Td entry point', () => {
   const vaccinationSection = form.pages[0].sections.find((section: { label: string }) => section.label === 'Vaccination');
 
   it('versions the form from its name and version', () => {
-    assert.equal(form.version, '1.18');
+    assert.equal(form.version, '1.19');
     assert.equal(form.uuid, '${var.form.immunization.uuid}');
-    const seed = '794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.18';
+    const seed = '794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.19';
     const digest = createHash('md5').update(seed).digest();
     digest[6] = (digest[6] & 0x0f) | 0x30;
     digest[8] = (digest[8] & 0x3f) | 0x80;
@@ -105,7 +105,7 @@ describe('Immunization form Td entry point', () => {
       'TD', 'TD2', 'TD3', 'TD4', 'TD5',
       'Pfizer', 'J & J', 'COVID-19 Booster',
     ]);
-    assert.match(answers[0].hide?.hideWhenExpression ?? '', /routineDoseOutsideWindow\(patient\.birthDate, tdEncounterDate, '\$\{var\.concept\.national\.bcg\.uuid\}'/);
+    assert.match(answers[0].hide?.hideWhenExpression ?? '', /routineDoseOutsideWindow\(\(estimated_birth_date \|\| patient\.birthDate\), tdEncounterDate, '\$\{var\.concept\.national\.bcg\.uuid\}'/);
     assert.match(answers[1].hide?.hideWhenExpression ?? '', /routineDoseOutsideWindow\(patient\.birthDate, tdEncounterDate, '\$\{var\.concept\.national\.opv0-1-dose\.uuid\}'/);
     assert.equal(answers[2].hide?.hideWhenExpression, 'age > 18');
     assert.equal(answers.find((answer) => answer.label === 'HPV1')?.hide?.hideWhenExpression, "!((patient.gender ?? '').toLowerCase() === 'female' || (patient.gender ?? '').toLowerCase() === 'f') || ((isBirthDateEstimated ? isBirthDateEstimated(patient.birthDate) : false) ? age > 18 : (age < 9 || age >= 14))");

@@ -32,7 +32,8 @@ not copied into content.
 
 Age uses the child's date of birth and calendar months. The 6-month, 12-month and 5th
 birthdays are the boundaries. A birthday that falls past the end of a month lands on that
-month's last day, including 29 February.
+month's last day, including 29 February. An estimated birth date is described in
+[LE-685](../metadata-specs/estimated-birth-date-vaccines.md).
 
 | Age on the date under consideration | Strength |
 | --- | --- |
@@ -100,8 +101,9 @@ LE-567 does not redefine that clinical interval.
 No lot, batch, provider, remarks, or dose number is collected. The dictionary does not
 require them for these elements. DE55 batch number belongs to AEFI, not to Vitamin A.
 
-The Immunization form is version 1.18. Initializer derives
-`86639847-a351-3eeb-8fac-a64ba27540d2`, which is `var.form.immunization.uuid`.
+The Immunization form is version 1.19. Initializer derives
+`5838685f-790b-3235-ba16-3143b1261b5a`, which is `var.form.immunization.uuid`.
+v1.18 (`86639847-a351-3eeb-8fac-a64ba27540d2`) is frozen as `var.form.immunization.v1-18.uuid`.
 v1.17 (`9e89eb4a-f3c1-3737-a953-56e5211ee82b`) is frozen as `var.form.immunization.v1-17.uuid`.
 v1.16 (`cdf3c0ca-d662-304f-8762-ca2268a0ab36`) is frozen as `var.form.immunization.v1-16.uuid`.
 v1.15 (`e88dcee3-6f26-3d89-95ff-7019e336aa68`) is frozen as `var.form.immunization.v1-15.uuid`.
@@ -138,16 +140,17 @@ historical form, including its Vitamin A behavior, and is not reused as the curr
 | 1.16 | `cdf3c0ca-d662-304f-8762-ca2268a0ab36` |
 | 1.17 | `9e89eb4a-f3c1-3737-a953-56e5211ee82b` |
 | 1.18 | `86639847-a351-3eeb-8fac-a64ba27540d2` |
+| 1.19 | `5838685f-790b-3235-ba16-3143b1261b5a` |
 
 `mamba_fact_nutrition_vitamin_a` counts a Blue observation on any of those versions. It
 matches the form name and version, and also the current form variable, because the
 Immunization form shares the Consultation encounter type. Reporting does not key the
 historical versions through `var.form.immunization.uuid`. Frozen
-`var.form.immunization.v1-*` aliases exist so schedule history can still match v1.0–v1.17.
-The current form is v1.18, supplied through `var.form.immunization.uuid`. v1.11 repeats a
+`var.form.immunization.v1-*` aliases exist so schedule history can still match v1.0–v1.18.
+The current form is v1.19, supplied through `var.form.immunization.uuid`. v1.11 repeats a
 vaccine-administration group. Vitamin A stays outside that group, on its own questions.
 v1.8 adds Immunization administration context beside DE50. It does not change the Blue or Red
-answers. Reporting still counts a Blue observation on v1.1 through v1.18, once per obs.
+answers. Reporting still counts a Blue observation on v1.1 through v1.19, once per obs.
 
 ## Route
 
@@ -240,7 +243,7 @@ EMR.IMMZ.DE50–DE52 are the current Vitamin A SIA-related elements. DE51 and DE
 define the Blue 6–11 month and Red 12–59 month age bands. Those elements stay the
 strength question and its answers. They are not the SIA marker.
 
-v1.11 through v1.18 keep the Vitamin A questions outside the repeating vaccine-administration group.
+v1.11 through v1.19 keep the Vitamin A questions outside the repeating vaccine-administration group.
 v1.8 stores a second observation, **Immunization administration context**, when a
 strength is selected. Its SIA answer is Supplementary immunization activity. The
 routine answer exists on the concept so a record can say routine instead, but this

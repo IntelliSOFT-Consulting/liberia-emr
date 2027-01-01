@@ -46,7 +46,7 @@ Historical doses from either source count.
   dose-specific concept because that concept is already the dose.
 - National Immunization encounters whose form UUID is in runtime
   `routineImmunizations.nationalFormUuids`. National config lists frozen Immunization
-  v1.0 through v1.17 and `${var.form.immunization.uuid}`, the current v1.18 form.
+  v1.0 through v1.18 and `${var.form.immunization.uuid}`, the current v1.19 form.
   The vaccine-name question is `vaccineQuestionUuid`. The
   form has no administration-date observation, so the encounter datetime is
   the clinical date. Other observations, including the return date, are not
@@ -221,25 +221,15 @@ above. `false` refuses HPV on every estimated birth date and says so. The clinic
 The form asks for this with the last argument of `hpvAdministrationGate`. Form 1.17 with a newer chart
 extension, and form 1.18 with an older one, both refuse as before.
 
-What the other checks do with an estimated birth date, not changed here:
-
-| Check | Result |
-| --- | --- |
-| Td | Works. No age rule; the first day of the year or month is used |
-| OPV, Penta and other vaccines without an age rule | Can be saved. No warning that a dose is early, and no required return date |
-| BCG, OPV0 | Not offered, and refused as if too old |
-| Pediatric Pfizer 1 and 2 | Refused: "age or immunization history could not be checked" |
-| Vitamin A | Neither strength is offered |
-| Infant feeding | Works, from the first day of the month |
-| Routine schedule on the Immunizations page | Every dose that is not recorded is shown as not resolved |
-| Growth chart | Nothing is plotted by age, on purpose: [growth-chart.md](../metadata-specs/growth-chart.md) |
+The other vaccines, Vitamin A and the routine schedule follow the same rule behind their own setting, off in a
+release: [LE-685](../metadata-specs/estimated-birth-date-vaccines.md). Of the checks without that setting, Td has
+no age rule and uses the first day of the year or month, infant feeding uses the first day of the month, and the
+[growth chart](../metadata-specs/growth-chart.md) plots nothing by age, on purpose.
 
 Open questions for the clinical team:
 
 1. May HPV be given on an estimated age?
 2. Must the health worker record that the age was confirmed, and with whom? Nothing is stored today.
-3. Should BCG, OPV0, Pediatric Pfizer and Vitamin A follow the same rule? Their age limits are days or months,
-   so an estimate can be wrong by more than the limit.
 
 ## History display and the ANC Date-of-TT gate (LE-563)
 

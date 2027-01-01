@@ -18,6 +18,8 @@ const { evaluateAsyncExpression, evaluateExpression } = await import(`${engine}/
 
 const helpers = {
   ...(await import('./already-captured-gate.ts')),
+  ...(await import('./estimated-age.ts')),
+  ...(await import('./estimated-age-gate.ts')),
   ...(await import('./hpv-gate.ts')),
   ...(await import('./hpv.ts')),
   ...(await import('./pediatric-pfizer-gate.ts')),

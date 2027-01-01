@@ -1,4 +1,5 @@
 import { fhirBaseUrl, getConfig, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { storedBirthDate } from './estimated-age-gate.ts';
 import {
   evaluatePediatricPfizerAdministration,
   type PediatricPfizerGateCode,
@@ -18,6 +19,9 @@ const MODULE_NAME = '@liberiaemr/esm-liberia-patient-chart-extension';
  *
  * The patient argument is the form's active patient. History is loaded for that
  * patient only, and a page or record for anyone else stays unresolved.
+ *
+ * `showsEstimatedAge` is true from a form that tells the user when the age is estimated (LE-685), as for
+ * HPV. The setting is `vaccinesOnEstimatedAge`. When it is false the result is `age-estimated`.
  */
 export function pediatricPfizerAdministrationGate(
   patientUuid: string,
@@ -27,6 +31,7 @@ export function pediatricPfizerAdministrationGate(
   editingEncounterUuid: string,
   dose1ConceptUuid: string,
   dose2ConceptUuid: string,
+  showsEstimatedAge?: boolean,
 ): Promise<PediatricPfizerGateCode> {
   return loadPediatricPfizerGate(
     patientUuid,
@@ -36,6 +41,7 @@ export function pediatricPfizerAdministrationGate(
     editingEncounterUuid,
     dose1ConceptUuid,
     dose2ConceptUuid,
+    showsEstimatedAge === true,
   );
 }
 
@@ -47,6 +53,7 @@ async function loadPediatricPfizerGate(
   editingEncounterUuid: string,
   dose1ConceptUuid: string,
   dose2ConceptUuid: string,
+  showsEstimatedAge: boolean,
 ): Promise<PediatricPfizerGateCode> {
   try {
     const config = await getConfig<{ routineImmunizations: SequenceIdentityConfig }>(MODULE_NAME);
@@ -59,6 +66,7 @@ async function loadPediatricPfizerGate(
       dose1ConceptUuid,
       dose2ConceptUuid,
       config: config.routineImmunizations,
+      readStoredBirthDate: showsEstimatedAge ? () => storedBirthDate(patientUuid) : undefined,
       fhirBaseUrl,
       restBaseUrl,
       fetchPage: async (url) => (await openmrsFetch(url)).data,

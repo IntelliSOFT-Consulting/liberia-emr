@@ -148,7 +148,8 @@ instants into the facility's `Africa/Monrovia` calendar date. Never use the
 developer/browser timezone or blindly slice a timestamp containing an offset.
 Historical Liberia offsets make a named timezone preferable to assuming UTC for
 all timestamps. Estimated/incomplete DOB policy remains a product decision,
-except for HPV: [LE-681](immunization-sequence-validation.md#estimated-birth-date-le-681).
+with interim rules for HPV ([LE-681](immunization-sequence-validation.md#estimated-birth-date-le-681)) and the
+other vaccines ([LE-685](../metadata-specs/estimated-birth-date-vaccines.md), off in a release).
 
 Evaluation date is required. Dashboard adapters supply today's facility date and
 refresh at day rollover; entry adapters supply vaccination date and recalculate
