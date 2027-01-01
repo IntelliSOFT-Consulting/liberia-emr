@@ -28,6 +28,7 @@ import org.junit.Test;
 import org.openmrs.Allergen;
 import org.openmrs.AllergenType;
 import org.openmrs.Allergy;
+import org.openmrs.AllergyReaction;
 import org.openmrs.CodedOrFreeText;
 import org.openmrs.Concept;
 import org.openmrs.ConceptName;
@@ -208,6 +209,28 @@ public class RemoteHistoryAssemblerTest {
 		assertEquals("Penicillin", resource.path("code").path("text").asText());
 		assertEquals("drug", resource.path("category").get(0).asText());
 		assertEquals("Severe", resource.path("criticality").asText());
+	}
+
+	@Test
+	public void allergiesCarryTheirCodedAndFreeTextReactions() {
+		scope.excludedConceptUuids = new HashSet<String>(Collections.singletonList("named-by-the-moh"));
+		RemoteHistoryAssembler.Record record = new RemoteHistoryAssembler.Record(patient);
+		Allergy allergy = new Allergy(patient, new Allergen(AllergenType.DRUG, concept("penicillin", "Penicillin"), null),
+		        null, null, new java.util.ArrayList<AllergyReaction>());
+		allergy.addReaction(new AllergyReaction(allergy, concept("rash", "Rash"), null));
+		allergy.addReaction(new AllergyReaction(allergy, concept("other", "Other"), "Itchy throat"));
+		allergy.addReaction(new AllergyReaction(allergy, concept("named-by-the-moh", "Left out"), null));
+		record.allergies.add(allergy);
+
+		JsonNode shown = only(assemble(null, record), "AllergyIntolerance", new String[1]).path("reaction").path(0).path("manifestation");
+
+		assertEquals(2, shown.size());
+		assertEquals("Rash", shown.get(0).path("text").asText());
+		assertEquals("Itchy throat", shown.get(1).path("text").asText());
+
+		allergy.getReactions().remove(1);
+		allergy.getReactions().remove(0);
+		assertTrue(only(assemble(null, record), "AllergyIntolerance", new String[1]).path("reaction").isMissingNode());
 	}
 
 	@Test

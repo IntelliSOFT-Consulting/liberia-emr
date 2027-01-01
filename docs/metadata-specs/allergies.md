@@ -37,7 +37,7 @@ set, a member or a severity is missing.
 
 - Nothing compares an allergy with a medicine that is prescribed or dispensed
   ([pharmacy.md](pharmacy.md)).
-- Reactions stay at the facility that recorded them
+- Reactions reach central with the allergy. Those recorded before LE-706 are sent once per facility
   ([sync-entity-coverage.md](../architecture/sync-entity-coverage.md) §4.2).
 - *Known allergies* on the Inpatient Admission Form is free text. It is saved as an observation and is read and
   written with that form's module, not with Get Allergies. It does not add to the allergy list.

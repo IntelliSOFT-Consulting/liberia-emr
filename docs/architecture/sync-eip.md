@@ -281,8 +281,8 @@ Two entities needed a decision rather than configuration, both now settled:
 The set the sender watches is declared in
 `distribution/sync/application.properties.template` as `eip.watchedTables`, not inherited
 from the jar: 28 of dbsync's 34 entities, its own default minus
-`DATAFILTER_ENTITY_BASIS_MAP`, whose module this distribution does not run
-([entity coverage](sync-entity-coverage.md) §1.1).
+`DATAFILTER_ENTITY_BASIS_MAP`, whose module this distribution does not run, and
+`ALLERGY_REACTION`, which our patch adds ([entity coverage](sync-entity-coverage.md) §1.1).
 
 **Metadata is not synced.** Concepts and locations are delivered by the content packages
 baked into each image. Facility and central images are built from the same national
@@ -623,8 +623,7 @@ clinical-usefulness one. Recorded in [ADR 0007](../adr/0007-pulled-record-scope.
 Demographics plus a **named, enumerated summary**:
 
 - Active problems / conditions
-- Allergies and intolerances, without the reactions: dbsync does not send them
-  ([coverage](sync-entity-coverage.md) §4.2)
+- Allergies and intolerances, with their reactions ([coverage](sync-entity-coverage.md) §4.2)
 - Current medications
 - Immunisations
 - MCH programme enrolments and current state (ANC, Labour & Delivery, PNC, Family Planning)

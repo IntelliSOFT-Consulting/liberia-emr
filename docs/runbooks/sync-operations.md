@@ -387,8 +387,9 @@ facility start sync
 ```
 
 Records central already has are applied again unchanged. Records that were deleted outright at
-the facility since the sender last read are not resent; OpenMRS voids rather than deletes, so
-this is rare. Check the load finished as in section 1 step 6, then remove the dated copy:
+the facility since the sender last read are not resent, and stay at central. OpenMRS voids rather
+than deletes, except for the reactions of an allergy: editing an allergy replaces them, so central can
+then show the earlier ones as well. Check the load finished as in section 1 step 6, then remove the dated copy:
 
 ```bash
 facility run --rm --no-deps --entrypoint sh sync -c 'rm -rf /opt/eip/.debezium.before-resend-<date>'
@@ -404,6 +405,22 @@ facility start sync
 ```
 
 `qa/sync/verify-initial-load.sh` rehearses the same steps on staging.
+
+### One table only
+
+For a table that is new in `eip.watchedTables`. A sender with a saved position does not send the rows that were there before.
+This puts each row of the table in the sender's own queue, and the clinic can keep working.
+
+The reactions of allergies need it once, at each facility that was already syncing before LE-706. Central and the
+facility must both run the new release first. With the sender running:
+
+```bash
+facility exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "INSERT INTO openmrs_mgmt.debezium_event_queue (table_name, primary_key_id, identifier, operation, snapshot, date_created) SELECT '\''allergy_reaction'\'', allergy_reaction_id, uuid, '\''r'\'', 0, NOW(3) FROM openmrs.allergy_reaction WHERE uuid IS NOT NULL ORDER BY allergy_reaction_id"'
+```
+
+Use the facility's own `SYNC_MGMT_DB_NAME` and database name if they differ. Running it twice does no harm. It is done
+when `openmrs_dbsync_watcher_db_events` is back at 0 and nothing waits for the receiver. Then compare
+`SELECT COUNT(*) FROM allergy_reaction` at both ends; central's count covers every facility.
 
 ## 12. Records every install shares
 
@@ -714,8 +731,10 @@ stopped at a facility for central's upgrade.
    sync, so dbsync's stored hashes no longer match and the next facility update to each such
    row becomes a conflict. A release that changes only content (concepts, forms, locations)
    does not. Note the tables, if any, for step 6.
+   A table added to `eip.watchedTables` needs its existing rows sent once after step 5 (section 11,
+   *One table only*).
    A new `sync.dbsync` or `war.openmrs` also needs the checks in sync-eip.md 1.8 run again:
-   the platform-version patch in `distribution/sync/patches/` and streaming from MariaDB.
+   the patches in `distribution/sync/patches/` and streaming from MariaDB.
 3. **Back up central:** the OpenMRS database, the management schema (`SYNC_MGMT_DB_NAME`), the
    identity schema, and the `receiver-state` and `broker-data` volumes, at the same point in
    time ([backup-restore.md](backup-restore.md)).

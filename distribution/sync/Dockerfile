@@ -9,7 +9,7 @@
 #   docker build --target receiver -t .../liberia-emr-sync-receiver:<v> ...
 #
 # Built from source because the stock artefacts refuse OpenMRS 2.8.x, which both ends
-# run; patches/ carries the whitelist change and its tracking. Configuration renders
+# run; patches/ carries the whitelist change and the reactions of allergies. Configuration renders
 # from environment variables at start-up; contracts are in the entrypoint scripts.
 
 FROM maven:3.9-eclipse-temurin-17 AS build

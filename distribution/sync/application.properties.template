@@ -15,12 +15,12 @@ db-sync.senderId=${DBSYNC_SENDER_ID}
 # (docs/architecture/sync-entity-coverage.md). It is dbsync's bundled default (29 of its 34
 # entities; it never watches concepts, locations or their attributes, which come from the
 # shared image, nor provider attributes) minus DATAFILTER_ENTITY_BASIS_MAP, whose module this
-# distribution does not run. USERS carries references only (uuid, username, system id), never
-# credentials. A table outside dbsync's 34 cannot simply be added: MEDICATION_DISPENSE, for one,
+# distribution does not run, plus ALLERGY_REACTION, which patches/0002 adds to dbsync and which
+# needs that patch at both ends. USERS carries references only (uuid, username, system id), never
+# credentials. A table that dbsync has no entity for cannot simply be added: MEDICATION_DISPENSE, for one,
 # has no dbsync entity, so every dispense event would fail into the retry queue, and existing
-# rows would never be sent (sync-entity-coverage.md section 4.1). ALLERGY_REACTION has none
-# either, so central has an allergy without its reactions (section 4.2).
-eip.watchedTables=PERSON,PERSON_NAME,PERSON_ADDRESS,PERSON_ATTRIBUTE,PATIENT,PATIENT_IDENTIFIER,RELATIONSHIP,VISIT,VISIT_ATTRIBUTE,ENCOUNTER,ENCOUNTER_PROVIDER,ENCOUNTER_DIAGNOSIS,OBS,CONDITIONS,ALLERGY,DIAGNOSIS_ATTRIBUTE,PATIENT_PROGRAM,PATIENT_STATE,PATIENT_PROGRAM_ATTRIBUTE,ORDERS,DRUG_ORDER,TEST_ORDER,REFERRAL_ORDER,ORDER_GROUP,ORDER_ATTRIBUTE,ORDER_GROUP_ATTRIBUTE,USERS,PROVIDER
+# rows would never be sent (sync-entity-coverage.md section 4.1).
+eip.watchedTables=PERSON,PERSON_NAME,PERSON_ADDRESS,PERSON_ATTRIBUTE,PATIENT,PATIENT_IDENTIFIER,RELATIONSHIP,VISIT,VISIT_ATTRIBUTE,ENCOUNTER,ENCOUNTER_PROVIDER,ENCOUNTER_DIAGNOSIS,OBS,CONDITIONS,ALLERGY,ALLERGY_REACTION,DIAGNOSIS_ATTRIBUTE,PATIENT_PROGRAM,PATIENT_STATE,PATIENT_PROGRAM_ATTRIBUTE,ORDERS,DRUG_ORDER,TEST_ORDER,REFERRAL_ORDER,ORDER_GROUP,ORDER_ATTRIBUTE,ORDER_GROUP_ATTRIBUTE,USERS,PROVIDER
 
 db-event.destinations=direct:sender-db-sync
 debezium-event-reader.initial.delay=5000

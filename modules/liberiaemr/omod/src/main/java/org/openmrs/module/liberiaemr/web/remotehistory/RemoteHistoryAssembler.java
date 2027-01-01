@@ -35,6 +35,7 @@ import org.openmrs.PatientState;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
@@ -276,10 +277,15 @@ class RemoteHistoryAssembler {
 		if (allergy.getSeverity() != null) {
 			r.put("criticality", name(allergy.getSeverity()));
 		}
-		if (allergy.getReactions() != null && !allergy.getReactions().isEmpty()) {
-			ArrayNode manifestation = r.putArray("reaction").addObject().putArray("manifestation");
+		if (allergy.getReactions() != null) {
+			ArrayNode manifestation = JsonNodeFactory.instance.arrayNode();
 			for (AllergyReaction reaction : allergy.getReactions()) {
-				manifestation.add(codeable(reaction.getReaction(), reaction.getReactionNonCoded()));
+				if (!excluded(reaction.getReaction())) {
+					manifestation.add(codeable(reaction.getReaction(), reaction.getReactionNonCoded()));
+				}
+			}
+			if (manifestation.size() > 0) {
+				r.putArray("reaction").addObject().set("manifestation", manifestation);
 			}
 		}
 		putDate(r, "recordedDate", allergy.getDateCreated());

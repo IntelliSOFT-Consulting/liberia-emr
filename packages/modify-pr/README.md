@@ -44,6 +44,7 @@ The sidecar records:
 | Component (pinned version) | Patch | Sidecar | Upstream PR |
 | --- | --- | --- | --- |
 | `openmrs-dbsync` (`sync.dbsync=4.0.0`) | `distribution/sync/patches/0001-allow-openmrs-2.8.patch` | [`0001-openmrs-dbsync-allow-openmrs-2.8.md`](.patches/0001-openmrs-dbsync-allow-openmrs-2.8.md) | [mekomsolutions/openmrs-dbsync#12](https://github.com/mekomsolutions/openmrs-dbsync/pull/12) |
+| `openmrs-dbsync` (`sync.dbsync=4.0.0`) | `distribution/sync/patches/0002-sync-allergy-reactions.patch` | [`0022-openmrs-dbsync-allergy-reactions.md`](.patches/0022-openmrs-dbsync-allergy-reactions.md) | **none yet** (sidecar says TODO) |
 | `openmrs-module-bedmanagement` (`source.bedmanagement.commit=c346b7b`, tag 7.2.0) | `distribution/backend/patches/bedmanagement/0001-end-visit-without-bed-write-privileges.patch` | [`0005-openmrs-module-bedmanagement-end-visit-without-bed-write.md`](.patches/0005-openmrs-module-bedmanagement-end-visit-without-bed-write.md) | [openmrs/openmrs-module-bedmanagement#119](https://github.com/openmrs/openmrs-module-bedmanagement/pull/119) |
 | `openmrs-module-bedmanagement` (`source.bedmanagement.commit=c346b7b`, tag 7.2.0) | `distribution/backend/patches/bedmanagement/0002-backport-bed-39-prevent-premature-flush.patch` | [`0006-openmrs-module-bedmanagement-backport-bed-39.md`](.patches/0006-openmrs-module-bedmanagement-backport-bed-39.md) | [openmrs/openmrs-module-bedmanagement#116](https://github.com/openmrs/openmrs-module-bedmanagement/pull/116) (merged; backport) |
 | `openmrs-module-auditlog` (`source.auditlog.commit=63579af`) | `distribution/backend/patches/auditlog/0001-previous-items-of-a-list.patch` | [`0021-openmrs-module-auditlog-list-collections.md`](.patches/0021-openmrs-module-auditlog-list-collections.md) | **none yet** (sidecar says TODO) |
@@ -66,7 +67,7 @@ The sidecar records:
 | `esm-billing-app` (`1.3.1`) | `distribution/frontend/patch-billing-cancelled-payments.cjs` | [`0021-esm-billing-app-cancelled-payments.md`](.patches/0021-esm-billing-app-cancelled-payments.md) | **none yet** (sidecar says TODO) |
 | `esm-patient-orders-app` and `esm-patient-medications-app` (`12.3.4`) | `distribution/frontend/patch-order-server-time.cjs` | [`0010-esm-patient-chart-order-server-time.md`](.patches/0010-esm-patient-chart-order-server-time.md) | [openmrs/openmrs-esm-patient-chart#3507](https://github.com/openmrs/openmrs-esm-patient-chart/pull/3507) (merged; same fix for 12.3.4) |
 
-The two service-queues patches, five form-engine patches (schema, reopened rows, refused values, blank answers and visit date), the dispensing patch, the vitals patch, the picked-dates patch and the rows without a sidecar
+The dbsync reactions patch, the two service-queues patches, five form-engine patches (schema, reopened rows, refused values, blank answers and visit date), the dispensing patch, the vitals patch, the picked-dates patch and the rows without a sidecar
 break [the rule](#the-rule) as things stand: no upstream PR link, and two have no sidecar at all.
 
 ## Before adding a patch

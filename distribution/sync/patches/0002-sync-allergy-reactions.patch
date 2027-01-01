@@ -1,0 +1,535 @@
+Sync the reactions of an allergy (allergy_reaction).
+
+Upstream openmrs-dbsync 4.0.0 syncs the allergy table and has no entity for
+allergy_reaction, so the receiving database holds an allergy without its reactions.
+This patch adds the table in the same way as the others: entity, light entity for the
+allergy it points to, model, repositories, services, hash entity and its table in the
+receiver's management database, and the table in the sender's default list.
+
+What differs from the other tables:
+
+- The table has a uuid, the allergy, the reaction concept and a free text. It has no
+  creator, dates or void columns. The receiver compares stored hashes and not dates, so
+  it needs none of them. It logs one line per reaction saying that the creator is ignored.
+- OpenMRS deletes the row when a reaction is taken off, and editing an allergy over REST
+  replaces its rows. The delete events of dbsync already cover this.
+- A reaction that arrives before its allergy creates a voided placeholder allergy, which
+  the allergy fills when it arrives. Its allergen type is OTHER, because OpenMRS reads
+  that column as an enum.
+- The new change set stands before 20250612-1216, which alters the table of every hash
+  entity and would fail on a new database otherwise. An existing database runs it alone.
+
+The receiver has to be upgraded before the senders. An older receiver keeps a reaction in
+its retry queue and applies it after the upgrade.
+
+Checked on 2027-01-01 against MariaDB 10.11 and the 2.8.8 schema, with a sender and a
+receiver built from this source (without its PGP step): first load, upgrade with a saved
+position, add, change, remove, both orders of arrival, repeated messages, and a conflict.
+
+Tracking, including the upstream proposal, is in
+packages/modify-pr/.patches/0022-openmrs-dbsync-allergy-reactions.md.
+
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/entity/AllergyReaction.java b/api/src/main/java/org/openmrs/eip/dbsync/entity/AllergyReaction.java
+new file mode 100644
+index 0000000..e967307
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/entity/AllergyReaction.java
+@@ -0,0 +1,46 @@
++package org.openmrs.eip.dbsync.entity;
++
++import jakarta.persistence.AttributeOverride;
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.JoinColumn;
++import jakarta.persistence.ManyToOne;
++import jakarta.persistence.Table;
++import jakarta.validation.constraints.NotNull;
++
++import org.openmrs.eip.dbsync.entity.light.AllergyLight;
++import org.openmrs.eip.dbsync.entity.light.ConceptLight;
++
++import lombok.Data;
++import lombok.EqualsAndHashCode;
++
++/**
++ * The table has no creator, creation, change or void columns. OpenMRS deletes the row when the
++ * reaction is taken off the allergy.
++ */
++@Data
++@EqualsAndHashCode(callSuper = true)
++@Entity
++@Table(name = "allergy_reaction")
++@AttributeOverride(name = "id", column = @Column(name = "allergy_reaction_id"))
++public class AllergyReaction extends BaseEntity {
++	
++	@NotNull
++	@ManyToOne
++	@JoinColumn(name = "allergy_id")
++	private AllergyLight allergy;
++	
++	@NotNull
++	@ManyToOne
++	@JoinColumn(name = "reaction_concept_id")
++	private ConceptLight reactionConcept;
++	
++	@Column(name = "reaction_non_coded")
++	private String reactionNonCoded;
++	
++	@Override
++	public boolean wasModifiedAfter(BaseEntity entity) {
++		return false;
++	}
++	
++}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/entity/light/AllergyLight.java b/api/src/main/java/org/openmrs/eip/dbsync/entity/light/AllergyLight.java
+new file mode 100644
+index 0000000..700e49f
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/entity/light/AllergyLight.java
+@@ -0,0 +1,35 @@
++package org.openmrs.eip.dbsync.entity.light;
++
++import jakarta.persistence.AttributeOverride;
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.JoinColumn;
++import jakarta.persistence.ManyToOne;
++import jakarta.persistence.Table;
++import jakarta.validation.constraints.NotNull;
++
++import lombok.Data;
++import lombok.EqualsAndHashCode;
++
++@Data
++@EqualsAndHashCode(callSuper = true)
++@Entity
++@Table(name = "allergy")
++@AttributeOverride(name = "id", column = @Column(name = "allergy_id"))
++public class AllergyLight extends VoidableLightEntity {
++	
++	@NotNull
++	@ManyToOne
++	@JoinColumn(name = "patient_id")
++	private PatientLight patient;
++	
++	@NotNull
++	@ManyToOne
++	@JoinColumn(name = "coded_allergen")
++	private ConceptLight codedAllergen;
++	
++	@NotNull
++	@Column(name = "allergen_type")
++	private String allergenType;
++	
++}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/management/hash/entity/AllergyReactionHash.java b/api/src/main/java/org/openmrs/eip/dbsync/management/hash/entity/AllergyReactionHash.java
+new file mode 100644
+index 0000000..2cd84f7
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/management/hash/entity/AllergyReactionHash.java
+@@ -0,0 +1,8 @@
++package org.openmrs.eip.dbsync.management.hash.entity;
++
++import jakarta.persistence.Entity;
++import jakarta.persistence.Table;
++
++@Entity
++@Table(name = "allergy_reaction_hash")
++public class AllergyReactionHash extends BaseHashEntity {}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/management/hash/repository/AllergyReactionHashRepository.java b/api/src/main/java/org/openmrs/eip/dbsync/management/hash/repository/AllergyReactionHashRepository.java
+new file mode 100644
+index 0000000..7d3158a
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/management/hash/repository/AllergyReactionHashRepository.java
+@@ -0,0 +1,5 @@
++package org.openmrs.eip.dbsync.management.hash.repository;
++
++import org.openmrs.eip.dbsync.management.hash.entity.AllergyReactionHash;
++
++public interface AllergyReactionHashRepository extends BaseHashRepository<AllergyReactionHash> {}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/model/AllergyReactionModel.java b/api/src/main/java/org/openmrs/eip/dbsync/model/AllergyReactionModel.java
+new file mode 100644
+index 0000000..626c418
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/model/AllergyReactionModel.java
+@@ -0,0 +1,68 @@
++package org.openmrs.eip.dbsync.model;
++
++import lombok.EqualsAndHashCode;
++
++@EqualsAndHashCode(callSuper = true)
++public class AllergyReactionModel extends BaseModel {
++	
++	private String allergyUuid;
++	
++	private String reactionConceptUuid;
++	
++	private String reactionNonCoded;
++	
++	/**
++	 * Gets the allergyUuid
++	 *
++	 * @return the allergyUuid
++	 */
++	public String getAllergyUuid() {
++		return allergyUuid;
++	}
++	
++	/**
++	 * Sets the allergyUuid
++	 *
++	 * @param allergyUuid the allergyUuid to set
++	 */
++	public void setAllergyUuid(String allergyUuid) {
++		this.allergyUuid = allergyUuid;
++	}
++	
++	/**
++	 * Gets the reactionConceptUuid
++	 *
++	 * @return the reactionConceptUuid
++	 */
++	public String getReactionConceptUuid() {
++		return reactionConceptUuid;
++	}
++	
++	/**
++	 * Sets the reactionConceptUuid
++	 *
++	 * @param reactionConceptUuid the reactionConceptUuid to set
++	 */
++	public void setReactionConceptUuid(String reactionConceptUuid) {
++		this.reactionConceptUuid = reactionConceptUuid;
++	}
++	
++	/**
++	 * Gets the reactionNonCoded
++	 *
++	 * @return the reactionNonCoded
++	 */
++	public String getReactionNonCoded() {
++		return reactionNonCoded;
++	}
++	
++	/**
++	 * Sets the reactionNonCoded
++	 *
++	 * @param reactionNonCoded the reactionNonCoded to set
++	 */
++	public void setReactionNonCoded(String reactionNonCoded) {
++		this.reactionNonCoded = reactionNonCoded;
++	}
++	
++}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/repository/AllergyReactionRepository.java b/api/src/main/java/org/openmrs/eip/dbsync/repository/AllergyReactionRepository.java
+new file mode 100644
+index 0000000..f0f058c
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/repository/AllergyReactionRepository.java
+@@ -0,0 +1,5 @@
++package org.openmrs.eip.dbsync.repository;
++
++import org.openmrs.eip.dbsync.entity.AllergyReaction;
++
++public interface AllergyReactionRepository extends SyncEntityRepository<AllergyReaction> {}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/repository/light/AllergyLightRepository.java b/api/src/main/java/org/openmrs/eip/dbsync/repository/light/AllergyLightRepository.java
+new file mode 100644
+index 0000000..aaae4cf
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/repository/light/AllergyLightRepository.java
+@@ -0,0 +1,6 @@
++package org.openmrs.eip.dbsync.repository.light;
++
++import org.openmrs.eip.dbsync.entity.light.AllergyLight;
++import org.openmrs.eip.dbsync.repository.OpenmrsRepository;
++
++public interface AllergyLightRepository extends OpenmrsRepository<AllergyLight> {}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/service/TableToSyncEnum.java b/api/src/main/java/org/openmrs/eip/dbsync/service/TableToSyncEnum.java
+index 8992cfc..33bb015 100644
+--- a/api/src/main/java/org/openmrs/eip/dbsync/service/TableToSyncEnum.java
++++ b/api/src/main/java/org/openmrs/eip/dbsync/service/TableToSyncEnum.java
+@@ -4,6 +4,7 @@ import java.util.Arrays;
+ import java.util.stream.Stream;
+ 
+ import org.openmrs.eip.dbsync.entity.Allergy;
++import org.openmrs.eip.dbsync.entity.AllergyReaction;
+ import org.openmrs.eip.dbsync.entity.BaseEntity;
+ import org.openmrs.eip.dbsync.entity.Concept;
+ import org.openmrs.eip.dbsync.entity.ConceptAttribute;
+@@ -40,6 +41,7 @@ import org.openmrs.eip.dbsync.entity.VisitAttribute;
+ import org.openmrs.eip.dbsync.entity.module.datafilter.EntityBasisMap;
+ import org.openmrs.eip.dbsync.exception.SyncException;
+ import org.openmrs.eip.dbsync.management.hash.entity.AllergyHash;
++import org.openmrs.eip.dbsync.management.hash.entity.AllergyReactionHash;
+ import org.openmrs.eip.dbsync.management.hash.entity.BaseHashEntity;
+ import org.openmrs.eip.dbsync.management.hash.entity.ConditionHash;
+ import org.openmrs.eip.dbsync.management.hash.entity.DiagnosisAttributeHash;
+@@ -70,6 +72,7 @@ import org.openmrs.eip.dbsync.management.hash.entity.UserHash;
+ import org.openmrs.eip.dbsync.management.hash.entity.VisitAttributeHash;
+ import org.openmrs.eip.dbsync.management.hash.entity.VisitHash;
+ import org.openmrs.eip.dbsync.model.AllergyModel;
++import org.openmrs.eip.dbsync.model.AllergyReactionModel;
+ import org.openmrs.eip.dbsync.model.AttributeModel;
+ import org.openmrs.eip.dbsync.model.BaseModel;
+ import org.openmrs.eip.dbsync.model.ConceptAttributeModel;
+@@ -142,6 +145,8 @@ public enum TableToSyncEnum {
+ 	
+ 	ALLERGY(Allergy.class, AllergyModel.class, AllergyHash.class),
+ 	
++	ALLERGY_REACTION(AllergyReaction.class, AllergyReactionModel.class, AllergyReactionHash.class),
++	
+ 	PERSON_ADDRESS(PersonAddress.class, PersonAddressModel.class, PersonAddressHash.class),
+ 	
+ 	PATIENT_IDENTIFIER(PatientIdentifier.class, PatientIdentifierModel.class, PatientIdentifierHash.class),
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/service/impl/AllergyReactionService.java b/api/src/main/java/org/openmrs/eip/dbsync/service/impl/AllergyReactionService.java
+new file mode 100644
+index 0000000..599735b
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/service/impl/AllergyReactionService.java
+@@ -0,0 +1,25 @@
++package org.openmrs.eip.dbsync.service.impl;
++
++import org.openmrs.eip.dbsync.entity.AllergyReaction;
++import org.openmrs.eip.dbsync.mapper.EntityToModelMapper;
++import org.openmrs.eip.dbsync.mapper.ModelToEntityMapper;
++import org.openmrs.eip.dbsync.model.AllergyReactionModel;
++import org.openmrs.eip.dbsync.repository.SyncEntityRepository;
++import org.openmrs.eip.dbsync.service.AbstractEntityService;
++import org.openmrs.eip.dbsync.service.TableToSyncEnum;
++import org.springframework.stereotype.Service;
++
++@Service
++public class AllergyReactionService extends AbstractEntityService<AllergyReaction, AllergyReactionModel> {
++
++    public AllergyReactionService(final SyncEntityRepository<AllergyReaction> repository,
++                          final EntityToModelMapper<AllergyReaction, AllergyReactionModel> entityToModelMapper,
++                          final ModelToEntityMapper<AllergyReactionModel, AllergyReaction> modelToEntityMapper) {
++        super(repository, entityToModelMapper, modelToEntityMapper);
++    }
++
++    @Override
++    public TableToSyncEnum getTableToSync() {
++        return TableToSyncEnum.ALLERGY_REACTION;
++    }
++}
+diff --git a/api/src/main/java/org/openmrs/eip/dbsync/service/light/impl/AllergyLightService.java b/api/src/main/java/org/openmrs/eip/dbsync/service/light/impl/AllergyLightService.java
+new file mode 100644
+index 0000000..0a84adb
+--- /dev/null
++++ b/api/src/main/java/org/openmrs/eip/dbsync/service/light/impl/AllergyLightService.java
+@@ -0,0 +1,39 @@
++package org.openmrs.eip.dbsync.service.light.impl;
++
++import org.openmrs.eip.dbsync.entity.light.AllergyLight;
++import org.openmrs.eip.dbsync.entity.light.ConceptLight;
++import org.openmrs.eip.dbsync.entity.light.PatientLight;
++import org.openmrs.eip.dbsync.repository.OpenmrsRepository;
++import org.openmrs.eip.dbsync.service.light.AbstractLightService;
++import org.openmrs.eip.dbsync.service.light.LightService;
++import org.springframework.stereotype.Service;
++
++@Service
++public class AllergyLightService extends AbstractLightService<AllergyLight> {
++	
++	/** OpenMRS reads this column as an enum, so the usual default text would not load. */
++	private static final String DEFAULT_ALLERGEN_TYPE = "OTHER";
++	
++	private LightService<PatientLight> patientService;
++	
++	private LightService<ConceptLight> conceptService;
++	
++	public AllergyLightService(OpenmrsRepository<AllergyLight> repository, LightService<PatientLight> patientService,
++	    LightService<ConceptLight> conceptService) {
++		
++		super(repository);
++		this.patientService = patientService;
++		this.conceptService = conceptService;
++	}
++	
++	@Override
++	protected AllergyLight createPlaceholderEntity(String uuid) {
++		AllergyLight allergy = new AllergyLight();
++		allergy.setPatient(patientService.getOrInitPlaceholderEntity());
++		allergy.setCodedAllergen(conceptService.getOrInitPlaceholderEntity());
++		allergy.setAllergenType(DEFAULT_ALLERGEN_TYPE);
++		allergy.setCreator(DEFAULT_USER_ID);
++		allergy.setDateCreated(DEFAULT_DATE);
++		return allergy;
++	}
++}
+diff --git a/api/src/test/java/org/openmrs/eip/dbsync/service/impl/AllergyReactionServiceTest.java b/api/src/test/java/org/openmrs/eip/dbsync/service/impl/AllergyReactionServiceTest.java
+new file mode 100644
+index 0000000..e589be5
+--- /dev/null
++++ b/api/src/test/java/org/openmrs/eip/dbsync/service/impl/AllergyReactionServiceTest.java
+@@ -0,0 +1,39 @@
++package org.openmrs.eip.dbsync.service.impl;
++
++import org.junit.jupiter.api.Assertions;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.mockito.Mock;
++import org.mockito.MockitoAnnotations;
++import org.openmrs.eip.dbsync.model.AllergyReactionModel;
++import org.openmrs.eip.dbsync.service.TableToSyncEnum;
++import org.openmrs.eip.dbsync.entity.AllergyReaction;
++import org.openmrs.eip.dbsync.mapper.EntityToModelMapper;
++import org.openmrs.eip.dbsync.mapper.ModelToEntityMapper;
++import org.openmrs.eip.dbsync.repository.SyncEntityRepository;
++
++public class AllergyReactionServiceTest {
++
++    @Mock
++    private SyncEntityRepository<AllergyReaction> repository;
++
++    @Mock
++    private EntityToModelMapper<AllergyReaction, AllergyReactionModel> entityToModelMapper;
++
++    @Mock
++    private ModelToEntityMapper<AllergyReactionModel, AllergyReaction> modelToEntityMapper;
++
++    private AllergyReactionService service;
++
++    @BeforeEach
++    public void init() {
++        MockitoAnnotations.initMocks(this);
++
++        service = new AllergyReactionService(repository, entityToModelMapper, modelToEntityMapper);
++    }
++
++    @Test
++    public void getTableToSync() {
++        Assertions.assertEquals(TableToSyncEnum.ALLERGY_REACTION, service.getTableToSync());
++    }
++}
+diff --git a/api/src/test/java/org/openmrs/eip/dbsync/service/light/impl/AllergyLightServiceTest.java b/api/src/test/java/org/openmrs/eip/dbsync/service/light/impl/AllergyLightServiceTest.java
+new file mode 100644
+index 0000000..51cb19d
+--- /dev/null
++++ b/api/src/test/java/org/openmrs/eip/dbsync/service/light/impl/AllergyLightServiceTest.java
+@@ -0,0 +1,51 @@
++package org.openmrs.eip.dbsync.service.light.impl;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.when;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++import org.openmrs.eip.dbsync.entity.light.AllergyLight;
++import org.openmrs.eip.dbsync.entity.light.ConceptLight;
++import org.openmrs.eip.dbsync.entity.light.PatientLight;
++import org.openmrs.eip.dbsync.repository.OpenmrsRepository;
++import org.openmrs.eip.dbsync.service.light.AbstractLightService;
++import org.openmrs.eip.dbsync.service.light.LightService;
++
++@ExtendWith(MockitoExtension.class)
++public class AllergyLightServiceTest {
++	
++	@Mock
++	private OpenmrsRepository<AllergyLight> repository;
++	
++	@Mock
++	private LightService<PatientLight> patientService;
++	
++	@Mock
++	private LightService<ConceptLight> conceptService;
++	
++	@Test
++	public void getOrInitEntity_shouldCreateAVoidedPlaceholderForAMissingAllergy() {
++		PatientLight patient = new PatientLight();
++		ConceptLight concept = new ConceptLight();
++		when(patientService.getOrInitPlaceholderEntity()).thenReturn(patient);
++		when(conceptService.getOrInitPlaceholderEntity()).thenReturn(concept);
++		when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
++		
++		AllergyLight allergy = new AllergyLightService(repository, patientService, conceptService).getOrInitEntity("uuid");
++		
++		assertEquals("uuid", allergy.getUuid());
++		assertSame(patient, allergy.getPatient());
++		assertSame(concept, allergy.getCodedAllergen());
++		//One of the values of org.openmrs.AllergenType
++		assertEquals("OTHER", allergy.getAllergenType());
++		assertTrue(allergy.isVoided());
++		assertEquals(AbstractLightService.DEFAULT_VOID_REASON, allergy.getVoidReason());
++	}
++	
++}
+diff --git a/api/src/test/java/org/openmrs/eip/dbsync/utils/SyncUtilsTest.java b/api/src/test/java/org/openmrs/eip/dbsync/utils/SyncUtilsTest.java
+index 3afd66d..63c3933 100644
+--- a/api/src/test/java/org/openmrs/eip/dbsync/utils/SyncUtilsTest.java
++++ b/api/src/test/java/org/openmrs/eip/dbsync/utils/SyncUtilsTest.java
+@@ -84,7 +84,7 @@ public class SyncUtilsTest {
+ 	@Test
+ 	public void getSyncedTableToSyncEnums_shouldReturnTheListOfTableToSyncEnumValuesForSyncedEntities() {
+ 		List<TableToSyncEnum> values = SyncUtils.getSyncedTableToSyncEnums();
+-		assertEquals(29, values.size());
++		assertEquals(30, values.size());
+ 		assertEquals(TableToSyncEnum.ALLERGY, values.iterator().next());
+ 		assertEquals(TableToSyncEnum.VISIT_ATTRIBUTE, values.get(values.size() - 1));
+ 	}
+diff --git a/receiver-app/src/main/resources/liquibase-receiver.xml b/receiver-app/src/main/resources/liquibase-receiver.xml
+index 90377be..d2b8995 100644
+--- a/receiver-app/src/main/resources/liquibase-receiver.xml
++++ b/receiver-app/src/main/resources/liquibase-receiver.xml
+@@ -959,6 +959,32 @@
+         </createTable>
+     </changeSet>
+ 
++    <!-- Before the change set below, which alters the table of every hash entity on a new database -->
++    <changeSet author="intellisoft" id="20270101-0900">
++        <preConditions onFail="MARK_RAN">
++            <not>
++                <tableExists tableName="allergy_reaction_hash" />
++            </not>
++        </preConditions>
++        <comment>Adding allergy_reaction_hash table</comment>
++
++        <createTable tableName="allergy_reaction_hash">
++            <column autoIncrement="true" name="id" type="BIGINT">
++                <constraints nullable="false" primaryKey="true" />
++            </column>
++            <column name="identifier" type="VARCHAR(255)">
++                <constraints nullable="false" unique="true" />
++            </column>
++            <column name="hash" type="varchar(32)">
++                <constraints nullable="false"/>
++            </column>
++            <column name="date_created" type="DATETIME(3)">
++                <constraints nullable="false" />
++            </column>
++            <column name="date_changed" type="DATETIME(3)" />
++        </createTable>
++    </changeSet>
++
+     <changeSet author="wluyima" id="20250612-1216" dbms="!h2">
+         <comment>
+             Changing date_created and date_changed column datatypes to datetime for all tables used to store hashes
+diff --git a/receiver-app/src/test/java/org/openmrs/eip/dbsync/receiver/management/ModifyDateDatatypeChangeSetTest.java b/receiver-app/src/test/java/org/openmrs/eip/dbsync/receiver/management/ModifyDateDatatypeChangeSetTest.java
+index ac23058..7759b87 100644
+--- a/receiver-app/src/test/java/org/openmrs/eip/dbsync/receiver/management/ModifyDateDatatypeChangeSetTest.java
++++ b/receiver-app/src/test/java/org/openmrs/eip/dbsync/receiver/management/ModifyDateDatatypeChangeSetTest.java
+@@ -10,7 +10,7 @@ public class ModifyDateDatatypeChangeSetTest {
+ 	@Test
+ 	public void shouldReturnFalseForANonSubclassTable() throws Exception {
+ 		Set<String> tables = new ModifyDateDatatypeChangeSet().getHashTableNames();
+-		Assertions.assertEquals(30, tables.size());
++		Assertions.assertEquals(31, tables.size());
+ 		for (String tableName : tables) {
+ 			Assertions.assertTrue(tableName.endsWith("_hash"));
+ 		}
+diff --git a/sender-app/src/main/resources/sender-application.properties b/sender-app/src/main/resources/sender-application.properties
+index ee87181..9a33c59 100644
+--- a/sender-app/src/main/resources/sender-application.properties
++++ b/sender-app/src/main/resources/sender-application.properties
+@@ -1,5 +1,5 @@
+ oauth.authenticator.use.camel=false
+-eip.watchedTables=PERSON,PATIENT,VISIT,ENCOUNTER,OBS,PERSON_ATTRIBUTE,PATIENT_PROGRAM,PATIENT_STATE,VISIT_ATTRIBUTE,ENCOUNTER_DIAGNOSIS,CONDITIONS,PERSON_NAME,ALLERGY,PERSON_ADDRESS,PATIENT_IDENTIFIER,ORDERS,DRUG_ORDER,TEST_ORDER,RELATIONSHIP,ENCOUNTER_PROVIDER,ORDER_GROUP,PATIENT_PROGRAM_ATTRIBUTE,USERS,PROVIDER,DIAGNOSIS_ATTRIBUTE,ORDER_ATTRIBUTE,ORDER_GROUP_ATTRIBUTE,REFERRAL_ORDER,DATAFILTER_ENTITY_BASIS_MAP
++eip.watchedTables=PERSON,PATIENT,VISIT,ENCOUNTER,OBS,PERSON_ATTRIBUTE,PATIENT_PROGRAM,PATIENT_STATE,VISIT_ATTRIBUTE,ENCOUNTER_DIAGNOSIS,CONDITIONS,PERSON_NAME,ALLERGY,ALLERGY_REACTION,PERSON_ADDRESS,PATIENT_IDENTIFIER,ORDERS,DRUG_ORDER,TEST_ORDER,RELATIONSHIP,ENCOUNTER_PROVIDER,ORDER_GROUP,PATIENT_PROGRAM_ATTRIBUTE,USERS,PROVIDER,DIAGNOSIS_ATTRIBUTE,ORDER_ATTRIBUTE,ORDER_GROUP_ATTRIBUTE,REFERRAL_ORDER,DATAFILTER_ENTITY_BASIS_MAP
+ ignore.previous.order.in.error.queue=true
+ 
+ # Logging

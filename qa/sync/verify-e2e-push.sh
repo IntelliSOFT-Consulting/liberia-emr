@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # QA check for the full sync path (LE-35, acceptance criterion 1): registers a patient at the
 # FACILITY, then gives them a visit, an ANC encounter with an observation, a programme
-# enrolment, a test order and a drug order, and asserts each one appears at CENTRAL intact
+# enrolment, a test order, a drug order and an allergy, and asserts each appears at CENTRAL intact
 # with the same UUID. That covers every route group in sync-entity-coverage.md through the
 # whole chain: facility REST write -> binlog -> Debezium -> sender -> Artemis -> receiver ->
 # central database. It also checks the sender watches exactly the tables the template declares.
@@ -106,6 +106,16 @@ pass "the programme enrolment arrives"
 [[ "$(central "$CENTRAL_URL/openmrs/ws/rest/v1/order/$DRUG_ORDER?v=custom:(drug:(uuid))" | field drug.uuid)" == "$DRUG" ]] \
   || fail "the drug order at central names the same drug"
 pass "test and drug orders arrive as their subclasses"
+
+echo "== recording an allergy with a coded and a free-text reaction =="
+record_allergy "$PATIENT"
+until_true "$TIMEOUT" reactions_are "$PATIENT" "$REACTION_1" "QA first text" \
+  || fail "the allergy reaches central with both reactions within ${TIMEOUT}s" "central has: $(reactions_at_central "$PATIENT" | paste -sd';' -)"
+pass "the allergy arrives with its coded and its free-text reaction"
+change_reactions "$PATIENT" "$REACTION_2" "QA second text"
+until_true "$TIMEOUT" reactions_are "$PATIENT" "$REACTION_2" "QA second text" \
+  || fail "changed reactions replace the earlier ones at central" "central has: $(reactions_at_central "$PATIENT" | paste -sd';' -)"
+pass "changed reactions replace the earlier ones at central"
 
 echo "== checking the sender watches the declared tables =="
 SYNC_CONTAINER="$(docker ps --format '{{.Names}}' | grep -m1 -E 'facility.*[-_]sync[-_]' || true)"
