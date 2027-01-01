@@ -106,6 +106,25 @@ replace the two REST resources to show a user themself as the recipient. Schedul
 changing, and deleting need Manage Alerts, as OpenMRS has it. REST has no way to mark an alert as read; the older
 screens do that for the user's own alert.
 
+### Allergies
+
+Allergies are not a module. The privileges of OpenMRS decide them, for every user (LE-690):
+
+| Role | View | Add, correct, *no known allergies* | Remove | Privileges |
+|---|---|---|---|---|
+| Clinician, Physician Assistant, Nurse, Midwife | Yes | Yes | Yes | Get, Add and Remove Allergies |
+| Pharmacist | Yes | No | No | Get Allergies |
+
+* Add Allergies covers a correction as well: OpenMRS accepts it, or Edit Allergies, for both. The roles hold only one.
+* The chart does not change the allergen of a saved entry. To correct a wrong one, the user removes the entry and adds
+  the right one. So the roles that record allergies also hold Remove Allergies.
+* To remove is to void. The entry stays in the database with who removed it, when, and why. REST offers no purge, and
+  a FHIR delete voids as well.
+* A correction changes the entry itself. The audit log keeps the change.
+* `AllergyListWrites` asks for Add or Edit Allergies when the whole list is saved, which is how REST records *no known
+  allergies*. REST and FHIR check the other writes through OpenMRS.
+* The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
+
 ### Roles that open forms
 
 Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get

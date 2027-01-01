@@ -124,6 +124,24 @@ public class ModuleEntitlementsTest {
 		}
 	}
 
+	/** Four roles record allergies, the Pharmacist reads them, and no other facility role holds a right to them (LE-690). */
+	@Test public void fourRolesRecordAllergiesAndThePharmacistReadsThem() throws Exception {
+		Map<String, String[]> rows = roles();
+		Set<String> names = new HashSet<>(Arrays.asList(ROLES));
+		names.addAll(Arrays.asList("Clinician", "Records Officer", "Remote History Service"));
+		for (String role : names) {
+			Set<String> held = grants(role, rows, new HashSet<String>());
+			held.removeIf(privilege -> !privilege.contains("Allergies"));
+			Set<String> expected = new HashSet<>();
+			if (Arrays.asList("Clinician", "Physician Assistant", "Nurse", "Midwife").contains(role)) {
+				// Add Allergies covers a correction. The chart corrects a wrong allergen by removing the entry.
+				expected.addAll(Arrays.asList("Get Allergies", "Add Allergies", "Remove Allergies"));
+			}
+			else if ("Pharmacist".equals(role)) { expected.add("Get Allergies"); }
+			assertEquals(role, expected, held);
+		}
+	}
+
 	/** Get Orders also covers orders of no module, and opens the laboratory work list (LE-668). */
 	@Test public void onlyThePhysicianAssistantReadsOrdersThroughItsModules() throws Exception {
 		Map<String, String[]> rows = roles();

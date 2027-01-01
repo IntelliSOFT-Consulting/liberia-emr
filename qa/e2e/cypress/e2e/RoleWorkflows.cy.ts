@@ -5,7 +5,7 @@ import { admin, api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST
 /**
  * The work a facility does, as the role that does it and never as admin (LE-645): opening a chart,
  * enrolling in antenatal care, ordering a test and recording its result (LE-30), prescribing and
- * dispensing in parts (LE-31). What each step stored is read back; the roles that must not are refused.
+ * dispensing in parts (LE-31), recording allergies (LE-690). What each step stored is read back; the roles that must not are refused.
  */
 
 const run = `${Date.now()}`;
@@ -217,6 +217,50 @@ describe('Facility work as the real roles', () => {
         });
       });
     });
+  });
+
+  it('lets four roles record allergies, lets the Pharmacist read them, and refuses every other write (LE-690)', () => {
+    const url = () => `${REST}/patient/${woman.patient}/allergy`;
+    const readers = ['Pharmacist', 'Lab Technician', 'Registrar', 'Facility in-charge'];
+    const state = () => asAdmin('GET', url());
+    const statusOf = (role: string, method: string, path: string, body?: Cypress.RequestBody) =>
+      api(userFor(role), method, path, body, false).then(({ status }) => status);
+
+    readers.forEach((role) => cy.then(() => statusOf(role, 'PUT', url(), {})).should('eq', 403));
+    cy.then(state).its('status').should('eq', 204);
+    cy.then(() => statusOf('Clinician', 'PUT', url(), {})).should('be.within', 200, 204);
+    cy.then(state).should(({ status, body }) => expect([status, body.results], 'no known allergies').to.deep.eq([200, []]));
+
+    asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,concept:(uuid))&limit=1`).then(({ body: drugs }) => ciel(21).then((other) => {
+      const allergy = (comment: string) => ({
+        allergen: { allergenType: 'DRUG', codedAllergen: { uuid: drugs.results[0].concept.uuid } }, comment, reactions: [{ reaction: { uuid: other } }],
+      });
+      const stored = (uuid: string) => asAdmin('GET', `${url()}/${uuid}?v=full`).its('body');
+      ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife'].forEach((role) => {
+        api(userFor(role), 'POST', url(), allergy('QA added'), false).then(({ status, body }) => {
+          expect(status, `${role} adds: ${JSON.stringify(body?.error?.message ?? '')}`).to.eq(201);
+          const entry = `${url()}/${body.uuid}`;
+          const fhir = `${FHIR}/AllergyIntolerance/${body.uuid}`;
+          statusOf(role, 'POST', entry, allergy('QA corrected')).should('eq', 200);
+          readers.forEach((reader) => {
+            statusOf(reader, 'POST', url(), allergy('QA refused')).should('eq', 403);
+            statusOf(reader, 'POST', entry, allergy('QA refused')).should('eq', 403);
+            statusOf(reader, 'DELETE', entry).should('eq', 403);
+            statusOf(reader, 'DELETE', fhir).should('be.at.least', 400);
+          });
+          api(userFor('Pharmacist'), 'GET', fhir).then(({ body: resource }) =>
+            statusOf('Pharmacist', 'PUT', fhir, { ...resource, note: [{ text: 'QA refused' }] }).should('be.at.least', 400));
+          // What prescribing and dispensing show.
+          ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((viewer) =>
+            api(userFor(viewer), 'GET', `${FHIR}/AllergyIntolerance?patient=${woman.patient}`).then(({ body: bundle }) =>
+              expect((bundle.entry ?? []).map((row: { resource: { id: string } }) => row.resource.id), viewer).to.deep.eq([body.uuid])));
+          stored(body.uuid).should((kept) => expect([kept.comment, kept.voided]).to.deep.eq(['QA corrected', false]));
+          statusOf(role, 'DELETE', `${entry}?purge=true`).should('be.at.least', 400);
+          statusOf(role, 'DELETE', entry).should('eq', 204);
+          stored(body.uuid).should((kept) => expect([kept.comment, kept.voided], 'removed, and kept on file').to.deep.eq(['QA corrected', true]));
+        });
+      });
+    }));
   });
 
   // The orders that the tests above placed: haemoglobin with its result, and amoxicillin.
