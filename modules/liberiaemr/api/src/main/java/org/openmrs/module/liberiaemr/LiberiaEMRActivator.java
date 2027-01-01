@@ -21,6 +21,7 @@ import org.openmrs.module.liberiaemr.lab.LabOnFhirTasks;
 import org.openmrs.module.liberiaemr.mfl.MflSchedule;
 import org.openmrs.module.liberiaemr.mfl.MflSettings;
 import org.openmrs.module.liberiaemr.mfl.MflSyncService;
+import org.openmrs.module.liberiaemr.reminders.AppointmentCleanupTask;
 import org.openmrs.module.liberiaemr.reminders.ReminderSenderTask;
 import org.openmrs.module.liberiaemr.sms.SmsGatewayService;
 
@@ -97,6 +98,7 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 		scheduleIdentityTask();
 		scheduleMflTask();
 		closeInterruptedSms();
+		AppointmentCleanupTask.schedule();
 		ReminderSenderTask.schedule();
 		LabOnFhirTasks.apply();
 		ProgramAutoCloseTask.schedule();

@@ -216,11 +216,11 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		appointment.setService(service);
 	}
 
-	private static Patient patient() { return Context.getPatientService().getPatient(CLIENT); }
+	static Patient patient() { return Context.getPatientService().getPatient(CLIENT); }
 
-	private static Date day(String date) { return Date.from(LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant()); }
+	static Date day(String date) { return Date.from(LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant()); }
 
-	private static Encounter encounter(String type, String date) {
+	static Encounter encounter(String type, String date) {
 		EncounterType known = Context.getEncounterService().getEncounterTypeByUuid(ContentUuids.get(type));
 		if (known == null) {
 			known = new EncounterType(type, type);
@@ -234,13 +234,13 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		return Context.getEncounterService().saveEncounter(encounter);
 	}
 
-	private static Obs answer(String question, String answer, String date) {
+	static Obs answer(String question, String answer, String date) {
 		Obs obs = new Obs(patient(), concept(question), day(date), null);
 		obs.setValueCoded(concept(answer));
 		return Context.getObsService().saveObs(obs, null);
 	}
 
-	private static Program program(String variable) {
+	static Program program(String variable) {
 		String uuid = variable.startsWith("var.") ? ContentUuids.get(variable) : uuid(variable);
 		Program program = new Program();
 		program.setUuid(uuid);
@@ -250,7 +250,7 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		return Context.getProgramWorkflowService().saveProgram(program);
 	}
 
-	private static PatientProgram enrol(Program program, String date) {
+	static PatientProgram enrol(Program program, String date) {
 		PatientProgram enrolment = new PatientProgram();
 		enrolment.setPatient(patient());
 		enrolment.setProgram(program);
@@ -275,7 +275,7 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 	private static String uuid(String name) { return java.util.UUID.nameUUIDFromBytes(name.getBytes()).toString(); }
 
 	/** A concept of the content by its variable, or any other by a name of this test. */
-	private static Concept concept(String name) {
+	static Concept concept(String name) {
 		String uuid = name.startsWith("var.") ? ContentUuids.get(name) : uuid(name);
 		Concept concept = Context.getConceptService().getConceptByUuid(uuid);
 		if (concept != null) { return concept; }

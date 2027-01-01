@@ -18,6 +18,7 @@ import org.openmrs.module.appointments.service.AppointmentServiceDefinitionServi
 import org.openmrs.module.appointments.service.AppointmentsService;
 import org.openmrs.event.EventListener;
 import org.openmrs.module.liberiaemr.LiberiaEMRActivator;
+import org.openmrs.module.liberiaemr.reminders.AppointmentCleanup;
 import org.openmrs.util.OpenmrsUtil;
 import org.springframework.stereotype.Component;
 
@@ -33,7 +34,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.ToIntFunction;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,12 +50,6 @@ public class NextContactDateEventListener implements EventListener {
 	private static final Log log = LogFactory.getLog(NextContactDateEventListener.class);
 
 	private static final ObjectMapper JSON = new ObjectMapper();
-
-	/**
-	 * One date at a time. The events of one save arrive on several threads in any order, and each handler first
-	 * looks at what is booked and then changes it.
-	 */
-	private static final Object BOOKING = new Object();
 
 	@Override
 	public void onMessage(final Message message) {
@@ -96,7 +90,7 @@ public class NextContactDateEventListener implements EventListener {
 		}
 
 		if (targetConceptUuid.equals(obs.getConcept().getUuid())) {
-			synchronized (BOOKING) {
+			synchronized (AppointmentCleanup.BOOKING) {
 				// What was read before waiting may be old.
 				Context.clearSession();
 				processNextVisitDate(obsService.getObsByUuid(obsUuid), action, adminService, obsService);
@@ -156,9 +150,7 @@ public class NextContactDateEventListener implements EventListener {
 				// The date was removed from a form and entered again: its appointment is still there.
 				return;
 			}
-			bookOrMove(obs, patient, own, serviceDefinition, appointmentsService,
-			    start -> othersInDefault(obs, start, services, defaultAppointmentServiceUuid,
-			        dates));
+			bookOrMove(booked);
 		}
 	}
 
@@ -209,7 +201,7 @@ public class NextContactDateEventListener implements EventListener {
 		/** What forms made for this start and service, whatever became of it. */
 		List<Appointment> made(Date start, AppointmentServiceDefinition service) {
 			List<Appointment> made = new ArrayList<>();
-			for (Appointment appointment : find(patient, service, start, null, appointmentsService)) {
+			for (Appointment appointment : find(patient, service, start, appointmentsService)) {
 				if (appointment.getCreator() != null && Daemon.isDaemonUser(appointment.getCreator())) {
 					made.add(appointment);
 				}
@@ -253,21 +245,28 @@ public class NextContactDateEventListener implements EventListener {
 		}
 	}
 
+	/** The version of a date before this one. Merging two records also saves a date anew, for the other person. */
+	private static Obs earlier(Obs date) {
+		Obs earlier = date.getPreviousVersion();
+		return earlier != null && OpenmrsUtil.nullSafeEquals(earlier.getPerson(), date.getPerson()) ? earlier : null;
+	}
+
 	/**
 	 * The date was cleared, or its form deleted: cancels the appointment that the form made, if it is still
-	 * Scheduled. An edit also voids the old date; then the new date moves the appointment, and nothing is done here.
+	 * Scheduled. If a person changed it last, it stays: staff have made it their own. An edit also voids the old
+	 * date; then the new date moves the appointment, and nothing is done here.
 	 */
 	static void cancelRemoved(Booked booked) {
 		if (booked.isReplaced()) {
 			return;
 		}
 		// Normally at the date itself. At an earlier version's when the form was deleted before its edit was handled.
-		for (Obs version = booked.obs; version != null && OpenmrsUtil.nullSafeEquals(version.getPerson(),
-		    booked.obs.getPerson()); version = version.getPreviousVersion()) {
+		for (Obs version = booked.obs; version != null; version = earlier(version)) {
 			List<Appointment> spare = version.getValueDatetime() == null ? Collections.<Appointment> emptyList()
 			        : booked.spare(appointmentStart(version.getValueDatetime()));
 			for (Appointment appointment : spare) {
-				if (appointment.getStatus() == AppointmentStatus.Scheduled) {
+				if (appointment.getStatus() == AppointmentStatus.Scheduled
+				        && AppointmentCleanup.isLastChangedBySystem(appointment)) {
 					booked.appointmentsService.changeStatus(appointment, AppointmentStatus.Cancelled.name(), new Date());
 					log.info("Cancelled an appointment whose next-visit date was removed");
 					return;
@@ -280,8 +279,9 @@ public class NextContactDateEventListener implements EventListener {
 	}
 
 	/**
-	 * The form was restored: so is its appointment, if it was cancelled here and not by staff, and its day is not
-	 * over. It stays the same appointment, so that its client is not reminded a second time.
+	 * The form was restored: so is its appointment, if it was cancelled here, and not by staff or by the
+	 * appointment clean-up, and its day is not over. It stays the same appointment, so that its client is not
+	 * reminded a second time.
 	 */
 	static void restore(Booked booked) {
 		Date start = appointmentStart(booked.obs.getValueDatetime());
@@ -295,7 +295,8 @@ public class NextContactDateEventListener implements EventListener {
 		}
 		for (Appointment appointment : made) {
 			if (appointment.getStatus() == AppointmentStatus.Cancelled && appointment.getChangedBy() != null
-			        && Daemon.isDaemonUser(appointment.getChangedBy())) {
+			        && AppointmentCleanup.isLastChangedBySystem(appointment)
+			        && !AppointmentCleanup.isCancelledHere(appointment)) {
 				booked.appointmentsService.changeStatus(appointment, AppointmentStatus.Scheduled.name(), new Date());
 				log.info("Restored the appointment of a restored next-visit date");
 				return;
@@ -347,76 +348,68 @@ public class NextContactDateEventListener implements EventListener {
 		return own;
 	}
 
-	/** How many other forms of this client have the same next-visit date and book the default service. */
-	static int othersInDefault(Obs obs, Date start, Map<String, String> services, String defaultServiceUuid,
-	        List<Obs> nextVisitDates) {
-		int others = 0;
-		for (Obs other : nextVisitDates) {
-			if (Boolean.TRUE.equals(other.getVoided()) || other.getValueDatetime() == null
-			        || OpenmrsUtil.nullSafeEquals(other.getUuid(), obs.getUuid())
-			        || appointmentStart(other.getValueDatetime()).getTime() != start.getTime()) {
-				continue;
-			}
-			String service = mappedService(other, services);
-			if (service == null || service.equals(defaultServiceUuid)) {
-				others++;
-			}
-		}
-		return others;
-	}
-
 	/**
 	 * Books the next visit. Editing a saved date reaches this listener as a new observation, because
 	 * core voids the old one and saves a replacement that points back to it. The appointment booked
 	 * for the old date is then moved, so that the client does not keep both. It is moved only while
 	 * it is still Scheduled: one that was attended, missed or cancelled is history and stays.
 	 * <p>
+	 * When a date is edited twice in a row, the event of the first edit finds its date voided and does nothing. So
+	 * the appointment can still be at any earlier version of the date. One that another form needs is never taken.
+	 * <p>
 	 * Forms booked the default service before they had their own. Such an appointment is moved too, and
-	 * gets the form's service with its new date, unless it can belong to another form.
-	 *
-	 * @param othersInDefault how many other forms booked the default service for a given start
+	 * gets the form's service with its new date.
 	 */
-	static void bookOrMove(Obs obs, Patient patient, AppointmentServiceDefinition serviceDefinition,
-	        AppointmentServiceDefinition defaultService, AppointmentsService appointmentsService,
-	        ToIntFunction<Date> othersInDefault) {
+	static void bookOrMove(Booked booked) {
+		Obs obs = booked.obs;
 		Date startDate = appointmentStart(obs.getValueDatetime());
 		Appointment appointment = null;
 
-		Obs previous = obs.getPreviousVersion();
-		// Merging two records also saves each observation again, for the other person. The appointment
-		// stays on the merged-away record, which the module no longer shows, so it is booked anew.
-		if (previous != null && previous.getValueDatetime() != null
-		        && OpenmrsUtil.nullSafeEquals(previous.getPerson(), obs.getPerson())) {
-			Date previousStart = appointmentStart(previous.getValueDatetime());
-			if (previousStart.getTime() == startDate.getTime()) {
-				// Something other than the date was edited; the date is already booked.
+		// After a merge the appointment stays on the merged-away record, which the module no longer shows, so it is
+		// booked anew: see earlier().
+		Obs previous = earlier(obs);
+		for (Obs version = previous; version != null && appointment == null; version = earlier(version)) {
+			if (version.getValueDatetime() == null) {
+				continue;
+			}
+			Date start = appointmentStart(version.getValueDatetime());
+			List<Appointment> spare = booked.spare(start);
+			if (!spare.isEmpty() && start.getTime() == startDate.getTime()) {
+				// Something other than the date was edited, or the date was changed back: it is already booked.
 				return;
 			}
-			List<Appointment> own = findScheduled(patient, serviceDefinition, previousStart, appointmentsService);
-			if (!own.isEmpty()) {
-				appointment = own.get(0);
-			} else if (!serviceDefinition.getUuid().equals(defaultService.getUuid())) {
-				List<Appointment> earlier = findScheduled(patient, defaultService, previousStart, appointmentsService);
-				if (earlier.size() > othersInDefault.applyAsInt(previousStart)) {
-					appointment = earlier.get(0);
-					appointment.setService(serviceDefinition);
-					// A service type belongs to one service.
-					appointment.setServiceType(null);
+			for (Appointment candidate : spare) {
+				if (candidate.getStatus() == AppointmentStatus.Scheduled) {
+					appointment = candidate;
+					break;
 				}
 			}
+			if (!spare.isEmpty()) {
+				break;
+			}
+		}
+		if (appointment == null && previous != null && previous.getValueDatetime() != null
+		        && appointmentStart(previous.getValueDatetime()).getTime() == startDate.getTime()) {
+			// The date was not edited, and staff moved or cancelled its appointment.
+			return;
 		}
 
 		boolean moved = appointment != null;
+		if (moved && !booked.own.getUuid().equals(appointment.getService().getUuid())) {
+			appointment.setService(booked.own);
+			// A service type belongs to one service.
+			appointment.setServiceType(null);
+		}
 		if (!moved) {
 			if (startDate.before(OpenmrsUtil.firstSecondOfDay(new Date()))) {
 				// An old form entered late, or old forms on a merged record: there is no visit to plan.
 				return;
 			}
 			appointment = new Appointment();
-			appointment.setPatient(patient);
+			appointment.setPatient(booked.patient);
 			appointment.setStatus(AppointmentStatus.Scheduled);
 			appointment.setAppointmentKind(AppointmentKind.Scheduled);
-			appointment.setService(serviceDefinition);
+			appointment.setService(booked.own);
 
 			// The encounter's location, unless clients are not booked there, such as an inpatient ward.
 			// Then it stays blank for staff to fill in: a facility can have several clinics.
@@ -430,8 +423,8 @@ public class NextContactDateEventListener implements EventListener {
 		// 30 minute duration
 		appointment.setEndDateTime(new Date(startDate.getTime() + 30 * 60 * 1000));
 
-		appointmentsService.validateAndSave(appointment);
-		log.info("Successfully " + (moved ? "moved" : "created") + " appointment for patient: " + patient.getUuid()
+		booked.appointmentsService.validateAndSave(appointment);
+		log.info("Successfully " + (moved ? "moved" : "created") + " appointment for patient: " + booked.patient.getUuid()
 		        + " on " + startDate);
 	}
 
@@ -445,19 +438,13 @@ public class NextContactDateEventListener implements EventListener {
 		return cal.getTime();
 	}
 
-	private static List<Appointment> findScheduled(Patient patient, AppointmentServiceDefinition serviceDefinition,
-	        Date start, AppointmentsService appointmentsService) {
-		return find(patient, serviceDefinition, start, AppointmentStatus.Scheduled, appointmentsService);
-	}
-
-	/** @param status null for any */
+	/** With any status. */
 	private static List<Appointment> find(Patient patient, AppointmentServiceDefinition serviceDefinition, Date start,
-	        AppointmentStatus status, AppointmentsService appointmentsService) {
+	        AppointmentsService appointmentsService) {
 		AppointmentSearchRequest request = new AppointmentSearchRequest();
 		request.setPatientUuid(patient.getUuid());
 		request.setStartDate(start);
 		request.setEndDate(start);
-		request.setStatus(status);
 		List<Appointment> found = new ArrayList<>();
 		for (Appointment candidate : appointmentsService.search(request)) {
 			if (candidate.getService() != null
