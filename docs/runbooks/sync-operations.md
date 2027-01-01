@@ -419,8 +419,27 @@ facility exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "INSERT INT
 ```
 
 Use the facility's own `SYNC_MGMT_DB_NAME` and database name if they differ. Running it twice does no harm. It is done
-when `openmrs_dbsync_watcher_db_events` is back at 0 and nothing waits for the receiver. Then compare
-`SELECT COUNT(*) FROM allergy_reaction` at both ends; central's count covers every facility.
+when `openmrs_dbsync_watcher_db_events` is back at 0 and nothing waits for the receiver.
+
+Then compare the two ends. Central holds the reactions of every facility, so its count alone says nothing about one.
+This lists each allergy with its reactions at both ends, and prints what differs for this facility's allergies:
+
+```bash
+pairs='SELECT a.uuid, r.uuid FROM allergy a JOIN allergy_reaction r ON r.allergy_id = a.allergy_id'
+all='SELECT uuid, 0 FROM allergy'
+facility exec -T db sh -c "mariadb -N -uroot -p\"\$MARIADB_ROOT_PASSWORD\" openmrs -e '$pairs UNION ALL $all'" > facility.tsv
+central exec -T db sh -c "mariadb -N -uroot -p\"\$MARIADB_ROOT_PASSWORD\" openmrs -e '$pairs'" > central.tsv
+awk -F'\t' 'NR==FNR { if ($2 == "0") own[$1]; else here[$2]; next }
+  { there[$2] } ($1 in own) && !($2 in here) { print "only at central:", $2 }
+  END { for (r in here) if (!(r in there)) print "not at central:", r }' facility.tsv central.tsv
+```
+
+- *not at central*: still on its way, or waiting in a retry queue (section 8).
+- *only at central*: a reaction that was removed at the facility while its sender did not watch the table. Central would
+  show it beside the present ones. Look at the allergy at both ends, then delete the row at central by its uuid.
+
+Do this while nobody edits allergies, or run it again for the lines it prints. The two files name no client; delete
+them afterwards.
 
 ## 12. Records every install shares
 
@@ -766,6 +785,10 @@ stopped at a facility for central's upgrade.
 **Rolling back.** Roll facilities back before central, never central below any facility's
 release, for the same content reason. Restoring central's database from the step 3 backup loses
 what arrived since; send those facilities' records again (section 11).
+
+A sender from before LE-706 does not watch the reactions of allergies. While a facility runs one after a rollback, the
+reactions that it removes are not removed at central. After the next upgrade, run the step *One table only* of section 11 there
+again, with its comparison. The same holds when a facility's database is restored from an older backup.
 
 This order has not yet been rehearsed on a staging pair; do that before the first production
 upgrade.

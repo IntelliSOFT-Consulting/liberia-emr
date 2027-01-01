@@ -280,7 +280,7 @@ Two entities needed a decision rather than configuration, both now settled:
 
 The set the sender watches is declared in
 `distribution/sync/application.properties.template` as `eip.watchedTables`, not inherited
-from the jar: 28 of dbsync's 34 entities, its own default minus
+from the jar. It has 29 tables: 28 of dbsync's 34 entities, which is its own default minus
 `DATAFILTER_ENTITY_BASIS_MAP`, whose module this distribution does not run, and
 `ALLERGY_REACTION`, which our patch adds ([entity coverage](sync-entity-coverage.md) §1.1).
 

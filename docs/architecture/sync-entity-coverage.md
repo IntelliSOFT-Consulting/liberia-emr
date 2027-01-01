@@ -308,10 +308,15 @@ that already syncs sends them once with the step in
 
 - The reconciliation check (`SyncRecordsMissing`) reads `date_created`, so it does not compare this table.
 - An allergy and its reactions are separate messages. When an allergy waits as a conflict, its reactions
-  still apply.
+  still apply. When a reaction waits as a conflict, a later delete of it waits too, and central shows the old and the
+  new reaction together until the conflict is decided.
+- A reaction that is removed while the sender does not watch the table, as after a rollback, stays at central. The
+  comparison in sync-operations.md section 11 finds it.
 - If the allergy is edited at central, its reactions there get new uuids, and the facility's next edit does not
   remove them. Central is read-only for clinical data (sync-eip.md 1.8c).
-- The table has no index on `uuid`, and dbsync finds rows by it. This is fast while the table is small.
+- The table has no index on `uuid`, and dbsync finds rows by it, about twice for each message. One lookup took about
+  14 ms with 100,000 rows and 130 ms with 1,000,000, and the receiver works through one queue. Add the index at central
+  before about 200,000 rows.
 
 ---
 
