@@ -191,13 +191,15 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 
 	/**
 	 * Pharmacy write plus a linked drug order. Call-scoped medication-dispense privilege when the
-	 * role was not given it. A missing link is denied.
+	 * role was not given it. A missing link is denied. What is saved must be what was prescribed: see
+	 * {@link DispenseRule}.
 	 */
 	public static void authorizeDispense(MedicationDispense dispense, boolean delete, List<String> proxied) {
 		if (!ModulePrivileges.matrixRole()) { return; }
 		if (dispense == null) { return; }
 		Ownership ownership = new ModuleRecordClassifier().assessDispense(dispense.getDrugOrder());
 		if (ModuleAccessPolicy.destroy(ownership, ModulePrivileges.current()) != Verdict.ALLOW) { deny(); }
+		if (!delete) { DispenseRule.require(dispense); }
 		String privilege = delete ? PrivilegeConstants.DELETE_MEDICATION_DISPENSE : PrivilegeConstants.EDIT_MEDICATION_DISPENSE;
 		if (!ModulePrivileges.own(privilege)) { proxy(proxied, privilege); }
 	}

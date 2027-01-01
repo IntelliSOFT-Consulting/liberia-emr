@@ -48,8 +48,83 @@ days, no location filter.
   requires `Manage Pharmacy` for the dispense.
 - **The patient search works again.** A term with a digit searches the identifier (whole number); any
   other term searches the names.
+- **A refusal shows its reason**, when dispensing, pausing or closing. The app showed a general error.
 - **The list is newest first.** `fhir2` returns the oldest prescriptions first and has no sort for
   them, so new ones were on the last page.
+
+### The server check
+
+`DispenseRule` in the `liberiaemr` module holds every dispense by a role in the access matrix to its
+prescription, for FHIR (used by the page) and REST:
+
+| Refused | Reason shown |
+| --- | --- |
+| Another medicine or product, dose, dose unit, route, frequency or dispensing unit | *Not the same as the prescription: ...* |
+| More than is left: quantity ordered, once more for each refill, less what was dispensed | *More than is left on the prescription.* |
+| A quantity below zero, or no prescription named | The reason |
+
+- FHIR answers 422 and REST 400.
+- A value that is left out is not a change, so pause and close work. Voided dispenses do not count.
+- The text instructions are not compared, because the page lets the pharmacist write in them. So for a
+  **free-text prescription** the dose in the text can still be edited while dispensing.
+- Records saved earlier are read as before. When one is corrected, what stays as it was stored
+  is accepted even if it differs from the prescription. Medicine, dose, unit and frequency count together:
+  all as stored, or all as prescribed. A quantity that is not raised is accepted for the same medicine and unit.
+- Dispenses of one prescription are decided one after the other, so two at once cannot pass the limit. This
+  counts on one dispense in each request, which is all that FHIR and REST accept here. If the
+  server has no free connection for 10 seconds, it answers *The server is busy. Try again.*
+
+## Substitution: interim rule
+
+**This is an interim rule taken from published recommendations. It is not a decision of the Ministry of
+Health.** It applies until the Ministry decides who may substitute.
+
+> A person who may dispense may give another product with the **same active ingredient, strength and
+> dosage form**, unless the prescriber marked the prescription "do not substitute". Any other change
+> needs a new prescription.
+
+| Source | What it says |
+| --- | --- |
+| Joint FIP/WHO guidelines on good pharmacy practice (WHO Technical Report Series 961, 2011, Annex 8), Role 1, Function E | The pharmacist assesses each prescription; generic substitution is recommended where possible |
+| The same, Role 2, Function B | Advice on other changes goes to the prescriber |
+| [Liberia National Drug Policy 2001](https://medbox.org/dl/5e148832db60a2044c2d3e71), section 2.3 | A cheaper generic equivalent may be given when dispensing, but not when there is none or when products vary considerably between sources; the prescriber then writes "do not substitute" |
+| [FIP policy statement](https://fip.org/file/2086) | Another active ingredient needs the prescriber, by an agreed protocol or by asking |
+
+### Nothing to choose today
+
+**No medicine in the formulary has an equivalent product.** Of the 393 rows, 161 have a strength and a
+dosage form, and no two of those share medicine, strength and form. The other 232 are names only, so
+they cannot be shown to be equivalent to anything. `pharmacy-dispensing.sh` prints the count.
+
+The formulary names medicines, not brands. Giving one maker's paracetamol 500 mg tablet in place of
+another's is therefore already an ordinary dispense of the product that was prescribed. A product
+list on the page would always be empty, so none was built, and the server accepts only the product
+prescribed. The lists for type and reason of substitution stay configured.
+
+### What the records can hold
+
+| Need | Where |
+| --- | --- |
+| Product ordered and given, type, reason, dispenser, date | The dispense has a field for each, linked to its order |
+| "Do not substitute" | The drug order has a yes/no field for it, `dispenseAsWritten`. REST can write it. The order form does not show it, and `fhir2` does not send it to Dispensing |
+| Brand, manufacturer, batch, expiry | **No field on the dispense.** Batch and expiry belong to stock (LE-33) |
+
+The prescriber's patient instructions are already shown on the dispensing form. The app has no place
+for the note to the pharmacist.
+
+### When equivalent products are added, or the Ministry decides
+
+1. `DispenseRule`: accept another product when medicine, strength and form are equal and filled in,
+   `dispenseAsWritten` is not set, and a type and a reason are given.
+2. Order form: a "Do not substitute" box that fills `dispenseAsWritten`.
+3. Dispensing: open the product alone. `allowModifyingPrescription` must stay `false`: it opens dose,
+   route and frequency too, stops the app when used with the quantity limit, and its list offers every
+   strength and form of the medicine.
+4. Settings to turn it off, to limit it to some roles, and to exclude medicines whose products vary
+   between sources. The policy names none, so that list would start empty.
+
+Today `Manage Pharmacy` decides who dispenses: Pharmacist, Nurse, Midwife, Physician Assistant, Facility
+in-charge and Systems Administrator.
 
 ## The exception paths
 
@@ -61,8 +136,8 @@ days, no location filter.
 | Out of stock, will come | *Pause*, reason *Medications unavailable* | *Paused*; can be dispensed later |
 | Out of stock, will not come | *Close*, same reason | *Closed*; the clinician prescribes something else |
 
-- **Substitution is locked for now.** When it is allowed, only formulations of the same drug concept
-  are offered. A different medicine always needs a new prescription, as the DAK asks (step 18).
+- A different medicine always needs a new prescription, as the DAK asks (step 18). See
+  [Substitution](#substitution-interim-rule).
 - The clinician sees *On hold*, *Declined* or *Completed* on the order in the chart's Orders page.
 
 ## What the pinned versions do not do
@@ -132,7 +207,7 @@ As a Physician Assistant, prescribe two medicines. As a Pharmacist at the Pharma
 3. Dispense part of the first medicine: it stays *Active* and shows what is left. Enter more than is
    left: it cannot be saved. Dispense the rest: it is *Completed*. If both parts are equal, the
    duplicate warning appears first.
-4. Product, dose, route and frequency cannot be changed.
+4. Product, dose, route and frequency cannot be changed. The instructions can.
 5. Pause the second medicine with *Medications unavailable*, then dispense it.
 6. Close a prescription. The prescriber sees *Declined* on the order.
 7. Record what happens with a course that ended last month, and with a prescription the clinician stops
@@ -142,8 +217,11 @@ As a Physician Assistant, prescribe two medicines. As a Pharmacist at the Pharma
 
 - Which product, strength and form does each of the 232 bare rows mean, and should they be offered?
 - Should medicines show the name used in Liberia, such as paracetamol?
-- Who may substitute a medicine, or change the dose, route or frequency, while dispensing? The app
-  opens all of them together. Until this is answered they stay locked.
+- Does the Ministry confirm the [interim rule](#substitution-interim-rule), and which of the six roles
+  that dispense may substitute? May anyone change the dose, route or frequency while dispensing?
+- Should the formulary list brands or makers of one medicine? Only then is there a product to choose.
+- Must the brand, maker or batch given be recorded for each patient?
+- For which medicines do products vary so much between sources that they must never be substituted?
 - Who may correct or delete a dispense record?
 - After how many days does an undispensed prescription lapse? The app uses 90.
 - What must a medicine label show, and on what printer?
