@@ -274,8 +274,8 @@ describe('Facility work as the real roles', () => {
             statusOf(reader, 'DELETE', entry).should('eq', 403);
             statusOf(reader, 'DELETE', fhir).should('be.at.least', 400);
           });
-          api(userFor('Pharmacist'), 'GET', fhir).then(({ body: resource }) =>
-            statusOf('Pharmacist', 'PUT', fhir, { ...resource, note: [{ text: 'QA refused' }] }).should('be.at.least', 400));
+          ['Pharmacist', 'Facility in-charge'].forEach((viewer) => api(userFor(viewer), 'GET', fhir).then(({ body: resource }) =>
+            statusOf(viewer, 'PUT', fhir, { ...resource, note: [{ text: 'QA refused' }] }).should('be.at.least', 400)));
           // What prescribing and dispensing show.
           viewers.forEach((viewer) =>
             api(userFor(viewer), 'GET', `${FHIR}/AllergyIntolerance?patient=${woman.patient}`).then(({ body: bundle }) =>
