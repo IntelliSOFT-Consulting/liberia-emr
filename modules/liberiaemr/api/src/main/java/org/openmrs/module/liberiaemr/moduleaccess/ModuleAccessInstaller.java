@@ -212,18 +212,20 @@ public final class ModuleAccessInstaller {
 	private static void adviseVisitVoids() {
 		List<Object> proxies = new ArrayList<>();
 		proxies.add(Context.getService(VisitService.class));
+		proxies.add(Context.getService(PatientService.class));
 		try { proxies.addAll(Context.getRegisteredComponents(Class.forName("org.openmrs.module.fhir2.api.dao.FhirVisitDao"))); }
 		catch (ClassNotFoundException e) { log.info("FHIR visit deletes are not advised; FHIR is not installed"); }
 		for (Object proxy : proxies) {
 			if (!(proxy instanceof Advised)) {
-				log.error("Deleting a visit could not be advised");
+				log.error("Deleting a visit or a client could not be advised");
 				continue;
 			}
-			boolean fhir = !(proxy instanceof VisitService);
+			String voids = proxy instanceof VisitService ? "voidVisit" : proxy instanceof PatientService ? "voidPatient" : "delete";
+			boolean fhir = "delete".equals(voids);
 			MethodInterceptor rule = new VisitVoids();
 			((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(fhir ? new FhirAnswer(rule) : rule) {
 				@Override
-				public boolean matches(Method method, Class<?> targetClass) { return (fhir ? "delete" : "voidVisit").equals(method.getName()); }
+				public boolean matches(Method method, Class<?> targetClass) { return voids.equals(method.getName()); }
 			});
 		}
 	}

@@ -292,24 +292,140 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 		Set<String> full = ShippedRoles.all().get("Privilege Level: Full");
 		ShippedRoles.signIn("Privilege Level: Full", full);
 		Context.clearSession();
-		MockHttpServletResponse hidden = delete(visit);
+		MockHttpServletResponse hidden = delete("visit", visit);
 		// REST 3.5.0 answers 400 to a refusal of this kind. Older versions have no handler for it.
 		assertTrue(hidden.getStatus() >= 400);
 		assertTrue(hidden.getContentAsString().contains("This visit cannot be deleted. Ask a system administrator."));
-		MockHttpServletResponse other = delete(visible);
+		MockHttpServletResponse other = delete("visit", visible);
 		assertEquals(hidden.getStatus(), other.getStatus());
 		assertEquals(message(hidden), message(other));
-		assertTrue(delete(empty).getStatus() < 300);
-		assertTrue(delete(last.getUuid()).getStatus() < 300);
+		assertTrue(delete("visit", empty).getStatus() < 300);
+		assertTrue(delete("visit", last.getUuid()).getStatus() < 300);
 		Context.flushSession();
 		Context.clearSession();
 		assertEquals("nothing was voided", 2L, session().createQuery("select count(e) from Encounter e where e.voided = false and e.visit.voided = false "
 		        + "and e.visit.uuid in (:uuids)").setParameterList("uuids", Arrays.asList(visit, visible)).uniqueResult());
 		// A role without Delete Visits is told that, whatever the visit holds.
 		ShippedRoles.signIn("Nurse", ShippedRoles.all().get("Nurse"));
-		assertEquals(403, delete(visit).getStatus());
+		assertEquals(403, delete("visit", visit).getStatus());
 		Context.authenticate("admin", "test");
-		assertTrue(delete(visible).getStatus() < 300);
+		assertTrue(delete("visit", visible).getStatus() < 300);
+	}
+
+	/** The encounters, and then the visits, of this client that are not voided; and whether the client is. */
+	private static String left(Patient client) {
+		Context.flushSession();
+		Context.clearSession();
+		return session().createNativeQuery("select count(*) from encounter where voided = false and patient_id = :id").setParameter("id", client.getId()).uniqueResult()
+		        + " encounters, " + session().createNativeQuery("select count(*) from visit where voided = false and patient_id = :id").setParameter("id", client.getId()).uniqueResult()
+		        + " visits, client " + (Boolean.TRUE.equals(session().createNativeQuery("select voided from patient where patient_id = :id").setParameter("id", client.getId()).uniqueResult()) ? "deleted" : "kept");
+	}
+
+	private EncounterType withPrivilege(String name) {
+		EncounterType other = new EncounterType(name, name);
+		other.setUuid(ContentUuids.get("var.encountertype." + name + ".uuid"));
+		Privilege view = Context.getUserService().getPrivilege("Manage General Consultation");
+		if (view == null) { view = Context.getUserService().savePrivilege(new Privilege("Manage General Consultation", "QA")); }
+		other.setViewPrivilege(view);
+		other.setEditPrivilege(view);
+		return Context.getEncounterService().saveEncounterType(other);
+	}
+
+	private static void undelete(String resource, String uuid) throws Exception {
+		org.openmrs.module.webservices.rest.SimpleObject body = new org.openmrs.module.webservices.rest.SimpleObject();
+		body.add("deleted", "false");
+		Context.getRegisteredComponents(MainResourceController.class).get(0).update(resource, uuid, body,
+		    new MockHttpServletRequest("POST", "/openmrs/ws/rest/v1/" + resource + "/" + uuid), new MockHttpServletResponse());
+	}
+
+	/** An ordinary and an HIV encounter in a visit each, and one without a visit, next to the private one. */
+	private void moreRecords() {
+		EncounterType ward = Context.getEncounterService().saveEncounterType(new EncounterType("QA ward", "QA ward"));
+		visitWith(ward);
+		visitWith(withPrivilege("hiv-care-visit"));
+		Encounter loose = fresh();
+		loose.setEncounterType(ward);
+		loose.setForm(null);
+		Context.getEncounterService().saveEncounter(loose);
+	}
+
+	/** DELETE of the patient resource, which voids the visits one by one before the client. */
+	@Test public void aSuperUserDeletesAClientWithRecordsAndRestoresThem() throws Exception {
+		moreRecords();
+		// The dataset has no preferred identifier, and core does not restore a client without one.
+		patient.getActiveIdentifiers().get(0).setPreferred(true);
+		Context.getPatientService().savePatient(patient);
+		String before = left(patient);
+		assertEquals("4 encounters, 3 visits, client kept", before);
+		assertTrue(delete("patient", patient.getUuid()).getStatus() < 300);
+		assertEquals("0 encounters, 0 visits, client deleted", left(patient));
+		undelete("patient", patient.getUuid());
+		assertTrue(left(patient).endsWith("0 visits, client kept"));
+		// OpenMRS restores a client without the visits. Each visit brings back what was voided with it.
+		for (Object uuid : session().createNativeQuery("select uuid from visit where void_reason = 'Patient deleted' and patient_id = :id")
+		        .setParameter("id", patient.getId()).list()) { undelete("visit", (String) uuid); }
+		assertEquals(before, left(patient));
+	}
+
+	/** Nothing is voided, and the answer does not tell a hidden record from a visible one. */
+	@Test public void aClientWithRecordsIsNotDeletedByOthersAndNotInPart() throws Exception {
+		Patient hidden = patient;
+		Patient visible = Context.getPatientService().getPatient(7);
+		// The first visit of each client is empty, and would be voided before the one that is refused.
+		patient = visible;
+		visitWith(null);
+		patient = hidden;
+		Visit empty = visitWith(null);
+		empty.setStartDatetime(new Date(System.currentTimeMillis() - 3600000));
+		Context.getVisitService().saveVisit(empty);
+		String[] before = { left(hidden), left(visible) };
+		Set<String> full = ShippedRoles.all().get("Privilege Level: Full");
+		ShippedRoles.signIn("Privilege Level: Full", full);
+		MockHttpServletResponse first = delete("patient", hidden.getUuid());
+		MockHttpServletResponse second = delete("patient", visible.getUuid());
+		assertTrue(first.getContentAsString(), first.getContentAsString().contains("This client cannot be deleted. Ask a system administrator."));
+		assertTrue(first.getStatus() >= 400 && first.getStatus() != 403);
+		assertEquals(first.getStatus(), second.getStatus());
+		assertEquals(message(first), message(second));
+		assertEquals(before[0], left(hidden));
+		assertEquals(before[1], left(visible));
+
+		// A user who may delete visits but no client is told so before a visit is gone.
+		Set<String> visitsOnly = new HashSet<>(full);
+		visitsOnly.remove(PrivilegeConstants.DELETE_PATIENTS);
+		ShippedRoles.signIn("QA visits only", visitsOnly);
+		assertEquals(403, delete("patient", hidden.getUuid()).getStatus());
+		assertEquals(before[0], left(hidden));
+	}
+
+	/** Without visits REST voids the client at once. */
+	@Test public void aRecordOutsideAVisitCountsAsWell() throws Exception {
+		Patient none = Context.getPatientService().getPatient(6);
+		patient = none;
+		Encounter loose = Context.getEncounterService().saveEncounter(fresh());
+		for (Visit each : Context.getVisitService().getVisitsByPatient(none)) { Context.getVisitService().voidVisit(each, "QA"); }
+		if (loose.getVoided()) { Context.getEncounterService().unvoidEncounter(loose); }
+		String before = left(none);
+		ShippedRoles.signIn("Privilege Level: Full", ShippedRoles.all().get("Privilege Level: Full"));
+		assertTrue(delete("patient", none.getUuid()).getStatus() >= 400);
+		assertEquals(before, left(none));
+	}
+
+	@Test public void aClientWithoutRecordsIsDeletedAsBefore() throws Exception {
+		Context.authenticate("admin", "test");
+		for (int visits = 0; visits < 3; visits += 2) {
+			Patient made = Context.getPatientService().getPatient(visits == 0 ? 6 : 2);
+			for (Encounter each : Context.getEncounterService().getEncountersByPatient(made)) { Context.getEncounterService().voidEncounter(each, "QA"); }
+			for (Visit each : Context.getVisitService().getVisitsByPatient(made)) { Context.getVisitService().voidVisit(each, "QA"); }
+			patient = made;
+			for (int i = 0; i < visits; i++) { visitWith(null); }
+			assertEquals("0 encounters, " + visits + " visits, client kept", left(made));
+			ShippedRoles.signIn("Privilege Level: Full", ShippedRoles.all().get("Privilege Level: Full"));
+			MockHttpServletResponse answer = delete("patient", made.getUuid());
+			assertTrue(answer.getContentAsString(), answer.getStatus() < 300);
+			assertEquals("0 encounters, 0 visits, client deleted", left(made));
+			Context.authenticate("admin", "test");
+		}
 	}
 
 	/** As the merge of two visits does: the encounters are moved, and the visit that is left empty is voided. */
@@ -348,12 +464,12 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 		return made;
 	}
 
-	private static MockHttpServletResponse delete(String uuid) throws Exception {
-		MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/openmrs/ws/rest/v1/visit/" + uuid);
+	private static MockHttpServletResponse delete(String resource, String uuid) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/openmrs/ws/rest/v1/" + resource + "/" + uuid);
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		MainResourceController rest = Context.getRegisteredComponents(MainResourceController.class).get(0);
 		Object rendered = null;
-		try { rest.delete("visit", uuid, "QA", request, response); }
+		try { rest.delete(resource, uuid, "QA", request, response); }
 		catch (Exception e) {
 			// As Spring does: the handler of this exception where REST has one, which answers 400, or the general one.
 			java.lang.reflect.Method handler = null;
