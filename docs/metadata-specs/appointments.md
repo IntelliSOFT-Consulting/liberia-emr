@@ -4,7 +4,8 @@ Implements DAK process EMR.K, Appointment Scheduling, with the pinned community 
 appointments module 2.1.0 (Bahmni) and `@openmrs/esm-appointments-app` 11.1.0. Statements about
 them below were read from their source at those versions.
 
-> Status: booking and all attendance states work. **SMS reminders do not**: see §5.
+> Status: booking and all attendance states work. **SMS reminders do not**: only the gateway for
+> them exists, and it is off. See §5.
 
 ## 1. Steps and states
 
@@ -102,35 +103,37 @@ Known limits:
   Planning form the date is a repeat pregnancy test, not a method review
   ([mch.md](mch.md), open item 24), so form and service do not map one to one.
 
-## 5. SMS reminders: not supported by what is installed
+## 5. SMS reminders: a gateway, but no reminders yet
 
-The appointments module has a reminder task and two switches
-(`sms.enableAppointmentReminderSMSAlert`, `sms.enableAppointmentBookingSMSAlert`). Both are fixed
-to off. Turning them on would not send reminders:
+**The gateway exists and is off.** The `liberiaemr` module can send an SMS through a provider that a setting
+chooses: Orange, Africa's Talking, Twilio, Infobip, or another described by a template
+([ADR 0017](../adr/0017-sms-gateway.md), [runbook](../runbooks/sms-gateway.md)). Only an administrator's test
+message uses it. No message goes to a client.
+
+**What a reminder still needs:**
+
+- The consent of the client, recorded and checked. The gateway sends nothing unless its caller says that
+  consent was given.
+- A scheduled task that finds the appointments, checks consent, writes the text and calls the gateway once for
+  each. EMR.K allows the message only with the client's agreement and without the service name.
+- A decision which server sends, the facility or central. Appointments are not synced, so central does not have
+  them today. The options are in the ADR.
+- The hours in which messages may go out. Orange's terms for Liberia allow none from 22:00 to 06:00.
+
+**The appointments module's own reminders stay off.** It has a task and two switches
+(`sms.enableAppointmentReminderSMSAlert`, `sms.enableAppointmentBookingSMSAlert`), both fixed to off.
+They do not use our gateway, and turning them on would not send reminders:
 
 - Sending is done by Bahmni's separate *communication* module and an SMS service behind it.
   Neither is in this distribution.
 - It reads the phone number from a person attribute named `phoneNumber`. Ours is *Telephone
   Number*.
 - The reminder task stops at the first client with no phone number, so later clients are skipped.
-
-It also fails the privacy rule of EMR.K, which allows a message only with the client's agreement
-and without the service name:
-
-- There is no consent check, and consent is not recorded today (EMR.A.NDE7 is proposed).
-- The communication module's standard text contains the client's name, identifier and the service,
-  and adds the provider's name.
+- There is no consent check. The standard text contains the client's name, identifier and the
+  service, and adds the provider's name.
 - Dates are written in the time zone `sms.timezone`, whose default is `IST`.
 
-**Smallest sound option, once the gateway is chosen (Q20).** One scheduled task in
-`modules/liberiaemr`, built like the MFL sync there: off by default, gateway address and
-credentials from the environment, nothing sent when they are absent. It would read tomorrow's
-`Scheduled` appointments, skip clients without recorded consent, send once for each appointment,
-and log the result without the phone number or text. Suggested content: facility name, date and
-time only. The alternative, adding the communication module and its SMS service, still needs an
-upstream change for consent and for the skipped clients.
-
-Until then the date is written on the client's card, as EMR.K describes. The acceptance test "a
+Until reminders exist the date is written on the client's card, as EMR.K describes. The acceptance test "a
 reminder fires on a test number" stays open.
 
 ## 6. Tests

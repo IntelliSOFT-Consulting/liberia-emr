@@ -6,3 +6,4 @@ ${var.privilege.manage-facility-sync.uuid},,Manage Facility Sync,Inspect and ret
 ${var.privilege.register-maternal-program.uuid},,Register Maternal Program,"Enrol a patient in ANC, L&D, PNC or Family Planning"
 ${var.privilege.view-mfl-sync.uuid},,View MFL Sync,Read the Master Facility List sync status and run history
 ${var.privilege.manage-mfl-sync.uuid},,Manage MFL Sync,"Change the Master Facility List sync settings, test the connection and start a run"
+${var.privilege.manage-sms-gateway.uuid},,Manage SMS Gateway,"See the state of the SMS gateway and its send records, and send one fixed test message. Held by no role until the MOH names one (ADR 0017)."
