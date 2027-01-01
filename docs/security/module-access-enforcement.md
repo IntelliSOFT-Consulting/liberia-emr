@@ -418,6 +418,8 @@ holds for users outside the matrix as well.
   privilege (HIV and SRH as well). The user is shown none of them. Who may merge has not changed.
 * `VisitVoids` refuses to delete a visit that holds an encounter, over REST (400) and FHIR (422), with one answer for every such
   visit. Remove or move its encounters first. A super user may delete it. An empty visit is deleted as before.
+* A client in whose record something was recorded can be deleted only by a super user. Anyone else gets the same answer for
+  every such client, and nothing is deleted. To restore a deleted client, restore the client first and then each visit.
 * The forms menu leaves out a form whose encounter type names an edit privilege that the user does not hold.
 * Central does not return these encounters, or anything recorded in them, to another facility
   ([ADR 0007](../adr/0007-pulled-record-scope.md)).
@@ -520,7 +522,8 @@ prescription that it names. The page, its rules and who records are in
 | Record, correct, remove a dose | The same, with `Record Medication Doses` in the user's own roles. Nurse and Midwife hold it |
 | Write a dose in any other way | Nobody. `DoseWrites` refuses it in EncounterService, ObsService and the FHIR DAOs, for every user |
 
-- Merging, voiding and restoring a patient move the doses along.
+- Merging, voiding and restoring a patient move the doses along. So does voiding or restoring a whole visit, which only a
+  super user may do when it holds doses. Others are answered with 400, before anything in that visit changes.
 - At central the chart is read only.
 - The names of hidden sensitive medicines are left out, and they take no dose (ADR 0016).
 

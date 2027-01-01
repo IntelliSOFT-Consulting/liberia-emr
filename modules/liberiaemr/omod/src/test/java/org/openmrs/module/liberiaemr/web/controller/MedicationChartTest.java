@@ -48,6 +48,7 @@ import org.openmrs.GlobalProperty;
 import org.openmrs.Obs;
 import org.openmrs.Patient;
 import org.openmrs.Visit;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.ContentUuids;
@@ -519,6 +520,61 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		Context.getEncounterService().saveEncounter(other);
 	}
 
+	@Test public void aSuperUserDeletesAVisitWithItsDosesAndBringsItBack() throws Exception {
+		List<?> before = correctedAndCurrent();
+		String uuid = visit.getUuid();
+		Context.getVisitService().voidVisit(visit, "Made by mistake");
+		Context.flushSession();
+		Context.clearSession();
+		assertEquals(0L, count("from Encounter e where e.voided = false and e.visit.uuid = '" + uuid + "'"));
+		Context.getVisitService().unvoidVisit(Context.getVisitService().getVisitByUuid(uuid));
+		Context.flushSession();
+		Context.clearSession();
+		assertEquals("the corrected record stays corrected", before, chart().get("doses"));
+		// A dose by itself is still refused.
+		try { Context.getEncounterService().voidEncounter(Context.getEncounterService().getEncounterByUuid((String) uuidOf(before.get(0))), "test"); fail("one dose"); }
+		catch (ContextAuthenticationException e) { assertTrue(e.getMessage().contains("Medication chart page only")); }
+	}
+
+	/** REST deletes the visits of the client first, and then the client. */
+	@Test public void aSuperUserDeletesAClientOverRestAndBringsTheDosesBack() throws Exception {
+		List<?> before = correctedAndCurrent();
+		String uuid = visit.getUuid();
+		assertEquals(204, delete("patient", patient.getUuid()));
+		Context.clearSession();
+		assertTrue(Context.getPatientService().getPatient(7).getVoided());
+		assertEquals(0L, count("from Encounter e where e.voided = false and e.visit.uuid = '" + uuid + "'"));
+		Context.getPatientService().unvoidPatient(Context.getPatientService().getPatient(7));
+		Visit deleted = Context.getVisitService().getVisitByUuid(uuid);
+		if (deleted.getVoided()) { Context.getVisitService().unvoidVisit(deleted); }
+		Context.flushSession();
+		Context.clearSession();
+		assertEquals(before, chart().get("doses"));
+	}
+
+	@Test public void anyoneElseIsRefusedBeforeAnythingInTheVisitChanges() throws Exception {
+		correctedAndCurrent();
+		String uuid = visit.getUuid();
+		String live = "from Encounter e where e.voided = false and e.visit.uuid = '" + uuid + "'";
+		long held = count(live);
+		signIn("Privilege Level: Full");
+		for (String[] named : new String[][] { { "visit", uuid }, { "patient", patient.getUuid() } }) {
+			assertEquals(named[0], 400, delete(named[0], named[1]));
+			Context.flushSession();
+			Context.clearSession();
+			assertEquals(named[0], held, count(live));
+			assertFalse(Context.getVisitService().getVisitByUuid(uuid).getVoided());
+			assertFalse(Context.getPatientService().getPatient(7).getVoided());
+		}
+		asAdmin();
+		Context.getVisitService().voidVisit(Context.getVisitService().getVisitByUuid(uuid), "Made by mistake");
+		Context.flushSession();
+		Context.clearSession();
+		signIn("Privilege Level: Full");
+		try { Context.getVisitService().unvoidVisit(Context.getVisitService().getVisitByUuid(uuid)); fail("brings doses back"); }
+		catch (ValidationException e) { assertEquals(0L, count(live)); }
+	}
+
 	@Test public void mergingTwoRecordsOfAClientKeepsTheDoses() throws Exception {
 		signIn("Nurse");
 		String uuid = (String) saved(given(regular, ago(HOUR))).get("uuid");
@@ -706,6 +762,38 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 	private void signIn(String role) throws Exception { ShippedRoles.signIn(role, ShippedRoles.all().get(role)); }
 
 	private static void asAdmin() { Context.authenticate("admin", "test"); }
+
+	/** One dose that was corrected and the one in its place, as the chart shows them. Goes on as an administrator. */
+	private List<?> correctedAndCurrent() throws Exception {
+		signIn("Nurse");
+		String first = (String) saved(given(regular, ago(HOUR))).get("uuid");
+		Map<String, Object> fixed = given(regular, ago(2 * HOUR));
+		fixed.put("why", "Wrong time");
+		controller.correct(patient.getUuid(), first, fixed, request);
+		asAdmin();
+		// OpenMRS restores what was voided in the same second as the visit, so the correction is made a minute earlier.
+		String earlier = new java.sql.Timestamp(ago(MINUTE).getTime()).toString();
+		String corrected = " = (select encounter_id from encounter where uuid = '" + first + "')";
+		sql("update obs set date_voided = '" + earlier + "' where encounter_id" + corrected);
+		sql("update encounter set date_voided = '" + earlier + "' where uuid = '" + first + "'");
+		Context.clearSession();
+		visit = Context.getVisitService().getVisitByUuid(visit.getUuid());
+		List<?> doses = (List<?>) chart().get("doses");
+		assertEquals(2, doses.size());
+		return doses;
+	}
+
+	/** Through the resource of the REST module, and its answer to an error. */
+	private static int delete(String resource, String uuid) throws Exception {
+		MainResourceController rest = Context.getRegisteredComponents(MainResourceController.class).get(0);
+		MockHttpServletRequest asked = new MockHttpServletRequest("DELETE", "/openmrs/ws/rest/v1/" + resource + "/" + uuid);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		try { rest.delete(resource, uuid, "e2e-cleanup", asked, response); }
+		// The pinned REST module answers this exception with 400. The older one that the tests can run with has no such rule.
+		catch (ValidationException e) { return 400; }
+		catch (Exception e) { rest.handleException(e, asked, response); }
+		return response.getStatus();
+	}
 
 	/** A dose of a regular prescription, as an administrator. */
 	private void saved2(String order) throws Exception {

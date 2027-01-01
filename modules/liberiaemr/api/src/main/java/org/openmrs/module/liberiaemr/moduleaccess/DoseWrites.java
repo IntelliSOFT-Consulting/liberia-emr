@@ -24,21 +24,31 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.hibernate.FlushMode;
 import org.hibernate.SessionFactory;
+import org.hibernate.query.Query;
 import org.openmrs.Encounter;
 import org.openmrs.Obs;
+import org.openmrs.User;
+import org.openmrs.Visit;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.PatientService;
+import org.openmrs.api.ValidationException;
+import org.openmrs.api.VisitService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.ContentUuids;
+import org.openmrs.util.PrivilegeConstants;
 import org.springframework.aop.framework.Advised;
 import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
+import org.springframework.validation.BindException;
+import org.springframework.validation.Errors;
 
 /**
  * A dose on the medication chart is written by {@code MedicationChart} and by nothing else, for every user (LE-710).
  * It checks the prescription, the time and the earlier doses, and a save by REST, FHIR or another page would pass all
- * of that by. Merging, voiding and restoring a patient still move their doses along.
+ * of that by. Merging, voiding and restoring a patient still move their doses along. A super user may void and restore a
+ * whole visit with its doses, which is also how REST starts to delete a patient. For anyone else such a visit is refused
+ * before core voids its first encounter.
  */
 public final class DoseWrites implements MethodInterceptor {
 	private static final Log log = LogFactory.getLog(DoseWrites.class);
@@ -46,6 +56,9 @@ public final class DoseWrites implements MethodInterceptor {
 	private static final Set<String> WRITES = new HashSet<>(Arrays.asList("saveEncounter", "voidEncounter", "unvoidEncounter",
 	    "purgeEncounter", "transferEncounter", "saveObs", "voidObs", "unvoidObs", "purgeObs"));
 	private static final Set<String> WHOLE_PATIENT = new HashSet<>(Arrays.asList("mergePatients", "voidPatient", "unvoidPatient"));
+	/** Core purges no visit that has an encounter, voided or not. */
+	private static final Set<String> WHOLE_VISIT = new HashSet<>(Arrays.asList("voidVisit", "unvoidVisit"));
+	static final String VISIT_REFUSED = "This visit cannot be deleted. Ask a system administrator.";
 	private static final ThreadLocal<Boolean> open = new ThreadLocal<>();
 
 	private DoseWrites() { }
@@ -62,6 +75,7 @@ public final class DoseWrites implements MethodInterceptor {
 		advise(EncounterService.class, WRITES);
 		advise(ObsService.class, WRITES);
 		advise(PatientService.class, WHOLE_PATIENT);
+		advise(VisitService.class, WHOLE_VISIT);
 	}
 
 	private static void advise(Class<?> service, Set<String> methods) {
@@ -78,7 +92,12 @@ public final class DoseWrites implements MethodInterceptor {
 
 	@Override
 	public Object invoke(MethodInvocation invocation) throws Throwable {
-		if (!WHOLE_PATIENT.contains(invocation.getMethod().getName())) {
+		String name = invocation.getMethod().getName();
+		if (WHOLE_VISIT.contains(name) && !superUser()) {
+			requireNoDoses((Visit) invocation.getArguments()[0], "unvoidVisit".equals(name));
+			return invocation.proceed();
+		}
+		if (WRITES.contains(name)) {
 			for (Object argument : invocation.getArguments()) { require(argument); }
 			return invocation.proceed();
 		}
@@ -91,6 +110,26 @@ public final class DoseWrites implements MethodInterceptor {
 	private static void restore(Boolean before) {
 		if (before == null) { open.remove(); }
 		else { open.set(before); }
+	}
+
+	private static boolean superUser() {
+		User user = Context.isAuthenticated() ? Context.getAuthenticatedUser() : null;
+		return user != null && user.isSuperUser();
+	}
+
+	/** The doses that core would void with the visit, or bring back with it: those voided at the same moment for the same reason. */
+	private static void requireNoDoses(Visit visit, boolean restored) {
+		// Without Delete Visits core refuses the call, and says so.
+		if (visit == null || !Context.hasPrivilege(PrivilegeConstants.DELETE_VISITS)) { return; }
+		Query<?> doses = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession().createQuery(
+		    "select count(e) from Encounter e where e.visit.uuid = :visit and e.encounterType.uuid = :type and e.voided = :voided"
+		            + (restored ? " and e.dateVoided = :date and e.voidReason = :reason" : ""));
+		doses.setParameter("visit", visit.getUuid()).setParameter("type", type()).setParameter("voided", restored);
+		if (restored) { doses.setParameter("date", visit.getDateVoided()).setParameter("reason", visit.getVoidReason()); }
+		if (((Number) doses.uniqueResult()).longValue() == 0) { return; }
+		Errors errors = new BindException(visit, "visit");
+		errors.reject("liberiaemr.visit.holdsRecords", VISIT_REFUSED);
+		throw new ValidationException(VISIT_REFUSED, errors);
 	}
 
 	/** Refuses an encounter or observation that is a dose, would become one, or takes an answer out of one. */
