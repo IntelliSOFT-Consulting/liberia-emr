@@ -281,7 +281,7 @@ describe('Facility work as the real roles', () => {
       api(userFor('Registrar'), 'GET', list, undefined, false).its('status').should('be.at.least', 400);
     });
     api(reader, 'GET', `${REST}/order?excludeDiscontinueOrders=true&v=custom:(uuid)&limit=5`, undefined, false)
-      .then(({ body }) => expect(body.results ?? [], 'no work list over all patients').to.deep.eq([]));
+      .its('status').should('eq', 403);
     ciel(21).then((haemoglobin) =>
       api(reader, 'GET', `${REST}/obs?patient=${woman.patient}&concepts=${haemoglobin}&v=custom:(uuid,value,order:(uuid))`).then(({ body }) => {
         expect(body.results, 'results').to.have.length.greaterThan(0);

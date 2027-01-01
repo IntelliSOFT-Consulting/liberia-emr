@@ -65,6 +65,7 @@ public final class ModuleAccessInstaller {
 		adviseFhirWrites();
 		advisePharmacyReads();
 		adviseFhirSearches();
+		adviseClientSearches();
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		advisePasswordChanges();
@@ -271,6 +272,26 @@ public final class ModuleAccessInstaller {
 		for (String resource : new String[] { "Encounter", "Visit", "Observation", "DiagnosticReport", "Diagnosis",
 		        "MedicationRequest", "ServiceRequest", "MedicationDispense" }) {
 			adviseFhirRecords(resource);
+		}
+	}
+
+	/** See {@link ClientSearches}. After the others, so that it comes before them. */
+	private static void adviseClientSearches() {
+		List<String> resources = new ArrayList<>(ClientSearches.RECORDS);
+		resources.add(ClientSearches.PATIENT);
+		for (String resource : resources) {
+			try {
+				if (!ClientSearches.advise(Context.getRegisteredComponents(
+				    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), resource)) {
+					log.error("FHIR " + resource + " searches are not limited to one patient");
+				}
+			}
+			catch (ClassNotFoundException e) {
+				log.info("FHIR " + resource + " searches are not advised; FHIR is not installed");
+			}
+			catch (RuntimeException e) {
+				log.error("FHIR " + resource + " searches are not limited to one patient", e);
+			}
 		}
 	}
 

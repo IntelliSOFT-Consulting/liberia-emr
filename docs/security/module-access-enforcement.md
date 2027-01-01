@@ -203,13 +203,54 @@ privileges.
 An app cannot tell from an empty list that the user may not read orders. It asks for Get Orders or Read Module Orders
 as well as the privilege of the module.
 
+### A search names one patient
+
+A list of observations, encounters, diagnoses, conditions, or orders over REST or FHIR names one patient (LE-699). This
+holds for every role. One that names none is answered with 403 and "This search has to name one patient". A change, one
+record by its uuid, and a list that holds no clinical record, such as patients or locations, are not affected.
+
+A patient is named by one reference: `patient=<uuid>` over REST, and `patient=`, `subject=` or `subject:Patient=` over
+FHIR. One encounter names its patient as well, for REST `obs` and `medicationdispense` and for the FHIR resources that
+can be searched by it, and so does one `_id` over FHIR. These do not name a patient:
+
+* A blank value, or several patients in one parameter. No page needs a list of patients, so there is none.
+* A property of the patient, such as `patient.identifier` or `patient.name`, which can find many.
+* A modifier such as `:missing` or `:not`.
+
+`ClientLists` decides the addresses of REST, also `/<resource>/search/<handler>` and the addresses of emrapi.
+`ClientSearches` advises the FHIR DAOs, where every way to ask ends: GET, a POST to `_search`, an operation such as
+`$lastn`, and each page of an earlier search. Records that are included in an answer follow the search that includes
+them, so `Patient?_revinclude=Observation:patient` needs one `_id`. FHIR bundles of several requests are not served. The
+server's own reads, such as the sync, scheduled jobs, and reports with SQL, are not searches of this kind.
+
+`List Records of All Patients` lifts this for a user, who still reads only what the other rules allow. No role of the
+distribution holds it, because no page needs it. Giving it to a role is a change to the access matrix. A super user is not
+limited.
+
+These pages list records of all patients, and keep exactly that list:
+
+| Page | Request | Who |
+|---|---|---|
+| Laboratory work list | `order` with one `orderTypes` that is a type of test order, and `activatedOnOrAfterDate`. Otherwise only the fulfiller status, the end date, the two `exclude…` flags, and paging | Manage Laboratory. OpenMRS also asks for Get Orders |
+| Dispensing work list | FHIR `MedicationRequest` with `_revinclude=MedicationDispense:prescription`. Otherwise only `_lastUpdated`, `patient.name`, `patient.identifier`, and paging | Manage Pharmacy |
+| Service queues | `queue-entry` with `isEnded=false`, and the encounters of the visit with observations and diagnoses | Get Queue Entries, by the queue module |
+| Active visits | `visit` with `includeInactive=false`, and the encounters with observations | Get Visits |
+| Wards | emrapi `inpatient/request` and `inpatient/admission`, without discharged patients | Get Admission Locations or Get Beds |
+
+Any list of visits or queue entries without those records is as before, such as the count of today's visits. The open
+referrals, the overdue antenatal contacts, and the indicator reports have addresses and privileges of their own. In
+another list, a custom representation that opens encounters, observations, orders, or diagnoses is refused.
+
+After an upgrade of one of these apps, compare its request with this table. A page that asks for more is answered with 403.
+If a FHIR DAO cannot be advised when the module starts, that is logged as an error.
+
 ### FHIR searches
 
 The total of a FHIR search, each page, and the links between pages hold only what the caller may read, for every
 role and for every way to ask, `_summary=count` and `_count=0` included. `FhirReadableRecords` advises the FHIR
 DAOs. While one of them reads, each query it makes is given the read decision as a condition (`ReadableRecords`),
 so the database counts, sorts, and pages the readable records. No record is loaded to be left out, and a search
-has no size limit. A search over all patients takes time that grows with the table: a script should name a patient.
+has no size limit. Which searches have to name a patient is decided before: see "A search names one patient".
 
 * The guard decides an encounter from its type and form alone. All pairs of a stored type and a stored form are
   put to `ModuleRecordClassifier`, and the condition names those that the caller may read. No role, type, or form
@@ -262,7 +303,8 @@ or `a[0]` in `v=custom:` is answered with 400 for every user. No app of the dist
 ### An encounter search by text
 
 `/encounter?q=` is decided before it is counted and cut into pages, for matrix roles and for a user who may not
-view some encounter type. One that finds more than 10,000 encounters is answered with 400.
+view some encounter type. One that finds more than 10,000 encounters is answered with 400. It names no patient, so it is
+for a user with List Records of All Patients only.
 
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:

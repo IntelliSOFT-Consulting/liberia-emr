@@ -39,6 +39,7 @@ import org.openmrs.Obs;
 import org.openmrs.Order;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
+import org.openmrs.module.liberiaemr.moduleaccess.ClientSearches;
 import org.openmrs.module.liberiaemr.moduleaccess.EncounterViewPrivilege;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessGuard;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
@@ -83,6 +84,8 @@ public class ClinicalResponseFilter implements Filter {
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
 	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
 	        + "\"code\":\"\",\"detail\":\"\"}}";
+	private static final String NO_PATIENT = "{\"resourceType\":\"OperationOutcome\",\"issue\":[{\"severity\":\"error\",\"code\":\"forbidden\","
+	        + "\"diagnostics\":\"" + ClientSearches.MESSAGE + "\"}]}";
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 
 	@Override
@@ -142,6 +145,8 @@ public class ClinicalResponseFilter implements Filter {
 		else if (hold) { ModuleAccessGuard.holdReads(); }
 		boolean orders = showsOrders(http);
 		if (orders) { ModuleAccessGuard.allowOrders(isOrder(resolved(http))); }
+		boolean fhir = isFhir(http.getRequestURI()) || isFhir(resolved(http));
+		if (fhir) { ClientSearches.begin(); }
 		try {
 		if (!clinical && !diagnosesOnly && !namesEncounter) {
 			chain.doFilter(http, response);
@@ -154,16 +159,24 @@ public class ClinicalResponseFilter implements Filter {
 		HttpServletResponse answer = (HttpServletResponse) response;
 		// Asked again, because every decision above was made for the user of the session at that moment.
 		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
-		else if (ModuleAccessGuard.foundTooMany()) {
-			answer.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-			byte[] message = TOO_MANY.getBytes(StandardCharsets.UTF_8);
-			write(answer, isGzip(rendered) ? gzip(message) : message);
+		else if (ModuleAccessGuard.foundTooMany()) { instead(answer, HttpServletResponse.SC_BAD_REQUEST, TOO_MANY, isGzip(rendered)); }
+		else if (ClientSearches.refused()) {
+			answer.setContentType("application/fhir+json;charset=UTF-8");
+			instead(answer, HttpServletResponse.SC_FORBIDDEN, NO_PATIENT, isGzip(rendered));
 		}
 		else { write(answer, decided); }
 		}
 		finally {
+			if (fhir) { ClientSearches.end(); }
 			if (hold || orders) { ModuleAccessGuard.releaseHeld(); }
 		}
+	}
+
+	/** A message in place of the answer that was rendered. */
+	private static void instead(HttpServletResponse answer, int status, String text, boolean compressed) throws IOException {
+		answer.setStatus(status);
+		byte[] message = text.getBytes(StandardCharsets.UTF_8);
+		write(answer, compressed ? gzip(message) : message);
 	}
 
 	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean diagnosis, boolean diagnosesOnly) {
@@ -191,10 +204,12 @@ public class ClinicalResponseFilter implements Filter {
 	 */
 	static boolean interesting(String uri) {
 		if (uri == null) { return false; }
-		return FHIR.matcher(uri).find() || uri.contains("/ws/rest/v1/visit")
+		return isFhir(uri) || uri.contains("/ws/rest/v1/visit")
 		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
+
+	private static boolean isFhir(String uri) { return uri != null && FHIR.matcher(uri).find(); }
 
 	/** A FHIR search that could not be decided before it was counted gives a role without Get Encounters nothing. */
 	private static boolean undecided(HttpServletRequest request) {
