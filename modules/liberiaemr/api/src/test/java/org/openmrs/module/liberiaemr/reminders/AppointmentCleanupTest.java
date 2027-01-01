@@ -208,15 +208,41 @@ public class AppointmentCleanupTest extends BaseModuleContextSensitiveTest {
 		expect("Scheduled", "Scheduled");
 	}
 
-	@Test public void completingTheProgrammeCancelsAntenatalCareOnly() {
-		PatientProgram enrolment = enrol(program("var.program.anc.uuid"), "2026-01-01");
+	/** An old delivery is entered late, for a woman who was booked by hand and has not been seen yet in this pregnancy. */
+	@Test public void whatEndedBeforeTheBookingCancelsNothing() {
+		sql("UPDATE encounter SET encounter_datetime = '2025-06-01 00:00:00' WHERE patient_id = " + CLIENT);
+		recorded(answer(RESULT, DELIVERED, "2025-10-05"), "2026-03-20 10:00:00");
+		encounter("var.encountertype.pnc.uuid", "2025-10-06");
+		encounter("var.encountertype.delivery.uuid", "2026-03-09");
+		enrol(program("var.program.pnc.uuid"), "2025-10-06");
+		enrol(program("var.program.labour-delivery.uuid"), "2025-10-05");
 		expect("Scheduled", "Scheduled");
-		enrolment.setDateCompleted(time("2026-03-15 00:00:00"));
-		Context.getProgramWorkflowService().savePatientProgram(enrolment);
-		flush();
-		sql("UPDATE patient_program SET date_created = '2026-01-01 00:00:00', date_changed = '2026-03-15 10:00:00' "
-		        + "WHERE patient_program_id = " + enrolment.getId());
+		encounter("var.encountertype.delivery.uuid", "2026-03-10");
 		expect("Cancelled", "Scheduled");
+	}
+
+	@Test public void anAntenatalVisitOnALaterDayMeansThatSheIsPregnant() {
+		recorded(answer(RESULT, DELIVERED, "2026-03-15"), "2026-03-20 10:00:00");
+		Encounter visit = encounter("var.encountertype.anc-followup.uuid", "2026-03-16");
+		expect("Scheduled", "Scheduled");
+		Context.getEncounterService().voidEncounter(Context.getEncounterService().getEncounter(visit.getId()), "test");
+		expect("Cancelled", "Scheduled");
+	}
+
+	@Test public void aLabourOrPostnatalEnrolmentAfterTheBookingCancelsAntenatalCareOnly() {
+		enrol(program("var.program.labour-delivery.uuid"), "2026-03-15");
+		expect("Cancelled", "Scheduled");
+	}
+
+	/** Staff close an enrolment that was left open, and open the new one a little later, or never. */
+	@Test public void completingAnAntenatalEnrolmentCancelsNothing() {
+		Program antenatal = program("var.program.anc.uuid");
+		PatientProgram old = enrol(antenatal, "2025-01-01");
+		old.setDateCompleted(time("2026-03-20 00:00:00"));
+		Context.getProgramWorkflowService().savePatientProgram(old);
+		expect("Scheduled", "Scheduled");
+		enrol(antenatal, "2026-03-20");
+		expect("Scheduled", "Scheduled");
 	}
 
 	@Test public void transferredOutOrLostToFollowUpCancelsNothing() {

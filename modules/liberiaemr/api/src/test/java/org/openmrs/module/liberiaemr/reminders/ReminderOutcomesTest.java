@@ -185,6 +185,22 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		expect(ReminderReason.CARE_ENDED);
 	}
 
+	/** An enrolment that was left open is closed late, before or after the one of this pregnancy is opened. */
+	@Test public void anOldAntenatalEnrolmentThatIsClosedLateStopsNothingOnceThereIsANewOne() {
+		Program antenatal = program("var.program.anc.uuid");
+		PatientProgram old = enrol(antenatal, "2025-01-01");
+		old.setDateCompleted(day("2026-03-20"));
+		Context.getProgramWorkflowService().savePatientProgram(old);
+		expect(ReminderReason.CARE_ENDED);
+		PatientProgram current = enrol(antenatal, "2026-03-20");
+		expect(ReminderReason.ALLOWED);
+		current.setDateCompleted(day("2026-03-21"));
+		Context.getProgramWorkflowService().savePatientProgram(current);
+		expect(ReminderReason.CARE_ENDED);
+		Context.getProgramWorkflowService().voidPatientProgram(current, "test");
+		expect(ReminderReason.CARE_ENDED);
+	}
+
 	@Test public void withoutAnAntenatalVisitTheBookingCounts() {
 		for (Encounter visit : Context.getEncounterService().getEncountersByPatient(patient())) {
 			Context.getEncounterService().voidEncounter(visit, "test");

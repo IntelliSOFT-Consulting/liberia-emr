@@ -225,7 +225,7 @@ public class AppointmentCleanup {
 
 	private static boolean lost(Booking booking, Client records, Predicate<Timestamp> recorded) {
 		return records.died(recorded)
-		        || (ReminderOutcomes.isAntenatal(booking.service) && records.pregnancyOver(booking.created, recorded));
+		        || (ReminderOutcomes.isAntenatal(booking.service) && records.pregnancyEndedAfter(booking.created, recorded));
 	}
 
 	/** First in its transaction, so that what is read next is what is there once the lock is held. */

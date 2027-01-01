@@ -80,14 +80,19 @@ Such an appointment would be listed as missed, and staff would call the family. 
 | Recorded | Cancelled |
 | --- | --- |
 | A death, anywhere that §5.2 lists, or the client is marked as deceased in registration | Every future `Scheduled` appointment of the client, of any service, also those booked by hand |
-| The end of a pregnancy, as in §5.2 | Future `Scheduled` **Antenatal Care** appointments only. Never Postnatal Care or another service |
-| *Transferred out*, *Lost to follow-up* | Nothing |
+| The end of a pregnancy, as in §5.2, on or after the day of the booking | Future `Scheduled` **Antenatal Care** appointments only. Never Postnatal Care or another service |
+| *Transferred out*, *Lost to follow-up*, antenatal programme completed | Nothing |
 
 Rules:
 
 - **Only what was booked before the record was entered.** An appointment that staff book afterwards stays: they may plan
   a new pregnancy, or know that the record is wrong. An appointment from a form still counts as booked before when
   the record was entered up to ten minutes earlier, because a form books in the background after it is saved.
+- **In doubt, nothing is cancelled.** A missed cancellation is better than a pregnant woman who drops off the list. So the end
+  of a pregnancy counts only if it was on or after the day of the booking, and if there is no antenatal visit on a later day.
+  A delivery before the booking can be that of an earlier pregnancy, entered late. Completing the antenatal programme
+  never counts alone: staff also complete an enrolment that was left open from an earlier pregnancy. What does count is a
+  delivery, a loss, a labour or postnatal record, or the start of the labour or postnatal programme.
 - **Once.** If staff put a cancelled appointment back to `Scheduled`, it stays, until something new is recorded. Correcting
   the date or a comment of the same record is not new.
 - Never an appointment that has started or is over, and never one that is `CheckedIn`, `Completed`, `Missed`, `Requested` or
@@ -95,7 +100,7 @@ Rules:
 - **A record made by mistake.** When it is voided, or the client is no longer marked as deceased, the system restores what it had
   cancelled for it, also bookings by hand, because the appointment's history says exactly which those are. It restores
   nothing that staff cancelled, that staff changed since, that is over, or when staff have booked the client for the same service
-  again. **Staff should look at the client's appointments after correcting such a record**, and tell the client.
+  again. The same happens when an antenatal visit on a later day shows that she is pregnant. **Staff should look at the client's appointments after correcting such a record**, and tell the client.
 - **No reason is shown.** The appointment says only *Cancelled*. Its history says *Changed automatically by the system*. The
   log has two counts and no client.
 
@@ -116,10 +121,13 @@ of them in the future, 400,000 encounters and 4 million observations (made-up da
 
 Known limits:
 
-- When somebody was marked as deceased, or a programme was completed, is not stored. The last change of the person or the
-  enrolment is used. Editing either later can therefore cancel, once, an appointment that staff had booked on purpose.
+- When somebody was marked as deceased, or a programme was closed with a death, is not stored. The last change of the
+  person or the enrolment is used. Editing either later can therefore cancel, once, an appointment that staff had booked on purpose.
 - A record counts from when it was first entered. One that was entered elsewhere before the booking, and arrives
   later, cancels nothing. Today no such records arrive at a facility: sync goes from the facility to central.
+- A pregnancy that ended before the booking, when whoever booked did not know it, cancels nothing. Staff cancel by hand.
+- A record of an earlier pregnancy that is entered late **with the day of entry** instead of its own, or a postnatal enrolment
+  opened late with that day, looks like the end of this one, and cancels. Staff can put the appointment back.
 - After two records are merged, what comes from the other record as an answer counts as new, and cancels. A delivery that
   is known only from an encounter keeps its own time. Appointments of the merged-away record are left alone; the module
   does not show them.
@@ -278,11 +286,13 @@ does not say which it was. A record made by mistake is voided, and then no longe
 | *She has delivered*, *Pregnancy loss* | Antenatal follow-up attempt | Antenatal Care, from the earlier day |
 | Labour, delivery, partograph or postnatal record | Any encounter of these types, and the older postnatal form | Antenatal Care, from the earlier day |
 | Birth outcome, stillbirth included | Third stage of labour, or any other form | Antenatal Care, from the earlier day |
-| Antenatal programme completed; labour or postnatal programme started | Programmes | Antenatal Care, from the earlier day |
+| Labour or postnatal programme started | Programmes | Antenatal Care, from the earlier day |
+| Antenatal programme completed, with no other antenatal enrolment that is open or was started later | Programmes | Antenatal Care, from the day of the booking |
 | *Transferred out*, *Lost to follow-up* | Antenatal follow-up attempt | Antenatal Care, from the day of the booking. A later booking means that she came back |
 
 *The earlier day* is that of the last antenatal visit or that of the booking, whichever comes first. So a record from
-before the booking also counts when it is after the last visit. One consequence: a woman who is booked by hand
+before the booking also counts when it is after the last visit. This is wider than for cancelling (§3.1), because a
+reminder too few does less harm than one after a loss. One consequence: a woman who is booked by hand
 for a new pregnancy is not reminded before her first antenatal visit if an earlier pregnancy ended after her last one.
 Records on the baby's chart do not count for the mother. What is written only as free text or as a diagnosis, such as an
 abortion, is not found.
@@ -408,7 +418,8 @@ Until the job is turned on, the date is written on the client's card, as EMR.K d
 10. **Decided for now** by the product owner (1 January 2027): when a death or the end of a pregnancy is recorded, the
     appointment is cancelled automatically (§3.1). Does the Ministry confirm this? Is it right that a death also
     cancels bookings by hand, that the end of a pregnancy cancels only Antenatal Care, and that *Transferred out* and
-    *Lost to follow-up* cancel nothing?
+    *Lost to follow-up* cancel nothing? A delivery or loss from before the booking cancels nothing, because it can belong to an
+    earlier pregnancy. Is there a rule that tells the two apart?
 11. Is it right that each facility sends its own reminders? Who pays, and is there one account or one for each
     facility?
 

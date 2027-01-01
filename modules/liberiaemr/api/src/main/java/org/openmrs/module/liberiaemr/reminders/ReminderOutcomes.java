@@ -60,6 +60,7 @@ final class ReminderOutcomes {
 	private static final List<String> FOLLOW_UP_OVER = Arrays.asList("var.concept.mch.anc-transferred-out.uuid",
 	    "var.concept.national.lost-to-follow-up.uuid");
 
+	/** FOLLOW_UP_OVER: no reminder, but nothing is cancelled for it. */
 	private enum Kind {
 		DEATH, PREGNANCY_OVER, FOLLOW_UP_OVER
 	}
@@ -95,19 +96,28 @@ final class ReminderOutcomes {
 		}
 
 		/**
-		 * Since the last antenatal visit or since the booking, whichever is earlier. What ended an earlier pregnancy is
-		 * before both.
+		 * For a reminder, where silence is the safe mistake. Since the last antenatal visit or since the booking,
+		 * whichever is earlier. What ended an earlier pregnancy is normally before both.
 		 */
-		boolean pregnancyOver(Date booked, Predicate<Timestamp> recorded) {
+		private boolean pregnancyMayBeOver(Date booked) {
 			LocalDate since = day(booked);
 			if (lastAntenatalVisit != null && lastAntenatalVisit.isBefore(since)) {
 				since = lastAntenatalVisit;
 			}
-			return has(Kind.PREGNANCY_OVER, since, recorded);
+			return has(Kind.PREGNANCY_OVER, since, recorded -> true) || has(Kind.FOLLOW_UP_OVER, day(booked), recorded -> true);
 		}
 
-		private boolean followUpOver(Date booked) {
-			return has(Kind.FOLLOW_UP_OVER, day(booked), recorded -> true);
+		/**
+		 * For cancelling, where the safe mistake is to do nothing: a pregnant woman must not drop off the list. It must
+		 * have ended on or after the day of the booking, and with no antenatal visit on a later day. What ended before
+		 * the booking can be an earlier pregnancy that was entered late.
+		 */
+		boolean pregnancyEndedAfter(Date booked, Predicate<Timestamp> recorded) {
+			LocalDate since = day(booked);
+			if (lastAntenatalVisit != null && lastAntenatalVisit.isAfter(since)) {
+				since = lastAntenatalVisit;
+			}
+			return has(Kind.PREGNANCY_OVER, since, recorded);
 		}
 
 		private boolean has(Kind kind, LocalDate since, Predicate<Timestamp> recorded) {
@@ -142,7 +152,7 @@ final class ReminderOutcomes {
 		Client client = Context.getRegisteredComponent("dbSessionFactory", DbSessionFactory.class).getCurrentSession()
 		        .doReturningWork(connection -> read(connection, Collections.singleton(id)).get(id));
 		return client.died(recorded -> true)
-		        || (antenatal && (client.pregnancyOver(booked, recorded -> true) || client.followUpOver(booked)));
+		        || (antenatal && client.pregnancyMayBeOver(booked));
 	}
 
 	/** @return an entry for each client, by patient id. Each table is read once, by the index on the client. */
@@ -273,7 +283,10 @@ final class ReminderOutcomes {
 		}
 	}
 
-	/** An enrolment is completed by changing it, so its last change is when that was recorded. */
+	/**
+	 * Completing an antenatal enrolment ends the follow-up. It does not say that the pregnancy is over: staff also
+	 * complete one that was left open from an earlier pregnancy, before or after they open the new one.
+	 */
 	private static void readProgrammes(Connection connection, Map<Integer, Client> clients) throws SQLException {
 		List<Integer> death = concepts(connection, DEATH);
 		int antenatal = program(connection, "var.program.anc.uuid");
@@ -282,6 +295,7 @@ final class ReminderOutcomes {
 		Sql enrolments = new Sql().add("SELECT p.patient_id, p.program_id, p.outcome_concept_id, p.date_enrolled,"
 		        + " p.date_completed, p.date_created, COALESCE(p.date_changed, p.date_created) FROM patient_program p"
 		        + " WHERE p.voided = 0").addIn(" AND p.patient_id", clients.keySet());
+		Map<Integer, List<Timestamp[]>> followedUp = new HashMap<Integer, List<Timestamp[]>>();
 		try (PreparedStatement select = enrolments.prepare(connection); ResultSet row = select.executeQuery()) {
 			while (row.next()) {
 				int client = row.getInt(1);
@@ -289,11 +303,19 @@ final class ReminderOutcomes {
 				if (death.contains(row.getInt(3))) {
 					add(clients, client, Kind.DEATH, null, row.getTimestamp(7));
 				}
-				if (program == antenatal && row.getTimestamp(5) != null) {
-					add(clients, client, Kind.PREGNANCY_OVER, row.getTimestamp(5), row.getTimestamp(7));
+				if (program == antenatal) {
+					followedUp.computeIfAbsent(client, key -> new ArrayList<Timestamp[]>())
+					        .add(new Timestamp[] { row.getTimestamp(4), row.getTimestamp(5), row.getTimestamp(7) });
 				}
 				if (later.contains(program) && row.getTimestamp(4) != null) {
 					add(clients, client, Kind.PREGNANCY_OVER, row.getTimestamp(4), row.getTimestamp(6));
+				}
+			}
+		}
+		for (Map.Entry<Integer, List<Timestamp[]>> client : followedUp.entrySet()) {
+			for (Timestamp[] enrolment : client.getValue()) {
+				if (enrolment[1] != null && !isFollowedByAnother(enrolment, client.getValue())) {
+					add(clients, client.getKey(), Kind.FOLLOW_UP_OVER, enrolment[1], enrolment[2]);
 				}
 			}
 		}
@@ -306,6 +328,16 @@ final class ReminderOutcomes {
 				add(clients, row.getInt(1), Kind.DEATH, null, row.getTimestamp(2));
 			}
 		}
+	}
+
+	/** @param enrolment when she was enrolled, and when it was completed or null */
+	private static boolean isFollowedByAnother(Timestamp[] enrolment, List<Timestamp[]> all) {
+		for (Timestamp[] other : all) {
+			if (other[1] == null || (other[0] != null && enrolment[0] != null && other[0].after(enrolment[0]))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void add(Map<Integer, Client> clients, int client, Kind kind, Timestamp day, Timestamp recorded) {
