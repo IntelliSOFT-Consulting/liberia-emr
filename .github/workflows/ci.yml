@@ -458,38 +458,40 @@ jobs:
             pom.xml
             content-packages/**/pom.xml
 
-      - name: Compute cache week
-        id: date
-        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Dependency Check Database
-        uses: actions/cache@v4
+      # The list of known vulnerabilities (NVD). A build of main saves a fresh copy, and every other build starts from
+      # the newest one, so that a build does not depend on the NVD answering at that moment.
+      - name: Restore the vulnerability database
+        uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
-          # Rotates weekly: a fresh cache once a week forces a full DB
-          # rebuild occasionally (the DB format can change between plugin
-          # versions), but restore-keys falls back to last week's cache on
-          # a miss, so most days still get a fast incremental update
-          # instead of a cold download.
-          key: dependency-check-${{ runner.os }}-${{ steps.date.outputs.week }}
+          key: dependency-check-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             dependency-check-${{ runner.os }}-
 
-      # Without an API key, NVD heavily rate-limits update requests — this
-      # is usually the actual bottleneck, more than caching alone fixes.
-      # Get a free key at https://nvd.nist.gov/developers/request-an-api-key
-      # and add it as the NVD_API_KEY repo secret; this step just uses it
-      # if present and warns (without failing) if it's missing.
+      # A copy that was updated within a day is used as it is. Otherwise the update must succeed: the NVD often drops a
+      # download, so it is tried five times, and the job fails if none works.
+      - name: Update the vulnerability database
+        run: |
+          [ -n "$NVD_API_KEY" ] || echo "::warning::NVD_API_KEY not set. NVD updates will be rate-limited and slow. See https://nvd.nist.gov/developers/request-an-api-key"
+          for try in 1 2 3 4 5; do
+            mvn -B -N org.owasp:dependency-check-maven:12.1.8:update-only -DnvdValidForHours=24 \
+              -Dnvd.api.key="$NVD_API_KEY" && exit 0
+            echo "::warning::Update $try of the vulnerability database failed"
+            sleep 60
+          done
+          exit 1
+
+      - name: Save the vulnerability database
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: dependency-check-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       # `package` runs first so the reactor can resolve in-tree module dependencies: the reports
       # omod depends on, and unpacks (MDEP-98), its sibling api jar, which must be packaged first.
       - name: Run OWASP Dependency Check
-        run: |
-          if [ -n "$NVD_API_KEY" ]; then
-            mvn -B -DskipTests package org.owasp:dependency-check-maven:12.1.8:check -Dnvd.api.key="$NVD_API_KEY"
-          else
-            echo "::warning::NVD_API_KEY not set — NVD updates will be rate-limited and slow. See https://nvd.nist.gov/developers/request-an-api-key"
-            mvn -B -DskipTests package org.owasp:dependency-check-maven:12.1.8:check
-          fi
+        run: mvn -B -DskipTests package org.owasp:dependency-check-maven:12.1.8:check -DautoUpdate=false
       - name: Upload Dependency Check Reports
         uses: actions/upload-artifact@v4
         with:
