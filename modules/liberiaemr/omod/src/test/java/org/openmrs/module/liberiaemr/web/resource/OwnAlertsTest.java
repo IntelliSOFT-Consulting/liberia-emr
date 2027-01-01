@@ -146,6 +146,20 @@ public class OwnAlertsTest extends BaseModuleContextSensitiveTest {
 		assertEquals(names(mine, shared, expired), paged);
 	}
 
+	/** In one order, so that no alert is on two pages. H2 gives the alerts that were never changed by their id. */
+	@Test public void theLastChangedAlertIsFirstAndThenTheNewest() throws Exception {
+		signIn(reader);
+		assertEquals(Arrays.asList(expired, shared, mine), Context.getAlertService().getAllAlerts(true));
+		signIn(user("manager", PrivilegeConstants.MANAGE_ALERTS));
+		Alert changed = Context.getAlertService().getAlert(mine.getAlertId());
+		changed.setText("changed");
+		Context.getAlertService().saveAlert(changed);
+		Context.flushSession();
+		Context.clearSession();
+		signIn(reader);
+		assertEquals(Arrays.asList(mine, expired, shared), Context.getAlertService().getAllAlerts(true));
+	}
+
 	@Test public void restAnswersAnotherUsersAlertAsAMissingOne() throws Exception {
 		signIn(reader);
 		assertEquals(200, one(mine.getUuid(), "full").getStatus());
