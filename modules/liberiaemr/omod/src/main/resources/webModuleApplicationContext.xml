@@ -24,4 +24,6 @@
 	<!-- The reader behind the sync status controller; it talks to monitoring, not the database. -->
 	<context:component-scan base-package="org.openmrs.module.liberiaemr.web.sync" />
 	<context:component-scan base-package="org.openmrs.module.liberiaemr.web.session" />
+	<!-- Checks who may use REST addresses, whichever module serves them. -->
+	<bean class="org.openmrs.module.liberiaemr.web.moduleaccess.RestAddresses" factory-method="interceptor" />
 </beans>

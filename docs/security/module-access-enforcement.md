@@ -125,6 +125,33 @@ Allergies are not a module. The privileges of OpenMRS decide them, for every use
   allergies*. REST and FHIR check the other writes through OpenMRS.
 * The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
 
+### REST addresses
+
+`RestAddresses` checks who may use an address under `/ws/rest`, before its controller is called and for every module
+that serves one. The service behind the address still makes its own checks. Every address needs a signed-in user,
+except reading the session (`GET /ws/rest/v1/session`) and signing out (`DELETE`). "Forgot password" is
+`/ws/liberiaemr/passwordReset`, which is not a REST address. A few need a privilege as well:
+
+| Address under `/ws/rest/v1/` | What needs it | Privilege |
+|---|---|---|
+| `clobdata`, `form/<uuid>/resource` | Creating, changing, deleting. Any signed-in user reads them, because the form engine does | Manage Forms |
+| `providerattributetype` | Creating, changing, deleting | Manage Providers |
+| `cleardbcache`, `searchindexupdate` | Every use. The sync receiver's role has it | Manage Search Index |
+| `databasechange` | Every use | Get Database Changes |
+| `taskdefinition`, `taskaction` | Every use, with Manage Scheduler, which OpenMRS asks for | Manage Global Properties |
+| `cohort/<uuid>?purge` | Purging. The other changes stay on the checks of OpenMRS. The cohort module's `cohortm` is not affected | Purge Cohorts |
+
+Each resource is served at one address. Addresses below a form resource's value (`form/<uuid>/resource/<uuid>/value/…`)
+are not served, and are answered with 404. The module check answers that the module is down when a request did not
+pass `RestAddresses`.
+
+`SettingResource` replaces the settings resource. A setting whose name says that it holds a credential, by the same
+rule as in the audit log, and the implementation id are shown to a user with Manage Global Properties and are not found for others. The server's
+own code reads settings as before.
+
+A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an
+address to visitors, add it to `OPEN` with the reason. That needs a second reviewer.
+
 ### Roles that open forms
 
 Physician Assistant and Facility in-charge open and save the forms of their modules, and hold no Get
