@@ -31,6 +31,7 @@ import javax.servlet.WriteListener;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpServletResponseWrapper;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.Encounter;
@@ -62,6 +63,8 @@ public class ClinicalResponseFilter implements Filter {
 	 * service call has released its proxy, so the read is held until rendering finishes.
 	 */
 	private static final Pattern OBSERVATION = Pattern.compile("/ws/rest/v1/obs(/[^/]+)?/?$");
+	/** The orders and one order, not subresources such as {@code /order/{uuid}/fulfillerdetails}. */
+	private static final Pattern ORDER = Pattern.compile("/ws/rest/v1/order(/[^/]+)?/?$");
 	/** Diagnoses on their own, and the emrapi visits that carry them. Get Diagnoses is checked again while these render. */
 	private static final Pattern DIAGNOSIS = Pattern
 	        .compile("/ws/rest/.*/(patientdiagnoses|patientuniquediagnoses|emrapi/patient/[^/]+/visit)([/.]|$)");
@@ -131,6 +134,8 @@ public class ClinicalResponseFilter implements Filter {
 		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
 		if (hasAnswers(resolved(http))) { ModuleAccessGuard.holdReadsWithAnswers(); }
 		else if (hold) { ModuleAccessGuard.holdReads(); }
+		boolean orders = showsOrders(http);
+		if (orders) { ModuleAccessGuard.allowOrders(isOrder(resolved(http))); }
 		try {
 		if (!clinical && !diagnosesOnly && !namesEncounter) {
 			chain.doFilter(http, response);
@@ -151,7 +156,7 @@ public class ClinicalResponseFilter implements Filter {
 		else { write(answer, decided); }
 		}
 		finally {
-			if (hold) { ModuleAccessGuard.releaseHeld(); }
+			if (hold || orders) { ModuleAccessGuard.releaseHeld(); }
 		}
 	}
 
@@ -162,6 +167,10 @@ public class ClinicalResponseFilter implements Filter {
 		boolean every = diagnosis && withoutEncounters();
 		boolean compressed = isGzip(body);
 		byte[] plain = compressed ? gunzip(body) : body;
+		if (!clinical && ModuleAccessGuard.showsOrders()) {
+			byte[] orders = authorize(plain, this::keepWithOrder, false);
+			return compressed ? gzip(orders) : orders;
+		}
 		if (diagnosesOnly && !every && !ClinicalJson.mayNestRecords(plain)) { return body; }
 		if (undecided(http)) { plain = ClinicalJson.empty(plain); }
 		byte[] filtered = authorize(plain, diagnosesOnly);
@@ -197,6 +206,22 @@ public class ClinicalResponseFilter implements Filter {
 
 	static boolean isDiagnosis(String uri) { return uri != null && DIAGNOSIS.matcher(uri).find(); }
 
+	/**
+	 * Reads that may show orders to a role with Read Module Orders: one order, the orders of one patient, and
+	 * observations with the order they answer. A list over all patients is a work list, which is not included.
+	 */
+	static boolean showsOrders(HttpServletRequest request) {
+		String uri = resolved(request);
+		if (uri == null || !"GET".equals(request.getMethod())) { return false; }
+		if (OBSERVATION.matcher(uri).find()) { return true; }
+		Matcher order = ORDER.matcher(uri);
+		// Blank by the same rule as in the order search, which then lists all patients.
+		String patient = request.getParameter("patient");
+		return order.find() && (order.group(1) != null || StringUtils.isNotBlank(patient));
+	}
+
+	private static boolean isOrder(String uri) { return uri != null && ORDER.matcher(uri).find(); }
+
 	private static boolean isRest(String uri) { return uri != null && uri.contains("/ws/rest/"); }
 
 	/** Full and default encounter representations include diagnoses, so naming an encounter is enough. */
@@ -227,14 +252,16 @@ public class ClinicalResponseFilter implements Filter {
 		        && request.getParameter("_getpages") == null;
 	}
 
-	private byte[] authorize(byte[] plain, boolean diagnosesOnly) {
+	private byte[] authorize(byte[] plain, boolean diagnosesOnly) { return authorize(plain, this::keep, diagnosesOnly); }
+
+	private byte[] authorize(byte[] plain, ClinicalJson.Keeper keeper, boolean diagnosesOnly) {
 		boolean opened = false;
 		try {
 			if (!Context.isSessionOpen()) {
 				Context.openSession();
 				opened = true;
 			}
-			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, this::keep) : ClinicalJson.filter(plain, this::keep);
+			return diagnosesOnly ? ClinicalJson.filterDiagnoses(plain, keeper) : ClinicalJson.filter(plain, keeper);
 		}
 		catch (RuntimeException e) {
 			log.warn("Clinical response filter failed closed", e);
@@ -305,7 +332,13 @@ public class ClinicalResponseFilter implements Filter {
 		}
 	}
 
+	/** An order of a readable module keeps the uuid and the visit of its encounter, which the order list needs. */
+	private boolean keepWithOrder(String kind, String uuid, String formUuid, String typeUuid) {
+		return ClinicalJson.VISIT_ONLY.equals(kind) || keep(kind, uuid, formUuid, typeUuid);
+	}
+
 	private boolean keep(String kind, String uuid, String formUuid, String typeUuid) {
+		if (ClinicalJson.VISIT_ONLY.equals(kind)) { return false; }
 		try {
 			boolean hadEncounters = ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS);
 			boolean hadObservations = ModulePrivileges.own(PrivilegeConstants.GET_OBS);

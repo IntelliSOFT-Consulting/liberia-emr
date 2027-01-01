@@ -124,6 +124,17 @@ public class ModuleEntitlementsTest {
 		}
 	}
 
+	/** Get Orders also covers orders of no module, and opens the laboratory work list (LE-668). */
+	@Test public void onlyThePhysicianAssistantReadsOrdersThroughItsModules() throws Exception {
+		Map<String, String[]> rows = roles();
+		for (String role : ROLES) {
+			Set<String> privileges = grants(role, rows, new HashSet<String>());
+			assertEquals(role, "Physician Assistant".equals(role), privileges.contains(ModulePrivileges.READ_MODULE_ORDERS));
+		}
+		assertFalse(grants("Physician Assistant", rows, new HashSet<String>()).contains("Get Orders"));
+		assertFalse(grants("Facility in-charge", rows, new HashSet<String>()).contains("Get Orders"));
+	}
+
 	@Test public void registrarCanRegisterAndNurseRegistrationIsReadOnly() throws Exception {
 		Map<String, String[]> rows = roles();
 		assertEquals(Access.WRITE, ModuleAccess.REGISTRATION.access(grants("Registrar", rows, new HashSet<String>())));

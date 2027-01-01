@@ -27,6 +27,9 @@ public final class ModulePrivileges {
 	        "Physician Assistant", "Lab Technician", "Pharmacist", "Midwife", "Finance", "Systems Administrator",
 	        "Facility in-charge"));
 
+	/** Shows the laboratory and medicine orders of a patient to a role that reads those modules without Get Orders. */
+	public static final String READ_MODULE_ORDERS = "Read Module Orders";
+
 	private ModulePrivileges() { }
 
 	/** True when the user holds at least one matrix role, including through inheritance. */

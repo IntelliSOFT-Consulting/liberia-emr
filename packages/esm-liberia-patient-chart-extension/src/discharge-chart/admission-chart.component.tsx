@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDate, useSession, userHasAccess } from '@openmrs/esm-framework';
 import { vitaminAEditingEncounterUuid } from '../forms/vitamin-a-session.ts';
 import { readChartContext } from './admission-chart-context.ts';
-import { addLines, type ChartSource, type StayIdentity } from './admission-chart.ts';
+import { addLines, readsChart, type ChartSource, type StayIdentity } from './admission-chart.ts';
 import { loadAdmissionChart } from './load-admission-chart.ts';
 import AdmissionChartView, { type ChartState, type LastAdd } from './admission-chart-view.component.tsx';
 
@@ -77,7 +77,6 @@ const AdmissionChart: React.FC<ControlProps> = ({ field, value, errors, setField
 
   if (field.isHidden) return null;
 
-  const privilege = options.source === 'results' ? 'Manage Laboratory' : 'Manage Pharmacy';
   const add = () => {
     if (chart.state !== 'ready') return;
     const lines = chart.list.rows.filter((row) => selected.includes(row.id)).map((row) => row.text);
@@ -97,7 +96,9 @@ const AdmissionChart: React.FC<ControlProps> = ({ field, value, errors, setField
       isView={isView}
       isEdit={isEdit}
       isDisabled={Boolean(field.isDisabled)}
-      readsModule={Boolean(session?.user && userHasAccess(privilege, session.user))}
+      readsModule={Boolean(
+        session?.user && readsChart(options.source, (privilege) => userHasAccess(privilege, session.user)),
+      )}
       chart={chart}
       selected={selected}
       lastAdd={lastAdd}
