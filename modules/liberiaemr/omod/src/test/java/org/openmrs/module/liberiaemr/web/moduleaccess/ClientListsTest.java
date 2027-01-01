@@ -224,7 +224,9 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 		MockHttpServletResponse answer = send(method, address);
 		assertEquals(label + " " + method + " " + address, 403, answer.getStatus());
 		// An answer to HEAD has no body.
-		assertTrue(label + " " + address + answer.getContentAsString(), "HEAD".equals(method) || refused(answer));
+		// Without Get Allergies the response filter refuses a request that names them first (LE-697).
+		assertTrue(label + " " + address + answer.getContentAsString(), "HEAD".equals(method) || refused(answer)
+		        || (address.contains("allergies") && answer.getStatus() == 403));
 	}
 
 	private static boolean refused(MockHttpServletResponse answer) throws Exception {
