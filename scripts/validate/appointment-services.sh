@@ -25,7 +25,9 @@ MAP = "liberiaemr.appointmentServiceByEncounterType"
 CONCEPT = "liberiaemr.nextContactDateConceptUuid"
 
 # Encounter types whose forms book the default service, Outpatient Department, on purpose.
-DEFAULT = {"Consultation", "Inpatient Note", "Sick Child Assessment", "Nutrition Admission"}
+# Family Planning Visit is here for now: its date is a repeat pregnancy test, and its service would show.
+DEFAULT = {"Consultation", "Inpatient Note", "Sick Child Assessment", "Nutrition Admission",
+           "Family Planning Visit"}
 # The service is shown on lists that other staff read, so these never book one that tells the reason.
 SENSITIVE = {"Cervical and Breast Cancer Screening", "HIV Testing", "HIV Care Visit", "SRH Visit"}
 

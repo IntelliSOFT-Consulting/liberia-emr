@@ -114,7 +114,7 @@ listed, a service that is missing or retired, or a setting that cannot be read g
 | ANC Initial Visit (1.2 to 1.6) | Return date | **Antenatal Care** |
 | ANC Follow-up Visit (1.3 to 1.5) | Return date | **Antenatal Care** |
 | Antenatal Follow-up Attempt (1.0) | New date agreed | **Antenatal Care** |
-| Family Planning (2.0 to 2.3) | Repeat pregnancy test due | **Family Planning** (question 1) |
+| Family Planning (2.0 to 2.3) | Repeat pregnancy test due | Outpatient Department, for now: see below (question 1) |
 | OPD Consultation (1.0 to 2.4) | Follow-up date | Outpatient Department |
 | Sick Child Assessment (1.0) | Follow-up date | Outpatient Department. There is no child health service |
 | Nutrition Admission (1.0) | Next visit | Outpatient Department. There is no nutrition service |
@@ -124,6 +124,14 @@ listed, a service that is missing or retired, or a setting that cannot be read g
 - **Sensitive forms.** The service is on the appointment lists, which roles outside the clinic also
   read. HIV, cancer screening and sexual health therefore never book a service that tells the reason.
   The HIV and SRH forms, like the NCD form, save a local date and book nothing at all.
+- **Family Planning stays on Outpatient Department for now**, although the service exists. The date is a
+  repeat pregnancy test, 21 days later, not a method review ([mch.md](mch.md), open item 24), and the
+  service name would show on the same lists. To switch it on, in one reviewed change:
+  1. In `gp-appointment-services.xml`, add the pair
+     `"${var.encountertype.mch-family-planning.uuid}":"${var.appointmentservicedefinitions.family-planning.uuid}"`.
+  2. In `scripts/validate/appointment-services.sh`, take `Family Planning Visit` off `DEFAULT`, and in its
+     tests take out the case `family-planning-mapped`.
+  3. Change the table above. Reminders do not change: the service is not on their list (§5.3).
 - **No postnatal or immunization booking comes from a form.** The postnatal forms have no next-visit
   date, and the immunization form saves its return date on another concept.
 - **Bookings from before this change** are Outpatient ones and stay so. When the date is changed on the
@@ -138,9 +146,9 @@ listed, a service that is missing or retired, or a setting that cannot be read g
 
 Questions for the Ministry of Health:
 
-1. The date on the Family Planning form is a repeat pregnancy test, 21 days later, not a method review
-   ([mch.md](mch.md), open item 24). Is Family Planning the right service for it, and may staff outside
-   the clinic see that name on the lists? Without its line in the setting, it books Outpatient Department.
+1. Should the Family Planning form book the Family Planning service? Its date is a repeat pregnancy test,
+   and staff outside the clinic would see the name on the lists. Until this is decided it books
+   Outpatient Department.
 2. Should there be services for child health, nutrition and NCD?
 3. Should the postnatal forms have a next-visit date?
 
