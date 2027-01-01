@@ -76,7 +76,14 @@ describe('After signing in (LE-683)', () => {
 
   it('the same user gets the chart back after an idle sign-out', () => {
     openChart();
+    // An idle chart has no requests under way. One that the server refuses after the sign-out would itself lead to the login page.
+    cy.wait(15000);
     leaveBy(goIdle);
+    cy.window(WAIT).should((browser) => {
+      const kept = JSON.stringify(browser.history.state);
+      expect(browser.history.state?.usr?.referrer, `the page kept by the login page, in ${kept}`).to.contain(`/patient/${client.patient}/chart`);
+      expect(browser.history.state?.usr?.owner, `whose page it is, in ${kept}`).to.match(/^[0-9a-f-]{36}$/);
+    });
     signIn(first);
     cy.then(() => cy.location('pathname', WAIT).should('contain', `/patient/${client.patient}/chart`));
     cy.then(() => cy.contains(name, WAIT).should('be.visible'));
