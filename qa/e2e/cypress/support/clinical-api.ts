@@ -56,8 +56,8 @@ export const day = (offsetDays = 0) => {
   return date.toISOString().slice(0, 10);
 };
 
-/** A synthetic patient with an active visit at a location tagged for login. */
-export const patientWithVisit = (gender: 'M' | 'F', birthdate: string): Cypress.Chainable<Context> => {
+/** A synthetic patient with an active visit at a location tagged for login, begun this many seconds ago. */
+export const patientWithVisit = (gender: 'M' | 'F', birthdate: string, begunSecondsAgo = 120): Cypress.Chainable<Context> => {
   const found: Record<string, string> = {};
   const identifiers: Array<Record<string, unknown>> = [];
   asAdmin('GET', `${REST}/location?tag=Login%20Location&v=custom:(uuid,name)&limit=100`).then(({ body }) => {
@@ -107,7 +107,7 @@ export const patientWithVisit = (gender: 'M' | 'F', birthdate: string): Cypress.
       patient: found.patient,
       visitType: found.visitType,
       location: found.location,
-      startDatetime: now(-120),
+      startDatetime: now(-begunSecondsAgo),
     }).then(({ body }) => ({ patient: found.patient, visit: body.uuid as string, location: found.location })),
   );
 };
