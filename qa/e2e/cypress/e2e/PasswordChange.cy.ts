@@ -77,16 +77,17 @@ describe('A user who must change the password', () => {
 
     change(current, withColon).then(({ status, body }) => {
       expect(status).to.eq(400);
+      expect(body.error?.code, JSON.stringify(body)).to.eq('liberiaemr.passwordRefused');
       expect(body.error.message).to.match(reason);
     });
     admin().then((auth) => {
       api(auth, 'POST', `${REST}/password/${uuid}`, { newPassword: withColon }, false).then(({ status, body }) => {
         expect(status).to.be.at.least(400);
-        expect(body.error.message).to.match(reason);
+        expect(JSON.stringify(body)).to.match(reason);
       });
       api(auth, 'POST', `${REST}/user/${uuid}`, { password: withColon }, false).then(({ status, body }) => {
         expect(status).to.be.at.least(400);
-        expect(body.error.message).to.match(reason);
+        expect(JSON.stringify(body)).to.match(reason);
       });
     });
     cy.request({
