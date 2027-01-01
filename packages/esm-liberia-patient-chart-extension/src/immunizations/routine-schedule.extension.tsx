@@ -4,6 +4,8 @@ import { fhirBaseUrl, openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-
 import useSWR from 'swr';
 import { useTranslation } from 'react-i18next';
 import { clinicalDate } from './clinical-date';
+import { ESTIMATE_NOT_ALLOWED, isBirthDateEstimated, isEstimateUsed } from './estimated-age';
+import { estimatedBirthDate } from './estimated-age-gate';
 import {
   administeredTimeline, normalizeHistory, timelineContextLabel, timelineVitaminALabel, type TimelineEntry,
 } from './history';
@@ -16,7 +18,7 @@ const statusLabels: Record<RoutineStatus, string> = {
   NOT_YET_DUE: 'Not yet due', DUE: 'Due', OVERDUE: 'Overdue',
   WAITING_FOR_PREREQUISITE: 'Waiting for prerequisite', WAITING_FOR_INTERVAL: 'Waiting for interval',
   ADMINISTERED: 'Administered', OUTSIDE_ELIGIBILITY_WINDOW: 'Outside eligibility window',
-  HISTORY_UNRESOLVED: 'History unresolved',
+  HISTORY_UNRESOLVED: 'History unresolved', BIRTH_DATE_ESTIMATED: 'Birth date is estimated',
 };
 
 /** Labels for canonical doses outside the 21-item routine schedule (which already has its own). */
@@ -81,19 +83,35 @@ export default function RoutineSchedule({ patientUuid, patient }: { patientUuid:
     vaccineQuestionUuid: config.vaccineQuestionUuid,
     vaccineConceptUuids: config.vaccineConceptUuids,
   }), [data, patientUuid, config]);
-  const rows = useMemo(() => normalized && patient?.birthDate
-    ? evaluateRoutineSchedule(patient.birthDate, today, normalized, config.vaccineConceptUuids) : undefined,
-    [normalized, patient?.birthDate, today, config.vaccineConceptUuids]);
+  // '' for an exact birth date. For an estimated one the date in registration, or why it is not used (LE-685).
+  const isEstimated = isBirthDateEstimated(patient?.birthDate);
+  const { data: storedEstimate, mutate: reloadEstimate } = useSWR(
+    isEstimated ? ['liberia-estimated-birth-date', patientUuid, patient.birthDate, config.vaccinesOnEstimatedAge] : null,
+    () => estimatedBirthDate(patientUuid, patient.birthDate),
+  );
+  const estimate = isEstimated ? storedEstimate : '';
+  const rows = useMemo(() => normalized && patient?.birthDate && estimate !== undefined
+    ? evaluateRoutineSchedule(patient.birthDate, today, normalized, config.vaccineConceptUuids, estimate) : undefined,
+    [normalized, patient?.birthDate, today, config.vaccineConceptUuids, estimate]);
   const timeline = useMemo(() => data && administeredTimeline({ patientUuid, ...data, config }),
     [data, patientUuid, config]);
 
   return <section className={styles.schedule} aria-label={t('routineImmunizationSchedule', 'Routine childhood immunization schedule')}>
     <h2>{t('routineImmunizationSchedule', 'Routine childhood immunization schedule')}</h2>
-    <p>{t('routineScheduleAsOf', 'Based on date of birth, as of {{date}} (Liberia).', { date: today })}</p>
-    <Button kind="ghost" size="sm" onClick={() => mutate()} disabled={isValidating}>
+    <p>{isEstimateUsed(estimate)
+      ? t('routineScheduleAsOfEstimate', 'Based on the estimated date of birth {{birthDate}}, as of {{date}} (Liberia).', { birthDate: estimate, date: today })
+      : t('routineScheduleAsOf', 'Based on date of birth, as of {{date}} (Liberia).', { date: today })}</p>
+    {estimate && <InlineNotification kind="info" lowContrast hideCloseButton
+      title={t('birthDateEstimated', 'Birth date is estimated')}
+      subtitle={isEstimateUsed(estimate)
+        ? t('scheduleEstimateUsed', "The dates and statuses below are estimates. Confirm the age with the child's caregiver. OPV0 needs an exact birth date.")
+        : estimate === ESTIMATE_NOT_ALLOWED
+          ? t('scheduleEstimateNotAllowed', 'The schedule cannot be worked out from an estimated birth date. Enter the birth date in registration.')
+          : t('scheduleEstimateNotRead', 'The estimated birth date could not be read. Retry using Refresh history.')} />}
+    <Button kind="ghost" size="sm" onClick={() => { mutate(); if (isEstimated) reloadEstimate(); }} disabled={isValidating}>
       {t('refreshImmunizationHistory', 'Refresh history')}
     </Button>
-    {isLoading ? <InlineLoading description={t('loadingImmunizationHistory', 'Loading both history sources…')} />
+    {isLoading || estimate === undefined ? <InlineLoading description={t('loadingImmunizationHistory', 'Loading both history sources…')} />
       : error ? <InlineNotification kind="error" lowContrast hideCloseButton
         title={t('immunizationHistoryUnavailable', 'History unavailable')}
         subtitle={t('immunizationBothSourcesRequired', 'Both history sources must load before eligibility can be shown. Retry using Refresh history.')} />
@@ -114,7 +132,7 @@ export default function RoutineSchedule({ patientUuid, patient }: { patientUuid:
           <TableBody>{rows.map((row) => <TableRow key={row.dose.id}>
             <TableCell>{t(`routineDose${row.dose.id}`, row.dose.label)}</TableCell>
             <TableCell>{row.scheduledDueDate ?? '—'}</TableCell>
-            <TableCell>{['WAITING_FOR_PREREQUISITE', 'HISTORY_UNRESOLVED', 'OUTSIDE_ELIGIBILITY_WINDOW', 'ADMINISTERED'].includes(row.status)
+            <TableCell>{['WAITING_FOR_PREREQUISITE', 'HISTORY_UNRESOLVED', 'BIRTH_DATE_ESTIMATED', 'OUTSIDE_ELIGIBILITY_WINDOW', 'ADMINISTERED'].includes(row.status)
               ? '—' : row.eligibleDate}</TableCell>
             <TableCell>{t(`routineStatus${row.status}`, statusLabels[row.status])}</TableCell>
           </TableRow>)}</TableBody>

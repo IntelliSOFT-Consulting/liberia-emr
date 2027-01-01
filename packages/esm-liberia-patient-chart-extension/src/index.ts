@@ -43,8 +43,10 @@ import {
 } from './forms/vitamin-a-supplementation';
 import { alreadyCapturedVaccineGate, doseRecordedTwice } from './immunizations/already-captured-gate';
 import { recordedTetanusDoses, ttAdministrationGate } from './immunizations/anc-tt-gate';
+import { isBirthDateEstimated } from './immunizations/estimated-age';
+import { estimatedAgeNote, estimatedBirthDate, vitaminAAgeNote } from './immunizations/estimated-age-gate';
 import { hpvAdministrationGate } from './immunizations/hpv-gate';
-import { hpvDoseId, hpvStatusLabel, isBirthDateEstimated, isHpvDose } from './immunizations/hpv';
+import { hpvDoseId, hpvStatusLabel, isHpvDose } from './immunizations/hpv';
 import { pediatricPfizerAdministrationGate } from './immunizations/pediatric-pfizer-gate';
 import { isPediatricPfizerDose, pediatricPfizerDoseId, pediatricPfizerStatusLabel } from './immunizations/pediatric-pfizer';
 import { savedVaccineCleared, vaccineRowChanged, vaccineRowOrDateChanged } from './immunizations/saved-row';
@@ -102,6 +104,9 @@ export function startupApp() {
   registerFormEngineExpressionHelper('hpvAdministrationGate', hpvAdministrationGate);
   registerFormEngineExpressionHelper('isHpvDose', isHpvDose);
   registerFormEngineExpressionHelper('isBirthDateEstimated', isBirthDateEstimated);
+  registerFormEngineExpressionHelper('estimatedBirthDate', estimatedBirthDate);
+  registerFormEngineExpressionHelper('estimatedAgeNote', estimatedAgeNote);
+  registerFormEngineExpressionHelper('vitaminAAgeNote', vitaminAAgeNote);
   registerFormEngineExpressionHelper('hpvDoseId', hpvDoseId);
   registerFormEngineExpressionHelper('hpvStatusLabel', hpvStatusLabel);
   registerFormEngineExpressionHelper('vitaminACurrentStrength', vitaminACurrentStrength);

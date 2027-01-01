@@ -9,11 +9,11 @@ import {
   evaluateHpvAdministration,
   hpvDoseId,
   hpvStatusLabel,
-  isBirthDateEstimated,
   isHpvDose,
   isHpvFemale,
   type HpvGateCode,
 } from './hpv.ts';
+import { isBirthDateEstimated } from './estimated-age.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -205,7 +205,7 @@ describe('HPV Immunization form entry', () => {
   const status = question('hpv_status');
 
   it('registers the gate against the current form and the vaccine-name concept', () => {
-    assert.equal(form.version, '1.18');
+    assert.equal(form.version, '1.19');
     const group = question('vaccine_administration') as { questions?: Array<{ id?: string }> };
     assert.equal(group.questions?.some((child) => child.id === 'hpv2_offer'), false);
     assert.equal(questions().some((item) => item.id === 'hpv2_offer'), true);

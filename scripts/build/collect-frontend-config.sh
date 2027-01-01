@@ -64,6 +64,10 @@ for layer in "${layers[@]}"; do
   done < <(find "$src" -maxdepth 1 -name 'config-*.json' | sort)
 done
 
+# Last, so it wins: not a file from a content package, but the answer of the frontend's own nginx,
+# which depends on the server's environment (distribution/frontend/snippets/).
+order+=("/openmrs/spa/config/config-environment.json")
+
 # Emitted so the compose SPA_CONFIG_URLS can be diffed against what was actually built.
 printf '%s\n' "${order[@]}" > "$OUT/.config-urls"
 

@@ -1,5 +1,6 @@
 import schedule from './routine-schedule.json' with { type: 'json' };
 import { evaluateEligibility, type EligibilityRule, type EligibilityStatus, type Offset } from './eligibility.ts';
+import { EXACT_BIRTH_DATE_DOSE_ID, isEstimateUsed } from './estimated-age.ts';
 import type { NormalizedHistory } from './history';
 
 /** Schedule policy only. Vaccine concept UUIDs come from runtime config. */
@@ -20,7 +21,7 @@ export interface RoutineDose extends EligibilityRule { id: string; label: string
  * This is NOT a guess about generic OPV FHIR dose numbering. */
 export const routineSchedule = schedule as RoutineScheduleDose[];
 export type RoutineStatus = Exclude<EligibilityStatus, 'NOT_ELIGIBLE'> |
-  'OUTSIDE_ELIGIBILITY_WINDOW' | 'HISTORY_UNRESOLVED';
+  'OUTSIDE_ELIGIBILITY_WINDOW' | 'HISTORY_UNRESOLVED' | 'BIRTH_DATE_ESTIMATED';
 
 export function resolveRoutineDose(
   dose: RoutineScheduleDose,
@@ -51,11 +52,16 @@ export function resolveRoutineDose(
   };
 }
 
+/**
+ * `estimate` is '' for an exact birth date, otherwise the result of `resolveEstimatedBirthDate` (LE-685).
+ * A dose that cannot be worked out from an estimate is BIRTH_DATE_ESTIMATED, unless it is recorded.
+ */
 export function evaluateRoutineSchedule(
   birthDate: string,
   evaluationDate: string,
   history: NormalizedHistory,
   vaccineConceptUuids: Readonly<Record<string, string>>,
+  estimate = '',
 ) {
   return routineSchedule.map((policy) => {
     const fallback = (): RoutineDose => ({
@@ -67,9 +73,20 @@ export function evaluateRoutineSchedule(
       overdueAfterDays: policy.overdueAfterDays,
       ...(policy.upperAge ? { upperAge: policy.upperAge } : {}),
     });
+    if (estimate && (!isEstimateUsed(estimate) || policy.id === EXACT_BIRTH_DATE_DOSE_ID)) {
+      const dose = fallback();
+      const matchingRecordIds = history.doses.filter((record) => dose.vaccineConceptUuid !== ''
+        && record.vaccineConceptUuid === dose.vaccineConceptUuid && record.sequenceNumber === dose.sequenceNumber)
+        .map((record) => record.id);
+      return { dose, status: (matchingRecordIds.length ? 'ADMINISTERED' : 'BIRTH_DATE_ESTIMATED') as RoutineStatus,
+        canAdminister: false, scheduledDueDate: undefined, eligibleDate: undefined, matchingRecordIds,
+        reason: undefined as string | undefined };
+    }
     try {
       const dose = resolveRoutineDose(policy, vaccineConceptUuids);
-      const result = evaluateEligibility({ birthDate, evaluationDate, rule: dose, history: history.doses });
+      const result = evaluateEligibility({
+        birthDate: estimate || birthDate, evaluationDate, rule: dose, history: history.doses,
+      });
       if (history.issues.length && result.status !== 'ADMINISTERED') throw new Error('History needs reconciliation');
       const eligibleDate = dose.prerequisite?.minimumInterval && result.intervalDate && result.intervalDate > result.scheduledDueDate
         ? result.intervalDate : result.scheduledDueDate;

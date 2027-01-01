@@ -24,6 +24,11 @@ server {
         try_files $uri =404;
     }
 
+    # config-environment.json, the last configuration file: what differs between servers that run the
+    # same image. VACCINES_ON_ESTIMATED_AGE is true|false and false in the Dockerfile. Any other value
+    # names a snippet that does not exist, and nginx refuses to start, as with LEGACY_ADMIN_UI.
+    include /etc/nginx/snippets/vaccines-on-estimated-age-${VACCINES_ON_ESTIMATED_AGE}.conf;
+
     # Single-page app: unknown paths fall through to the shell.
     location /openmrs/spa/ {
         # Inject CSS to fix the Carbon TimePicker component width bug

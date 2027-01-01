@@ -62,6 +62,8 @@ export interface RoutineConfig {
   supplementaryImmunization?: SupplementaryImmunizationConfig;
   /** Give HPV on an estimated birth date, with a note to confirm the age. Otherwise refuse it. */
   hpvOnEstimatedAge?: boolean;
+  /** The same for the other vaccines with an age rule, Vitamin A and the routine schedule (LE-685). */
+  vaccinesOnEstimatedAge?: boolean;
 }
 
 /** Sequencing and the routine schedule share this one runtime object. */
@@ -121,6 +123,11 @@ export const routineConfigSchema = {
     _type: Type.Boolean,
     _default: false,
     _description: 'True: the HPV check uses an estimated birth date, and the form asks to confirm the age. False: HPV is refused when the birth date is estimated.',
+  },
+  vaccinesOnEstimatedAge: {
+    _type: Type.Boolean,
+    _default: false,
+    _description: 'True: BCG, Pediatric Pfizer, Vitamin A, the early-dose warning, the required return date and the routine schedule use an estimated birth date, and the form asks to confirm the age. False: a dose that needs the age is refused with that reason. OPV0 always needs an exact birth date. An interim rule that waits for clinical confirmation.',
   },
   supplementaryImmunization: {
     _type: Type.Object,

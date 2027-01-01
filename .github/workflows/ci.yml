@@ -309,6 +309,9 @@ jobs:
           ./scripts/validate/spa-config-urls.sh distribution/compose/central/docker-compose.yml \
             "$RUNNER_TEMP/central-config/.config-urls"
 
+      - name: The setting for vaccines on an estimated age is off unless a server sets it
+        run: qa/frontend/verify-environment-config.sh
+
       # Sonar only runs if the secret is actually configured, so this
       # doesn't hard-fail on fork PRs (which never get repo secrets).
       - name: SonarQube Analysis
@@ -1609,20 +1612,24 @@ jobs:
       # compose default and the gateway image default are false. Do NOT copy
       # this line into a production deploy path — MOH ICT SOP control D5,
       # docs/security/moh-ict-sop-mapping.md.
+      #
+      # VACCINES_ON_ESTIMATED_AGE=true switches on an interim clinical rule for testing, here and in
+      # the rollback only. It waits for clinical confirmation, so no facility sets it
+      # (docs/metadata-specs/estimated-birth-date-vaccines.md).
       - name: Pull and restart on the dev server
         run: |
           ssh "${{ secrets.DEV_USER }}@${{ secrets.DEV_HOST }}" '
             set -e
             cd "${{ secrets.DEV_COMPOSE_DIR }}"
-            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env pull
-            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env up -d
+            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true VACCINES_ON_ESTIMATED_AGE=true docker compose --env-file facility.env pull
+            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true VACCINES_ON_ESTIMATED_AGE=true docker compose --env-file facility.env up -d
             # Monitoring mounts its config and rules one file at a time, so a running container
             # keeps the old files and up -d does not notice. Recreate it where the sync profile runs it.
             if LIBERIAEMR_VERSION=latest docker compose --env-file facility.env ps --services --status running | grep -qx prometheus; then
-              LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env up -d --no-deps --force-recreate prometheus alertmanager
+              LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true VACCINES_ON_ESTIMATED_AGE=true docker compose --env-file facility.env up -d --no-deps --force-recreate prometheus alertmanager
             fi
             # Its script is mounted the same way, and it runs with or without the sync profile.
-            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env up -d --no-deps --force-recreate module-check
+            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true VACCINES_ON_ESTIMATED_AGE=true docker compose --env-file facility.env up -d --no-deps --force-recreate module-check
           '
 
   # ---------------------------------------------------------------------
@@ -1751,7 +1758,7 @@ jobs:
             docker tag '$frontend' '${{ env.REGISTRY }}/liberia-emr-frontend:latest'
             docker tag '$gateway'  '${{ env.REGISTRY }}/liberia-emr-gateway:latest'
             cd '${{ secrets.DEV_COMPOSE_DIR }}'
-            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true docker compose --env-file facility.env up -d
+            LIBERIAEMR_VERSION=latest LEGACY_ADMIN_UI=true VACCINES_ON_ESTIMATED_AGE=true docker compose --env-file facility.env up -d
           "
 
       - name: Verify the rollback came back up

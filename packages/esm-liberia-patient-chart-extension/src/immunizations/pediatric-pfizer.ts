@@ -1,4 +1,5 @@
 import { clinicalDate, formDateText } from './clinical-date.ts';
+import { ESTIMATE_NOT_ALLOWED, ESTIMATE_NOT_READ, resolveEstimatedBirthDate } from './estimated-age.ts';
 import { encountersOmittingEditingVaccine, type FhirImmunization, type NationalEncounter } from './history.ts';
 import { loadHistory, sequenceHistoryUrls } from './load-history.ts';
 import { onlyConflictingDates, SAVED_ROW, vaccineSavedInVisit } from './saved-row.ts';
@@ -22,6 +23,7 @@ export type PediatricPfizerGateCode =
   | 'already-given'
   | typeof SAVED_ROW
   | 'history-unavailable-dose1'
+  | 'age-estimated'
   | 'unresolved';
 
 export type PediatricPfizerDoseId = 'PediatricPfizer1' | 'PediatricPfizer2';
@@ -73,6 +75,7 @@ export function pediatricPfizerStatusLabel(code: string | null | undefined): str
       return 'Immunization history could not be checked. Verify prior vaccination history before administration.';
     case 'unresolved': return 'History could not be checked';
     case SAVED_ROW: return 'Already saved in this visit';
+    case 'age-estimated': return 'Birth date is estimated';
     case 'allowed': return '';
     default: return code ? 'History could not be checked' : 'Checking immunization history…';
   }
@@ -158,6 +161,11 @@ export async function evaluatePediatricPfizerAdministration(input: {
   dose2ConceptUuid: string;
   editingEncounterUuid?: string;
   config: SequenceIdentityConfig;
+  /**
+   * Reads the estimated birth date that registration stored, in full. Only a form that shows the age is
+   * estimated passes it (Immunization 1.19 and later). Without it an estimated date is unresolved.
+   */
+  readStoredBirthDate?: () => Promise<string>;
   fhirBaseUrl: string;
   restBaseUrl: string;
   fetchPage: (url: string) => Promise<HistoryPage>;
@@ -171,11 +179,18 @@ export async function evaluatePediatricPfizerAdministration(input: {
   if (!configuredDose(input.config, doseId, doseId === 'PediatricPfizer1' ? dose1 : dose2)) return 'unresolved';
   const patientUuid = input.patientUuid?.trim() ?? '';
   if (!patientUuid) return 'unresolved';
+  const estimate = input.readStoredBirthDate ? await resolveEstimatedBirthDate({
+    birthDate: input.birthDate,
+    isAllowed: input.config.vaccinesOnEstimatedAge === true,
+    readStoredBirthDate: input.readStoredBirthDate,
+  }) : '';
+  if (estimate === ESTIMATE_NOT_ALLOWED) return 'age-estimated';
+  if (estimate === ESTIMATE_NOT_READ) return 'unresolved';
   let birthDate: string;
   let evaluationDate: string;
   let urls: ReturnType<typeof sequenceHistoryUrls>;
   try {
-    birthDate = formClinicalDate(input.birthDate);
+    birthDate = formClinicalDate(estimate || input.birthDate);
     evaluationDate = formClinicalDate(input.evaluationDate);
     urls = sequenceHistoryUrls(patientUuid, input.fhirBaseUrl, input.restBaseUrl);
   } catch {

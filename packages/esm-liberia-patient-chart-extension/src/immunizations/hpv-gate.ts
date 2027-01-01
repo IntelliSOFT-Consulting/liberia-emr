@@ -1,4 +1,5 @@
 import { fhirBaseUrl, getConfig, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { storedBirthDate } from './estimated-age-gate.ts';
 import { evaluateHpvAdministration, type HpvGateCode } from './hpv.ts';
 import type { SequenceIdentityConfig } from './routine-config.ts';
 
@@ -76,10 +77,4 @@ async function loadHpvGate(
     console.error('Failed to evaluate HPV eligibility', error);
     return 'unresolved';
   }
-}
-
-async function storedBirthDate(patientUuid: string): Promise<string> {
-  const url = `${restBaseUrl}/patient/${encodeURIComponent(patientUuid)}?v=custom:(uuid,person:(birthdate))`;
-  const { data } = await openmrsFetch<{ person?: { birthdate?: string | null } }>(url);
-  return data?.person?.birthdate?.slice(0, 10) ?? '';
 }

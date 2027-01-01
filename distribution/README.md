@@ -138,6 +138,10 @@ Besides the database, release and sync settings, the facility and central templa
   addresses that the gateway passes on and the backend switch, and unset means false. Only a
   dev, staging or local box sets it true; CI's two dev deploys pass it on the command line.
 
+- `VACCINES_ON_ESTIMATED_AGE` (commented out): an interim rule for vaccines on an estimated birth
+  date. Unset means false. CI's facility dev deploy passes true on the command line; no facility sets
+  it ([spec](../docs/metadata-specs/estimated-birth-date-vaccines.md)).
+
 ## Two ordering constraints that fail silently
 
 **Content layer order** — `backend/Dockerfile` unpacks packages in the order
@@ -152,7 +156,9 @@ overrides the wrong layer without erroring.
 it actually used. `build-distribution.sh` bakes that list into the frontend image
 (`openmrs build --config-url`), because the app shell reads its config list from the HTML it
 was built with; the `SPA_CONFIG_URLS` environment variable in a compose file does not change
-what the running image loads. The facility compose value (or the demo overlay's, for
+what the running image loads. The last entry, `config-environment.json`, is not a file from a content
+package: the frontend's nginx answers it from `frontend/snippets/`, by an environment variable, so
+servers that run the same image can differ in a setting. The facility compose value (or the demo overlay's, for
 `--demo`) must still match: the build diffs it against `.config-urls` and fails on drift.
 The central compose file's list is held to the central build's order the same way, by
 `--site central` and by a CI step that runs on every change

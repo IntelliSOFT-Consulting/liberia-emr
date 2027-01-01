@@ -98,9 +98,9 @@ describe('Pediatric Pfizer Immunization form entry', () => {
   const status = question('pediatric_pfizer_status');
 
   it('versions the form and keeps the previous identity', () => {
-    assert.equal(form.version, '1.18');
+    assert.equal(form.version, '1.19');
     assert.equal(form.uuid, '${var.form.immunization.uuid}');
-    const digest = createHash('md5').update('794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.18').digest();
+    const digest = createHash('md5').update('794c4598-ab82-47ca-8d18-483a8abe6f4f_Immunization_1.19').digest();
     digest[6] = (digest[6] & 0x0f) | 0x30;
     digest[8] = (digest[8] & 0x3f) | 0x80;
     const hex = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -216,10 +216,10 @@ describe('Pediatric Pfizer Immunization form entry', () => {
       validator.failsWhenExpression.includes('isPediatricPfizerDose') && !validator.failsWhenExpression.includes('already_captured_gate'));
     const fails = (vaccineName: string, pfizerGate: string) => validators.map((validator) => {
       const evaluate = new Function(
-        'vaccine_name', 'td_gate', 'pediatric_pfizer_gate', 'isEmpty', 'isTdVaccine', 'isPediatricPfizerDose',
+        'vaccine_name', 'td_gate', 'pediatric_pfizer_gate', 'isEmpty', 'isTdVaccine', 'isPediatricPfizerDose', 'isBirthDateEstimated', 'patient',
         `return (${substitute(validator.failsWhenExpression)});`,
       );
-      return evaluate(vaccineName, 'allowed', pfizerGate, isEmpty, () => false, isPediatricPfizerDose);
+      return evaluate(vaccineName, 'allowed', pfizerGate, isEmpty, () => false, isPediatricPfizerDose, () => false, {});
     });
     const blocked = (myValue: string, pfizerGate: string) => fails(myValue, pfizerGate).some(Boolean);
     assert.equal(blocked('national.pediatric-pfizer-covid-19-dose-1', ''), true);

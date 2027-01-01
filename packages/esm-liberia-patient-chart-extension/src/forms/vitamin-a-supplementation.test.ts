@@ -543,8 +543,8 @@ describe('form and concept metadata', () => {
   }
   const byId = (id: string) => questions.find((question) => question.id === id);
 
-  it('is Immunization version 1.18', () => {
-    assert.equal(form.version, '1.18');
+  it('is Immunization version 1.19', () => {
+    assert.equal(form.version, '1.19');
   });
 
   it('stores SIA context on its own concept and leaves DE50 as Vitamin A Blue or Red', () => {
@@ -610,7 +610,7 @@ describe('form and concept metadata', () => {
     assert.doesNotMatch(routeCalculate ?? '', /isEmpty\(supp_activities\) && isEmpty\(myValue\)/);
     assert.equal(
       (returnDate?.questionOptions as { calculate?: { calculateExpression: string } }).calculate?.calculateExpression,
-      "(savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false) ? null : vitaminASharedReturnValue(vaccine_name, patient.birthDate, vitamin_a_date_received, supp_activities, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', today(), myValue)",
+      "(savedVaccineCleared ? savedVaccineCleared(node.value.id, allFieldValues, allFields, supp_activities) : false) ? null : vitaminASharedReturnValue(vaccine_name, (estimated_birth_date || patient.birthDate), vitamin_a_date_received, supp_activities, '${var.concept.national.vit-a-blue-100-000iu.uuid}', '${var.concept.national.vit-a-red-200-000iu.uuid}', today(), myValue)",
     );
     assert.match(failures, /vitaminAEditingEncounterUuid\(\)/);
   });
@@ -624,10 +624,11 @@ describe('form and concept metadata', () => {
       resolve(root, 'content-packages/content-liberia-national/configuration/backend_configuration/concepts/concepts-national.csv'),
       'utf8',
     );
-    assert.match(variables, /^var\.form\.immunization\.uuid=86639847-a351-3eeb-8fac-a64ba27540d2$/m);
+    assert.match(variables, /^var\.form\.immunization\.uuid=5838685f-790b-3235-ba16-3143b1261b5a$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-15\.uuid=e88dcee3-6f26-3d89-95ff-7019e336aa68$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-16\.uuid=cdf3c0ca-d662-304f-8762-ca2268a0ab36$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-17\.uuid=9e89eb4a-f3c1-3737-a953-56e5211ee82b$/m);
+    assert.match(variables, /^var\.form\.immunization\.v1-18\.uuid=86639847-a351-3eeb-8fac-a64ba27540d2$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-14\.uuid=bcdd02a7-7a3a-303b-835d-79352d597eb9$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-13\.uuid=0d652152-7780-3b5e-a3fe-f6921a5f795b$/m);
     assert.match(variables, /^var\.form\.immunization\.v1-12\.uuid=52b3da7c-1749-3c54-9e65-2a508dad2748$/m);
@@ -656,7 +657,7 @@ describe('form and concept metadata', () => {
       'utf8',
     );
     assert.match(sql, /f\.name = 'Immunization'/);
-    assert.match(sql, /f\.version IN \('1\.1', '1\.2', '1\.3', '1\.4', '1\.5', '1\.6', '1\.7', '1\.8', '1\.9', '1\.10', '1\.11', '1\.12', '1\.13', '1\.14', '1\.15', '1\.16', '1\.17', '1\.18'\)/);
+    assert.match(sql, /f\.version IN \('1\.1', '1\.2', '1\.3', '1\.4', '1\.5', '1\.6', '1\.7', '1\.8', '1\.9', '1\.10', '1\.11', '1\.12', '1\.13', '1\.14', '1\.15', '1\.16', '1\.17', '1\.18', '1\.19'\)/);
     assert.doesNotMatch(sql, /obs_group_id\s+IS\s+NULL/);
     const administration = byId('vaccine_administration');
     const members = (administration?.questions as Array<{ id: string }> | undefined)?.map((question) => question.id) ?? [];

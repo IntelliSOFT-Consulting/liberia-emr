@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isBirthDateEstimated } from './hpv.ts';
+import { isBirthDateEstimated } from './estimated-age.ts';
 
 /** LE-681: HPV for a girl whose birth date is estimated, in the real form and pinned engine. */
 interface Run {
@@ -27,7 +27,7 @@ if (result.status !== 0) throw new Error(result.stderr || `probe exited ${result
 const out = JSON.parse(result.stdout) as {
   allowed: Group; refused: Group; olderForm: Group;
   offered: { estimated: number[]; exact: number[] };
-  others: Group & { vitaminA: unknown };
+  others: Group;
   olderExtension: Group & { offered: unknown };
 };
 
@@ -100,18 +100,11 @@ describe('versions that do not match', () => {
   });
 });
 
-describe('other checks on an estimated birth date, not changed by LE-681', () => {
+describe('other vaccines on an estimated birth date, with the setting for them false', () => {
+  // BCG, OPV0, Pediatric Pfizer and Vitamin A: vaccines-on-estimated-age.test.ts.
   it('Td and vaccines without an age check are saved', () => {
     assert.equal(out.others.td1.saved, true);
     assert.equal(out.others.opv1.saved, true);
-  });
-
-  it('BCG, Pediatric Pfizer and Vitamin A are refused', () => {
-    assert.deepEqual(out.others.bcg.errors, { vaccine_name: 'BCG is given before 11 months of age.' });
-    assert.deepEqual(out.others.pfizer1.errors, {
-      route: 'Pediatric Pfizer dose 1 cannot be given because age or immunization history could not be checked.',
-    });
-    assert.equal(out.others.vitaminA, '');
   });
 });
 

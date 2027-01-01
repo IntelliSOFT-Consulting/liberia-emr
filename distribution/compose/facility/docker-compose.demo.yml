@@ -30,7 +30,8 @@ services:
         /openmrs/spa/config/config-pharmacy.json,
         /openmrs/spa/config/config-opd.json,
         /openmrs/spa/config/config-site.json,
-        /openmrs/spa/config/config-demo.json
+        /openmrs/spa/config/config-demo.json,
+        /openmrs/spa/config/config-environment.json
 
   # The demo stack must never reach the central instance with fabricated patients.
   #

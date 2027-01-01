@@ -216,8 +216,12 @@ services:
         /openmrs/spa/config/config-lab.json,
         /openmrs/spa/config/config-pharmacy.json,
         /openmrs/spa/config/config-opd.json,
-        /openmrs/spa/config/config-site.json
+        /openmrs/spa/config/config-site.json,
+        /openmrs/spa/config/config-environment.json
       SPA_DEFAULT_LOCALE: en
+      # An interim clinical rule, off by default. True on the dev server only (LE-685,
+      # docs/metadata-specs/estimated-birth-date-vaccines.md).
+      VACCINES_ON_ESTIMATED_AGE: "${VACCINES_ON_ESTIMATED_AGE:-false}"
     networks: [liberiaemr]
 
   gateway:

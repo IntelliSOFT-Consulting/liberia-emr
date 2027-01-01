@@ -220,6 +220,7 @@ describe('immunization entry', () => {
       vaccine_name: birth,
       myValue: '',
       patient: { birthDate: '2024-01-01' },
+      estimated_birth_date: '',
       tdEncounterDate: '2024-02-01',
       isEmpty,
       routineNextDoseDate,
