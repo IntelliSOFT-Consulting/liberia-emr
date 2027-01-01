@@ -50,6 +50,14 @@ describe('After signing in (LE-683)', () => {
     cy.then(() => cy.visit(chart()));
     cy.then(() => cy.contains(name, WAIT).should('be.visible'));
   };
+  type Marked = Cypress.AUTWindow & { e2eOldPage?: boolean };
+  /** Leaves, and waits until the login page has loaded itself again, as it does once after a sign-out (LE-670). */
+  const leaveBy = (leave: () => unknown) => {
+    cy.window().then((browser) => { (browser as Marked).e2eOldPage = true; });
+    leave();
+    cy.location('pathname', WAIT).should('eq', '/openmrs/spa/login');
+    cy.window(WAIT).should((browser) => expect((browser as Marked).e2eOldPage, 'the page that the first user left').to.eq(undefined));
+  };
   const logOut = () => cy.window().then((browser) => browser.history.pushState({}, '', '/openmrs/spa/logout'));
   const goIdle = () => cy.window().then((browser) => {
     browser.localStorage.setItem('liberiaemr.lastHumanActivityAt', String(Date.now() - 60 * 60 * 1000));
@@ -59,8 +67,7 @@ describe('After signing in (LE-683)', () => {
   ([['signs out', logOut], ['is signed out as idle', goIdle]] as const).forEach(([what, leave]) => {
     it(`the next user gets the start page, not the chart that was open when the first user ${what}`, () => {
       openChart();
-      leave();
-      cy.location('pathname', WAIT).should('eq', '/openmrs/spa/login');
+      leaveBy(leave);
       signIn(second);
       startPage();
       isSignedIn(second);
@@ -69,8 +76,7 @@ describe('After signing in (LE-683)', () => {
 
   it('the same user gets the chart back after an idle sign-out', () => {
     openChart();
-    goIdle();
-    cy.location('pathname', WAIT).should('eq', '/openmrs/spa/login');
+    leaveBy(goIdle);
     signIn(first);
     cy.then(() => cy.location('pathname', WAIT).should('contain', `/patient/${client.patient}/chart`));
     cy.then(() => cy.contains(name, WAIT).should('be.visible'));
