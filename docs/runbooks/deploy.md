@@ -149,8 +149,9 @@ WHERE p.property = 'forcePassword' AND LOWER(p.property_value) = 'true' AND u.re
 
 Until then the server answers everything else with `403`, because the national content package sets
 `liberiaemr.passwordChange.enforced` to `true`. Run the query before the upgrade that brings this setting, and after
-marking accounts. An account that a service signs in with must not be on the list, because a service cannot choose a
-password.
+marking accounts. Run it on the central server and at every facility. An account that a
+service signs in with must not be on the list, because a service cannot choose a password. Look for the accounts in
+`SYNC_REST_USER` and `LIBERIAEMR_REMOTE_USER`. The second one is an account on the central server.
 
 An administrator without the mark can turn the waiting off with `liberiaemr.passwordChange.enforced` set to `false`. That
 applies at once. A marked administrator cannot: the server answers `403` until the password is changed.

@@ -103,7 +103,7 @@ services:
       - ${QA_MFL_STUB_DIR:?set QA_MFL_STUB_DIR}/../mail-stub:/stub:ro
     # The tests read the mails from the host, on loopback only.
     ports:
-      - "127.0.0.1:${QA_MAIL_STUB_PORT:-18025}:8025"
+      - "127.0.0.1:18025:8025"
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8025/health', timeout=3)"]
       interval: 5s

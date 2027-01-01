@@ -108,8 +108,11 @@ export default defineConfig({
           }
           const db = execFileSync('docker', ['ps', '-q', '--filter', 'label=com.docker.compose.project=liberiaemr-facility',
             '--filter', 'label=com.docker.compose.service=db'], { encoding: 'utf8' }).trim()
+          if (!/^[0-9a-f]+$/.test(db)) {
+            throw new Error('Expected one running database container of the liberiaemr-facility stack')
+          }
           const out = execFileSync('docker', ['exec', '-i', db, 'sh', '-c',
-            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb --skip-column-names -uroot "$MYSQL_DATABASE"'],
+            'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --skip-column-names -uroot "$MARIADB_DATABASE"'],
           { encoding: 'utf8', input: sql.replace('<system id>', systemId) })
           const [links, token] = (out.trim().split('\n').pop() ?? '').split('\t')
           if (links !== '1' || !/^[0-9a-f]{64}$/.test(token)) {

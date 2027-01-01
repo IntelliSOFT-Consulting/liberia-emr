@@ -17,6 +17,11 @@ type Mail = { subject: string; body: string };
 describe('The ways back to an account that must change its password', () => {
   const made: Array<string> = [];
 
+  before(() => {
+    // The mails and the database are those of the local stack, so the accounts must be made there too.
+    expect(Cypress.config('baseUrl'), 'base URL').to.match(/^https:\/\/localhost(\/|$)/);
+  });
+
   /** An account that waits for a new password. Yields its uuid and system id. */
   const waiting = (name: string, role: string) => {
     const user: Auth = { username: `e2e-reset-${name}-${Date.now()}`, password: runPassword('First') };
