@@ -192,7 +192,7 @@
               "hide": {
                 "hideWhenExpression": "result !== '${var.concept.mch.followup-result-rebooked.uuid}'"
               },
-              "questionInfo": "Saving this date books an outpatient appointment, as the antenatal forms do. Do not book a second one.",
+              "questionInfo": "Saving this date books an Antenatal Care appointment, as the antenatal forms do. Do not book a second one.",
               "questionOptions": {
                 "rendering": "date",
                 "concept": "${var.concept.ciel.return-visit-date.uuid}"

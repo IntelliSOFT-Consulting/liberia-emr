@@ -140,7 +140,15 @@
 		<defaultValue></defaultValue>
 		<description>
 			The UUID of the default Appointment Service to assign to auto-generated appointments.
-			If left blank, the appointment will be created without a specific service.
+			If left blank, no appointment is made from a form.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.appointmentServiceByEncounterType</property>
+		<defaultValue></defaultValue>
+		<description>
+			The service a form's next-visit date books, as a JSON object of encounter type UUID to appointment
+			service UUID. A form whose encounter type is not listed books the default service.
 		</description>
 	</globalProperty>
 

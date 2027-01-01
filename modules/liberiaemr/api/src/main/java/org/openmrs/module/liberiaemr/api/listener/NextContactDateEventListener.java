@@ -24,8 +24,18 @@ import org.springframework.stereotype.Component;
 import javax.jms.MapMessage;
 import javax.jms.Message;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.ToIntFunction;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Component
 public class NextContactDateEventListener implements EventListener {
@@ -33,7 +43,12 @@ public class NextContactDateEventListener implements EventListener {
 	/** The tag of the locations that the appointments form offers. */
 	private static final String APPOINTMENT_LOCATION_TAG = "Appointment Location";
 
+	/** A JSON object: encounter type UUID to the UUID of the appointment service its forms book. */
+	static final String GP_SERVICE_BY_ENCOUNTER_TYPE = "liberiaemr.appointmentServiceByEncounterType";
+
 	private static final Log log = LogFactory.getLog(NextContactDateEventListener.class);
+
+	private static final ObjectMapper JSON = new ObjectMapper();
 
 	@Override
 	public void onMessage(final Message message) {
@@ -103,8 +118,74 @@ public class NextContactDateEventListener implements EventListener {
 				return;
 			}
 
-			bookOrMove(obs, patient, serviceDefinition, appointmentsService);
+			Map<String, String> services = parseServices(adminService.getGlobalProperty(GP_SERVICE_BY_ENCOUNTER_TYPE));
+			AppointmentServiceDefinition own = ownService(obs, services, serviceDefinition, definitionService);
+			bookOrMove(obs, patient, own, serviceDefinition, appointmentsService,
+			    start -> othersInDefault(obs, start, services, defaultAppointmentServiceUuid,
+			        obsService.getObservationsByPersonAndConcept(patient, obs.getConcept())));
 		}
+	}
+
+	/** An unreadable setting is an empty one: every form then books the default service. */
+	static Map<String, String> parseServices(String json) {
+		if (json == null || json.trim().isEmpty()) {
+			return Collections.emptyMap();
+		}
+		Map<String, String> services = new HashMap<>();
+		try {
+			JsonNode root = JSON.readTree(json);
+			if (root == null || !root.isObject()) {
+				throw new IllegalArgumentException("not a JSON object");
+			}
+			for (Iterator<Map.Entry<String, JsonNode>> fields = root.fields(); fields.hasNext();) {
+				Map.Entry<String, JsonNode> field = fields.next();
+				services.put(field.getKey(), field.getValue().asText());
+			}
+		}
+		catch (Exception e) {
+			log.error(GP_SERVICE_BY_ENCOUNTER_TYPE + " cannot be read. Forms book the default service.", e);
+			return Collections.emptyMap();
+		}
+		return services;
+	}
+
+	private static String mappedService(Obs obs, Map<String, String> services) {
+		return obs.getEncounter() == null || obs.getEncounter().getEncounterType() == null ? null
+		        : services.get(obs.getEncounter().getEncounterType().getUuid());
+	}
+
+	/** The service of the form's encounter type, or the default one when there is none that is active. */
+	static AppointmentServiceDefinition ownService(Obs obs, Map<String, String> services,
+	        AppointmentServiceDefinition defaultService, AppointmentServiceDefinitionService definitionService) {
+		String uuid = mappedService(obs, services);
+		if (uuid == null || uuid.equals(defaultService.getUuid())) {
+			return defaultService;
+		}
+		AppointmentServiceDefinition own = definitionService.getAppointmentServiceByUuid(uuid);
+		if (own == null || Boolean.TRUE.equals(own.getVoided())) {
+			log.warn(GP_SERVICE_BY_ENCOUNTER_TYPE + " names '" + uuid
+			        + "', which is not an active appointment service. Booking the default service.");
+			return defaultService;
+		}
+		return own;
+	}
+
+	/** How many other forms of this client have the same next-visit date and book the default service. */
+	static int othersInDefault(Obs obs, Date start, Map<String, String> services, String defaultServiceUuid,
+	        List<Obs> nextVisitDates) {
+		int others = 0;
+		for (Obs other : nextVisitDates) {
+			if (Boolean.TRUE.equals(other.getVoided()) || other.getValueDatetime() == null
+			        || OpenmrsUtil.nullSafeEquals(other.getUuid(), obs.getUuid())
+			        || appointmentStart(other.getValueDatetime()).getTime() != start.getTime()) {
+				continue;
+			}
+			String service = mappedService(other, services);
+			if (service == null || service.equals(defaultServiceUuid)) {
+				others++;
+			}
+		}
+		return others;
 	}
 
 	/**
@@ -112,9 +193,15 @@ public class NextContactDateEventListener implements EventListener {
 	 * core voids the old one and saves a replacement that points back to it. The appointment booked
 	 * for the old date is then moved, so that the client does not keep both. It is moved only while
 	 * it is still Scheduled: one that was attended, missed or cancelled is history and stays.
+	 * <p>
+	 * Forms booked the default service before they had their own. Such an appointment is moved too, and
+	 * gets the form's service with its new date, unless it can belong to another form.
+	 *
+	 * @param othersInDefault how many other forms booked the default service for a given start
 	 */
 	static void bookOrMove(Obs obs, Patient patient, AppointmentServiceDefinition serviceDefinition,
-	        AppointmentsService appointmentsService) {
+	        AppointmentServiceDefinition defaultService, AppointmentsService appointmentsService,
+	        ToIntFunction<Date> othersInDefault) {
 		Date startDate = appointmentStart(obs.getValueDatetime());
 		Appointment appointment = null;
 
@@ -128,7 +215,18 @@ public class NextContactDateEventListener implements EventListener {
 				// Something other than the date was edited; the date is already booked.
 				return;
 			}
-			appointment = findScheduled(patient, serviceDefinition, previousStart, appointmentsService);
+			List<Appointment> own = findScheduled(patient, serviceDefinition, previousStart, appointmentsService);
+			if (!own.isEmpty()) {
+				appointment = own.get(0);
+			} else if (!serviceDefinition.getUuid().equals(defaultService.getUuid())) {
+				List<Appointment> earlier = findScheduled(patient, defaultService, previousStart, appointmentsService);
+				if (earlier.size() > othersInDefault.applyAsInt(previousStart)) {
+					appointment = earlier.get(0);
+					appointment.setService(serviceDefinition);
+					// A service type belongs to one service.
+					appointment.setServiceType(null);
+				}
+			}
 		}
 
 		boolean moved = appointment != null;
@@ -170,19 +268,20 @@ public class NextContactDateEventListener implements EventListener {
 		return cal.getTime();
 	}
 
-	private static Appointment findScheduled(Patient patient, AppointmentServiceDefinition serviceDefinition, Date start,
-	        AppointmentsService appointmentsService) {
+	private static List<Appointment> findScheduled(Patient patient, AppointmentServiceDefinition serviceDefinition,
+	        Date start, AppointmentsService appointmentsService) {
 		AppointmentSearchRequest request = new AppointmentSearchRequest();
 		request.setPatientUuid(patient.getUuid());
 		request.setStartDate(start);
 		request.setEndDate(start);
 		request.setStatus(AppointmentStatus.Scheduled);
+		List<Appointment> found = new ArrayList<>();
 		for (Appointment candidate : appointmentsService.search(request)) {
 			if (candidate.getService() != null
 			        && serviceDefinition.getUuid().equals(candidate.getService().getUuid())) {
-				return candidate;
+				found.add(candidate);
 			}
 		}
-		return null;
+		return found;
 	}
 }

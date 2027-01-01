@@ -76,13 +76,11 @@ The app shows missed appointments day by day. A missed list across days with con
 
 `NextContactDateEventListener` in `modules/liberiaemr` books an appointment when an observation of
 CIEL 5096 *Return visit date* is saved (`liberiaemr.nextContactDateConceptUuid`). The forms that
-record it are ANC initial, Family Planning, OPD consultation, Sick Child Assessment, Cancer
-Screening and Nutrition Programme Admission. Any later form that records this concept books too.
+record it are in §4.1. Any later form that records this concept books too.
 
-- Service: `liberiaemr.defaultAppointmentServiceUuid`, Outpatient Department, for every form.
-  Status `Scheduled`, type `Scheduled`, 30 minutes, 08:00 when the form gives only a date, at the
-  encounter's location if it is tagged *Appointment Location*. A form saved at any other place, such
-  as an inpatient ward, gives an appointment with no location, for staff to fill in.
+- Service: the form's own (§4.1). Status `Scheduled`, type `Scheduled`, 30 minutes, 08:00 when the form
+  gives only a date, at the encounter's location if it is tagged *Appointment Location*. A form saved at
+  any other place, such as an inpatient ward, gives an appointment with no location, for staff to fill in.
 - **Editing the date moves the appointment.** Core saves an edited observation as a new one, so
   each edit used to add another appointment and leave the old one in place. The appointment is
   moved only while it is still `Scheduled`; one that was attended, missed or cancelled stays, and
@@ -98,10 +96,53 @@ Known limits:
 
 - Clearing the date, or deleting the form, does not cancel the appointment. Cancel it by hand.
 - If staff moved the appointment by hand first, a later edit of the form date books a second one.
-- Two forms with a next-visit date for the same day give two outpatient appointments.
-- Bookings are not sent to the clinic's own service (for example Antenatal Care). On the Family
-  Planning form the date is a repeat pregnancy test, not a method review
-  ([mch.md](mch.md), open item 24), so form and service do not map one to one.
+- Two forms with a next-visit date for the same day give two appointments at 08:00, each for the
+  form's service. The module saves both; only the app refuses an overlap (§2).
+- If the service of an encounter type is changed in the setting later, an edit does not find the
+  appointments already booked for the earlier service, unless that was Outpatient Department.
+
+### 4.1 Which service a form books
+
+Decided by the product owner on 1 January 2027: each form books its own service.
+`liberiaemr.appointmentServiceByEncounterType` (`gp-appointment-services.xml`) names it by the
+**encounter type** of the form, so it holds for every version of a form. An encounter type that is not
+listed, a service that is missing or retired, or a setting that cannot be read gives
+`liberiaemr.defaultAppointmentServiceUuid`, Outpatient Department, as before.
+
+| Form (versions that book) | Date | Service |
+| --- | --- | --- |
+| ANC Initial Visit (1.2 to 1.6) | Return date | **Antenatal Care** |
+| ANC Follow-up Visit (1.3 to 1.5) | Return date | **Antenatal Care** |
+| Antenatal Follow-up Attempt (1.0) | New date agreed | **Antenatal Care** |
+| Family Planning (2.0 to 2.3) | Repeat pregnancy test due | **Family Planning** (question 1) |
+| OPD Consultation (1.0 to 2.4) | Follow-up date | Outpatient Department |
+| Sick Child Assessment (1.0) | Follow-up date | Outpatient Department. There is no child health service |
+| Nutrition Admission (1.0) | Next visit | Outpatient Department. There is no nutrition service |
+| Discharge Summary (1.0, 1.1) | Follow-up date | Outpatient Department. The ward does not say which clinic |
+| Cervical and Breast Cancer Screening (1.0) | Next screening date | Outpatient Department, on purpose: sensitive |
+
+- **Sensitive forms.** The service is on the appointment lists, which roles outside the clinic also
+  read. HIV, cancer screening and sexual health therefore never book a service that tells the reason.
+  The HIV and SRH forms, like the NCD form, save a local date and book nothing at all.
+- **No postnatal or immunization booking comes from a form.** The postnatal forms have no next-visit
+  date, and the immunization form saves its return date on another concept.
+- **Bookings from before this change** are Outpatient ones and stay so. When the date is changed on the
+  form, the same appointment moves and gets the form's service; provider and location stay. It is not
+  moved when another form of the client booked an Outpatient visit for the same time and only one is
+  left: it may be the other form's, so the new date is booked separately.
+- **Who can book.** Nothing changes: the listener books, not the user. A Midwife, who may only view
+  appointments, gets the booking by saving the form.
+- **What else differs by service.** Nothing today. No service has hours, a duration or a daily limit
+  (§2), and the module's save checks only that there is a client and a service. Queues, patient flags and
+  indicator reports do not read the service of an appointment.
+
+Questions for the Ministry of Health:
+
+1. The date on the Family Planning form is a repeat pregnancy test, 21 days later, not a method review
+   ([mch.md](mch.md), open item 24). Is Family Planning the right service for it, and may staff outside
+   the clinic see that name on the lists? Without its line in the setting, it books Outpatient Department.
+2. Should there be services for child health, nutrition and NCD?
+3. Should the postnatal forms have a next-visit date?
 
 ## 5. SMS reminders: the gateway and the rules exist, sending does not
 
@@ -163,9 +204,9 @@ reminded. A new service is not reminded until it is added.
 | Family Planning | No | Sensitive, for now |
 | Outpatient Department, General Medicine service | No | Any visit can be booked there, also a sensitive one |
 
-⚠ **Every booking made by a form is an Outpatient one (§4), so it is not reminded.** This includes antenatal
-visits. The Family Planning and Cancer Screening forms book there too, and the appointment does not say
-which form made it. Forms would have to book their own service first (question 3).
+Bookings from the antenatal forms are Antenatal Care ones (§4.1), so they may be reminded. Those made before
+that change are Outpatient ones and are not, until the form moves them. The other forms book services that are
+not on the list.
 
 ### 5.4 The message
 
@@ -216,8 +257,7 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
    spoken answer is enough, how long it is valid, and how a client can stop the messages?
 2. **Immunization clients are children, so there are no immunization reminders.** May a parent or guardian
    agree for a child, and whose number is then used? May a client under 18 agree, for example a pregnant one?
-3. Which services are sensitive? Is Family Planning to stay out? Is antenatal care acceptable? May forms book
-   their own service, so that antenatal visits booked on a form can be reminded?
+3. Which services are sensitive? Is Family Planning to stay out? Is antenatal care acceptable?
 4. When is a reminder sent: how many days before, and at what time of day?
 5. Is 23 a good limit when the birth date is estimated?
 6. If the phone is shared, is the neutral message acceptable, or should there be none?
@@ -227,7 +267,10 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
 
 ## 6. Tests
 
-- `NextContactDateEventListenerTest`: one date gives one appointment, before and after edits.
+- `NextContactDateEventListenerTest`: one date gives one appointment, before and after edits, for the form's
+  service; bookings from before the change; two forms for one day; a setting that cannot be used.
+- `appointment-services.sh`: every encounter type and service in the setting exists and is active, every
+  published form that books has been decided on, and no sensitive form is listed.
 - `validate-content.sh`, section *appointment settings*: the four switches are off and defined
   once, and form bookings use an active service.
 - `ReminderDecisionsTest`: every reason, ages around 18 with exact and estimated birth dates, servers in three
@@ -235,4 +278,5 @@ Until reminders are sent, the date is written on the client's card, as EMR.K des
 - `ReminderAnswerHistoryTest`: what is kept when the registration form changes an answer.
 - `ReminderAnswerMergeTest`: the answers after a merge, in both directions.
 - `validate-content.sh`, the same section: the service list, the wording and the two questions.
-- `Appointments.cy.ts`: the answers over REST on a running server.
+- `Appointments.cy.ts`: the answers over REST on a running server, and that a date on an antenatal form
+  books Antenatal Care and moves when it is edited.
