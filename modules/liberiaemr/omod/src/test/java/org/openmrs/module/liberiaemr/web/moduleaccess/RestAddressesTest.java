@@ -30,7 +30,13 @@ import java.util.Base64;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
+import javax.servlet.Filter;
+import javax.servlet.FilterChain;
+import javax.servlet.FilterConfig;
 import javax.servlet.ServletException;
+import javax.servlet.ServletRequest;
+import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -59,12 +65,16 @@ import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockFilterConfig;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.web.context.support.GenericWebApplicationContext;
+import org.springframework.web.multipart.commons.CommonsMultipartResolver;
+import org.springframework.web.multipart.support.DefaultMultipartHttpServletRequest;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -220,6 +230,33 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 		Context.flushSession();
 		assertNull(Context.getService(DatatypeService.class).getClobDatatypeStorageByUuid(clob));
 		assertEquals(1, Context.getFormService().getFormResourcesForForm(form).size());
+	}
+
+	/** The same upload through the filters of this module, and the XSSFilter of Legacy UI, which runs inside them. */
+	@Test public void aFileReachesTheControllerThroughEveryFilter() throws Exception {
+		List<Filter> filters = new ArrayList<>();
+		for (Class<? extends Filter> ours : FilterMarks.FILTERS) { filters.add(ours.getDeclaredConstructor().newInstance()); }
+		filters.add(new UploadCast());
+		filters.add(new AuthorizationFilter());
+		for (Filter filter : filters) { filter.init(new MockFilterConfig(dispatcher.getServletContext())); }
+		// OpenMRS reads the parts of an upload before it calls the filters of modules.
+		HttpServletRequest upload = new CommonsMultipartResolver().resolveMultipart(uploadRequest("clobdata", "file"));
+		MockHttpServletResponse answer = new MockHttpServletResponse();
+		new MockFilterChain(dispatcher, filters.toArray(new Filter[0])).doFilter(upload, answer);
+		assertEquals(201, answer.getStatus());
+		assertEquals("no-store", answer.getHeader("Cache-Control"));
+		assertEquals("new", Context.getDatatypeService().getClobDatatypeStorageByUuid(answer.getContentAsString()).getValue());
+	}
+
+	/** What Legacy UI 2.1.0 does with every upload: it casts the request to Spring's class. */
+	public static final class UploadCast implements Filter {
+		@Override public void init(FilterConfig config) { }
+
+		@Override public void destroy() { }
+
+		@Override public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
+			chain.doFilter((DefaultMultipartHttpServletRequest) request, response);
+		}
 	}
 
 	/** Each module's controllers are found by this test if they are ever on its class path. */
@@ -464,12 +501,14 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 		return request;
 	}
 
-	private MockHttpServletResponse upload(String address, String part) throws Exception {
+	private MockHttpServletResponse upload(String address, String part) throws Exception { return send(uploadRequest(address, part)); }
+
+	private MockHttpServletRequest uploadRequest(String address, String part) throws Exception {
 		MockHttpServletRequest request = request("POST", address);
 		request.setContentType("multipart/form-data; boundary=b");
 		request.setContent(("--b\r\nContent-Disposition: form-data; name=\"" + part + "\"; filename=\"blob\"\r\n"
 		        + "Content-Type: application/json\r\n\r\nnew\r\n--b--\r\n").getBytes(StandardCharsets.UTF_8));
-		return send(request);
+		return request;
 	}
 
 	private MockHttpServletResponse send(String method, String address) throws Exception { return send(request(method, address)); }

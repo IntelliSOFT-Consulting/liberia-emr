@@ -133,6 +133,21 @@ public class SensitiveValuesTest extends BaseModuleContextSensitiveTest {
 		assertEquals(change, received("POST", ENCOUNTER + first.getUuid(), change));
 	}
 
+	/** Off and on: another module's filter casts the request of an upload, so there may be nothing around it. */
+	@Test public void anUploadIsPassedOnAsItIs() throws Exception {
+		as("Nurse");
+		for (String choice : new String[] { "false", "true" }) {
+			set(SensitiveSettings.ENABLED, choice);
+			MockHttpServletRequest upload = request("POST", "/ws/rest/v1/attachment");
+			upload.setContentType("multipart/form-data; boundary=b");
+			List<Object> passed = new ArrayList<>();
+			new NoStoreFilter().doFilter(upload, new MockHttpServletResponse(),
+			    (req, res) -> new SensitiveValueFilter().doFilter(req, res, (inner, answer) -> passed.add(inner)));
+			assertEquals(1, passed.size());
+			assertSame(choice, upload, passed.get(0));
+		}
+	}
+
 	// --- hidden -----------------------------------------------------------------------------------
 
 	@Test public void theRestReadsOfTheChartHideTheValueAndKeepTheRest() throws Exception {
