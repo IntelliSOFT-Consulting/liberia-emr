@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -290,8 +291,15 @@ public class SmsGatewayService {
 		}
 	}
 
+	/** Read as the system: who may use the gateway is for the caller to check, and need not read every setting. */
 	private static SmsSettings settings() {
-		return new SmsSettings(Context.getAdministrationService());
+		Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		try {
+			return new SmsSettings(Context.getAdministrationService());
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		}
 	}
 
 	private SmsProvider provider(SmsSettings settings) {
