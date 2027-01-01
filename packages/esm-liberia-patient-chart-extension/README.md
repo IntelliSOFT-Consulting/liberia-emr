@@ -105,6 +105,28 @@ the form's own questions, `letter.component.tsx` is the page, and the extension 
 rules are in [`docs/metadata-specs/referral.md`](../../docs/metadata-specs/referral.md) §5. Config `printLetters`:
 encounter type and form versions, key questions (blank ones print *Not recorded*) and questions to leave out.
 
+## Printed birth and death notifications (LE-709)
+
+`src/vital-notifications/` prints them from the Visits page (`liberia-vital-notifications`). The server
+(`/ws/rest/v1/liberiaemr/vitalnotifications`) lists the records, gives the number and records each print.
+`notification.ts` fills the layout of the configuration. The rules are in
+[`docs/metadata-specs/vital-records.md`](../../docs/metadata-specs/vital-records.md).
+
+Config `vitalNotifications.birth` and `.death`: `title`, `heading`, `sections` with `lines`, `signatures`, `isOfficial`. A
+line has a `label`, and `from`: the first of these that has a value is printed.
+
+| `from` | Value |
+| --- | --- |
+| The id of a question, such as `birth_weight` | The answer in this record. For a question about a baby, that of this baby |
+| `client.name`, `.identifier`, `.nationalId`, `.birthDate`, `.ageAtEvent`, `.sex`, `.residence`, `.phone` | The client of the chart: for a birth the mother |
+| `facility.name`, `.district`, `.county` | The facility where the record was made |
+| `record.date`, `.place`, `.providers` | The record |
+| `baby.order` | *Single*, or *Baby 1 of 2* |
+| `delivery.facility`, `.area`, `.method` | For a birth on a labor form: this facility, its district and county, and the delivery method of the same visit |
+| `chart.causeOfDeath` | The cause chosen in *Mark patient deceased* |
+
+`writeIn: true` prints a line to write on when there is no value. `hideWhenBlank: true` leaves out a section without values.
+
 ## Development
 
 ```bash

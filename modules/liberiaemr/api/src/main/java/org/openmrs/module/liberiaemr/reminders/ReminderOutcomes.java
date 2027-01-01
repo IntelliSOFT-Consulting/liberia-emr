@@ -272,6 +272,15 @@ final class ReminderOutcomes {
 				clients.get(row.getInt(1)).lastAntenatalVisit = row.getTimestamp(2).toLocalDateTime().toLocalDate();
 			}
 		}
+		// The Death Notification form (LE-709) is itself the record of a death.
+		Sql deaths = new Sql().add("SELECT e.patient_id, e.date_created FROM encounter e JOIN encounter_type t"
+		        + " ON t.encounter_type_id = e.encounter_type WHERE e.voided = 0 AND t.uuid = ?",
+		    ContentUuids.get("var.encountertype.death-notification.uuid")).addIn(" AND e.patient_id", clients.keySet());
+		try (PreparedStatement select = deaths.prepare(connection); ResultSet row = select.executeQuery()) {
+			while (row.next()) {
+				add(clients, row.getInt(1), Kind.DEATH, null, row.getTimestamp(2));
+			}
+		}
 		Sql later = new Sql().add("SELECT e.patient_id, e.encounter_datetime, e.date_created FROM encounter e"
 		        + " WHERE e.voided = 0").addIn(" AND e.patient_id", clients.keySet()).add(" AND ")
 		        .add(OverdueAntenatalStore.recordedAs(connection, "e", OverdueAntenatalStore.AFTER_PREGNANCY_TYPES,

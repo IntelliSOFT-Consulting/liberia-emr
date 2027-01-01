@@ -15,7 +15,8 @@ fp-v2.3,${var.form.family-planning.uuid},${var.encountertype.mch-family-planning
 fp-v2.2,form:3. Family Planning@2.2,${var.encountertype.mch-family-planning.uuid},create-retired,previous 3. Family Planning (MCH); method sections opened on the chosen method. Same questions and answers
 fp-national-v1.0,form:3. Family Planning@1.0,${var.encountertype.consultation.uuid},fail,older version of 3. Family Planning (national); saves under the shared Consultation encounter type
 ld-first-second-v1.2,${var.form.first-and-second-stage-of-labor-and-delivery.uuid},${var.encountertype.labor-delivery.uuid},fail,1. First and Second Stage of Labor and Delivery
-ld-third-v1.3,${var.form.third-stage-of-labor-and-delivery.uuid},${var.encountertype.labor-delivery.uuid},fail,current 3. Third Stage of Labor and Delivery; one Baby Delivered Details group per baby with its outcome
+ld-third-v1.4,${var.form.third-stage-of-labor-and-delivery.uuid},${var.encountertype.labor-delivery.uuid},fail,current 3. Third Stage of Labor and Delivery; adds the optional answers of a birth notification
+ld-third-v1.3,form:3. Third Stage of Labor and Delivery@1.3,${var.encountertype.labor-delivery.uuid},create-retired,previous 3. Third Stage of Labor and Delivery; one Baby Delivered Details group per baby with its outcome
 ld-third-v1.2,form:3. Third Stage of Labor and Delivery@1.2,${var.encountertype.labor-delivery.uuid},create-retired,previous 3. Third Stage of Labor and Delivery; one baby per form and no birth outcome
 pnc-mother-v1.2,${var.form.pnc-visit.uuid},${var.encountertype.mch-pnc.uuid},fail,current Mother PNC; adds the optional return date
 pnc-mother-v1.1,form:Mother PNC@1.1,${var.encountertype.mch-pnc.uuid},create-retired,previous Mother PNC; same place of delivery question. Both must count

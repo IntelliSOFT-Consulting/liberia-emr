@@ -5,7 +5,7 @@
 import { holdsHiddenValue } from '../sensitive-values/sensitive-values.ts';
 import type { LetterConfig } from './print-config.ts';
 
-type Named = { uuid?: string; display?: string } | null;
+export type Named = { uuid?: string; display?: string } | null;
 
 export interface LetterObs {
   uuid?: string;
@@ -51,7 +51,7 @@ export interface LetterPatient {
   person?: { display?: string; gender?: string | null; birthdate?: string | null; birthdateEstimated?: boolean };
 }
 
-interface Question {
+export interface Question {
   id?: string;
   label?: string;
   type?: string;
@@ -114,20 +114,20 @@ export interface Letter {
 const longRenderings = new Set(['textarea', 'liberia-admission-chart']);
 
 /** A calendar day, as saved. The time and the zone of a date answer mean nothing. */
-function calendarDay(value: string): Date | null {
+export function calendarDay(value: string): Date | null {
   const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})/.exec(value) ?? [];
   return year ? new Date(Number(year), Number(month) - 1, Number(day)) : null;
 }
 
-const answersOf = (observations: LetterObs[]): LetterObs[] =>
+export const answersOf = (observations: LetterObs[]): LetterObs[] =>
   observations
     .filter((one) => !one.voided)
     .flatMap((one) => (one.groupMembers?.length ? answersOf(one.groupMembers) : [one]));
 
-const questionsOf = (questions: Question[] = []): Question[] =>
+export const questionsOf = (questions: Question[] = []): Question[] =>
   questions.flatMap((question) => [question, ...questionsOf(question.questions)]);
 
-function textOf(value: LetterObs['value'], question: Question | null, format: DateFormat): string {
+export function textOf(value: LetterObs['value'], question: Question | null, format: DateFormat): string {
   if (value && typeof value === 'object') {
     const answer = question?.questionOptions?.answers?.find((one) => one.concept === value.uuid);
     return answer?.label || value.display || '';
@@ -138,20 +138,20 @@ function textOf(value: LetterObs['value'], question: Question | null, format: Da
   return day ? format.date(day) : text;
 }
 
-function item(label: string, isLong: boolean, answers: unknown[], text: (answer: never) => string): Item {
+export function item(label: string, isLong: boolean, answers: unknown[], text: (answer: never) => string): Item {
   if (answers.some(holdsHiddenValue)) return { label, isLong, state: 'hidden', values: [] };
   const values = answers.map((answer) => text(answer as never).trim()).filter(Boolean);
   return { label, isLong, state: values.length ? 'recorded' : 'blank', values };
 }
 
 /** The first location at or above the encounter's that is tagged as a facility. */
-function facilityOf(location: LetterLocation | null | undefined, tag: string): LetterLocation | null {
+export function facilityOf(location: LetterLocation | null | undefined, tag: string): LetterLocation | null {
   let current = location;
   while (current && !current.tags?.some((one) => one.uuid === tag)) current = current.parentLocation;
   return current ?? null;
 }
 
-function providersOf(encounter: LetterEncounter): string[] | null {
+export function providersOf(encounter: LetterEncounter): string[] | null {
   if (!Array.isArray(encounter.encounterProviders)) return null;
   const added = (one: { auditInfo?: { dateCreated?: string } | null }) => Date.parse(one.auditInfo?.dateCreated ?? '') || 0;
   const names = encounter.encounterProviders

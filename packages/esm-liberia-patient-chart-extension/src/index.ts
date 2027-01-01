@@ -25,6 +25,7 @@ import { currentPregnancyAncConfigSchema } from './forms/current-pregnancy-anc-c
 import { externalRecordsConfigSchema } from './external-records/external-records-config';
 import { growthConfigSchema } from './growth-chart/growth-config';
 import { printLettersConfigSchema } from './print-letters/print-config';
+import { vitalNotificationsConfigSchema } from './vital-notifications/notification-config';
 import { getCurrentPregnancyAncNumeric } from './forms/current-pregnancy-anc-obstetric-history';
 import { ancContactSchedule } from './forms/anc-contact-schedule-helper';
 import { admissionChartContext } from './discharge-chart/admission-chart-context';
@@ -74,6 +75,7 @@ export function startupApp() {
     externalRecords: externalRecordsConfigSchema,
     growthChart: growthConfigSchema,
     printLetters: printLettersConfigSchema,
+    vitalNotifications: vitalNotificationsConfigSchema,
   });
   registerFormEngineExpressionHelper('getCurrentPregnancyAncNumeric', getCurrentPregnancyAncNumeric);
   registerFormEngineExpressionHelper('ancContactSchedule', ancContactSchedule);
@@ -186,6 +188,9 @@ export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth
 
 /** Prints a saved referral or discharge summary (LE-673), on the Visits page. */
 export const printLetters = getAsyncLifecycle(() => import('./print-letters/print-letters.extension'), options);
+
+/** Prints birth and death notifications, with their numbers and prints (LE-709), on the Visits page. */
+export const vitalNotifications = getAsyncLifecycle(() => import('./vital-notifications/vital-notifications.extension'), options);
 
 export const routineImmunizationSchedule = getAsyncLifecycle(
   () => import('./immunizations/routine-schedule.extension'),

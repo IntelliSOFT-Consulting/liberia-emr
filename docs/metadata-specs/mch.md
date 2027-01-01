@@ -701,6 +701,10 @@ outcome, weight and APGAR. The group is saved on the mother's encounter.
   RMNCAH-027 and NUT-019 (LE-326). `mamba_fact_rmncah_delivery` has one row per encounter. A new
   Third Stage version must be added to the form lists of both.
 
+**v1.4 (LE-709)** adds optional questions for the birth notification: for each baby the date of birth, head circumference,
+congenital abnormality and name, and for the birth the gestational age, attendant, father and informant. See
+[vital-records.md](vital-records.md) §2. v1.3 is frozen.
+
 *Delivery method* (First and Second Stage v1.4) gains *Assisted vaginal delivery (vacuum or forceps)* and
 *Vaginal breech delivery*. *Place of Delivery* (Mother PNC v1.1) gains *En route or other place*. These
 answers, the group, the breastfeeding question and the infant-feeding value set are local.

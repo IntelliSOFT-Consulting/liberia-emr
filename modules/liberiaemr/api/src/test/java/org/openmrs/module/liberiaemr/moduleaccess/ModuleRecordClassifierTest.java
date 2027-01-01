@@ -210,11 +210,22 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	@Test public void birthRecordIsPncAndDeathNotificationIsGeneralConsultation() {
+		Object[][] cases = { { ModuleAccess.PNC, "birth-record" }, { ModuleAccess.GENERAL_CONSULTATION, "death-notification" } };
+		for (Object[] c : cases) {
+			String name = (String) c[1];
+			assertEquals(name, c[0], classifier.assessStoredEncounter(encounter(name, "encountertype." + name)).module);
+			assertEquals(name, c[0], classifier.assessStoredEncounter(encounter(null, "encountertype." + name)).module);
+			assertTrue(name, classifier.assessStoredEncounter(encounter(name, "encountertype.mch-pnc")).ambiguous);
+			assertTrue(name, classifier.assessStoredEncounter(encounter(name, "encountertype.vitals")).ambiguous);
+		}
+	}
+
 	@Test public void frozenLabourFormVersionsStayLaborAndDelivery() {
 		for (String form : new String[] { "1-first-and-second-stage-of-labor-and-delivery.v1-2",
 		        "1-first-and-second-stage-of-labor-and-delivery.v1-3",
 		        "3-third-stage-of-labor-and-delivery.v1-0", "3-third-stage-of-labor-and-delivery.v1-1",
-		        "3-third-stage-of-labor-and-delivery.v1-2",
+		        "3-third-stage-of-labor-and-delivery.v1-2", "3-third-stage-of-labor-and-delivery.v1-3",
 		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-1", "4-fourth-stage-monitoring-for-woman-and-baby.v1-2",
 		        "4-fourth-stage-monitoring-for-woman-and-baby.v1-3" }) {
 			Ownership frozen = classifier.assessStoredEncounter(encounter(form, "encountertype.labor-delivery"));

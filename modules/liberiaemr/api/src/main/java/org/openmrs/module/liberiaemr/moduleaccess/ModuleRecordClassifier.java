@@ -78,6 +78,10 @@ public final class ModuleRecordClassifier {
 		// only the roles that may already read that can open it. Midwives cannot; MOH to decide.
 		type(ModuleAccess.GENERAL_CONSULTATION, "referral");
 		form(ModuleAccess.GENERAL_CONSULTATION, "referral", "referral");
+		// The approved matrix has no row for deaths (LE-709). The forms that record one are mostly General
+		// Consultation, so the cause is open to the same roles. Midwives cannot; MOH to decide.
+		type(ModuleAccess.GENERAL_CONSULTATION, "death-notification");
+		form(ModuleAccess.GENERAL_CONSULTATION, "death-notification", "death-notification");
 		// The approved matrix has no nutrition row. General Consultation is the closest (LE-350);
 		// a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");
@@ -144,6 +148,9 @@ public final class ModuleRecordClassifier {
 		form(ModuleAccess.PNC, "kmc-enrolment", "kmc");
 		form(ModuleAccess.PNC, "kmc-daily", "kmc");
 		form(ModuleAccess.PNC, "kmc-end", "kmc");
+		// A birth that Labor and Delivery did not record, from postnatal care (LE-709).
+		type(ModuleAccess.PNC, "birth-record");
+		form(ModuleAccess.PNC, "birth-record", "birth-record");
 		form(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning");
 		// Form 2.2 stays owned after the 2.3 bump.
 		form(ModuleAccess.FAMILY_PLANNING, "3-family-planning.v2-2", "mch-family-planning");
@@ -159,12 +166,13 @@ public final class ModuleRecordClassifier {
 		        "third-stage-of-labor-and-delivery", "fourth-stage-monitoring-for-woman-and-baby" }) {
 			form(ModuleAccess.LABOR_AND_DELIVERY, form, "labor-delivery");
 		}
-		// Frozen versions stay owned after a bump (LE-637, LE-341): an unknown form on this type is ambiguous.
+		// Frozen versions stay owned after a bump (LE-637, LE-341, LE-709): an unknown form on this type is ambiguous.
 		form(ModuleAccess.LABOR_AND_DELIVERY, "1-first-and-second-stage-of-labor-and-delivery.v1-2", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "1-first-and-second-stage-of-labor-and-delivery.v1-3", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-0", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-1", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-2", "labor-delivery");
+		form(ModuleAccess.LABOR_AND_DELIVERY, "3-third-stage-of-labor-and-delivery.v1-3", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-1", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-2", "labor-delivery");
 		form(ModuleAccess.LABOR_AND_DELIVERY, "4-fourth-stage-monitoring-for-woman-and-baby.v1-3", "labor-delivery");

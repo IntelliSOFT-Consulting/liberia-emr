@@ -12,6 +12,143 @@
     "growthChart": {
       "headCircumferenceConceptUuid": "${var.concept.sick-child.head-circumference.uuid}"
     },
+    "_comment_vital_notifications": [
+      "LE-709. The layout of the printed form: docs/metadata-specs/vital-records.md section 5. A stand-in until the",
+      "Ministry gives its official form. from names a question of the form, or a field in the README of the chart extension.",
+      "The number, the reprint notice and the notices about missing and hidden values are always printed."
+    ],
+    "vitalNotifications": {
+      "dateOfDeathQuestion": "date_of_death",
+      "death": {
+        "isOfficial": false,
+        "title": "Death notification",
+        "heading": [
+          "Republic of Liberia",
+          "Ministry of Health"
+        ],
+        "sections": [
+          {
+            "label": "Person who died",
+            "lines": [
+              { "label": "Name", "from": ["client.name"] },
+              { "label": "Health record", "from": ["client.identifier"] },
+              { "label": "National ID number", "from": ["client.nationalId"] },
+              { "label": "Sex", "from": ["client.sex"] },
+              { "label": "Date of birth", "from": ["client.birthDate"] },
+              { "label": "Age at death", "from": ["client.ageAtEvent"] },
+              { "label": "Usual residence", "from": ["client.residence"] },
+              { "label": "Nationality", "writeIn": true },
+              { "label": "Marital status", "writeIn": true }
+            ]
+          },
+          {
+            "label": "Death",
+            "lines": [
+              { "label": "Date of death", "from": ["date_of_death"] },
+              { "label": "Time of death", "from": ["time_of_death"] },
+              { "label": "Place of death", "from": ["place_of_death"] },
+              { "label": "Ward, or name of the place", "from": ["place_of_death_details"] }
+            ]
+          },
+          {
+            "label": "Cause of death, part 1. The underlying cause is on the lowest line used",
+            "lines": [
+              { "label": "a. Condition that directly led to death", "from": ["cause_a"] },
+              { "label": "Time from onset to death", "from": ["interval_a"] },
+              { "label": "b. Due to", "from": ["cause_b"] },
+              { "label": "Time from onset to death", "from": ["interval_b"] },
+              { "label": "c. Due to", "from": ["cause_c"] },
+              { "label": "Time from onset to death", "from": ["interval_c"] },
+              { "label": "d. Due to", "from": ["cause_d"] },
+              { "label": "Time from onset to death", "from": ["interval_d"] }
+            ]
+          },
+          {
+            "label": "Cause of death, part 2",
+            "lines": [
+              { "label": "Other significant conditions that contributed to death", "from": ["other_conditions"] }
+            ]
+          },
+          {
+            "label": "Cause in the chart",
+            "lines": [
+              { "label": "Cause chosen when the client was marked as deceased", "from": ["chart.causeOfDeath"] }
+            ]
+          },
+          {
+            "label": "Surgery, autopsy and manner of death",
+            "lines": [
+              { "label": "Surgery within the last 4 weeks", "from": ["surgery"] },
+              { "label": "Date of surgery", "from": ["surgery_date"] },
+              { "label": "Reason for surgery", "from": ["surgery_reason"] },
+              { "label": "Autopsy requested", "from": ["autopsy"] },
+              { "label": "Findings used in the certification", "from": ["autopsy_used"] },
+              { "label": "Manner of death", "from": ["manner_of_death"] }
+            ]
+          },
+          {
+            "label": "External cause or poisoning",
+            "hideWhenBlank": true,
+            "lines": [
+              { "label": "Date of injury", "from": ["external_date"] },
+              { "label": "How it occurred", "from": ["external_description"] },
+              { "label": "Place where it occurred", "from": ["external_place"] }
+            ]
+          },
+          {
+            "label": "Pregnancy",
+            "hideWhenBlank": true,
+            "lines": [
+              { "label": "Pregnant at the time of death, or in the year before", "from": ["pregnant"] },
+              { "label": "When", "from": ["pregnancy_timing"] },
+              { "label": "The pregnancy contributed to the death", "from": ["pregnancy_contributed"] }
+            ]
+          },
+          {
+            "label": "Infant",
+            "hideWhenBlank": true,
+            "lines": [
+              { "label": "Multiple pregnancy", "from": ["multiple_pregnancy"] },
+              { "label": "Hours survived, if death was within 24 hours", "from": ["hours_survived"] },
+              { "label": "Birth weight (kg)", "from": ["birth_weight"] },
+              { "label": "Completed weeks of pregnancy", "from": ["gestational_age_at_birth"] },
+              { "label": "Age of the mother (years)", "from": ["mother_age"] },
+              { "label": "Conditions of the mother that affected the fetus and newborn", "from": ["maternal_conditions"] }
+            ]
+          },
+          {
+            "label": "Certified by",
+            "lines": [
+              { "label": "Name", "from": ["certifier_name"], "writeIn": true },
+              { "label": "Position", "from": ["certifier_position"], "writeIn": true },
+              { "label": "Date", "from": ["certified_date"], "writeIn": true }
+            ]
+          },
+          {
+            "label": "Next of kin",
+            "lines": [
+              { "label": "Name", "from": ["kin_name"], "writeIn": true },
+              { "label": "Relationship", "from": ["kin_relationship"], "writeIn": true },
+              { "label": "Telephone or address", "from": ["kin_contact"], "writeIn": true }
+            ]
+          },
+          {
+            "label": "Facility that makes this notification",
+            "lines": [
+              { "label": "Facility", "from": ["facility.name"] },
+              { "label": "District", "from": ["facility.district"] },
+              { "label": "County", "from": ["facility.county"] }
+            ]
+          }
+        ],
+        "signatures": [
+          "Signature of the person who certifies",
+          "Date",
+          "Name and position of the person who issues this form",
+          "Official stamp"
+        ]
+      }
+    },
     "printLetters": {
       "dischargeSummary": {
         "encounterTypeUuid": "${var.encountertypes.inpatient-note.uuid}",

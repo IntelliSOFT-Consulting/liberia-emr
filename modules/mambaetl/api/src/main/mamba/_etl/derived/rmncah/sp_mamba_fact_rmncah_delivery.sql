@@ -141,6 +141,7 @@ FROM (SELECT r.*,
                                    '${var.form.third-stage-of-labor-and-delivery.uuid}',
                                    '${var.form.3-third-stage-of-labor-and-delivery.v1-0.uuid}',
                                    '${var.form.3-third-stage-of-labor-and-delivery.v1-1.uuid}',
-                                   '${var.form.3-third-stage-of-labor-and-delivery.v1-2.uuid}')) d) r) s;
+                                   '${var.form.3-third-stage-of-labor-and-delivery.v1-2.uuid}',
+                                   '${var.form.3-third-stage-of-labor-and-delivery.v1-3.uuid}')) d) r) s;
 
 -- $END

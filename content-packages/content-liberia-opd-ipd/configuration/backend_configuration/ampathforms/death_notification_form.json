@@ -1,0 +1,834 @@
+{
+  "name": "Death Notification",
+  "uuid": "${var.form.death-notification.uuid}",
+  "version": "1.0",
+  "published": true,
+  "retired": false,
+  "encounter": "Death Notification",
+  "pages": [
+    {
+      "label": "Death",
+      "sections": [
+        {
+          "label": "Death",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "scope_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "This form gives the details for the printed death notification. First use *Mark patient deceased* in the patient Actions menu: this form does **not** mark the client as deceased.",
+                "",
+                "Do not use this form for a stillbirth."
+              ]
+            },
+            {
+              "label": "Date of this record",
+              "id": "encounterDate",
+              "type": "encounterDatetime",
+              "required": true,
+              "questionOptions": {
+                "rendering": "date"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Date of death",
+              "id": "date_of_death",
+              "type": "obs",
+              "required": true,
+              "questionInfo": "Filled from the chart when the client is marked as deceased.",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.death.date.uuid}",
+                "calculate": {
+                  "calculateExpression": "mode === 'enter' && isEmpty(myValue) && !isEmpty(patient.deceasedDateTime) ? parseDate(patient.deceasedDateTime) : myValue"
+                }
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            },
+            {
+              "label": "Time of death, if known",
+              "id": "time_of_death",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.death.time.uuid}"
+              },
+              "datePickerFormat": "timer"
+            },
+            {
+              "label": "Place of death",
+              "id": "place_of_death",
+              "type": "obs",
+              "required": true,
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.place.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.health-facility.uuid}",
+                    "label": "Health facility"
+                  },
+                  {
+                    "concept": "${var.concept.death.place-home.uuid}",
+                    "label": "Home"
+                  },
+                  {
+                    "concept": "${var.concept.death.place-other.uuid}",
+                    "label": "Other place"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Ward in this facility, or name of the place",
+              "id": "place_of_death_details",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.place-details.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Medical data",
+      "sections": [
+        {
+          "label": "Cause of death, part 1",
+          "isExpanded": true,
+          "questions": [
+            {
+              "id": "cause_note",
+              "type": "markdown",
+              "questionOptions": {
+                "rendering": "markdown"
+              },
+              "value": [
+                "Write the chain of conditions that led to death, one on each line, in your own words. Line **a** is the direct cause. Each line below it is what caused the line above. The **underlying cause is on the lowest line that you use**.",
+                "",
+                "If nobody who may certify the cause is available, leave the causes blank."
+              ]
+            },
+            {
+              "label": "a. Disease or condition that directly led to death",
+              "id": "cause_a",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.cause-a.uuid}"
+              }
+            },
+            {
+              "label": "Time from onset to death, line a",
+              "id": "interval_a",
+              "type": "obs",
+              "questionInfo": "Approximate, with the unit: 2 hours, 5 days, 3 years.",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.interval-a.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_a)",
+                  "message": "Fill in line a first."
+                }
+              ]
+            },
+            {
+              "label": "b. Due to",
+              "id": "cause_b",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.cause-b.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_a)",
+                  "message": "Fill in line a first."
+                }
+              ]
+            },
+            {
+              "label": "Time from onset to death, line b",
+              "id": "interval_b",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.interval-b.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_b)",
+                  "message": "Fill in line b first."
+                }
+              ]
+            },
+            {
+              "label": "c. Due to",
+              "id": "cause_c",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.cause-c.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_b)",
+                  "message": "Fill in line b first."
+                }
+              ]
+            },
+            {
+              "label": "Time from onset to death, line c",
+              "id": "interval_c",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.interval-c.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_c)",
+                  "message": "Fill in line c first."
+                }
+              ]
+            },
+            {
+              "label": "d. Due to",
+              "id": "cause_d",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.cause-d.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_c)",
+                  "message": "Fill in line c first."
+                }
+              ]
+            },
+            {
+              "label": "Time from onset to death, line d",
+              "id": "interval_d",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.interval-d.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && isEmpty(cause_d)",
+                  "message": "Fill in line d first."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Cause of death, part 2",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Other significant conditions that contributed to death",
+              "id": "other_conditions",
+              "type": "obs",
+              "questionInfo": "Not part of the chain in part 1. You can write the time from onset after each condition.",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.death.other-conditions.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Other medical data",
+      "sections": [
+        {
+          "label": "Surgery and autopsy",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Was surgery performed within the last 4 weeks?",
+              "id": "surgery",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.surgery.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Date of surgery",
+              "id": "surgery_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.death.surgery-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "surgery !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Reason for surgery (disease or condition)",
+              "id": "surgery_reason",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.surgery-reason.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "surgery !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Was an autopsy requested?",
+              "id": "autopsy",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.autopsy.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Were the findings used in the certification?",
+              "id": "autopsy_used",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.autopsy-used.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "autopsy !== '${var.concept.ciel.yes.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "Manner of death",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Manner of death",
+              "id": "manner_of_death",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.manner.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.death.manner-disease.uuid}",
+                    "label": "Disease"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-accident.uuid}",
+                    "label": "Accident"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-self-harm.uuid}",
+                    "label": "Intentional self-harm"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-assault.uuid}",
+                    "label": "Assault"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-legal-intervention.uuid}",
+                    "label": "Legal intervention"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-war.uuid}",
+                    "label": "War"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-undetermined.uuid}",
+                    "label": "Could not be determined"
+                  },
+                  {
+                    "concept": "${var.concept.death.manner-pending.uuid}",
+                    "label": "Pending investigation"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "label": "External cause or poisoning: date of injury",
+              "id": "external_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.death.external-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "isEmpty(manner_of_death) || manner_of_death === '${var.concept.death.manner-disease.uuid}'"
+              }
+            },
+            {
+              "label": "Describe how the external cause occurred (if poisoning, name the agent)",
+              "id": "external_description",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.death.external-description.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "isEmpty(manner_of_death) || manner_of_death === '${var.concept.death.manner-disease.uuid}'"
+              }
+            },
+            {
+              "label": "Place where the external cause occurred",
+              "id": "external_place",
+              "type": "obs",
+              "questionInfo": "For another place, name it in the description.",
+              "questionOptions": {
+                "rendering": "select",
+                "concept": "${var.concept.death.external-place.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.death.external-place-home.uuid}",
+                    "label": "At home"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-residential.uuid}",
+                    "label": "Residential institution"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-public.uuid}",
+                    "label": "School, other institution or public administrative area"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-sports.uuid}",
+                    "label": "Sports and athletics area"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-street.uuid}",
+                    "label": "Street and highway"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-trade.uuid}",
+                    "label": "Trade and service area"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-industrial.uuid}",
+                    "label": "Industrial and construction area"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-farm.uuid}",
+                    "label": "Farm"
+                  },
+                  {
+                    "concept": "${var.concept.death.external-place-other.uuid}",
+                    "label": "Other place"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "isEmpty(manner_of_death) || manner_of_death === '${var.concept.death.manner-disease.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "For a woman",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Was she pregnant at the time of death, or in the year before?",
+              "id": "pregnant",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.pregnant.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "sex === 'M'"
+              }
+            },
+            {
+              "label": "When was she pregnant?",
+              "id": "pregnancy_timing",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.pregnancy-timing.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.death.pregnant-at-death.uuid}",
+                    "label": "At the time of death"
+                  },
+                  {
+                    "concept": "${var.concept.death.pregnant-within-42-days.uuid}",
+                    "label": "Within 42 days before death"
+                  },
+                  {
+                    "concept": "${var.concept.death.pregnant-43-days-to-1-year.uuid}",
+                    "label": "Between 43 days and 1 year before death"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "pregnant !== '${var.concept.ciel.yes.uuid}'"
+              }
+            },
+            {
+              "label": "Did the pregnancy contribute to the death?",
+              "id": "pregnancy_contributed",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.pregnancy-contributed.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "pregnant !== '${var.concept.ciel.yes.uuid}'"
+              }
+            }
+          ]
+        },
+        {
+          "label": "For an infant",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Multiple pregnancy?",
+              "id": "multiple_pregnancy",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "radio",
+                "concept": "${var.concept.death.multiple-pregnancy.uuid}",
+                "answers": [
+                  {
+                    "concept": "${var.concept.ciel.yes.uuid}",
+                    "label": "Yes"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.no.uuid}",
+                    "label": "No"
+                  },
+                  {
+                    "concept": "${var.concept.ciel.unknown.uuid}",
+                    "label": "Unknown"
+                  }
+                ]
+              },
+              "hide": {
+                "hideWhenExpression": "!isEmpty(patient.birthDate) && isDateAfter(isEmpty(date_of_death) ? today() : date_of_death, parseDate(patient.birthDate), 1, 'years')"
+              }
+            },
+            {
+              "label": "If death was within 24 hours of birth: hours survived",
+              "id": "hours_survived",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.death.hours-survived.uuid}",
+                "min": 0,
+                "max": 24,
+                "step": 1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 24 || myValue % 1 !== 0)",
+                  "message": "Enter completed hours, from 0 to 24"
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!isEmpty(patient.birthDate) && isDateAfter(isEmpty(date_of_death) ? today() : date_of_death, parseDate(patient.birthDate), 1, 'years')"
+              }
+            },
+            {
+              "label": "Birth weight (kg)",
+              "id": "birth_weight",
+              "type": "obs",
+              "questionInfo": "In kilograms: 900 g is 0.9. Filled from the chart when it is there.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.ciel.birth-weight.uuid}",
+                "min": 0,
+                "max": 10,
+                "step": 0.001,
+                "calculate": {
+                  "calculateExpression": "mode === 'enter' && isEmpty(myValue) ? api.getLatestObs(patient.id, '${var.concept.ciel.birth-weight.uuid}').then(obs => obs && obs.valueQuantity ? obs.valueQuantity.value : '') : myValue"
+                }
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 10)",
+                  "message": "Enter kilograms, up to 10. 900 g is 0.9."
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!isEmpty(patient.birthDate) && isDateAfter(isEmpty(date_of_death) ? today() : date_of_death, parseDate(patient.birthDate), 1, 'years')"
+              }
+            },
+            {
+              "label": "Completed weeks of pregnancy at birth",
+              "id": "gestational_age_at_birth",
+              "type": "obs",
+              "questionInfo": "Filled from the chart when it is there.",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.kmc.gestational-age-at-birth.uuid}",
+                "min": 0,
+                "max": 45,
+                "step": 1,
+                "calculate": {
+                  "calculateExpression": "mode === 'enter' && isEmpty(myValue) ? api.getLatestObs(patient.id, '${var.concept.kmc.gestational-age-at-birth.uuid}').then(obs => obs && obs.valueQuantity ? obs.valueQuantity.value : '') : myValue"
+                }
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 45 || myValue % 1 !== 0)",
+                  "message": "Enter completed weeks, from 0 to 45"
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!isEmpty(patient.birthDate) && isDateAfter(isEmpty(date_of_death) ? today() : date_of_death, parseDate(patient.birthDate), 1, 'years')"
+              }
+            },
+            {
+              "label": "Age of the mother (years)",
+              "id": "mother_age",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "number",
+                "concept": "${var.concept.death.mother-age.uuid}",
+                "min": 0,
+                "max": 120,
+                "step": 1
+              },
+              "validators": [
+                {
+                  "type": "js_expression",
+                  "failsWhenExpression": "!isEmpty(myValue) && (myValue < 0 || myValue > 120 || myValue % 1 !== 0)",
+                  "message": "Enter completed years"
+                }
+              ],
+              "hide": {
+                "hideWhenExpression": "!isEmpty(patient.birthDate) && isDateAfter(isEmpty(date_of_death) ? today() : date_of_death, parseDate(patient.birthDate), 1, 'years')"
+              }
+            },
+            {
+              "label": "If the death was perinatal: conditions of the mother that affected the fetus and newborn",
+              "id": "maternal_conditions",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "textarea",
+                "concept": "${var.concept.death.maternal-conditions.uuid}"
+              },
+              "hide": {
+                "hideWhenExpression": "!isEmpty(patient.birthDate) && isDateAfter(isEmpty(date_of_death) ? today() : date_of_death, parseDate(patient.birthDate), 1, 'years')"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Certification and next of kin",
+      "sections": [
+        {
+          "label": "Certified by",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Name of the person who certifies the cause of death",
+              "id": "certifier_name",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.certifier-name.uuid}"
+              }
+            },
+            {
+              "label": "Position",
+              "id": "certifier_position",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.certifier-position.uuid}"
+              }
+            },
+            {
+              "label": "Date of certification",
+              "id": "certified_date",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "date",
+                "concept": "${var.concept.death.certified-date.uuid}"
+              },
+              "validators": [
+                {
+                  "type": "date",
+                  "allowFutureDates": "false"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Next of kin",
+          "isExpanded": true,
+          "questions": [
+            {
+              "label": "Name",
+              "id": "kin_name",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.kin-name.uuid}"
+              }
+            },
+            {
+              "label": "Relationship to the client",
+              "id": "kin_relationship",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.kin-relationship.uuid}"
+              }
+            },
+            {
+              "label": "Telephone or address",
+              "id": "kin_contact",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "${var.concept.death.kin-contact.uuid}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "processor": "EncounterFormProcessor",
+  "referencedForms": []
+}

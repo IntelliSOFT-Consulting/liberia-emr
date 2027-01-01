@@ -92,6 +92,13 @@ public class ReminderOutcomesTest extends BaseModuleContextSensitiveTest {
 		expectForBoth(ReminderReason.CARE_ENDED);
 	}
 
+	@Test public void aDeathNotificationStopsEveryServiceUntilItIsVoided() {
+		Encounter notification = encounter("var.encountertype.death-notification.uuid", "2020-01-01");
+		expectForBoth(ReminderReason.CARE_ENDED);
+		Context.getEncounterService().voidEncounter(notification, "entered on the wrong chart");
+		expectForBoth(ReminderReason.ALLOWED);
+	}
+
 	@Test public void diedAsTheStateOfAProgrammeStopsEveryService() {
 		Program program = program("nutrition or another one");
 		ProgramWorkflow workflow = new ProgramWorkflow();

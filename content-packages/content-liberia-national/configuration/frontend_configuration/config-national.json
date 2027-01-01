@@ -475,6 +475,12 @@
         ]
       },
       {
+        "name": "Death",
+        "forms": [
+          "Death Notification"
+        ]
+      },
+      {
         "name": "Labor and Delivery",
         "forms": [
           "1. First and Second Stage of Labor and Delivery",
@@ -490,6 +496,7 @@
           "ANC Follow-up Visit",
           "Mother PNC",
           "Newborn PNC",
+          "Birth Record",
           "3. Family Planning"
         ]
       },
