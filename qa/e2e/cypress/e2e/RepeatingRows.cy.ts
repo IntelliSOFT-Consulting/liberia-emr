@@ -37,7 +37,8 @@ const store = (schema: FormSchema, context: Context, observations: Array<ObsPayl
 const reopen = (patient: string) => {
   loginWithSession();
   cy.visit(`/openmrs/spa/patient/${patient}/chart/visits`);
-  cy.contains('button[role="tab"]', /all encounters/i, { timeout: 60000 }).click();
+  // The tab moves down while the widgets above it load.
+  cy.contains('button[role="tab"]', /all encounters/i, { timeout: 60000 }).click({ timeout: 30000 });
   // The row's own menu shows on hover only; the expanded row has the same Edit button.
   cy.get('[role="tabpanel"]:not([hidden])', { timeout: 30000 }).should(($panel) => {
     expect($panel.find('tbody .cds--table-expand__button').length, `an encounter row in: ${$panel.text().slice(0, 400)}`).to.be.greaterThan(0);
