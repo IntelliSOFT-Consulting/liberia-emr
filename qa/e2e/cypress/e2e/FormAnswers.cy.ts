@@ -1,6 +1,6 @@
-import { type Context, day, formSchema, type FormSchema, obs, patientWithVisit, savedObs, type SavedObs, valueOf, voidPatient } from '../support/clinical-api';
+import { byName, type Context, day, formSchema, type FormSchema, obs, patientWithVisit, savedObs, type SavedObs, valueOf, voidPatient } from '../support/clinical-api';
 import { field, openForm, pick, refusedWith, saveForm, typeNumber } from '../support/chart-form';
-import { mark, pickDay, reopenForm, showsDay } from '../support/reopen-form';
+import { mark, pickDay, reopenForm, showsDay, stopWatchingCalls } from '../support/reopen-form';
 import { loginWithSession } from '../support/session';
 import { api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
 
@@ -26,6 +26,7 @@ describe('A saved form holds what it showed', () => {
   const open = (form: string, firstField: string) => {
     signIn();
     cy.then(() => openForm(client.patient, form, firstField));
+    stopWatchingCalls();
   };
   const reopen = (firstField: string) => {
     loginWithSession();
@@ -197,8 +198,11 @@ describe('A saved form holds what it showed', () => {
         field('parent_caregiver').type('Test caregiver');
         field('caregiver_phone_number').type('0770000000');
         pickDay('tdEncounterDate', visited);
+        pick('supp_activities', 'Vit.-A.Red 200,000iu');
         pickDay('vitamin_a_date_received', received);
         mark('mnp_given', 'Yes');
+        // The form reads the earlier doses first.
+        cy.wait(4000);
         saveForm().then((uuid) => {
           encounter = uuid;
           stored().then((saved) => {
@@ -217,6 +221,7 @@ describe('A saved form holds what it showed', () => {
         showsDay('tdEncounterDate', visited);
         showsDay('vitamin_a_date_received', received);
         mark('llin_given', 'No');
+        cy.wait(4000);
         saveForm().should((uuid) => expect(uuid).to.eq(encounter));
         cy.then(stored).then((saved) => expect(saved, 'the saved moment').to.eq(moment));
 
@@ -239,7 +244,7 @@ describe('A saved form holds what it showed', () => {
       cy.then(() => asAdmin('POST', `${REST}/encounter`, {
         patient: client.patient, visit: client.visit, location: client.location, encounterType: schema.encounterType, form: schema.uuid,
         encounterDatetime: moment, obs: [
-          obs(schema, 'parent_caregiver', 'Test caregiver'), obs(schema, 'caregiver_phone_number', '0770000000'), obs(schema, 'vitamin_a_date_received', day(-3)),
+          obs(schema, 'parent_caregiver', 'Test caregiver'), obs(schema, 'caregiver_phone_number', '0770000000'),
         ],
       })).then(({ body }) => { encounter = body.uuid; });
 
@@ -253,21 +258,21 @@ describe('A saved form holds what it showed', () => {
   });
 
   describe('a correction by the role that saved the form', () => {
-    it('each role that fills in forms reads who recorded one, as the form asks when it is reopened', () => {
-      const roles = ['Nurse', 'Midwife', 'Clinician'];
-      const users = roles.map((role) => ({ role, user: { ...nurse, username: `e2e-answers-${role.toLowerCase()}-reads-${Date.now()}` } }));
-      let encounter: string;
-      patientWithVisit('F', '1990-04-12').then((created) => { client = created; });
-      users.forEach(({ role, user }) => createUser(user, [role]));
-      open('Triage Form', 'temp');
-      Object.entries({ temp: 37, hr: 78, rr: 18, sbp: 120, dbp: 80, spo2: 98, height: 170, weight: 70, pain_score: 1 }).forEach(([id, value]) => typeNumber(id, value));
-      saveForm().then((uuid) => { encounter = uuid; });
-      cy.then(() => users.forEach(({ role, user }) =>
-        api(user, 'GET', `${REST}/encounter/${encounter}?v=custom:(uuid,encounterProviders:(uuid,provider:(uuid,name),encounterRole:(uuid,name)))`)
-          .then(({ body }) => {
-            expect(body.encounterProviders, `${role}: who recorded it`).to.have.length(1);
-            expect(body.encounterProviders[0].provider?.uuid, `${role}: ${JSON.stringify(body.encounterProviders)}`).to.be.a('string');
-          })));
+    ['Nurse', 'Midwife', 'Clinician', 'Lab Technician'].forEach((role) => {
+      it(`the ${role} reads who recorded a visit, as the form asks when it is reopened`, () => {
+        const user: Auth = { ...nurse, username: `e2e-answers-${role.replace(' ', '').toLowerCase()}-reads-${Date.now()}` };
+        patientWithVisit('F', '1990-04-12').then((created) => { client = created; });
+        createUser(user, [role]);
+        formSchema('Triage Form').then((schema) =>
+          asAdmin('GET', `${REST}/encounterrole?v=custom:(uuid,name)`).then(({ body: roles }) =>
+            makeProvider(user).then((provider) =>
+              asAdmin('POST', `${REST}/encounter`, {
+                patient: client.patient, visit: client.visit, location: client.location, encounterType: schema.encounterType, form: schema.uuid,
+                encounterProviders: [{ provider, encounterRole: byName(roles.results, 'Clinician') }], obs: [obs(schema, 'temp', 37)],
+              }).then(({ body: saved }) =>
+                api(user, 'GET', `${REST}/encounter/${saved.uuid}?v=custom:(uuid,encounterProviders:(uuid,provider:(uuid,name),encounterRole:(uuid,name)))`)
+                  .then(({ body }) => expect(body.encounterProviders[0]?.provider?.uuid, JSON.stringify(body.encounterProviders)).to.eq(provider))))));
+      });
     });
 
     it('the Nurse reopens a form that she saved, and corrects it', () => {

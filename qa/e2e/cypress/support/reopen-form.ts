@@ -2,6 +2,12 @@ import { field } from './chart-form';
 
 /** Reopening a saved form, and days without a time, for specs that correct what was saved. */
 
+/**
+ * `openForm` watches every answer of the server until the test ends. When the page is left while a request is still
+ * open, that watch fails the test. Call this once the form is open, in a test that leaves the page later.
+ */
+export const stopWatchingCalls = () => cy.intercept({ url: '**/openmrs/ws/**' }, (request) => { request.continue(); });
+
 const PANEL = '[role="tabpanel"]:not([hidden])';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

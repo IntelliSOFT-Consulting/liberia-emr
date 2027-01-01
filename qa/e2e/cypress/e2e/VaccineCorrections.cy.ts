@@ -2,7 +2,7 @@ import {
   answer, type Context, day, formSchema, type FormSchema, obs, type ObsPayload, patientWithVisit, savedObs, type SavedObs, valueOf, voidPatient,
 } from '../support/clinical-api';
 import { field, openForm, pick, refusedWith, saveForm } from '../support/chart-form';
-import { pickDay, reopenForm } from '../support/reopen-form';
+import { pickDay, reopenForm, stopWatchingCalls } from '../support/reopen-form';
 import { asAdmin, type Auth, createUser, loginAs, makeProvider, REST, runPassword } from '../support/users';
 
 /**
@@ -39,6 +39,7 @@ describe('Corrections on the Immunization form', () => {
   const open = () => {
     signIn();
     cy.then(() => openForm(client.patient, FORM, 'vaccine_name'));
+    stopWatchingCalls();
   };
   const reopen = (date: string) => {
     signIn();
