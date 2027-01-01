@@ -84,7 +84,10 @@ list and its total, filters and paging sent to the server, the CSV link, an upda
 a redacted value, a deleted item's last state with its child entries, and the `403` and
 `503` notices.
 
-**End-to-end:** `qa/e2e/cypress/e2e/AuditLog.cy.ts`. Until this package is pinned in
+`src/audit-log/opened-records.test.tsx` covers the **Opened records** view (LE-717): nothing is asked before the reader
+searches, the filters go in the body, the same note for every client, paging, and the notices.
+
+**End-to-end:** `qa/e2e/cypress/e2e/AuditLog.cy.ts` and `OpenedRecords.cy.ts`. Until this package is pinned in
 `distribution/distro.properties`, the served SPA does not include it, so the spec loads this
 checkout's `dist/` into the page (see the spec's header); CI's E2E job builds it first.
 
