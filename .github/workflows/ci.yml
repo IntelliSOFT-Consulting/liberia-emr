@@ -205,6 +205,7 @@ jobs:
         run: |
           ./scripts/validate/billing-content.sh
           ./scripts/validate/tests/billing-content.test.sh
+          node --test distribution/frontend/patch-billing-cancelled-payments.test.cjs
       # LE-16: the service that a next-visit date on a form books.
       - name: Every form that books an appointment has a service
         run: |

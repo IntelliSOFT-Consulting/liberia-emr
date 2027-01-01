@@ -76,12 +76,13 @@ now, at the end of the visit, or at the date of the summary being edited.
 | Case | The form shows |
 | --- | --- |
 | A request or any page of a list fails | Nothing from that list, and that this does not mean there are none. The text box works and the form saves |
-| The user may not read the module, or the server refuses | *Not available to you*, never *none* |
+| The user may not read the orders or the module, the server refuses, or it lists fewer orders than it counts | *Not available to you*, never *none* |
 | The user lacks the module privilege but the server returns some items | The items, and that the list can be incomplete |
 
 | Role that writes this form | Results | Medicines |
 | --- | --- | --- |
-| Physician Assistant, Facility in-charge, Systems Administrator | Yes | Yes |
+| Physician Assistant, Facility in-charge | Yes | Yes |
+| Systems Administrator | Not available to you (no access to orders) | Not available to you (no access to orders) |
 | Nurse | Not available to you (no Laboratory access) | Yes |
 
 Physician Assistants and Facility in-charges cannot read ward admissions, so for them the period starts at
@@ -194,13 +195,15 @@ About results and medicines on the Discharge Summary (LE-668):
     now.
 12. Should point-of-care tests recorded on forms be listed as well?
 13. When a medicine is stopped after the summary was saved, should anyone be told to correct the summary?
+14. ~~Should the Facility in-charge see laboratory results and medicines here?~~ Yes, to read them (product owner,
+    1 January 2027, LE-694).
 
 About the printed summary (LE-673), with questions 13 to 16 of [referral.md](referral.md) §8:
 
-14. Is the summary given to the client, sent to a facility, or both? Should the client get laboratory results and
+15. Is the summary given to the client, sent to a facility, or both? Should the client get laboratory results and
     diagnoses on paper?
-15. Should it say that a diagnosis is provisional?
-16. Are the admission date and a summary of the stay needed on it? The form does not ask for them.
+16. Should it say that a diagnosis is provisional?
+17. Are the admission date and a summary of the stay needed on it? The form does not ask for them.
 
 ## 6. Not included
 

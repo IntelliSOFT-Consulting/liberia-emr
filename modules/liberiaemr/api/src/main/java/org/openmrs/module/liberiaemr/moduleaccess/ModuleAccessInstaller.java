@@ -26,10 +26,12 @@ import org.openmrs.Order;
 import org.openmrs.TestOrder;
 import org.openmrs.api.DiagnosisService;
 import org.openmrs.api.EncounterService;
+import org.openmrs.api.MedicationDispenseService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.OrderService;
 import org.openmrs.api.ProviderService;
 import org.openmrs.api.UserService;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.VisitService;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
 import org.openmrs.module.liberiaemr.reminders.ReminderAnswerMerge;
@@ -62,7 +64,9 @@ public final class ModuleAccessInstaller {
 		adviseBillingProviders();
 		adviseOrderProviders();
 		adviseCashPointReads();
+		adviseBillSaves();
 		adviseDispense();
+		adviseDispenseService();
 		adviseFhirWrites();
 		advisePharmacyReads();
 		adviseFhirSearches();
@@ -71,16 +75,21 @@ public final class ModuleAccessInstaller {
 		advisePasswordChanges();
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
+		AllergyListWrites.install();
 		installed = true;
 	}
 
-	/** See {@link PasswordChange}. Both run inside the transaction of the call, so they come last. */
+	/** See {@link PasswordCharacters} and {@link PasswordChange}. They run inside the transaction of the call, so they come last. */
 	private static void advisePasswordChanges() {
 		Object proxy = Context.getService(UserService.class);
 		if (!(proxy instanceof Advised)) {
 			log.error("A password change could not be followed");
 			return;
 		}
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordCharacters.Checked()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return PasswordCharacters.SETTERS.contains(method.getName()); }
+		});
 		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PasswordChange.Changed()) {
 			@Override
 			public boolean matches(Method method, Class<?> targetClass) { return "changePassword".equals(method.getName()); }
@@ -245,6 +254,29 @@ public final class ModuleAccessInstaller {
 		}
 	}
 
+	/** A paid bill whose payment was cancelled waits for payment again. See {@link BillPaymentStatus}. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void adviseBillSaves() {
+		try {
+			Class type = Class.forName("org.openmrs.module.billing.api.BillService");
+			Object proxy = Context.getService(type);
+			if (!(proxy instanceof Advised)) {
+				log.warn("Module access could not advise bill saves");
+				return;
+			}
+			((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new BillPaymentStatus()) {
+				@Override
+				public boolean matches(Method method, Class<?> targetClass) { return "saveBill".equals(method.getName()); }
+			});
+		}
+		catch (ClassNotFoundException e) {
+			log.info("Bill saves are not advised; billing is not installed");
+		}
+		catch (RuntimeException e) {
+			log.warn("Module access could not advise bill saves", e);
+		}
+	}
+
 	/**
 	 * MedicationRequest and MedicationDispense reads skip OrderService, so a pharmacy writer who was
 	 * not given Get Orders or Get Medication Dispense cannot load the worklist. The privilege lasts
@@ -383,6 +415,32 @@ public final class ModuleAccessInstaller {
 	}
 
 	/**
+	 * REST {@code medicationdispense} saves here. Added last, so OpenMRS has already checked the privilege. Voiding does
+	 * not pass through this call.
+	 */
+	private static void adviseDispenseService() {
+		Object proxy = Context.getService(MedicationDispenseService.class);
+		if (!(proxy instanceof Advised)) {
+			log.warn("Module access could not advise medication dispense saves");
+			return;
+		}
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new DispenseSave()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) {
+				return "saveMedicationDispense".equals(method.getName());
+			}
+		});
+	}
+
+	static final class DispenseSave implements MethodInterceptor {
+		@Override
+		public Object invoke(MethodInvocation invocation) throws Throwable {
+			if (ModulePrivileges.matrixRole()) { DispenseRule.require((MedicationDispense) invocation.getArguments()[0]); }
+			return invocation.proceed();
+		}
+	}
+
+	/**
 	 * FHIR2 4.2.0 saves these four resources with {@code Session.saveOrUpdate}. Observation update
 	 * is not among them: {@code FhirObservationServiceImpl.applyUpdate} calls {@code ObsService.saveObs}.
 	 * A FHIR encounter that represents a visit is saved by FhirVisitService and is not a module record.
@@ -493,8 +551,22 @@ public final class ModuleAccessInstaller {
 				ModuleAccessGuard.authorizeDispense(dispense, delete, proxied);
 				return invocation.proceed();
 			}
+			catch (ValidationException e) {
+				throw unprocessable(e);
+			}
 			finally {
 				for (int i = proxied.size() - 1; i >= 0; i--) { Context.removeProxyPrivilege(proxied.get(i)); }
+			}
+		}
+
+		/** FHIR answers this with 422 and the reason, and any other exception with 500. Its library is only there with fhir2. */
+		private static RuntimeException unprocessable(ValidationException e) {
+			try {
+				return (RuntimeException) Class.forName("ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException")
+				        .getConstructor(String.class).newInstance(e.getMessage());
+			}
+			catch (ReflectiveOperationException | LinkageError unavailable) {
+				return e;
 			}
 		}
 

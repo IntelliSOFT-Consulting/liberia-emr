@@ -88,11 +88,12 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		assertEquals(names("anc-initial", "hiv-care-visit", "srh-visit", "tb-screening", "vitals", "triage"), answersRead());
 	}
 
-	@Test public void theFacilityInChargeReadsTheAnswersOfItsModulesAndNoVitals() throws Exception {
+	@Test public void theFacilityInChargeReadsTheAnswersOfItsModulesAndTheVitals() throws Exception {
 		as("Facility in-charge");
 		Set<String> modules = names("anc-initial", "hiv-care-visit", "srh-visit", "tb-screening", "mch-pnc", "mch-family-planning",
 		    "cancer-screening");
 		assertEquals(modules, encountersRead());
+		modules.addAll(names("vitals", "triage"));
 		assertEquals(modules, answersRead());
 	}
 
@@ -170,7 +171,7 @@ public class FormReaderAccessTest extends BaseModuleContextSensitiveTest {
 		        PrivilegeConstants.GET_ORDERS };
 		for (String name : rendered) { assertTrue(name, Context.hasPrivilege(name)); }
 		ModuleAccessGuard.releaseHeld();
-		for (String name : rendered) { assertFalse(name, Context.hasPrivilege(name)); }
+		for (String name : rendered) { assertEquals(name, PrivilegeConstants.GET_OBS.equals(name), Context.hasPrivilege(name)); }
 	}
 
 	/** Listed and opened one at a time give the same answer. */

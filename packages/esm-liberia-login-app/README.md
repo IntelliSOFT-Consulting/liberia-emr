@@ -45,6 +45,14 @@ time. Afterwards the user goes where a sign-in goes: to the location page, or to
 - The page asks whatever the server's setting is. The server refuses other requests until the change only when
   `liberiaemr.passwordChange.enforced` is `true` ([module README](../../modules/liberiaemr/README.md#a-password-that-must-be-changed)).
 
+## Characters in a password
+
+The forms refuse a colon, as the server does
+([module README](../../modules/liberiaemr/README.md#a-colon-in-a-password)). Every other character can be used. The
+framework encodes the sign-in with `btoa`, which does not send UTF-8, so the login page prepares both values first
+(`asUtf8` in `src/login.resource.ts`). `sign-in-characters.test.ts` runs the framework's own function and fails when an
+upgrade changes that; `asUtf8` then has to go.
+
 ## Where it is mounted
 
 Pages (all rendered by one `root` router): `login`, `login/confirm`, `login/location`,

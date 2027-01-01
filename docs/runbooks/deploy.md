@@ -185,6 +185,21 @@ DELETE p FROM user_property p JOIN users u ON u.user_id = p.user_id
 WHERE p.property = 'forcePassword' AND u.system_id = '<system id>';
 ```
 
+### A new password that does not sign in
+
+A colon in a new password is refused since LE-688. Before that it was saved, but it could
+not sign in. With letters such as "é", quotes of a phone keyboard or an emoji, only the login page failed; those
+passwords work again once the login app with LE-688 is pinned.
+
+Which accounts are affected cannot be looked up, because only a hash of the password is stored. When a user reports it,
+set another password: with "Forgot password?", by an administrator, or with the link described
+[above](#passwords-that-must-be-changed). If the account is locked, wait
+[five minutes](#locked-sign-in) without trying first.
+
+The password of an account that a service signs in with (`SYNC_REST_PASSWORD`, `LIBERIAEMR_REMOTE_PASSWORD` or its file) is
+set in OpenMRS as well, so the same rule holds. Use only letters and digits there, at least 13, with both cases and a digit.
+The settings files of the sync services do not carry other alphabets, and spaces at the ends can be lost.
+
 ### Sync to central
 
 The sync service starts only with `--profile sync`, so a facility deployed with the commands

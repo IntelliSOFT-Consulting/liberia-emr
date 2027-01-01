@@ -132,6 +132,29 @@ task, sends the reminders of a facility server through the SMS gateway. It is of
 `AppointmentCleanup`, called by a scheduled task on every server, cancels future appointments after a death or the end of a
 pregnancy, and restores them when that record is voided (section 3.1). `ReminderOutcomes` reads the records for both.
 
+### End of day takings
+**GET** `/ws/rest/v1/liberiaemr/takings` and `/ws/rest/v1/liberiaemr/takings/export` (CSV)
+
+The payments of one day, read from the billing module's tables
+([billing.md](../../docs/metadata-specs/billing.md#end-of-day)). Nothing is stored.
+
+| Parameter | Meaning |
+|---|---|
+| `date` | `yyyy-MM-dd` on the server's clock. Today by default. A later day is `400` |
+| `cashier` | The UUID of one cashier's user. Without it, all that the caller may read |
+
+The answer holds `available`, `date`, `today`, `readAt`, `scope` (`own` or `all`), `mayCancel`, `facility`, `currency`,
+`cashier`, `cashiers[]`, `total`, `groups[]` (cash point, cashier and mode), `byMode[]`, `byCashier[]`,
+`payments[]`, `voided[]` and `refunds[]` with their totals. A voided payment has `voidedAt`, `voidedBy` and
+`voidReason`. No client is named.
+
+To cancel a payment, the page calls the billing module:
+`DELETE /ws/rest/v1/billing/bill/{bill}/payment/{uuid}?reason=...`. It needs `Cancel Cashier Payments` and a reason
+([module-access-enforcement.md](../../docs/security/module-access-enforcement.md#saved-payments)).
+
+- `403`: the caller does not take payments, or asked for another cashier without `View All Cashier Takings`.
+- At central: `available: false`, and `404` for the file. Bills are not sent there.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.
@@ -172,7 +195,7 @@ is just `enabled: false`; if it exists but does not answer, `available: false`.
 **GET** `/ws/liberiaemr/health`
 
 Tells the module check ([distribution/monitoring](../../distribution/monitoring/README.md#module-check)) that this
-module is started and that every one of its filters ran on this request: `200 {"status":"UP"}`, otherwise
+module is started and that every one of its filters, and `RestAddresses`, ran on this request: `200 {"status":"UP"}`, otherwise
 `503 {"status":"DOWN"}`. It says nothing more, needs no account and reads nothing from the database. It is for
 callers on the server's own network: a request that came through the gateway gets `404`.
 
@@ -201,6 +224,15 @@ locations.
 
 The way back for an administrator is in the
 [deployment runbook](../../docs/runbooks/deploy.md#passwords-that-must-be-changed).
+
+#### A colon in a password
+The REST and FHIR modules (3.5.0 and 4.2.0) read the user name and the password of a sign-in from one text that a colon
+divides, and split it at every colon. A password with a colon was therefore saved, but could not sign in. `PasswordCharacters`
+refuses it wherever `UserService` is given a new password: one's own, an administrator's for somebody else, a new user, and
+the reset links. A password that is already stored is left alone.
+
+All other characters can be used: accents, other alphabets, emoji and spaces at either end. The two modules read UTF-8, so
+a client has to send UTF-8. The login app does.
 
 ### Sensitive values (trial)
 Hides the values that content lists as sensitive in REST and FHIR responses, until a permitted user shows them.
@@ -379,7 +411,7 @@ The module exposes the following endpoints (bypassing standard OpenMRS REST auth
 2. **Confirm Password Reset**
    - **URL:** `POST /ws/liberiaemr/passwordReset/confirm`
    - **Payload:** `{"token": "uuid-token", "newPassword": "NewStrongPassword1!"}`
-   - **Response:** `200 OK` on success, or `400 Bad Request` if token is invalid/expired or if the password fails complexity rules.
+   - **Response:** `200 OK` on success, or `400 Bad Request` if token is invalid/expired or if the password fails complexity rules. A colon in the password is refused with its reason, before the token is looked at.
 
 #### Security Considerations
 The password reset implementation adheres strictly to security best practices:

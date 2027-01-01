@@ -124,6 +124,36 @@ public class ModuleEntitlementsTest {
 		}
 	}
 
+	/** Four roles record allergies, the Pharmacist reads them, and no other facility role holds a right to them (LE-690). */
+	@Test public void fourRolesRecordAllergiesAndThePharmacistReadsThem() throws Exception {
+		Map<String, String[]> rows = roles();
+		Set<String> names = new HashSet<>(Arrays.asList(ROLES));
+		names.addAll(Arrays.asList("Clinician", "Records Officer", "Remote History Service"));
+		for (String role : names) {
+			Set<String> held = grants(role, rows, new HashSet<String>());
+			held.removeIf(privilege -> !privilege.contains("Allergies"));
+			Set<String> expected = new HashSet<>();
+			if (Arrays.asList("Clinician", "Physician Assistant", "Nurse", "Midwife").contains(role)) {
+				// Add Allergies covers a correction. The chart corrects a wrong allergen by removing the entry.
+				expected.addAll(Arrays.asList("Get Allergies", "Add Allergies", "Remove Allergies"));
+			}
+			else if ("Pharmacist".equals(role)) { expected.add("Get Allergies"); }
+			assertEquals(role, expected, held);
+		}
+	}
+
+	/** Get Orders also covers orders of no module, and opens the laboratory work list (LE-668, LE-694). */
+	@Test public void twoRolesReadOrdersThroughTheirModules() throws Exception {
+		Map<String, String[]> rows = roles();
+		for (String role : ROLES) {
+			Set<String> privileges = grants(role, rows, new HashSet<String>());
+			assertEquals(role, "Physician Assistant".equals(role) || "Facility in-charge".equals(role),
+			    privileges.contains(ModulePrivileges.READ_MODULE_ORDERS));
+		}
+		assertFalse(grants("Physician Assistant", rows, new HashSet<String>()).contains("Get Orders"));
+		assertFalse(grants("Facility in-charge", rows, new HashSet<String>()).contains("Get Orders"));
+	}
+
 	@Test public void registrarCanRegisterAndNurseRegistrationIsReadOnly() throws Exception {
 		Map<String, String[]> rows = roles();
 		assertEquals(Access.WRITE, ModuleAccess.REGISTRATION.access(grants("Registrar", rows, new HashSet<String>())));
@@ -173,7 +203,8 @@ public class ModuleEntitlementsTest {
 			for (String p : Arrays.asList("Get Encounters", "Add Encounters", "Edit Encounters", "Add Observations")) {
 				assertFalse(role + " unexpectedly gains generic clinical access", configured.contains(p));
 			}
-			assertEquals(role + " Get Observations", "Physician Assistant".equals(role), configured.contains("Get Observations"));
+			assertEquals(role + " Get Observations", "Physician Assistant".equals(role) || "Facility in-charge".equals(role),
+			    configured.contains("Get Observations"));
 		}
 	}
 
@@ -359,7 +390,8 @@ public class ModuleEntitlementsTest {
 	}
 
 	/**
-	 * The exact difference for LE-662 and LE-645. Get Observations is for the vitals of the Physician Assistant.
+	 * The exact difference for LE-662 and LE-645. Get Observations is for the vitals of the Physician Assistant, and for
+	 * the laboratory results of the Facility in-charge (LE-694).
 	 * Neither role holds Get Encounters: the module reads the encounters of their modules for them, and with it
 	 * they would also read the encounters that belong to no module.
 	 */
@@ -368,9 +400,10 @@ public class ModuleEntitlementsTest {
 		for (String role : new String[] { "Physician Assistant", "Facility in-charge" }) {
 			Set<String> privileges = grants(role, rows, new HashSet<String>());
 			assertTrue(role, privileges.contains("Get Encounter Roles"));
-			assertEquals(role, "Physician Assistant".equals(role), privileges.contains("Get Observations"));
+			assertTrue(role, privileges.contains("Get Observations"));
 			for (String refused : Arrays.asList("Get Encounters", "Add Encounters", "Edit Encounters", "Add Observations",
-			        "Edit Observations", "Get Orders", "Get Diagnoses", "Get Providers", "Manage Forms", "Add Patient Programs",
+			        "Edit Observations", "Delete Observations", "Get Orders", "Add Orders", "Edit Orders", "Delete Orders",
+			        "Get Medication Dispense", "Edit Medication Dispense", "Get Diagnoses", "Get Providers", "Manage Forms", "Add Patient Programs",
 			        "Edit Patient Programs")) {
 				assertFalse(role + " " + refused, privileges.contains(refused));
 			}

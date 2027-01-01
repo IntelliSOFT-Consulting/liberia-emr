@@ -22,7 +22,7 @@ interface Props {
   isView: boolean;
   isEdit: boolean;
   isDisabled: boolean;
-  /** The user holds the privilege of the laboratory or pharmacy module, so an empty list means none. */
+  /** The user may read the orders, and the results or medicines, so an empty list means none. */
   readsModule: boolean;
   chart: ChartState;
   selected: string[];

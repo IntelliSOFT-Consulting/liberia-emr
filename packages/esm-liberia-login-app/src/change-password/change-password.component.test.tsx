@@ -108,6 +108,7 @@ describe('ChangePassword page', () => {
     [OLD, 'Short1', 'Short1', /at least 13 characters long/i],
     [OLD, 'all-lower-case-1', 'all-lower-case-1', /one uppercase letter/i],
     [OLD, 'No-digits-in-this', 'No-digits-in-this', /at least one number/i],
+    [OLD, 'Made-up:password2', 'Made-up:password2', /must not contain a colon \(:\)/i],
     [OLD, NEW, NEW + 'x', /passwords do not match/i],
     ['', NEW, NEW, /old password is required/i],
   ])('checks the rules before it asks the server (%#)', async (old, next, again, message) => {

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { newestFirst, patchSources, patientSearch } = require('./patch-dispensing-pharmacy.cjs');
+const { newestFirst, patchSources, patientSearch, reason } = require('./patch-dispensing-pharmacy.cjs');
 
 // Prescriptions 1 (oldest) to `total`, answered oldest first, as fhir2 does.
 function server(total) {
@@ -51,6 +51,16 @@ test('the search term becomes a patient identifier or a patient name', () => {
   assert.equal(fill('A&status=x'), '&patient.name=A%26status%3Dx');
 });
 
+test('a refusal shows the reason of the server, and any other error its message', () => {
+  const shown = new Function('e', `return {${reason}}.subtitle`);
+  const message = 'Server responded with 422';
+  assert.equal(shown({ message, responseBody: { issue: [{ diagnostics: 'More than is left on the prescription.' }] } }), 'More than is left on the prescription.');
+  for (const responseBody of [undefined, null, '<html>', {}, { issue: [] }, { issue: [{}] }]) {
+    assert.equal(shown({ message, responseBody }), message);
+  }
+  assert.equal(shown(undefined), undefined);
+});
+
 test('a drifted bundle fails closed', () => {
   assert.throws(() => patchSources(new Map([['a.js', 'nothing']])), /Expected 2 occurrence/);
 });
@@ -59,9 +69,15 @@ const dist = process.env.DISPENSING_DIST;
 test('the pinned bundle: quantity and formulation open for Manage Pharmacy, edit and delete stay', { skip: !dist }, () => {
   const names = fs.readdirSync(dist).filter((name) => name.endsWith('.js'));
   const changed = patchSources(new Map(names.map((name) => [name, fs.readFileSync(path.join(dist, name), 'utf8')])));
-  assert.equal(changed.size, 2);
+  const forms = [...changed.values()].filter((source) => source.includes(reason));
+  assert.equal(forms.length, 3); // dispense, pause and close
+  assert.ok(forms.every((source) => source.split(reason).length === 2));
+  const worklists = [...changed.values()].filter((source) => source.includes('MedicationRequest?_revinclude='));
+  assert.equal(worklists.length, 2);
   for (const source of changed.values()) {
     new Function(source); // still parses
+  }
+  for (const source of worklists) {
     assert.ok(!source.includes('Task: dispensing.create.dispense'));
     assert.ok(source.includes('"Task: dispensing.edit.dispense"'));
     assert.ok(source.includes('"Task: dispensing.delete.dispense"'));

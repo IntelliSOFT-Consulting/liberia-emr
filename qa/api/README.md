@@ -67,7 +67,7 @@ What `verify-mfl-sync.py` asserts, in order:
      allowlist, the live MFL, a look-alike host, userinfo in the URL, a bad `schedule.time`,
      `username`, `password`.
    - A partial update works, and `nextRun` follows `enabled`.
-4. **Privileges.** Unauthenticated: 403. No privilege: 403 on all seven. View only: GETs 200,
+4. **Privileges.** Unauthenticated: 401. No privilege: 403 on all seven. View only: GETs 200,
    writes 403. Sync Administrator: holds both privileges.
 5. **`POST /test-connection`.**
    - It answers ok, with the version and facility count, and reaches the stub with the right

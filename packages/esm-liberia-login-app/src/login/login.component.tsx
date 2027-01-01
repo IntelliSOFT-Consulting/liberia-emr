@@ -15,6 +15,7 @@ import {
 } from '@openmrs/esm-framework';
 import { type ConfigSchema } from '../config-schema';
 import { forgetPasswordChange } from '../change-password/password-change-required';
+import { asUtf8 } from '../login.resource';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
 import { forgetTabUser, reloadIfUserLeft, rememberDocumentUser, wasUsedByAnother } from '../fresh-page/fresh-page';
@@ -141,7 +142,7 @@ const Login: React.FC = () => {
 
       try {
         setIsLoggingIn(true);
-        const sessionStore = await refetchCurrentUser(currentUsername, currentPassword);
+        const sessionStore = await refetchCurrentUser(asUtf8(currentUsername), asUtf8(currentPassword));
         const session = sessionStore.session;
         const authenticated = sessionStore?.session?.authenticated;
 

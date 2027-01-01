@@ -284,9 +284,9 @@ ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.
 
 WORKDIR /build
 COPY distribution/distro.properties /build/distro.properties
-# No Modify + PR patches: the pinned commit already contains AUDIT-64/65/66, which this stage
-# used to apply as patches. To carry one again, restore a patches/auditlog/ COPY and the apply
-# loop as in the bedmanagement stage below (packages/modify-pr/README.md).
+# Modify + PR patches, applied in name order; one that no longer applies fails the build
+# (packages/modify-pr/README.md). The pinned commit already contains AUDIT-64/65/66.
+COPY distribution/backend/patches/auditlog/ /build/patches/
 RUN set -eu; \
     repo="$(sed -n 's/^source\.auditlog\.repository=//p' /build/distro.properties | tr -d '[:space:]')"; \
     commit="$(sed -n 's/^source\.auditlog\.commit=//p' /build/distro.properties | tr -d '[:space:]')"; \
@@ -301,6 +301,10 @@ RUN set -eu; \
     git fetch -q --depth 1 "$repo" "$commit"; \
     git checkout -q FETCH_HEAD; \
     [ "$(git rev-parse HEAD)" = "$commit" ] || { echo "fetched $(git rev-parse HEAD), pinned $commit" >&2; exit 1; }; \
+    for p in /build/patches/*.patch; do \
+      echo "applying ${p##*/}"; \
+      git apply --whitespace=nowarn "$p"; \
+    done; \
     mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.16.2:set \
       -DnewVersion="$version" -DgenerateBackupPoms=false; \
     mvn -B -q -DskipTests clean package; \

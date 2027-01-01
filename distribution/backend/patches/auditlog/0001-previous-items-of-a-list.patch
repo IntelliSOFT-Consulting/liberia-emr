@@ -1,0 +1,144 @@
+Read the previous items of a List without assuming that Hibernate keeps them in a Map.
+
+HibernateAuditLogInterceptor.onCollectionUpdate (openmrs-module-auditlog, master as well) casts
+PersistentCollection.getStoredSnapshot() to Map. That holds for a Set and for a Map. For a List, mapped
+as a bag or as a list, Hibernate keeps an ArrayList. So any save that changes such a collection of an
+audited class fails with "class java.util.ArrayList cannot be cast to class java.util.Map" while the
+session is flushed, and nothing is saved. Core's Allergy.reactions is such a List: correcting an
+allergy with its reactions over REST answers 500.
+
+The fix reads the snapshot as what it is. The audit log entry then holds the new and the previous
+items, as it does for a Set.
+
+Applied by distribution/backend/Dockerfile (auditlog stage), against source.auditlog.commit in
+distribution/distro.properties. Tracked in
+packages/modify-pr/.patches/0021-openmrs-module-auditlog-list-collections.md.
+
+diff --git a/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/HibernateAuditLogInterceptor.java b/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/HibernateAuditLogInterceptor.java
+index 1c9b34f..3599f76 100644
+--- a/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/HibernateAuditLogInterceptor.java
++++ b/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/HibernateAuditLogInterceptor.java
+@@ -277,13 +277,7 @@ public class HibernateAuditLogInterceptor extends EmptyInterceptor {
+ 			PersistentCollection persistentColl = ((PersistentCollection) collection);
+ 			if (InterceptorUtil.isAudited(persistentColl.getOwner().getClass())) {
+ 				Object owningObject = persistentColl.getOwner();
+-				Map previousStoredSnapshotMap = (Map) persistentColl.getStoredSnapshot();
+-				Object previousCollOrMap;
+-				if (Collection.class.isAssignableFrom(collection.getClass())) {
+-					previousCollOrMap = previousStoredSnapshotMap.values();
+-				} else {
+-					previousCollOrMap = previousStoredSnapshotMap;
+-				}
++				Object previousCollOrMap = InterceptorUtil.getPreviousItems(persistentColl);
+ 				
+ 				handleUpdatedCollection(collection, previousCollOrMap, owningObject, persistentColl.getRole());
+ 			}
+diff --git a/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtil.java b/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtil.java
+index b29da6e..8e6e57a 100644
+--- a/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtil.java
++++ b/api/src/main/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtil.java
+@@ -15,6 +15,7 @@ package org.openmrs.module.auditlog.api.db.hibernate.interceptor;
+ 
+ import java.io.Serializable;
+ import java.util.Collection;
++import java.util.Collections;
+ import java.util.HashMap;
+ import java.util.Map;
+ 
+@@ -22,6 +23,7 @@ import org.apache.commons.logging.Log;
+ import org.apache.commons.logging.LogFactory;
+ import org.hibernate.EntityMode;
+ import org.hibernate.SessionFactory;
++import org.hibernate.collection.spi.PersistentCollection;
+ import org.hibernate.metadata.ClassMetadata;
+ import org.openmrs.api.context.Context;
+ import org.openmrs.module.auditlog.AuditLog;
+@@ -125,4 +127,23 @@ final class InterceptorUtil {
+ 	static Serializable getId(Object object) {
+ 		return getAuditLogDao().getId(object);
+ 	}
++	
++	/**
++	 * Gets the items a collection or map had when it was last in sync with the database. Hibernate
++	 * keeps them as a map for a set and for a map, and as a list for a list and for a bag, which is
++	 * how a List without an index column is mapped e.g. Allergy.reactions
++	 * 
++	 * @param collection the collection or map to look at
++	 * @return the previous items, a Map for a map otherwise a Collection
++	 */
++	static Object getPreviousItems(PersistentCollection collection) {
++		Object snapshot = collection.getStoredSnapshot();
++		if (collection instanceof Map) {
++			return snapshot == null ? Collections.EMPTY_MAP : snapshot;
++		}
++		if (snapshot == null) {
++			return Collections.EMPTY_LIST;
++		}
++		return snapshot instanceof Map ? ((Map) snapshot).values() : snapshot;
++	}
+ }
+diff --git a/api/src/test/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtilTest.java b/api/src/test/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtilTest.java
+new file mode 100644
+index 0000000..e54d433
+--- /dev/null
++++ b/api/src/test/java/org/openmrs/module/auditlog/api/db/hibernate/interceptor/InterceptorUtilTest.java
+@@ -0,0 +1,59 @@
++/**
++ * This Source Code Form is subject to the terms of the Mozilla Public License,
++ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
++ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
++ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
++ *
++ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
++ * graphic logo is a trademark of OpenMRS Inc.
++ */
++package org.openmrs.module.auditlog.api.db.hibernate.interceptor;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertTrue;
++
++import java.io.Serializable;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Collection;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.Map;
++
++import org.hibernate.collection.internal.PersistentBag;
++import org.hibernate.collection.internal.PersistentList;
++import org.hibernate.collection.internal.PersistentMap;
++import org.hibernate.collection.internal.PersistentSet;
++import org.hibernate.collection.spi.PersistentCollection;
++import org.junit.Test;
++
++public class InterceptorUtilTest {
++	
++	private static PersistentCollection withSnapshot(PersistentCollection collection, Serializable snapshot) {
++		collection.setSnapshot(1, "Owner.items", snapshot);
++		return collection;
++	}
++	
++	/** Hibernate keeps the previous items of a bag and of a list as a list. */
++	@Test
++	public void getPreviousItems_shouldGetThoseOfABagAndOfAList() {
++		ArrayList<String> snapshot = new ArrayList<String>(Arrays.asList("rash", "cough"));
++		assertEquals(snapshot, InterceptorUtil.getPreviousItems(withSnapshot(new PersistentBag(), snapshot)));
++		assertEquals(snapshot, InterceptorUtil.getPreviousItems(withSnapshot(new PersistentList(), snapshot)));
++	}
++	
++	@Test
++	public void getPreviousItems_shouldGetThoseOfASetAndOfAMap() {
++		HashMap<String, String> snapshot = new HashMap<String, String>();
++		snapshot.put("rash", "rash");
++		Object items = InterceptorUtil.getPreviousItems(withSnapshot(new PersistentSet(), snapshot));
++		assertEquals(Collections.singletonList("rash"), new ArrayList<Object>((Collection<?>) items));
++		assertEquals(snapshot, InterceptorUtil.getPreviousItems(withSnapshot(new PersistentMap(), snapshot)));
++	}
++	
++	@Test
++	public void getPreviousItems_shouldBeEmptyWithoutASnapshot() {
++		assertTrue(((Collection<?>) InterceptorUtil.getPreviousItems(new PersistentBag())).isEmpty());
++		assertTrue(((Map<?, ?>) InterceptorUtil.getPreviousItems(new PersistentMap())).isEmpty());
++	}
++}

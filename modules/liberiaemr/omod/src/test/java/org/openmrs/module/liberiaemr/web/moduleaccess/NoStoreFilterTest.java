@@ -14,6 +14,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -116,6 +117,14 @@ public class NoStoreFilterTest {
 		});
 		assertEquals(201, answer.getStatus());
 		assertEquals("no-store", answer.getHeader("Cache-Control"));
+	}
+
+	/** Another module's filter casts the request of an upload, so there may be nothing around it. */
+	@Test public void aChangeIsPassedOnAsItIs() throws Exception {
+		for (String method : new String[] { "POST", "PUT", "PATCH", "DELETE" }) {
+			MockHttpServletRequest request = request(method, "/ws/rest/v1/attachment");
+			run(request, (req, res) -> assertSame(method, request, req));
+		}
 	}
 
 	/** O3 forms ask to be kept and checked again, and FHIR sends its own no-store. One value is sent. */

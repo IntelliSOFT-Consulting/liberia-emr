@@ -7,8 +7,9 @@
  * itself, and central, which reports on any county, district or facility, or the nation.
  *
  * It also holds the open referrals list (LE-667), a home dashboard for the clinical roles that read
- * referrals, and the overdue antenatal contacts list (LE-671) for those who read antenatal records. The
- * lists are not reports: they read the live records through modules/liberiaemr.
+ * referrals, the overdue antenatal contacts list (LE-671) for those who read antenatal records, and the end of
+ * day takings (LE-34) for those who take payments. These are not MOH reports: they read the live records through
+ * modules/liberiaemr.
  *
  * Why not @openmrs/esm-reports-app: docs/adr/0010-indicator-reporting-mamba-etl.md, decision 8.
  */
@@ -22,6 +23,8 @@ import {
   OVERDUE_ANTENATAL_DASHBOARD,
   REFERRAL_PRIVILEGE,
   REPORTS_DASHBOARD,
+  TAKINGS_DASHBOARD,
+  TAKINGS_PRIVILEGES,
 } from './privileges';
 
 const moduleName = '@liberiaemr/esm-liberia-reports-app';
@@ -79,6 +82,21 @@ export const overdueAntenatalDashboardLink = getSyncLifecycle(
     titleKey: 'overdueAntenatal',
     title: 'Overdue antenatal contacts',
     privilege: ANTENATAL_PRIVILEGE,
+  }),
+  options,
+);
+
+export const takings = getAsyncLifecycle(() => import('./takings/takings.component'), options);
+
+export const cancelPaymentModal = getAsyncLifecycle(() => import('./takings/cancel-payment.modal'), options);
+
+export const takingsDashboardLink = getSyncLifecycle(
+  // t('endOfDayTakings', 'End of day takings')
+  createHomeDashboardLink({
+    name: TAKINGS_DASHBOARD,
+    titleKey: 'endOfDayTakings',
+    title: 'End of day takings',
+    privilege: TAKINGS_PRIVILEGES,
   }),
   options,
 );

@@ -45,6 +45,9 @@ public final class ClinicalJson {
 		Map<String, Boolean> viewable(Set<String> uuids);
 	}
 
+	/** Asks whether an encounter that is left out keeps its uuid and its visit. */
+	static final String VISIT_ONLY = "visitOnly";
+
 	/** Fields whose objects belong to an encounter. One without a uuid is decided from the record around it. */
 	private static final Set<String> ENCOUNTER_RECORDS = new HashSet<>(Arrays.asList("encounters", "encounter", "obs",
 	        "groupMembers", "diagnoses", "visitNotes"));
@@ -119,7 +122,9 @@ public final class ClinicalJson {
 			return copy;
 		}
 		if (!node.isObject()) { return node; }
-		if (diagnosesOnly ? dropDiagnosis((ObjectNode) node, field, keeper) : drop((ObjectNode) node, field, keeper)) { return null; }
+		if (diagnosesOnly ? dropDiagnosis((ObjectNode) node, field, keeper) : drop((ObjectNode) node, field, keeper)) {
+			return diagnosesOnly ? null : visitOnly((ObjectNode) node, field, keeper);
+		}
 		ObjectNode copy = MAPPER.createObjectNode();
 		node.fields().forEachRemaining(entry -> {
 			if (path(entry.getKey())) { return; }
@@ -128,6 +133,16 @@ public final class ClinicalJson {
 		});
 		// A bundle entry is only its resource, so it goes with it.
 		return "entry".equals(field) && node.path("resource").isObject() && !copy.has("resource") ? null : copy;
+	}
+
+	private static JsonNode visitOnly(ObjectNode node, String field, Keeper keeper) {
+		String uuid = text(node, "uuid");
+		if (!"encounter".equals(field) || uuid == null || !keeper.keep(VISIT_ONLY, uuid, null, null)) { return null; }
+		ObjectNode copy = MAPPER.createObjectNode();
+		copy.put("uuid", uuid);
+		JsonNode visit = walk(node.get("visit"), "visit", keeper, false);
+		if (visit != null) { copy.set("visit", visit); }
+		return copy;
 	}
 
 	/** Whether {@link #filterDiagnoses} has anything to decide. */

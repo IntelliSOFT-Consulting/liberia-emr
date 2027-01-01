@@ -28,6 +28,9 @@ Two rules apply to all of them, except the application itself:
 - A path does not contain `;`, `%`, a backslash or a control character, encoded or not. A query may.
 - Under `/openmrs/ws/`, no part of the path ends in `.form`, `.htm`, `.portlet` or `.field`.
 
+Passing an address on does not decide who may use it. The backend does: see "REST addresses" in
+[module-access-enforcement.md](../security/module-access-enforcement.md).
+
 The configuration is in [`distribution/gateway/`](../../distribution/gateway/), in
 `snippets/legacy-admin-false.conf`. Facility and central run the same image, with the same list.
 

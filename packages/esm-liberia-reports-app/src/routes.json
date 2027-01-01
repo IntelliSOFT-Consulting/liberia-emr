@@ -83,6 +83,34 @@
       "privileges": ["Manage ANC"],
       "online": true,
       "offline": false
+    },
+    {
+      "name": "takings-dashboard-link",
+      "component": "takingsDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "displayExpression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Manage Cashier Bills' || p.display == 'View All Cashier Takings'))",
+      "order": 5,
+      "meta": {
+        "name": "takings",
+        "slot": "takings-dashboard-slot",
+        "title": "End of day takings"
+      },
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "takings-dashboard",
+      "component": "takings",
+      "slot": "takings-dashboard-slot",
+      "displayExpression": "!session.user ? false : (session.user.roles.some(r => r.display == 'System Developer') || session.user.privileges.some(p => p.display == 'Manage Cashier Bills' || p.display == 'View All Cashier Takings'))",
+      "online": true,
+      "offline": false
+    }
+  ],
+  "modals": [
+    {
+      "name": "cancel-payment-modal",
+      "component": "cancelPaymentModal"
     }
   ],
   "workspaces2": [
