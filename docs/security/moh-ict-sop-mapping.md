@@ -188,6 +188,9 @@ Every role a person signs in with, and what it may read. Privileges are in
 | Sync Conflict Reviewer | national | Resolves sync conflicts at central | Sync conflicts (`/home/sync-conflicts`, LE-397) | Yes | Reads the patient record a conflict holds |
 
 Sync Sender and Sync Receiver are service accounts, not people, and are not in this table.
+*Private Consultation Provider* (common, LE-351) is not in it either: it is an additional role, given by an
+administrator to a named provider who already holds a clinical role, and nobody signs in with it alone. See
+[module-access-enforcement.md](module-access-enforcement.md#private-consultations).
 
 #### Landing pages and the app menu (LE-397)
 

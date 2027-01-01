@@ -516,6 +516,36 @@ public class RemoteHistoryAssemblerTest {
 	}
 
 	@Test
+	public void nothingOfAnExcludedEncounterTypeIsReturned() {
+		scope.excludedEncounterTypeUuids = new HashSet<String>(Collections.singletonList("private"));
+		for (String type : new String[] { "private", "consultation" }) {
+			Encounter encounter = encounter("enc-" + type, type, barnersville, NOW);
+			RemoteHistoryAssembler.Record record = new RemoteHistoryAssembler.Record(patient);
+			record.encounters.add(encounter);
+			Condition condition = new Condition();
+			condition.setPatient(patient);
+			condition.setEncounter(encounter);
+			condition.setCondition(new CodedOrFreeText(concept("finding", "Finding"), null, null));
+			record.activeConditions.add(condition);
+			DrugOrder order = new DrugOrder();
+			order.setPatient(patient);
+			order.setEncounter(encounter);
+			order.setConcept(concept("medicine", "Medicine"));
+			record.activeDrugOrders.add(order);
+			Allergy allergy = new Allergy();
+			allergy.setPatient(patient);
+			allergy.setEncounter(encounter);
+			record.allergies.add(allergy);
+
+			// The list is empty, not a facility without records, which would say that there is something.
+			ObjectNode out = assemble(null, record);
+			assertEquals(type, "private".equals(type) ? 0 : 4, types(out).size());
+			assertEquals(type, "private".equals(type) ? 0 : 1, out.path("sources").size());
+			assertEquals(type, !"private".equals(type), out.toString().contains("enc-" + type));
+		}
+	}
+
+	@Test
 	public void nothingVisibleIsAnEmptyListNotAnError() {
 		ObjectNode out = assembler.assemble("unknown", Collections.<RemoteHistoryAssembler.Record> emptyList(), null, NOW);
 

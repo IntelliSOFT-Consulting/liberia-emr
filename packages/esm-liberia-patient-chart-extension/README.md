@@ -49,6 +49,12 @@ access condition. The rules, their sources and the open questions are in
 [`docs/metadata-specs/growth-chart.md`](../../docs/metadata-specs/growth-chart.md). Config:
 `growthChart.*ConceptUuid`; an empty concept leaves that measurement out.
 
+## Medication chart (LE-710)
+
+`src/medication-chart/` is the *Medication chart* page of the patient chart (`liberia-medication-chart` and its link): the
+prescriptions of an admitted client as ordered, and the doses given or not given. The server decides who records and what is
+accepted. Rules and open questions: [`docs/metadata-specs/medication-chart.md`](../../docs/metadata-specs/medication-chart.md).
+
 ## Licence
 
 The WHO growth standard tables in [`who-growth-standards/`](who-growth-standards/NOTICE.md) are GPL-3;

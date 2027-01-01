@@ -17,6 +17,7 @@ import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.openmrs.Form;
 import org.openmrs.Patient;
+import org.openmrs.Privilege;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessPolicy;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessPolicy.Verdict;
@@ -122,7 +123,10 @@ public class LiberiaEMRFormsController {
     }
 
     private static boolean canLaunch(Form form) {
-        if (!ModulePrivileges.matrixRole()) { return true; }
+        if (!ModulePrivileges.matrixRole()) {
+            Privilege edit = form.getEncounterType() == null ? null : form.getEncounterType().getEditPrivilege();
+            return edit == null || Context.hasPrivilege(edit.getPrivilege());
+        }
         String type = form.getEncounterType() == null ? null : form.getEncounterType().getUuid();
         Ownership ownership = FORMS.assessEncounterIdentity(form.getUuid(), type, type);
         if (ownership.isUnrelated() || ownership.excluded) { return true; }

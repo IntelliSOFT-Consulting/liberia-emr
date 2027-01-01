@@ -29,6 +29,7 @@ import org.openmrs.api.EncounterService;
 import org.openmrs.api.MedicationDispenseService;
 import org.openmrs.api.ObsService;
 import org.openmrs.api.OrderService;
+import org.openmrs.api.PatientService;
 import org.openmrs.api.ProviderService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.ValidationException;
@@ -61,6 +62,8 @@ public final class ModuleAccessInstaller {
 		for (Class<?> service : SERVICES) { advise(service, guard); }
 		adviseBillingVisits();
 		adviseVisitSaves();
+		adviseMerges();
+		adviseVisitVoids();
 		adviseBillingProviders();
 		adviseOrderProviders();
 		adviseCashPointReads();
@@ -78,6 +81,7 @@ public final class ModuleAccessInstaller {
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
 		AllergyLists.install();
+		DoseWrites.install();
 		installed = true;
 	}
 
@@ -190,6 +194,52 @@ public final class ModuleAccessInstaller {
 				return "saveVisit".equals(method.getName()) || "endVisit".equals(method.getName());
 			}
 		});
+	}
+
+	/** See {@link PatientMergeEncounters}. It comes before the transaction, and core still checks the privileges of the merge. */
+	private static void adviseMerges() {
+		Object proxy = Context.getService(PatientService.class);
+		if (!(proxy instanceof Advised)) {
+			log.error("Merges could not be advised. Encounters that the user may not read would not be moved");
+			return;
+		}
+		((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new PatientMergeEncounters()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return "mergePatients".equals(method.getName()); }
+		});
+	}
+
+	/** See {@link VisitVoids}. Before core's own handler, which voids the encounters first. FHIR voids a visit in its DAO. */
+	private static void adviseVisitVoids() {
+		List<Object> proxies = new ArrayList<>();
+		proxies.add(Context.getService(VisitService.class));
+		try { proxies.addAll(Context.getRegisteredComponents(Class.forName("org.openmrs.module.fhir2.api.dao.FhirVisitDao"))); }
+		catch (ClassNotFoundException e) { log.info("FHIR visit deletes are not advised; FHIR is not installed"); }
+		for (Object proxy : proxies) {
+			if (!(proxy instanceof Advised)) {
+				log.error("Deleting a visit could not be advised");
+				continue;
+			}
+			boolean fhir = !(proxy instanceof VisitService);
+			MethodInterceptor rule = new VisitVoids();
+			((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(fhir ? new FhirAnswer(rule) : rule) {
+				@Override
+				public boolean matches(Method method, Class<?> targetClass) { return (fhir ? "delete" : "voidVisit").equals(method.getName()); }
+			});
+		}
+	}
+
+	/** Answers a refusal over FHIR with 422 and its reason. */
+	static final class FhirAnswer implements MethodInterceptor {
+		private final MethodInterceptor rule;
+
+		FhirAnswer(MethodInterceptor rule) { this.rule = rule; }
+
+		@Override
+		public Object invoke(MethodInvocation invocation) throws Throwable {
+			try { return rule.invoke(invocation); }
+			catch (ValidationException e) { throw DispenseAdvice.unprocessable(e); }
+		}
 	}
 
 	/**
@@ -508,9 +558,16 @@ public final class ModuleAccessInstaller {
 
 		@Override
 		public Object invoke(MethodInvocation invocation) throws Throwable {
-			for (Object argument : invocation.getArguments()) {
-				if (argument instanceof String) { PrintHistoryWrites.requireDelete(recordType, (String) argument); }
-				else { PrintHistoryWrites.require(argument); }
+			Object[] arguments = invocation.getArguments() == null ? new Object[0] : invocation.getArguments();
+			for (Object argument : arguments) {
+				if (argument instanceof String) {
+					PrintHistoryWrites.requireDelete(recordType, (String) argument);
+					DoseWrites.requireDelete(recordType, (String) argument);
+				}
+				else {
+					PrintHistoryWrites.require(argument);
+					DoseWrites.require(argument);
+				}
 			}
 			if (!ModulePrivileges.matrixRole()) { return invocation.proceed(); }
 			boolean delete = "delete".equals(invocation.getMethod().getName());

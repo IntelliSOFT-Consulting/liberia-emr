@@ -78,6 +78,13 @@ public class ModuleRecordClassifierTest {
 		}
 	}
 
+	/** It has no form, and is read with the prescription that it names. */
+	@Test public void aMedicationDoseIsPharmacy() {
+		assertEquals(ModuleAccess.PHARMACY,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.medication-dose")).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("referral", "encountertype.medication-dose")).ambiguous);
+	}
+
 	@Test public void referralIsGeneralConsultationWithAndWithoutItsForm() {
 		assertEquals(ModuleAccess.GENERAL_CONSULTATION,
 		    classifier.assessStoredEncounter(encounter("referral", "encountertype.referral")).module);
@@ -143,6 +150,17 @@ public class ModuleRecordClassifierTest {
 		for (String type : new String[] { "anc-followup", "consultation", "vitals" }) {
 			assertTrue(type, classifier.assessStoredEncounter(encounter("anc-followup-attempt", "encountertype." + type)).ambiguous);
 		}
+	}
+
+	@Test public void aPrivateConsultationIsAModuleOfItsOwn() {
+		String type = "encountertype.private-consultation";
+		assertEquals(ModuleAccess.PRIVATE_CONSULTATION, classifier.assessStoredEncounter(encounter("private-consultation", type)).module);
+		assertEquals(ModuleAccess.PRIVATE_CONSULTATION, classifier.assessStoredEncounter(encounter(null, type)).module);
+		assertTrue(classifier.assessStoredEncounter(encounter("private-consultation", "encountertype.consultation")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("private-consultation", "encountertype.vitals")).ambiguous);
+		assertTrue(classifier.assessStoredEncounter(encounter("opd-consultation", type)).ambiguous);
+		assertEquals(java.util.Collections.singleton(org.openmrs.module.liberiaemr.ContentUuids.get("var." + type + ".uuid")),
+		    classifier.encounterTypes(ModuleAccess.PRIVATE_CONSULTATION));
 	}
 
 	@Test public void frozenAncVersionsStayAnc() {

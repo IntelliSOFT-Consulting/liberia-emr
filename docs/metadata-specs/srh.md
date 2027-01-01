@@ -94,8 +94,8 @@ privilege to view and to edit, as the HIV types do. No role or privilege changed
 | Clinician, Records Officer | Outside the matrix, and not given this form |
 
 **The DAK document names the midwife as a user of this process, and midwives cannot open the form today**
-(question 1). Merge two records of one client with an account that holds *Manage General Consultation*.
-With another account the SRH encounters are not moved.
+(question 1). Merging two records of one client moves these
+encounters as well, whoever merges. That user still does not see them.
 
 ## 6. ⚠ Open items
 

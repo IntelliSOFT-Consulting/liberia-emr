@@ -49,11 +49,12 @@ public final class ModulePrivileges {
 		if (!Context.isAuthenticated()) { return Collections.emptySet(); }
 		Set<String> names = new HashSet<>();
 		for (ModuleAccess module : ModuleAccess.values()) {
+			boolean merging = module.clinical() && PatientMergeEncounters.running();
 			for (String privilege : module.readPrivileges()) {
-				if (Context.hasPrivilege(privilege)) { names.add(privilege); }
+				if (merging || Context.hasPrivilege(privilege)) { names.add(privilege); }
 			}
 			for (String privilege : module.writePrivileges()) {
-				if (Context.hasPrivilege(privilege)) { names.add(privilege); }
+				if (merging || Context.hasPrivilege(privilege)) { names.add(privilege); }
 			}
 		}
 		return names;

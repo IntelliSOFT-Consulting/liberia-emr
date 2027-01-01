@@ -402,6 +402,30 @@ A list of observations costs one more query for each 500 encounters, not one for
 
 To limit an encounter type, name the privilege in its CSV row. No code changes.
 
+## Private consultations
+
+A private consultation (LE-351, [gbv.md](../metadata-specs/gbv.md)) is a module of its own, `PRIVATE_CONSULTATION`, with one
+privilege, *Manage Private Consultation*. The encounter type names the same privilege to view and to edit, so the rule
+holds for users outside the matrix as well.
+
+* **No job role holds the privilege.** The additional role *Private Consultation Provider* holds it and nothing else.
+* An administrator adds that role to the account of a named, trained provider, who keeps the clinical role. The role alone
+  opens nothing, not even a patient. Take it away when the provider changes work. Review the list of holders regularly.
+* Only a super user can add the role. OpenMRS lets a user give a role only when they hold all its privileges, and no
+  administrator role holds this one. Another administrator is answered *You must have privilege 'Manage Private Consultation' in
+  order to assign it*, also when they save another change to an account that has the role. Nothing is saved then.
+* `PatientMergeEncounters` lets a merge move the encounters that the user may not read, for every encounter type with a view
+  privilege (HIV and SRH as well). The user is shown none of them. Who may merge has not changed.
+* `VisitVoids` refuses to delete a visit that holds an encounter, over REST (400) and FHIR (422), with one answer for every such
+  visit. Remove or move its encounters first. A super user may delete it. An empty visit is deleted as before.
+* The forms menu leaves out a form whose encounter type names an edit privilege that the user does not hold.
+* Central does not return these encounters, or anything recorded in them, to another facility
+  ([ADR 0007](../adr/0007-pulled-record-scope.md)).
+* The Sync conflicts page shows a reviewer without the privilege which fields of such a record differ, and *Not shown* in place
+  of the values. The reviewer decides with the provider at the facility.
+
+Giving the privilege to a job role is a change to the access matrix, and needs the decision of the Ministry.
+
 ## A list read with SQL
 
 SQL does not pass through the services, so a list that needs one query asks `EncounterListAccess` first
@@ -417,6 +441,7 @@ antenatal contacts list (LE-671) use it.
 | Registration | Existing patient, person, identifier, and relationship privileges. No advice. |
 | Billing | Existing cashier privileges, plus the bill-POST visit, provider, and cash-point lookups above. Bill JSON is not rewritten. Billing setup, saved payments and the end of day takings are described below. |
 | TB, ANC, PNC, Family Planning, Labor and Delivery, Immunization, General Consultation | Encounter and observation advice. Ownership is the form and encounter type. Family Planning also owns Cervical and Breast Cancer Screening (LE-352), which has no row in the approved matrix. |
+| Private consultations | Encounter and observation advice, for the additional role only. See "Private consultations". |
 | Laboratory | Test-order ancestry, lab-result encounters, and observations linked to a test order. |
 | Pharmacy | Drug-order ancestry, FHIR MedicationRequest reads, and MedicationDispense writes linked to a drug order. |
 | Appointments | Existing View Appointments and View Appointment Services for read. Manage Appointments for create, status change, and reschedule. Recurring saves are advised because that service has no privilege check. |
@@ -482,6 +507,24 @@ query itself. The page, the CSV file and every total come from the same rows, an
 `View All Cashier Takings` is a separate privilege, held by the Facility in-charge. Finance and the Systems
 Administrator read their own. Giving it to another role is one word in that role's row, with the review that a
 change of roles needs.
+
+## Doses on the medication chart
+
+A dose given or not given on the ward (LE-710) is a *Medication Dose Record (given or not given)* encounter of the Pharmacy module. It is read with the
+prescription that it names. The page, its rules and who records are in
+[medication-chart.md](../metadata-specs/medication-chart.md).
+
+| Action | Who |
+|---|---|
+| Read the chart | Whoever reads the medicine orders of a patient: a matrix role that reads Pharmacy and holds Get Orders or Read Module Orders, and another user with Get Orders, Get Encounters and Get Observations |
+| Record, correct, remove a dose | The same, with `Record Medication Doses` in the user's own roles. Nurse and Midwife hold it |
+| Write a dose in any other way | Nobody. `DoseWrites` refuses it in EncounterService, ObsService and the FHIR DAOs, for every user |
+
+- Merging, voiding and restoring a patient move the doses along.
+- At central the chart is read only.
+- The names of hidden sensitive medicines are left out, and they take no dose (ADR 0016).
+
+Giving `Record Medication Doses` to another role is one word in that role's row, with the review that a change of roles needs.
 
 ## Frontend
 

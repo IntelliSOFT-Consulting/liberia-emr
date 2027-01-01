@@ -7,7 +7,7 @@
     </globalProperty>
     <globalProperty>
       <property>liberiaemr.sensitiveValues.rules.national</property>
-      <value>{"comment":"Example for the trial (LE-669), not an approved list. The clinical team and the MOH decide the list.","questions":["${var.concept.hiv.test-consent.uuid}","${var.concept.hiv.test-reason.uuid}","${var.concept.hiv.test-result.uuid}","${var.concept.hiv.linkage.uuid}"],"answers":["${var.concept.hiv.test-reason-family.uuid}","${var.concept.hiv.test-reason-exposure.uuid}"],"encounterTypes":["${var.encountertype.hiv-testing.uuid}"],"forms":["${var.form.hiv-testing.uuid}"]}</value>
+      <value>{"comment":"Example for the trial (LE-669), not an approved list. The clinical team and the MOH decide the list.","questions":["${var.concept.hiv.test-consent.uuid}","${var.concept.hiv.test-reason.uuid}","${var.concept.hiv.test-result.uuid}","${var.concept.hiv.linkage.uuid}"],"answers":["${var.concept.hiv.test-reason-family.uuid}","${var.concept.hiv.test-reason-exposure.uuid}"],"encounterTypes":["${var.encountertype.hiv-testing.uuid}","${var.encountertype.private-consultation.uuid}"],"forms":["${var.form.hiv-testing.uuid}","${var.form.private-consultation.uuid}"]}</value>
       <description>What the national layer lists as sensitive. A site adds to it with a property of its own, liberiaemr.sensitiveValues.rules.NAME. EXAMPLE FOR THE TRIAL, NOT AN APPROVED LIST</description>
     </globalProperty>
   </globalProperties>

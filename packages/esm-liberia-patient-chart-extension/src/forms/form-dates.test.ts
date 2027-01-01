@@ -23,6 +23,8 @@ interface Probe {
   visits: Record<string, VisitDate>;
   exact: Record<string, VisitDate>;
   answers: Record<string, { sent: boolean; shown: boolean; sentAgain: boolean } | null>;
+  /** Answers with a time: what is sent, and the day, hour and minute shown again. */
+  times: Record<string, { sent: string; shown: number[] }>;
   vaccines: Record<string, Record<string, string>>;
   /** Whether 10, 11 and 9 December are the day of a visit saved on the 10th at 22:30. */
   sameDay: boolean[];
@@ -75,9 +77,18 @@ for (const [index, out] of patched.entries()) {
     });
 
     it('keeps a visit date with a time as the exact moment', () => {
-      assert.deepEqual(Object.keys(out.exact), ['emergency_assessment_form.json encounterDate']);
-      const { reopened } = out.exact['emergency_assessment_form.json encounterDate'];
-      for (const moment of moments) assert.equal(reopened[moment][1], moment);
+      assert.deepEqual(Object.keys(out.exact).sort(), ['emergency_assessment_form.json encounterDate', 'private_consultation-national.json encounterDate']);
+      for (const { reopened } of Object.values(out.exact)) {
+        for (const moment of moments) assert.equal(reopened[moment][1], moment);
+      }
+    });
+
+    it('sends and shows an answer with a time to the minute', () => {
+      assert.deepEqual(Object.keys(out.times), ['private_consultation-national.json event_datetime']);
+      const time = out.times['private_consultation-national.json event_datetime'];
+      assert.equal(time.sent, '2026-12-09 21:30');
+      // The engine shows a saved time again by the clock of the browser, which a facility keeps on Liberia's time.
+      if (zones[index] === 'Africa/Monrovia') assert.deepEqual(time.shown, [9, 21, 30]);
     });
 
     it('checks HPV, Td and Pfizer on the day in Liberia', () => {
