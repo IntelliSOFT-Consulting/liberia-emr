@@ -21,26 +21,31 @@ one is a contract breach. Never scaffold a looser default (IMPLEMENTATION.md §1
 | A1 | Password minimum length | 13 characters | `gp-security.csv` → `security.passwordMinimumLength` | Enforced |
 | A2 | Password complexity | upper + lower + digit + non-digit | `gp-security.csv` | Enforced |
 | A3 | Password must not match username | — | `gp-security.csv` | Enforced |
-| A4 | Password expiry | 90 days | — | **Open** |
-| A5 | No reuse of last 3 passwords | history = 3 | — | **Open** |
+| A4 | Password expiry | 90 days | `gp-security.xml` → `liberiaemr.password.expiryDays=90`, notice 14 days before; `PasswordAge` in `modules/liberiaemr` | **Partial** — built and tested (LE-711), to be checked on a running server. Accounts of services are left out by name |
+| A5 | No reuse of last 3 passwords | history = 3 | `gp-security.xml` → `liberiaemr.password.history=3`; `PasswordAge` in `modules/liberiaemr` | **Partial** — built and tested (LE-711), to be checked on a running server |
 | A6 | Lockout after failed attempts | 5 attempts | `gp-security.xml` → `security.allowedFailedLoginsBeforeLockout=4` (locks on failure 5); `security.unlockAccountWaitingTime=5` minutes | **Partial** — existing-install configuration update verified; REST authentication checks pending ([evidence](account-lockout-verification.md)) |
 | A7 | Session timeout | 10 minutes of human inactivity | Login-app idle watcher and Tomcat `conf/web.xml` `session-timeout` — see below | **Partial** |
 
 ### A4 / A5 — password expiry and history
 
-OpenMRS core has **no global property** for either. Adding a plausible-looking property to
-a CSV would load cleanly, be ignored by the platform, and leave the control non-existent
-while appearing satisfied — the worst of both outcomes.
+OpenMRS core has **no global property** for either, so the `liberiaemr` module does both on the server itself. Nothing
+needs central or another service, which an offline facility could not rely on. An identity provider of the MOH ICT Unit
+remains possible later.
 
-Two real options, to be decided in **ADR 0004** before go-live:
-
-1. An authentication module that implements expiry and history.
-2. An external identity provider (the MOH ICT Unit may already operate one), with OpenMRS
-   delegating authentication to it.
-
-Option 2 is likely better for the MOH long-term but adds an availability dependency that an
-offline-first facility instance cannot tolerate unless the IdP is local. That trade-off is
-the substance of the ADR.
+- **Age.** A password older than the limit must be changed at the next sign-in, on the page and with the server's refusal
+  of everything else ([LE-680](../runbooks/deploy.md#passwords-that-must-be-changed)). Work that is under way goes on.
+- **Last passwords.** The present password and the two before it are refused on every way to set one: one's own change, an
+  administrator, the REST user, the legacy pages and the reset links. The password of a new account is the first of them.
+- **Where they are kept.** In the table `liberiaemr_password`, as the salted SHA-512 hashes that OpenMRS made for signing in.
+  The audit log does not see the table, no REST resource or report reads it, and it is not in `eip.watchedTables`, which
+  `validate-content.sh` checks. Like `users`, it is in the database backup (D3).
+- **Before the upgrade.** OpenMRS has no reliable date of a password: `users.date_changed` also moves when the account is
+  edited. So the age of existing passwords is counted from the first sign-in after the upgrade, and each gets a day of its
+  own: the first after 14 days, then one a day, and all within 90 days.
+- **Accounts of services** are named in `liberiaemr.password.serviceAccounts` on each server. An administrator can list them
+  with the age of every password ([runbook](../runbooks/deploy.md#password-age)).
+- **Clock.** A clock that is wrong does not ask everybody at once: see the
+  [module README](../../modules/liberiaemr/README.md#the-age-of-a-password-and-the-last-passwords).
 
 ### A6 — lockout after failed attempts
 
@@ -458,7 +463,7 @@ certificate. Disk encryption is what makes theft a hardware loss rather than a b
 
 ## Open items blocking go-live sign-off
 
-1. **A4 / A5**: password expiry and history (ADR 0004).
+1. **A4 / A5**: check password expiry and history on a running server, with the accounts of services named on each (LE-711).
 2. **A7**: re-pin `@liberiaemr/esm-liberia-login-app` to the pre-release that contains the human-idle watcher, and runtime-verify that watcher together with the 10-minute servlet `session-timeout`. Both mechanisms are in source; neither has been shown on a running stack.
 3. **B4**: named-account policy in the runbook and training material.
 4. **C3**: log review confirming no PHI reaches application logs.

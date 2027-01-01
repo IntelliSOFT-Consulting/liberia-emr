@@ -50,5 +50,20 @@
       <value>true</value>
       <description>A user who must change the password is served nothing else until it is changed (LE-680). The way back is in docs/runbooks/deploy.md, "Passwords that must be changed"</description>
     </globalProperty>
+    <globalProperty>
+      <property>liberiaemr.password.expiryDays</property>
+      <value>90</value>
+      <description>Days after which a password must be changed at the next sign-in (LE-711). 0 turns it off. Accounts that services use are named in liberiaemr.password.serviceAccounts, on each server. See docs/runbooks/deploy.md, "Password age"</description>
+    </globalProperty>
+    <globalProperty>
+      <property>liberiaemr.password.noticeDays</property>
+      <value>14</value>
+      <description>Days before a password ends on which its owner is told after signing in (LE-711)</description>
+    </globalProperty>
+    <globalProperty>
+      <property>liberiaemr.password.history</property>
+      <value>3</value>
+      <description>How many of the last passwords of an account cannot be chosen again, the present one included (LE-711). 0 turns it off</description>
+    </globalProperty>
   </globalProperties>
 </config>

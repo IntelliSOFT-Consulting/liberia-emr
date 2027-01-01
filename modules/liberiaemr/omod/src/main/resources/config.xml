@@ -489,6 +489,38 @@
 		</description>
 	</globalProperty>
 
+	<globalProperty>
+		<property>liberiaemr.password.expiryDays</property>
+		<defaultValue>0</defaultValue>
+		<description>
+			Days after which a password must be changed at the next sign-in. 0 turns it off. Passwords that exist when
+			the limit starts get days of their own within it. See docs/runbooks/deploy.md, "Password age".
+		</description>
+	</globalProperty>
+
+	<globalProperty>
+		<property>liberiaemr.password.noticeDays</property>
+		<defaultValue>14</defaultValue>
+		<description>Days before a password ends on which its owner is told after signing in. 0 turns it off.</description>
+	</globalProperty>
+
+	<globalProperty>
+		<property>liberiaemr.password.history</property>
+		<defaultValue>0</defaultValue>
+		<description>
+			How many of the last passwords of an account cannot be chosen again, the present one included. 0 turns it off.
+		</description>
+	</globalProperty>
+
+	<globalProperty>
+		<property>liberiaemr.password.serviceAccounts</property>
+		<defaultValue></defaultValue>
+		<description>
+			User names or system ids of the accounts that services sign in with, divided by commas. Their passwords
+			have no age limit. Set it on each server: the content packages leave it alone.
+		</description>
+	</globalProperty>
+
 	<!-- Internationalization -->
 	<!-- All message codes should start with @MODULE_ID@.* -->
 	<messages>

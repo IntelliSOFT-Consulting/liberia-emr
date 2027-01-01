@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button, PasswordInput, Tile, InlineNotification } from '@carbon/react';
 import { openmrsFetch } from '@openmrs/esm-framework';
+import { refusalReason } from '../change-password/change-password.resource';
 import { newPasswordSchema } from '../change-password/password-rules';
 import Logo from '../logo.component';
 import Footer from '../footer.component';
@@ -98,6 +99,12 @@ const ResetPassword = () => {
       
       navigate('/login/reset-success');
     } catch (err: any) {
+      const reason = refusalReason(err);
+      if (reason) {
+        // The password was refused, and the link still works.
+        setErrorMessage(reason);
+        return;
+      }
       const msg = err.message || 'An error occurred';
       setErrorMessage(msg);
       

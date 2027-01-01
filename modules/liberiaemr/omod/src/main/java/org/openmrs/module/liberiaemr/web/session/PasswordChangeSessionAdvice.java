@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordAge;
 import org.openmrs.module.liberiaemr.web.moduleaccess.PasswordChangeFilter;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.openmrs1_9.SessionController1_9;
 import org.openmrs.util.OpenmrsConstants;
@@ -31,6 +32,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
  */
 @ControllerAdvice(assignableTypes = SessionController1_9.class)
 public class PasswordChangeSessionAdvice implements ResponseBodyAdvice<Object> {
+	static final String DAYS_LEFT = "passwordDaysLeft";
+	static final String TOO_OLD = "passwordTooOld";
+
 	@Override
 	public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) { return true; }
 
@@ -38,11 +42,31 @@ public class PasswordChangeSessionAdvice implements ResponseBodyAdvice<Object> {
 	public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType type,
 	        Class<? extends HttpMessageConverter<?>> converter, ServerHttpRequest request, ServerHttpResponse response) {
 		User user = Context.isAuthenticated() ? Context.getAuthenticatedUser() : null;
-		if (request instanceof ServletServerHttpRequest
-		        && PasswordChangeFilter.notYet(((ServletServerHttpRequest) request).getServletRequest(), user)) {
-			leaveOut(body);
+		boolean notYet = request instanceof ServletServerHttpRequest
+		        && PasswordChangeFilter.notYet(((ServletServerHttpRequest) request).getServletRequest(), user);
+		if (notYet) { leaveOut(body); }
+		// Not for the short form that an open page asks for every minute.
+		if (user != null && body instanceof Map && ((Map<?, ?>) body).get("user") instanceof Map) {
+			tell(body, PasswordAge.due(user), notYet);
 		}
 		return body;
+	}
+
+	/**
+	 * A password that is too old is shown as the mark is, so that every login app that knows the mark asks for a new one.
+	 * Before that, the days that are left are told.
+	 */
+	@SuppressWarnings("unchecked")
+	static void tell(Object body, PasswordAge.Due due, boolean notYet) {
+		if (due == null) { return; }
+		if (due.soon) { ((Map<String, Object>) body).put(DAYS_LEFT, due.daysLeft); }
+		if (!due.passed || notYet) { return; }
+		((Map<String, Object>) body).put(TOO_OLD, true);
+		Map<String, Object> user = (Map<String, Object>) ((Map<String, Object>) body).get("user");
+		Object properties = user.get("userProperties");
+		Map<Object, Object> marked = properties instanceof Map ? new LinkedHashMap<>((Map<?, ?>) properties) : new LinkedHashMap<>();
+		marked.put(OpenmrsConstants.USER_PROPERTY_CHANGE_PASSWORD, "true");
+		user.put("userProperties", marked);
 	}
 
 	/** The rendered properties can be those of the user itself, so they are copied. */

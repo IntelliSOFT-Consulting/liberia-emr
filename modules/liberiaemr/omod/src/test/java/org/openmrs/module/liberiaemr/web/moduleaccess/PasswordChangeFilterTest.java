@@ -38,6 +38,7 @@ import org.openmrs.module.webservices.rest.web.filter.AuthorizationFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.OpenmrsConstants;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -206,7 +207,7 @@ public class PasswordChangeFilterTest extends BaseModuleContextSensitiveTest {
 
 	/** As on the server: the controller of REST, and the error page that openmrs-servlet.xml sets for every exception. */
 	@Test public void theReasonOfARefusedPasswordIsSent() throws Exception {
-		DispatcherServlet servlet = servlet();
+		DispatcherServlet servlet = servlet(applicationContext);
 		FilterChain controller = (request, response) -> servlet.service(request, response);
 		signIn(user(true), FIRST);
 		for (String[] tried : new String[][] { { "wrong", SECOND, "password" }, { FIRST, "Made-up:password1", "must not contain a colon" } }) {
@@ -234,7 +235,8 @@ public class PasswordChangeFilterTest extends BaseModuleContextSensitiveTest {
 		return request;
 	}
 
-	private DispatcherServlet servlet() throws ServletException {
+	/** The controllers of REST as the server runs them. */
+	public static DispatcherServlet servlet(ApplicationContext applicationContext) throws ServletException {
 		GenericWebApplicationContext web = new GenericWebApplicationContext(new MockServletContext());
 		web.setParent(applicationContext);
 		web.registerBean(RequestMappingHandlerMapping.class, () -> {

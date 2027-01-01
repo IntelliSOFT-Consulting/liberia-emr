@@ -9,6 +9,9 @@ const MARK = 'forcePassword';
 /** The user who changed the password while the server kept the mark, as a server without this feature does. */
 const CHANGED_KEY = 'liberiaemr.passwordChangedBy';
 
+/** The user who was told since the sign-in that the password ends soon. */
+const TOLD_KEY = 'liberiaemr.passwordNoticeFor';
+
 /** Pages that a user who still has to change the password may open. The location page is not one of them. */
 const OPEN_PAGES = /^\/(logout|change-password|login(\/(confirm|forgot-password|reset-password|reset-success))?)\/?$/;
 
@@ -16,6 +19,26 @@ export function mustChangePassword(session: Session | null | undefined): boolean
   const user = session?.authenticated ? session.user : undefined;
   const mark = (user?.userProperties as Record<string, unknown> | null | undefined)?.[MARK];
   return String(mark).toLowerCase() === 'true' && sessionStorage.getItem(CHANGED_KEY) !== user.uuid;
+}
+
+/** Whether the server asks because the password is too old. An account can be marked as well. */
+export function isPasswordTooOld(session: Session | null | undefined): boolean {
+  return Boolean(session?.authenticated && (session as { passwordTooOld?: boolean }).passwordTooOld);
+}
+
+/** Days until the password must be changed. The server tells them when it is soon. */
+export function daysLeft(session: Session | null | undefined): number | undefined {
+  const days = session?.authenticated ? (session as { passwordDaysLeft?: unknown }).passwordDaysLeft : undefined;
+  return typeof days === 'number' ? days : undefined;
+}
+
+/** Once for each sign-in. */
+export function isNoticeDue(session: Session | null | undefined): boolean {
+  return daysLeft(session) !== undefined && sessionStorage.getItem(TOLD_KEY) !== session.user?.uuid;
+}
+
+export function noteNotice(session: Session) {
+  sessionStorage.setItem(TOLD_KEY, session.user?.uuid ?? '');
 }
 
 /** Call with the session that the server gave after the change. */
@@ -28,6 +51,7 @@ export function rememberPasswordChange(session: Session) {
 /** A new sign-in counts what the server says now. */
 export function forgetPasswordChange() {
   sessionStorage.removeItem(CHANGED_KEY);
+  sessionStorage.removeItem(TOLD_KEY);
 }
 
 /**

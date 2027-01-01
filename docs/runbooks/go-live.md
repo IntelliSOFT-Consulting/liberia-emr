@@ -8,7 +8,7 @@ at Careysburg and Barnersville Health Centers.
 Go-live cannot proceed while any of these is open.
 
 ### Security — see [../security/moh-ict-sop-mapping.md](../security/moh-ict-sop-mapping.md)
-- [ ] A4/A5 — password expiry and history mechanism decided (ADR 0004) and implemented
+- [ ] A4/A5 — password expiry and history checked on a running server, and the accounts of services named in `liberiaemr.password.serviceAccounts` ([deploy.md](deploy.md#password-age))
 - [ ] A7 — re-pin the login app and runtime-verify the 10-minute human-idle logout and the servlet session timeout
 - [ ] B4 — named-account policy in training and operations
 - [ ] C3 — log review confirms no PHI in application logs

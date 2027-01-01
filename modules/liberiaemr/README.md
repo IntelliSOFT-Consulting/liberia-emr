@@ -225,6 +225,33 @@ locations.
 The way back for an administrator is in the
 [deployment runbook](../../docs/runbooks/deploy.md#passwords-that-must-be-changed).
 
+#### The age of a password, and the last passwords
+With `liberiaemr.password.expiryDays` above `0`, a password that is older must be changed at the next sign-in, just as if
+the account were marked. Nothing is stored on the account. `GET /ws/rest/v1/session` tells the login app:
+
+- `passwordTooOld: true`, together with `forcePassword` in the user properties, so an older login app asks as well;
+- `passwordDaysLeft`, from `liberiaemr.password.noticeDays` before the end.
+
+Where the legacy pages are on, they lead to their own page for a new password.
+
+With `liberiaemr.password.history` above `0`, that many last passwords are refused, the present one included, wherever
+`UserService` is given a password. The reason comes back as for any refused password; the reset link answers in the same form
+and can still be used. The comparison comes after OpenMRS has accepted the change, so a wrong old password is answered as
+before.
+
+`PasswordAge` keeps the hashes that OpenMRS made in `liberiaemr_password`, no more of them than the setting says, and only
+while one of the two settings is on. A password that was put into the database by hand is noted at the next sign-in, and
+counted from then. Both settings are `0` in the module alone; the national content package sets 90 days and 3.
+
+Passwords that would end together get days of their own instead: those from before the limit, those that a shorter limit
+would end, and those that ended while the server was off or its clock was wrong (`PasswordAge.settle`,
+`liberiaemr_password_state`). A fault in these tables is logged as an error; see the
+[runbook](../../docs/runbooks/deploy.md#password-age).
+
+`GET /ws/rest/v1/liberiaemr/passwordaccounts` lists every account that can sign in, with the age of its password and whether it
+is in `liberiaemr.password.serviceAccounts`. It needs Edit User Passwords. What to do with it is in the
+[deployment runbook](../../docs/runbooks/deploy.md#password-age).
+
 #### A colon in a password
 The REST and FHIR modules (3.5.0 and 4.2.0) read the user name and the password of a sign-in from one text that a colon
 divides, and split it at every colon. A password with a colon was therefore saved, but could not sign in. `PasswordCharacters`

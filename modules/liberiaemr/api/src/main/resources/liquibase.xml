@@ -554,4 +554,71 @@
 		</delete>
 	</changeSet>
 
+	<!--
+		The last passwords of each account, as the salted hashes that OpenMRS made, and the day from which
+		each is counted (LE-711). They stay on this server: not in eip.watchedTables, and validate-content.sh
+		fails if they are added. No Hibernate mapping, so the audit log does not see them.
+		date_set is empty when the day is not known.
+	-->
+	<changeSet id="liberiaemr-2027-01-01-password" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="liberiaemr_password"/></not>
+		</preConditions>
+		<comment>The last passwords of each account, as salted hashes, and their age (LE-711)</comment>
+		<createTable tableName="liberiaemr_password">
+			<column name="password_id" type="int" autoIncrement="true">
+				<constraints primaryKey="true" nullable="false"/>
+			</column>
+			<column name="user_id" type="int">
+				<constraints nullable="false"/>
+			</column>
+			<column name="password_hash" type="varchar(128)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="salt" type="varchar(128)"/>
+			<column name="date_set" type="datetime"/>
+			<column name="counted_from" type="datetime">
+				<constraints nullable="false"/>
+			</column>
+		</createTable>
+	</changeSet>
+
+	<!-- One step for each change set, so that a run that was interrupted goes on where it stopped. -->
+	<changeSet id="liberiaemr-2027-01-01-password-user" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><foreignKeyConstraintExists foreignKeyName="liberiaemr_password_user_fk"/></not>
+		</preConditions>
+		<comment>The passwords of an account go with it</comment>
+		<addForeignKeyConstraint constraintName="liberiaemr_password_user_fk" baseTableName="liberiaemr_password"
+			baseColumnNames="user_id" referencedTableName="users" referencedColumnNames="user_id" onDelete="CASCADE"/>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-01-password-state" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="liberiaemr_password_state"/></not>
+		</preConditions>
+		<comment>One row: the last time that the server's clock showed, and the password limit it was applied with</comment>
+		<createTable tableName="liberiaemr_password_state">
+			<column name="state_id" type="int">
+				<constraints primaryKey="true" nullable="false"/>
+			</column>
+			<column name="last_seen" type="datetime"/>
+			<column name="back_since" type="datetime"/>
+			<column name="applied_days" type="int" defaultValueNumeric="0">
+				<constraints nullable="false"/>
+			</column>
+		</createTable>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-01-password-state-row" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<sqlCheck expectedResult="0">SELECT COUNT(*) FROM liberiaemr_password_state</sqlCheck>
+		</preConditions>
+		<comment>Its one row</comment>
+		<insert tableName="liberiaemr_password_state">
+			<column name="state_id" valueNumeric="1"/>
+			<column name="applied_days" valueNumeric="0"/>
+		</insert>
+	</changeSet>
+
 </databaseChangeLog>
