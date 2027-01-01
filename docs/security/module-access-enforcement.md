@@ -199,6 +199,9 @@ encounter roles before it shows a form. For such a role:
   renders, only when the server dispatches to one of these two resources, and only until the response is
   written. The filter then decides each nested record, also when a custom representation leaves out the form
   or uses another name for the same records.
+* The same response names the providers of each encounter, because the form engine needs them to open a saved form
+  again (LE-708). A response for one order, or for the orders of one patient, names who ordered. Get Providers is
+  added for that response alone. The list of providers, and a search in it, stay with the roles that hold it.
 * `FhirReadableRecords` serves the FHIR Encounter search that the engine makes each time it opens a form,
   to find the previous encounter. See "FHIR searches" below.
 
@@ -362,6 +365,9 @@ and removed before it returns:
   nests new orders in an encounter of the unprotected Order type. Each order is
   decided on its own module, and that decision carries the save. Such an encounter
   without orders, or with observations, still needs Add Encounters.
+* Edit Observations while a user who holds Edit Encounters and Add Observations saves a correction to a stored
+  encounter, also outside the matrix and for Triage (LE-708). Every stored answer in it must already belong to
+  that encounter. An answer that is changed on its own still needs the privilege.
 * Get Diagnoses for a permitted diagnosis read, and Edit Diagnoses while a permitted
   encounter save stores its diagnoses. A direct diagnosis write is not given it.
 * Get Order Types, because `OrderService.saveOrder` calls `getOrderTypeByUuid`.

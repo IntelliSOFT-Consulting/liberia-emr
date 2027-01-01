@@ -15,6 +15,8 @@ import java.util.Set;
 import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.openmrs.Encounter;
+import org.openmrs.Obs;
 import org.openmrs.OrderType;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier.Ownership;
@@ -65,6 +67,25 @@ final class PersistedOwnership {
 		        + "where e.encounter_id = :id", id);
 		if (row == null) { return null; }
 		return classifier.assessEncounterIdentity(text(row, 0), text(row, 1), text(row, 1));
+	}
+
+	/** Whether each answer of this encounter that is already stored, with the answers below it, is stored in it. */
+	static boolean holdsAnswers(Encounter encounter) {
+		Set<Obs> all = encounter.getAllObs(true);
+		return all == null || holdsAnswers(encounter.getEncounterId(), all, new HashSet<Obs>());
+	}
+
+	private static boolean holdsAnswers(Integer encounter, Set<Obs> answers, Set<Obs> visited) {
+		for (Obs answer : answers) {
+			if (!visited.add(answer)) { continue; }
+			if (answer.getObsId() != null) {
+				Object[] row = one("select o.encounter_id from obs o where o.obs_id = :id", answer.getObsId());
+				if (row == null || !encounter.equals(integer(row[0]))) { return false; }
+			}
+			Set<Obs> members = answer.getGroupMembers(true);
+			if (members != null && !holdsAnswers(encounter, members, visited)) { return false; }
+		}
+		return true;
 	}
 
 	static Ownership observation(ModuleRecordClassifier classifier, Integer id) {

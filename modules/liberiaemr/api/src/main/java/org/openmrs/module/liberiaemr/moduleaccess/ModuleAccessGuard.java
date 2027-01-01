@@ -59,6 +59,8 @@ import org.springframework.beans.BeanWrapperImpl;
  * <li>{@code Add Encounters} or {@code Edit Encounters} — a matrix write of a protected encounter
  * whose role was not given that generic privilege.</li>
  * <li>{@code Add Observations} or {@code Edit Observations} — the same collision for a protected observation.</li>
+ * <li>{@code Edit Observations} — also for a corrected answer inside an encounter that is saved by a user who holds
+ * Edit Encounters and Add Observations. See {@link #corrects}.</li>
  * <li>{@code Add Orders} or {@code Edit Orders} — the same collision for a Laboratory or Pharmacy order
  * (Lab Technician creates a test order with Edit Orders but not Add Orders; Nurse writes Pharmacy).
  * An order group proxies Add Orders, which order numbering requires, once every order in it is allowed.</li>
@@ -84,7 +86,7 @@ import org.springframework.beans.BeanWrapperImpl;
  * is not proxied on this path.</li>
  * </ul>
  * For a REST encounter or visit, a role that opens forms also receives the privileges that REST checks again
- * for each nested encounter, observation, diagnosis, and order. See {@link #holdAnswers}.
+ * for each nested encounter, observation, diagnosis, order, and recorder. See {@link #holdAnswers}.
  * Get Locations, Get Concepts, and Get Order Frequencies are not proxied.
  */
 public final class ModuleAccessGuard implements MethodInterceptor {
@@ -140,7 +142,11 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private Object proceedOutsideMatrix(MethodInvocation invocation) throws Throwable {
 		if (insideOther.get() != null) { return invocation.proceed(); }
 		insideOther.set(Boolean.TRUE);
+		List<String> proxied = new ArrayList<>();
 		try {
+			if (corrects(invocation.getMethod().getName(), argument(invocation.getArguments(), Encounter.class))) {
+				proxy(proxied, PrivilegeConstants.EDIT_OBS);
+			}
 			if (isTextSearch(invocation) && EncounterViewPrivilege.refusesAny()) {
 				return page(invocation, textSearch(invocation, ModuleAccessGuard::viewable));
 			}
@@ -149,6 +155,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			return isEncounterRead(name) || isObservationRead(name) || isDiagnosisRead(name) ? viewable(result) : result;
 		}
 		finally {
+			release(proxied);
 			insideOther.remove();
 		}
 	}
@@ -232,6 +239,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		proxyRead(unused, PrivilegeConstants.GET_ENCOUNTERS);
 		proxyRead(unused, PrivilegeConstants.GET_OBS);
 		proxyRead(unused, PrivilegeConstants.GET_DIAGNOSES);
+		// Who recorded the encounter. The form engine asks for it, and stops when it opens a saved form without it.
+		proxyRead(unused, PrivilegeConstants.GET_PROVIDERS);
 		Set<String> privileges = ModulePrivileges.current();
 		if (ModuleAccess.LABORATORY.allows(privileges, Access.READ) || ModuleAccess.PHARMACY.allows(privileges, Access.READ)) {
 			proxyRead(unused, PrivilegeConstants.GET_ORDERS);
@@ -249,6 +258,17 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	/** Whether this response was rendered with orders for a role with Read Module Orders, so the filter decides them. */
 	public static boolean showsOrders() { return shownOrders.get() != null && !shownOrders.get().held.isEmpty(); }
 
+	/** Who ordered, for a role that opens forms and reads orders, until the orders of this response are rendered. */
+	private static void showOrderers(Set<String> privileges) {
+		ShownOrders shown = shownOrders.get();
+		if (shown == null || !shown.withEncounters || !shown.orderers.isEmpty() || ModulePrivileges.own(PrivilegeConstants.GET_PROVIDERS)
+		        || !ModulePrivileges.opensForms()
+		        || !(ModuleAccess.LABORATORY.allows(privileges, Access.READ) || ModuleAccess.PHARMACY.allows(privileges, Access.READ))) {
+			return;
+		}
+		proxy(shown.orderers, PrivilegeConstants.GET_PROVIDERS);
+	}
+
 	/** Only for a role that holds Read Module Orders. What it reads is still limited to its modules. */
 	private static void showOrders(Set<String> privileges) {
 		ShownOrders shown = shownOrders.get();
@@ -264,6 +284,8 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 	private static final class ShownOrders {
 		private final boolean withEncounters;
 		private final List<String> held = new ArrayList<>();
+		/** Apart from the others, which also tell that the filter decides these orders. */
+		private final List<String> orderers = new ArrayList<>();
 
 		ShownOrders(boolean withEncounters) { this.withEncounters = withEncounters; }
 	}
@@ -272,7 +294,10 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		answersDecided.remove();
 		ShownOrders shown = shownOrders.get();
 		shownOrders.remove();
-		if (shown != null) { release(shown.held); }
+		if (shown != null) {
+			release(shown.held);
+			release(shown.orderers);
+		}
 		FhirReadableRecords.forget();
 		lastTextSearch.remove();
 		tooMany.remove();
@@ -389,6 +414,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 			proxyRead(proxied, PrivilegeConstants.GET_ORDERS);
 		}
 		showOrders(privileges);
+		showOrderers(privileges);
 		return filter(invocation.proceed(), privileges, had);
 	}
 
@@ -540,7 +566,9 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		if (after.module != null) {
 			proxyWrite(proxied, encounter.getEncounterId() == null ? PrivilegeConstants.ADD_ENCOUNTERS : PrivilegeConstants.EDIT_ENCOUNTERS);
 			if (hasObs) {
-				proxyWrite(proxied, encounter.getEncounterId() == null ? PrivilegeConstants.ADD_OBS : PrivilegeConstants.EDIT_OBS);
+				// A correction can also answer a question that was left blank.
+				proxyWrite(proxied, PrivilegeConstants.ADD_OBS);
+				if (encounter.getEncounterId() != null) { proxyWrite(proxied, PrivilegeConstants.EDIT_OBS); }
 			}
 			if (hasDiagnoses) {
 				proxyWrite(proxied, PrivilegeConstants.EDIT_DIAGNOSES);
@@ -552,6 +580,7 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		else if (moduleOrders && !hasObs && encounter.getEncounterId() == null) {
 			proxyWrite(proxied, PrivilegeConstants.ADD_ENCOUNTERS);
 		}
+		if (after.module == null && corrects(name, encounter)) { proxyWrite(proxied, PrivilegeConstants.EDIT_OBS); }
 		if (moduleOrders || (hasOrders && after.module != null)) {
 			proxyWrite(proxied, PrivilegeConstants.ADD_ORDERS);
 			proxyWrite(proxied, PrivilegeConstants.EDIT_ORDERS);
@@ -566,6 +595,17 @@ public final class ModuleAccessGuard implements MethodInterceptor {
 		if (!ModulePrivileges.own(PrivilegeConstants.GET_ENCOUNTERS)) { proxyRead(proxied, PrivilegeConstants.GET_ENCOUNTERS); }
 		// The form engine reads the saved encounter from the answer, its answers and orders included.
 		holdAnswers();
+	}
+
+	/**
+	 * A saved form is corrected by a user who holds Edit Encounters and Add Observations. Core also asks for Edit
+	 * Observations for each answer that changes. It is added for that save alone, and only when every stored
+	 * answer in it is already part of that encounter. An answer on its own still needs the privilege.
+	 */
+	private static boolean corrects(String name, Encounter encounter) {
+		return "saveEncounter".equals(name) && encounter != null && encounter.getEncounterId() != null
+		        && !ModulePrivileges.own(PrivilegeConstants.EDIT_OBS) && ModulePrivileges.own(PrivilegeConstants.EDIT_ENCOUNTERS)
+		        && ModulePrivileges.own(PrivilegeConstants.ADD_OBS) && PersistedOwnership.holdsAnswers(encounter);
 	}
 
 	private void authorizeObservationWrite(String name, Object[] args, List<String> proxied) {
