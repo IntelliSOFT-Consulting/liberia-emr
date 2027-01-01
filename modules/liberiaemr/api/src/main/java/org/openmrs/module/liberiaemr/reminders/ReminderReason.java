@@ -44,6 +44,12 @@ public enum ReminderReason {
 
 	REFUSED,
 
+	/**
+	 * A record says that the client has died, or, for Antenatal Care, that the pregnancy is over. One reason for all
+	 * of them, so that the count does not say which.
+	 */
+	CARE_ENDED,
+
 	/** No telephone number, or more than one and it is not known which to use. */
 	NO_PHONE,
 

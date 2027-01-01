@@ -33,6 +33,11 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 
 	private static DaemonToken daemonToken;
 
+	/** A next-visit date is saved, removed with its form, and restored. An edit is a save and a removal. */
+	private static final org.openmrs.event.Event.Action[] NEXT_VISIT_ACTIONS = {
+	        org.openmrs.event.Event.Action.CREATED, org.openmrs.event.Event.Action.VOIDED,
+	        org.openmrs.event.Event.Action.UNVOIDED };
+
 	private IdentitySchedule identitySchedule;
 
 	private MflSchedule mflSchedule;
@@ -68,14 +73,16 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 	public void started() {
 		log.info("Started LiberiaEMR");
 		try {
-			org.openmrs.event.Event.subscribe(
-			    org.openmrs.Obs.class,
-			    org.openmrs.event.Event.Action.CREATED.name(),
-			    org.openmrs.api.context.Context.getRegisteredComponents(
-			        org.openmrs.module.liberiaemr.api.listener.NextContactDateEventListener.class).get(0));
+			for (org.openmrs.event.Event.Action action : NEXT_VISIT_ACTIONS) {
+				org.openmrs.event.Event.subscribe(
+				    org.openmrs.Obs.class,
+				    action.name(),
+				    org.openmrs.api.context.Context.getRegisteredComponents(
+				        org.openmrs.module.liberiaemr.api.listener.NextContactDateEventListener.class).get(0));
+			}
 		}
 		catch (Exception e) {
-			log.error("Failed to subscribe to Obs CREATED event", e);
+			log.error("Failed to subscribe to Obs events", e);
 		}
 		try {
 			org.openmrs.event.Event.subscribe(
@@ -140,14 +147,16 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 	public void shutdown() {
 		log.info("Shutdown LiberiaEMR");
 		try {
-			org.openmrs.event.Event.unsubscribe(
-			    org.openmrs.Obs.class,
-			    org.openmrs.event.Event.Action.CREATED,
-			    org.openmrs.api.context.Context.getRegisteredComponents(
-			        org.openmrs.module.liberiaemr.api.listener.NextContactDateEventListener.class).get(0));
+			for (org.openmrs.event.Event.Action action : NEXT_VISIT_ACTIONS) {
+				org.openmrs.event.Event.unsubscribe(
+				    org.openmrs.Obs.class,
+				    action,
+				    org.openmrs.api.context.Context.getRegisteredComponents(
+				        org.openmrs.module.liberiaemr.api.listener.NextContactDateEventListener.class).get(0));
+			}
 		}
 		catch (Exception e) {
-			log.error("Failed to unsubscribe from Obs CREATED event", e);
+			log.error("Failed to unsubscribe from Obs events", e);
 		}
 		try {
 			org.openmrs.event.Event.unsubscribe(

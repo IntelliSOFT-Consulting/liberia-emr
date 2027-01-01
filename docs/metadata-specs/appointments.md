@@ -87,6 +87,11 @@ record it are in §4.1. Any later form that records this concept books too.
   the new date is booked separately. An edit that keeps the date changes nothing.
 - **Merging two records keeps the next visit.** It is booked again for the record that is kept,
   because the module does not show appointments of the merged-away one.
+- **Clearing the date, or deleting the form, cancels the appointment** that the form made, if it is still
+  `Scheduled`. Never a booking by hand: forms book as the system's own user. Never another form's: an
+  appointment is cancelled only if the client's other forms need fewer of them for that time and service.
+  In doubt it stays.
+- **Restoring the form restores the same appointment**, unless staff had cancelled it or its day is over.
 - A date before today books nothing: the form was entered late.
 - ANC Follow-up Visit records it too since v1.3 (LE-346), and books the same way as ANC initial.
 - Antenatal Follow-up Attempt records it when a woman is re-booked (LE-671,
@@ -94,8 +99,10 @@ record it are in §4.1. Any later form that records this concept books too.
 
 Known limits:
 
-- Clearing the date, or deleting the form, does not cancel the appointment. Cancel it by hand.
-- If staff moved the appointment by hand first, a later edit of the form date books a second one.
+- If staff moved the appointment by hand first, a later edit of the form date books a second one, and
+  clearing the date does not cancel it.
+- An appointment whose form was deleted, or whose date was cleared, before this was built (January 2027)
+  is still Scheduled. Cancel it by hand.
 - Two forms with a next-visit date for the same day give two appointments at 08:00, each for the
   form's service. The module saves both; only the app refuses an overlap (§2).
 - If the service of an encounter type is changed in the setting later, an edit does not find the
@@ -195,8 +202,30 @@ is not met gives the reason. Anything missing or unreadable is a no.
 | `UNDER_18` | On the day of the appointment, in Liberia's time zone |
 | `AGE_UNCERTAIN` | The birth date is estimated and gives an age under 23 |
 | `REFUSED`, `NOT_ASKED` | The client's answer. With two answers, both must be Yes |
+| `CARE_ENDED` | A record says that the client has died, or, for Antenatal Care, that the pregnancy is over. See below |
 | `NO_PHONE` | No number, or two different ones |
 | `CHECK_FAILED` | Something could not be read |
+
+**`CARE_ENDED`.** Several forms record a death or the end of a pregnancy and neither mark the client as deceased
+nor cancel anything. A family must not get a reminder then, so one record is enough, whoever wrote it. The count
+does not say which it was. A record made by mistake is voided, and then no longer counts.
+
+| What is recorded | Where | Stops |
+| --- | --- | --- |
+| Died | Any coded answer *Deceased* (CIEL 159) or *Maternal death*: antenatal follow-up attempt, OPD, discharge summary, emergency, HIV care, kangaroo care | Every service, whatever the date |
+| A cause of death | Any answer to the cause of death question | Every service, whatever the date |
+| Died, in a programme | A state (nutrition, NCD, kangaroo care) or an outcome | Every service, whatever the date |
+| *She has delivered*, *Pregnancy loss* | Antenatal follow-up attempt | Antenatal Care, from the earlier day |
+| Labour, delivery, partograph or postnatal record | Any encounter of these types, and the older postnatal form | Antenatal Care, from the earlier day |
+| Birth outcome, stillbirth included | Third stage of labour, or any other form | Antenatal Care, from the earlier day |
+| Antenatal programme completed; labour or postnatal programme started | Programmes | Antenatal Care, from the earlier day |
+| *Transferred out*, *Lost to follow-up* | Antenatal follow-up attempt | Antenatal Care, from the day of the booking. A later booking means that she came back |
+
+*The earlier day* is that of the last antenatal visit or that of the booking, whichever comes first. So a record from
+before the booking also counts when it is after the last visit. One consequence: a woman who is booked by hand
+for a new pregnancy is not reminded before her first antenatal visit if an earlier pregnancy ended after her last one.
+Records on the baby's chart do not count for the mother. What is written only as free text or as a diagnosis, such as an
+abortion, is not found.
 
 An estimated birth date counts from 23, not 18: guessed ages are often rounded to a multiple of five. The
 margin is ours (question 5).
@@ -315,13 +344,17 @@ Until the job is turned on, the date is written on the client's card, as EMR.K d
 7. Is the English wording right, and are other languages needed?
 8. When two records of a client are merged and only one has a Yes, the client is asked again. Is that right?
 9. Records of one person at two facilities stay separate. Must a No at one facility count at the other?
-10. Is it right that each facility sends its own reminders? Who pays, and is there one account or one for each
+10. When a death or the end of a pregnancy is recorded, the reminder is stopped but the appointment stays
+    Scheduled. Should it be cancelled automatically?
+11. Is it right that each facility sends its own reminders? Who pays, and is there one account or one for each
     facility?
 
 ## 6. Tests
 
 - `NextContactDateEventListenerTest`: one date gives one appointment, before and after edits, for the form's
-  service; bookings from before the change; two forms for one day; a setting that cannot be used.
+  service; bookings from before the change; two forms for one day; a setting that cannot be used; a date that is
+  removed, edited or restored, with its events in either order, and what must not be cancelled.
+- `ReminderOutcomesTest`: each record that ends care, with real records, and what does not.
 - `appointment-services.sh`: every encounter type and service in the setting exists and is active, every
   published form that books has been decided on, and no sensitive form is listed.
 - `validate-content.sh`, section *appointment settings*: the four switches are off and defined
@@ -338,4 +371,4 @@ Until the job is turned on, the date is written on the client's card, as EMR.K d
 - `SmsGateway.cy.ts`: the job is off on a running server, and its state needs the privilege. Sending is not tested
   there, because it depends on the time of day.
 - `Appointments.cy.ts`: the answers over REST on a running server, and that a date on an antenatal form
-  books Antenatal Care and moves when it is edited.
+  books Antenatal Care, moves when it is edited, and is cancelled when the form is deleted.

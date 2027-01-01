@@ -50,6 +50,7 @@ import org.openmrs.ConceptDescription;
 import org.openmrs.ConceptName;
 import org.openmrs.GlobalProperty;
 import org.openmrs.Location;
+import org.openmrs.Obs;
 import org.openmrs.Patient;
 import org.openmrs.PersonAttribute;
 import org.openmrs.PersonAttributeType;
@@ -316,6 +317,19 @@ public class ReminderSenderServiceTest extends BaseModuleContextSensitiveTest {
 		run();
 		assertSent(0);
 		expect("due=1, sent=0, unknown=0, waiting={}, notSent={REFUSED=1}");
+	}
+
+	@Test public void aDeathThatIsOnlyOnAFormStopsTheReminder() {
+		book("a", ANNA, "2027-01-11T09:00");
+		concept("var.concept.ciel.deceased.uuid");
+		Concept died = Context.getConceptService().getConceptByUuid(ContentUuids.get("var.concept.ciel.deceased.uuid"));
+		Obs obs = new Obs(Context.getPatientService().getPatient(ANNA), died, new Date(0), null);
+		obs.setValueCoded(died);
+		Context.getObsService().saveObs(obs, null);
+		run();
+		assertSent(0);
+		expect("due=1, sent=0, unknown=0, waiting={}, notSent={CARE_ENDED=1}");
+		assertFalse(logged.toString(), logged.toString().contains("CARE_ENDED"));
 	}
 
 	@Test public void aMessageThatHadToWaitIsSentAgainOnlyWithConsentAndInTheWindow() {

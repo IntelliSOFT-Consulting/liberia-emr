@@ -256,6 +256,9 @@ In a small facility a reason can point to a person. Do not pass the counts on wi
 
 **To stop at once**, see section 6. The next message no longer goes out, also in the middle of a list.
 
+**After a restore** of the database, reminders must be off before the backend starts, and stay off until the next day:
+[backup-restore.md](backup-restore.md), steps 3 and 7.
+
 **Costs.** One message for each client and day with an appointment. The standard wording fits one SMS, and a longer one is
 refused. `maxPerDay` is the most a server can spend in 24 hours; ask the provider for a limit on the account too.
 Every facility server spends from its own account, or all from a shared one.

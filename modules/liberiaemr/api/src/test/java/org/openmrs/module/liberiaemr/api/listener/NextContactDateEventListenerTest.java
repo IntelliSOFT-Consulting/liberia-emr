@@ -33,6 +33,7 @@ import org.openmrs.Location;
 import org.openmrs.LocationTag;
 import org.openmrs.Obs;
 import org.openmrs.Patient;
+import org.openmrs.User;
 import org.openmrs.module.appointments.model.Appointment;
 import org.openmrs.module.appointments.model.AppointmentSearchRequest;
 import org.openmrs.module.appointments.model.AppointmentServiceDefinition;
@@ -43,6 +44,13 @@ import org.openmrs.module.appointments.service.AppointmentsService;
 
 /** LE-16: one next-visit date gives one appointment, also after the form is edited. */
 public class NextContactDateEventListenerTest {
+
+	/** Forms book on a background thread, as this user of core. */
+	private static final User DAEMON = new User();
+
+	static {
+		DAEMON.setUuid("A4F30A1B-5EB9-11DF-A648-37A07F9C90FB");
+	}
 
 	private final List<Appointment> saved = new ArrayList<>();
 
@@ -60,6 +68,8 @@ public class NextContactDateEventListenerTest {
 		appointments = (AppointmentsService) Proxy.newProxyInstance(getClass().getClassLoader(),
 		    new Class<?>[] { AppointmentsService.class }, (proxy, method, args) -> {
 			    if ("validateAndSave".equals(method.getName())) {
+				    ((Appointment) args[0]).setCreator(((Appointment) args[0]).getCreator() == null ? DAEMON
+				            : ((Appointment) args[0]).getCreator());
 				    if (!saved.contains(args[0])) {
 					    saved.add((Appointment) args[0]);
 				    }
@@ -68,13 +78,18 @@ public class NextContactDateEventListenerTest {
 			    if ("search".equals(method.getName()) && args[0] instanceof AppointmentSearchRequest) {
 				    return search((AppointmentSearchRequest) args[0]);
 			    }
+			    if ("changeStatus".equals(method.getName())) {
+				    ((Appointment) args[0]).setStatus(AppointmentStatus.valueOf((String) args[1]));
+				    ((Appointment) args[0]).setChangedBy(DAEMON);
+				    return null;
+			    }
 			    throw new UnsupportedOperationException(method.toString());
 		    });
 	}
 
 	private List<Appointment> search(AppointmentSearchRequest request) {
 		return saved.stream().filter(a -> a.getPatient().getUuid().equals(request.getPatientUuid()))
-		        .filter(a -> a.getStatus() == request.getStatus())
+		        .filter(a -> request.getStatus() == null || a.getStatus() == request.getStatus())
 		        .filter(a -> !a.getStartDateTime().before(request.getStartDate()))
 		        .filter(a -> !a.getStartDateTime().after(request.getEndDate())).collect(Collectors.toList());
 	}
@@ -326,5 +341,185 @@ public class NextContactDateEventListenerTest {
 		assertEquals(1, NextContactDateEventListener.othersInDefault(edited, at(10, 8), SERVICES, "outpatient", dates));
 		assertEquals(0, NextContactDateEventListener.othersInDefault(edited, at(10, 8), SERVICES, "outpatient",
 		    Collections.<Obs> emptyList()));
+	}
+
+	// A date that is removed with its form, and restored.
+
+	private final List<Obs> live = new ArrayList<>();
+
+	/** Books as the listener does, and keeps the date among those on the client's forms. */
+	private Obs enter(String form, Date nextVisit) {
+		Obs obs = dateOn(form, nextVisit, null);
+		NextContactDateEventListener.bookOrMove(obs, patient, serviceFor(obs), outpatient, appointments, start -> 0);
+		live.add(obs);
+		return obs;
+	}
+
+	/** What an edit leaves in the database: the old date voided, the new one pointing back to it. */
+	private Obs edit(Obs old, Date nextVisit) {
+		Obs obs = dateOn(old.getEncounter().getEncounterType().getUuid(), nextVisit, old);
+		old.setVoided(true);
+		live.remove(old);
+		live.add(obs);
+		return obs;
+	}
+
+	private void handleEdit(Obs obs) {
+		NextContactDateEventListener.bookOrMove(obs, patient, serviceFor(obs), outpatient, appointments, start -> 0);
+	}
+
+	private AppointmentServiceDefinition serviceFor(Obs obs) {
+		return "anc-visit".equals(obs.getEncounter().getEncounterType().getUuid()) ? antenatalCare : outpatient;
+	}
+
+	private NextContactDateEventListener.Booked booked(Obs obs) {
+		return new NextContactDateEventListener.Booked(obs, patient, serviceFor(obs), outpatient, live, this::serviceFor,
+		        appointments);
+	}
+
+	private void remove(Obs obs) {
+		obs.setVoided(true);
+		live.remove(obs);
+		NextContactDateEventListener.cancelRemoved(booked(obs));
+	}
+
+	private void restore(Obs obs) {
+		obs.setVoided(false);
+		live.add(obs);
+		NextContactDateEventListener.restore(booked(obs));
+	}
+
+	private String statuses() {
+		return saved.stream().map(a -> a.getStatus().name()).collect(Collectors.joining(","));
+	}
+
+	@Test
+	public void removedDate_cancelsTheAppointmentOfTheForm() {
+		remove(enter("anc-visit", at(10, 0)));
+		assertEquals("Cancelled", statuses());
+	}
+
+	@Test
+	public void restoredDate_restoresTheSameAppointment() {
+		Obs obs = enter("anc-visit", at(10, 0));
+		String uuid = saved.get(0).getUuid();
+		remove(obs);
+		restore(obs);
+		restore(obs);
+		assertEquals("Scheduled", statuses());
+		assertEquals(uuid, saved.get(0).getUuid());
+	}
+
+	@Test
+	public void restoredDate_leavesACancellationByStaffAlone() {
+		Obs obs = enter("anc-visit", at(10, 0));
+		saved.get(0).setStatus(AppointmentStatus.Cancelled);
+		saved.get(0).setChangedBy(new User(5));
+		remove(obs);
+		restore(obs);
+		assertEquals("Cancelled", statuses());
+	}
+
+	@Test
+	public void restoredDate_thatIsOverStaysCancelled() {
+		Obs obs = enter("anc-visit", at(10, 0));
+		remove(obs);
+		Date past = new Date(System.currentTimeMillis() - 2L * 24 * 60 * 60 * 1000);
+		obs.setValueDatetime(past);
+		saved.get(0).setStartDateTime(past);
+		restore(obs);
+		assertEquals("Cancelled", statuses());
+	}
+
+	/** The two events of an edit come in any order, and either way the same appointment moves. */
+	@Test
+	public void editedDate_isMovedWhicheverEventComesFirst() {
+		for (boolean removalFirst : new boolean[] { true, false }) {
+			saved.clear();
+			live.clear();
+			Obs old = enter("anc-visit", at(10, 0));
+			Appointment appointment = saved.get(0);
+			Obs obs = edit(old, at(17, 0));
+			if (removalFirst) {
+				NextContactDateEventListener.cancelRemoved(booked(old));
+				handleEdit(obs);
+			} else {
+				handleEdit(obs);
+				NextContactDateEventListener.cancelRemoved(booked(old));
+			}
+			assertEquals("Scheduled", statuses());
+			assertEquals(appointment, saved.get(0));
+			assertEquals(at(17, 8), appointment.getStartDateTime());
+			remove(obs);
+			assertEquals("Cancelled", statuses());
+		}
+	}
+
+	@Test
+	public void formDeletedBeforeItsEditWasHandled_cancelsTheAppointmentOfTheEarlierDate() {
+		Obs obs = edit(enter("anc-visit", at(10, 0)), at(17, 0));
+		remove(obs);
+		assertEquals("Cancelled", statuses());
+	}
+
+	@Test
+	public void removedDate_leavesABookingByHandAlone() {
+		Obs obs = enter("anc-visit", at(10, 0));
+		saved.get(0).setCreator(new User(5));
+		remove(obs);
+		assertEquals("Scheduled", statuses());
+		assertTrue(booked(obs).made(at(10, 8), antenatalCare).isEmpty());
+	}
+
+	@Test
+	public void removedDate_leavesAnAttendedAppointmentAlone() {
+		for (AppointmentStatus status : new AppointmentStatus[] { AppointmentStatus.CheckedIn, AppointmentStatus.Completed,
+		        AppointmentStatus.Missed }) {
+			saved.clear();
+			live.clear();
+			Obs obs = enter("anc-visit", at(10, 0));
+			saved.get(0).setStatus(status);
+			remove(obs);
+			assertEquals(status.name(), statuses());
+		}
+	}
+
+	@Test
+	public void removedDate_leavesAnotherFormsAppointmentAlone() {
+		// Each with its own service, then two of one service.
+		for (String other : new String[] { "opd-visit", "anc-visit" }) {
+			saved.clear();
+			live.clear();
+			Obs obs = enter("anc-visit", at(10, 0));
+			enter(other, at(10, 0));
+			remove(obs);
+			assertEquals(1, saved.stream().filter(a -> a.getStatus() == AppointmentStatus.Scheduled).count());
+			assertEquals(other, serviceFor(live.get(0)), saved.stream()
+			        .filter(a -> a.getStatus() == AppointmentStatus.Scheduled).findFirst().get().getService());
+			// Staff cancelled one of them: the other form still needs the one that is left.
+			restore(obs);
+			saved.stream().filter(a -> a.getService() == antenatalCare).findFirst().get()
+			        .setStatus(AppointmentStatus.Cancelled);
+			remove(obs);
+			assertEquals(1, saved.stream().filter(a -> a.getStatus() == AppointmentStatus.Scheduled).count());
+		}
+	}
+
+	@Test
+	public void removedDate_cancelsABookingFromBeforeFormsHadTheirOwnService() {
+		Obs obs = enter("opd-visit", at(10, 0));
+		obs.getEncounter().getEncounterType().setUuid("anc-visit");
+		remove(obs);
+		assertEquals("Cancelled", statuses());
+		assertEquals(outpatient, saved.get(0).getService());
+	}
+
+	@Test
+	public void dateEnteredAgain_findsTheAppointmentThatIsStillThere() {
+		Obs first = enter("anc-visit", at(10, 0));
+		live.remove(first);
+		assertEquals(1, booked(dateOn("anc-visit", at(10, 0), null)).spare(at(10, 8)).size());
+		live.add(first);
+		assertEquals(0, booked(dateOn("anc-visit", at(10, 0), null)).spare(at(10, 8)).size());
 	}
 }

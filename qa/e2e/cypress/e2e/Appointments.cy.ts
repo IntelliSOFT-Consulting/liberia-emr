@@ -57,7 +57,18 @@ describe('Appointments', () => {
     });
   };
 
-  /** Saves the date on the form, then edits it: one appointment for the service, which moves. */
+  const expectCancelled = (deadline = Date.now() + 30000): void => {
+    mine().then((rows) => {
+      const found = rows.map(({ status }) => status);
+      if (!Cypress._.isEqual(found, ['Cancelled']) && Date.now() < deadline) {
+        cy.wait(500).then(() => expectCancelled(deadline));
+        return;
+      }
+      expect(found, 'cancelled with its form').to.deep.eq(['Cancelled']);
+    });
+  };
+
+  /** Saves the date on the form, edits it and deletes the form: one appointment, which moves and is cancelled. */
   const bookThenEdit = (user: Auth, schema: FormSchema, path: string, service: string, others: Array<ObsPayload> = []) => {
     saveAs(user, schema, context, [...others, obs(schema, path, day(14))]).then(({ status, body }) => {
       expect(status).to.eq(201);
@@ -68,6 +79,9 @@ describe('Appointments', () => {
           .its('status').should('eq', 200);
       });
       expectBooked(day(21), service, 'moved, not added');
+      // Deleting the form cancels the appointment that it made, on the same thread as above.
+      asAdmin('DELETE', `${REST}/encounter/${body.uuid}?reason=QA`);
+      expectCancelled();
     });
   };
 
