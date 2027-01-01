@@ -81,6 +81,7 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
 	/** Not served, see {@link RestAddresses}. The records there would not be recognised here. */
 	private static final Pattern BELOW_A_VALUE = Pattern.compile("/rest/v1/form/[^/]+/resource/[^/]+/value/+[^/]");
+	private static final Pattern SVG = Pattern.compile("(?i)\\s*image/svg\\+xml\\s*(;.*)?");
 	private static final String CUSTOM = "custom:";
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
@@ -230,12 +231,14 @@ public class ClinicalResponseFilter implements Filter {
 		chain.doFilter(http, buffer);
 		byte[] rendered = buffer.bytes();
 		if (buffer.sent()) { return; }
-		byte[] decided = RequestUserContext.readerLeft() ? null : decide(http, rendered, clinical, FileOrRecords.declared(buffer.getContentType()));
+		boolean file = FileOrRecords.declared(buffer.getContentType());
+		byte[] decided = RequestUserContext.readerLeft() ? null : decide(http, rendered, clinical, file, drawing(buffer.getContentType()));
 		HttpServletResponse answer = (HttpServletResponse) response;
 		// Asked again, because every decision above was made for the user of the session at that moment.
 		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
 		else if (ModuleAccessGuard.foundTooMany()) { instead(answer, HttpServletResponse.SC_BAD_REQUEST, TOO_MANY, isGzip(rendered)); }
 		else if (ClientSearches.refused()) { noPatient(answer, isGzip(rendered)); }
+		else if (nested && file && rendered.length == 0 && "HEAD".equals(http.getMethod())) { ((FileOrRecords) buffer).tellLength(); }
 		else {
 			// The decision is written in UTF-8, whatever the caller asked for.
 			if (decided != rendered && ClinicalJson.wide(isGzip(rendered) ? gunzip(rendered) : rendered)) {
@@ -267,11 +270,14 @@ public class ClinicalResponseFilter implements Filter {
 		write(answer, compressed ? gzip(message) : message);
 	}
 
-	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean file) {
+	private static boolean drawing(String contentType) { return contentType != null && SVG.matcher(contentType).matches(); }
+
+	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean file, boolean drawing) {
 		boolean compressed = isGzip(rendered);
 		if (!clinical) {
 			byte[] text = compressed ? gunzip(rendered) : rendered;
 			if (!ClinicalJson.mayNest(text) || (file && !ClinicalJson.document(text))) { return rendered; }
+			if (drawing && ClinicalJson.drawing(text)) { return rendered; }
 		}
 		byte[] body = applyViewPrivilege(http, rendered);
 		if (!matrix()) { return body; }
@@ -596,8 +602,30 @@ public class ClinicalResponseFilter implements Filter {
 				@Override
 				public void write(byte[] bytes, int from, int length) { body.write(bytes, from, length); }
 				public boolean isReady() { return true; }
-				public void setWriteListener(WriteListener writeListener) { }
+				public void setWriteListener(WriteListener writeListener) { throw notLater(); }
 			};
+		}
+
+		/** An answer is decided when the chain returns, so nothing can be written after that. */
+		static IllegalStateException notLater() { return new IllegalStateException("This response cannot be written asynchronously"); }
+
+		/** Starts again, as the response itself does. That one refuses when the caller has a part of the answer already. */
+		@Override
+		public void reset() {
+			super.reset();
+			clear();
+		}
+
+		@Override
+		public void resetBuffer() {
+			super.resetBuffer();
+			clear();
+		}
+
+		/** The writer stays in use, so what it has not passed on yet is taken out of it first. */
+		void clear() {
+			if (writer != null) { writer.flush(); }
+			body.reset();
 		}
 
 		@Override
@@ -633,6 +661,8 @@ public class ClinicalResponseFilter implements Filter {
 		private PrintWriter text;
 		private ServletOutputStream caller;
 		private boolean held;
+		/** While a writer gives up the text of an answer that starts again. */
+		private boolean dropped;
 		private long length = -1;
 
 		FileOrRecords(HttpServletResponse response) { super(response); }
@@ -648,16 +678,17 @@ public class ClinicalResponseFilter implements Filter {
 
 				@Override
 				public void write(byte[] bytes, int from, int count) throws IOException {
+					if (dropped) { return; }
 					if (caller == null && !held) { decide(bytes, from, count); }
 					if (caller != null) { caller.write(bytes, from, count); }
 					else { holding.write(bytes, from, count); }
 				}
 
 				@Override
-				public void flush() throws IOException { if (caller != null) { caller.flush(); } }
+				public void flush() throws IOException { if (caller != null && !dropped) { caller.flush(); } }
 
 				public boolean isReady() { return true; }
-				public void setWriteListener(WriteListener writeListener) { }
+				public void setWriteListener(WriteListener writeListener) { throw notLater(); }
 			};
 		}
 
@@ -678,9 +709,31 @@ public class ClinicalResponseFilter implements Filter {
 			held = text || !declared(getContentType()) || RequestUserContext.readerLeft();
 			if (held) { return; }
 			caller = ((HttpServletResponse) getResponse()).getOutputStream();
-			if (length >= 0) { getResponse().setContentLengthLong(length); }
+			tellLength();
 			caller.write(before, 0, before.length);
 		}
+
+		@Override
+		public void reset() {
+			super.reset();
+			length = -1;
+		}
+
+		/** What is written next can be a file or records again. */
+		@Override
+		void clear() {
+			if (text != null) {
+				dropped = true;
+				text.flush();
+				dropped = false;
+			}
+			super.clear();
+			caller = null;
+			held = false;
+		}
+
+		/** A file that was asked for with HEAD has no body to take the length from. */
+		void tellLength() { if (length >= 0) { getResponse().setContentLengthLong(length); } }
 
 		@Override
 		public void setContentLength(int len) { length = len; }

@@ -117,7 +117,13 @@ The emrapi module answers below any REST path, so an address is taken as one of 
   or decide them themselves (`SensitiveValueFilter.NOT_COVERED`), the observation tree, and the content of files.
 * A file, such as a photo or a PDF, is sent on while it is written. It is a file when its content type says so and it does
   not begin as JSON, XML, or a compressed answer does. Anything else is held and decided, whatever its content type is.
-* Only JSON is decided. An XML answer that could hold such a record is emptied for a matrix role.
+* An answer that starts again (`reset()`, `resetBuffer()`) is looked at again from its first byte.
+* `HEAD` on a file tells the length that its handler gave.
+* Only JSON is decided, and an answer is one JSON document. When anything follows the document, the answer is emptied.
+* An XML or HTML answer that could hold such a record is emptied for a matrix role. The names are looked for anywhere in
+  the text, so the word `border` in a style is enough (it holds `order`). An SVG drawing is sent as it is when its content
+  type is `image/svg+xml` and it is one complete XML document with the SVG root element. Serve an HTML page from an
+  address outside `/ws/rest`.
 
 ### Alerts
 

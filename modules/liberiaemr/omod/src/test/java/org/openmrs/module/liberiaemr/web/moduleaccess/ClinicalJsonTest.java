@@ -349,6 +349,19 @@ public class ClinicalJsonTest {
 		assertFalse(ClinicalJson.document(new byte[] { '<', 7, 'o', 'b', 's' }));
 	}
 
+	@Test public void oneAnswerIsOneDocument() {
+		String visible = "{\"encounters\":[]}";
+		String next = "{\"encounters\":[{\"uuid\":\"hidden\"}]}";
+		for (String body : new String[] { visible + next, visible + "\n" + next, visible + "x", "[] []" }) {
+			assertTrue(body, ClinicalJson.document(body.getBytes()));
+			assertEquals("{\"results\":[]}", nested(body, true));
+			assertEquals("{\"results\":[]}", ClinicalJson.filter(body, (kind, uuid, form, type) -> true));
+			assertEquals("{\"results\":[]}", new String(ClinicalJson.filterViews(body.getBytes(), new HashSet<>(),
+			    uuids -> new java.util.HashMap<>(), false, true)));
+		}
+		assertEquals(visible + " \n", nested(visible + " \n", true));
+	}
+
 	@Test public void nestedRecordsFailClosed() {
 		assertEquals("{\"results\":[]}", nested("<list><obs/></list>", true));
 		assertEquals("{\"results\":[]}", nested("{\"obs\":[", true));

@@ -12,6 +12,7 @@ package org.openmrs.module.liberiaemr.web.moduleaccess;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -196,7 +197,11 @@ public class NestedRecordsTest extends BaseModuleContextSensitiveTest {
 
 	/** What the server would answer at this address, through the filter. */
 	private static MockHttpServletResponse answer(String address, String written, Answer answer) throws Exception {
-		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/openmrs/ws/rest/v1/" + written);
+		return answer("GET", address, written, answer);
+	}
+
+	private static MockHttpServletResponse answer(String method, String address, String written, Answer answer) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest(method, "/openmrs/ws/rest/v1/" + written);
 		request.setContextPath("/openmrs");
 		request.setServletPath("/ws");
 		request.setPathInfo("/rest/v1/" + address);
@@ -302,6 +307,154 @@ public class NestedRecordsTest extends BaseModuleContextSensitiveTest {
 				res.getWriter().print(planning());
 			});
 			assertEquals(decided(), text.getContentAsString());
+		}
+	}
+
+	/** An answer is one document. What follows it was not decided, so nothing of the answer is sent. */
+	@Test public void whatFollowsADocumentIsNotSent() throws Exception {
+		midwifeWithoutPlanning();
+		for (String type : new String[] { null, "application/json", "image/jpeg", "application/octet-stream" }) {
+			for (String first : new String[] { "{}", "[]", decided(), planning() }) {
+				for (String next : new String[] { planning(), " \n" + planning(), "," + planning(), "\u0007obs", "}" }) {
+					if ((first + next).indexOf("bs") < 0) { continue; }
+					MockHttpServletResponse response = answer("condition/uuid", "condition/uuid", res -> {
+						if (type != null) { res.setContentType(type); }
+						res.getOutputStream().write((first + next).getBytes(StandardCharsets.UTF_8));
+					});
+					assertEquals(type + " " + first + next, "{\"results\":[]}", response.getContentAsString());
+				}
+			}
+			assertEquals(decided() + " \n", answer("condition/uuid", "condition/uuid", res -> {
+				if (type != null) { res.setContentType(type); }
+				res.getOutputStream().write((decided() + " \n").getBytes(StandardCharsets.UTF_8));
+			}).getContentAsString());
+		}
+	}
+
+	/** A handler that starts a file, fails, and starts again answers with what it wrote last. */
+	@Test public void anAnswerThatStartsAgainIsDecidedAgain() throws Exception {
+		midwifeWithoutPlanning();
+		byte[] jpeg = { (byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0, 1, 2, 3 };
+		for (boolean all : new boolean[] { true, false }) {
+			for (boolean text : new boolean[] { true, false }) {
+				MockHttpServletResponse response = answer("personimage/uuid", "personimage/uuid", res -> {
+					res.setContentType("image/jpeg");
+					res.setContentLength(jpeg.length);
+					res.getOutputStream().write(jpeg);
+					if (all) { res.reset(); }
+					else { res.resetBuffer(); }
+					if (text) { res.getWriter().print(planning()); }
+					else { res.getOutputStream().write(planning().getBytes()); }
+				});
+				assertEquals(all + " " + text, decided(), response.getContentAsString());
+				assertEquals(decided().length(), response.getContentLength());
+			}
+			// Text that was held is dropped, also when the writer had not passed it on yet. The writer stays usable.
+			for (String address : new String[] { "condition/uuid", "visit/uuid" }) {
+				String kept = answer(address, address, res -> {
+					java.io.PrintWriter writer = res.getWriter();
+					writer.print("{\"first\":1}");
+					if (all) { res.reset(); }
+					else { res.resetBuffer(); }
+					writer.print("{\"second\":2}");
+				}).getContentAsString();
+				assertEquals(address, "{\"second\":2}", kept);
+			}
+			// And a file after an answer that was held is a file.
+			assertArrayEquals(jpeg, answer("personimage/uuid", "personimage/uuid", res -> {
+				res.getOutputStream().write("{\"obs\":".getBytes());
+				if (all) { res.reset(); }
+				else { res.resetBuffer(); }
+				res.setContentType("image/jpeg");
+				res.getOutputStream().write(jpeg);
+				res.flushBuffer();
+				assertTrue(res.isCommitted());
+			}).getContentAsByteArray());
+			// The caller has the first part, so there is no starting again.
+			assertArrayEquals(jpeg, answer("personimage/uuid", "personimage/uuid", res -> {
+				res.setContentType("image/jpeg");
+				res.getOutputStream().write(jpeg, 0, 4);
+				res.flushBuffer();
+				try {
+					if (all) { res.reset(); }
+					else { res.resetBuffer(); }
+					fail("the response is committed");
+				}
+				catch (IllegalStateException expected) { }
+				res.getOutputStream().write(jpeg, 4, 3);
+			}).getContentAsByteArray());
+		}
+	}
+
+	/** Blanks before a byte order mark do not hide what follows it. */
+	@Test public void aByteOrderMarkAfterABlankIsSeen() throws Exception {
+		midwifeWithoutPlanning();
+		for (String type : new String[] { null, "application/json", "application/octet-stream" }) {
+			for (String charset : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE" }) {
+				for (String blanks : new String[] { " ", "\n", "     " }) {
+					MockHttpServletResponse response = answer("condition/uuid", "condition/uuid", res -> {
+						if (type != null) { res.setContentType(type); }
+						res.getOutputStream().write(blanks.getBytes(StandardCharsets.US_ASCII));
+						res.getOutputStream().write(("\ufeff" + planning()).getBytes(charset));
+					});
+					assertEquals(type + " " + charset + blanks.length(), "{\"results\":[]}",
+					    new String(response.getContentAsByteArray(), StandardCharsets.UTF_8));
+				}
+			}
+		}
+	}
+
+	/** A drawing is a file when its root element says so as well. Any other XML or HTML with such a word is not sent. */
+	@Test public void aDrawingIsSentAsItIs() throws Exception {
+		midwifeWithoutPlanning();
+		String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><path style=\"border:0\"/></svg>";
+		String type = "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">";
+		for (String drawing : new String[] { svg, "<?xml version=\"1.0\"?>\n<!-- a border -->\n" + type + svg + "\n" }) {
+			for (String name : new String[] { "image/svg+xml", "image/svg+xml;charset=UTF-8" }) { assertEquals(drawing, drawing(name, drawing)); }
+			assertEquals("{\"results\":[]}", drawing("application/xml", drawing));
+			assertEquals("{\"results\":[]}", drawing(null, drawing));
+		}
+		for (String other : new String[] { "<encounter><obs/></encounter>", "<svg><obs/></svg>", svg + planning(), svg + svg, svg.replace("</svg>", ""),
+		        "<list>" + svg + "<obs/></list>", "<html><body style=\"border:0\"/></html>", planning().replace("}]}", "}]} ") + svg }) {
+			assertEquals(other, "{\"results\":[]}", drawing("image/svg+xml", other));
+		}
+		assertEquals("{\"results\":[]}", drawing("text/html", "<html><body style=\"border:0\"/></html>"));
+	}
+
+	private static String drawing(String type, String body) throws Exception {
+		return answer("personimage/uuid", "personimage/uuid", res -> {
+			if (type != null) { res.setContentType(type); }
+			res.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+		}).getContentAsString();
+	}
+
+	/** HEAD has no body, so the length is the one that the handler gave. That of an answer with records is not told. */
+	@Test public void headTellsTheLengthOfAFile() throws Exception {
+		midwifeWithoutPlanning();
+		assertEquals("4000", head("image/jpeg", res -> res.setContentLength(4000)).getHeader("Content-Length"));
+		assertEquals("4000", head("image/jpeg", res -> res.setHeader("Content-Length", "4000")).getHeader("Content-Length"));
+		assertEquals(null, head("image/jpeg", res -> { }).getHeader("Content-Length"));
+		assertEquals("0", head("application/json", res -> res.setContentLength(4000)).getHeader("Content-Length"));
+		assertEquals("0", head(null, res -> res.setContentLength(4000)).getHeader("Content-Length"));
+	}
+
+	private static MockHttpServletResponse head(String type, Answer answer) throws Exception {
+		return answer("HEAD", "personimage/uuid", "personimage/uuid", res -> {
+			if (type != null) { res.setContentType(type); }
+			answer.write(res);
+		});
+	}
+
+	/** An answer is held until it is complete, so it cannot be written later on. */
+	@Test public void writingLaterIsRefused() throws Exception {
+		for (String address : new String[] { "personimage/uuid", "visit/uuid" }) {
+			answer(address, address, res -> {
+				try {
+					res.getOutputStream().setWriteListener(null);
+					fail(address);
+				}
+				catch (IllegalStateException expected) { }
+			});
 		}
 	}
 
