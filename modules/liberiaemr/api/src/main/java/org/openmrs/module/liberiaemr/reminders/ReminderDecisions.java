@@ -111,6 +111,9 @@ public class ReminderDecisions {
 		if (answer != ReminderReason.ALLOWED) {
 			return ReminderDecision.no(answer);
 		}
+		if (ReminderOutcomes.careEnded(patient, appointment)) {
+			return ReminderDecision.no(ReminderReason.CARE_ENDED);
+		}
 		String phone = phone(patient);
 		return phone == null ? ReminderDecision.no(ReminderReason.NO_PHONE) : ReminderDecision.yes(phone);
 	}

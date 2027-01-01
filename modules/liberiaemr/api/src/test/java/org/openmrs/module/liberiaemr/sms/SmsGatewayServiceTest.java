@@ -40,6 +40,11 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.GlobalProperty;
+import org.openmrs.Person;
+import org.openmrs.PersonName;
+import org.openmrs.Privilege;
+import org.openmrs.Role;
+import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
@@ -396,6 +401,38 @@ public class SmsGatewayServiceTest extends BaseModuleContextSensitiveTest {
 		assertEquals(true, service.getStatus().get("sendsNothing"));
 		assertTrue(service.getStatus().get("problems").toString().contains(SmsCredentials.ENV_SECRET));
 		assertSilent(service.getStatus().toString());
+	}
+
+	/** Core 2.8 lets only a holder of Get Global Properties read a setting. The gateway's own users are not that. */
+	@Test
+	public void theGatewaysPrivilegeIsEnoughForEveryRequest() {
+		Privilege privilege = Context.getUserService().savePrivilege(new Privilege("Manage SMS Gateway", "Test"));
+		Role role = new Role("SMS administrator", "Test");
+		role.addPrivilege(privilege);
+		Context.getUserService().saveRole(role);
+		Person person = new Person();
+		person.addName(new PersonName("Sam", null, "Gateway"));
+		person.setGender("M");
+		User user = new User(person);
+		user.setUsername("smsadmin");
+		user.addRole(role);
+		Context.getUserService().createUser(user, "Test-Only-4711");
+		Context.flushSession();
+		Context.logout();
+		Context.authenticate("smsadmin", "Test-Only-4711");
+		try {
+			assertTrue(Context.hasPrivilege("Manage SMS Gateway"));
+			assertFalse(Context.hasPrivilege("Get Global Properties"));
+			assertEquals(true, service.getStatus().get("enabled"));
+			assertEquals("This provider's balance cannot be read here", service.getBalance().get("message"));
+			assertEquals(0, service.getMessages(10).size());
+			assertEquals(SmsStatus.ACCEPTED, service.sendTest(NUMBER, null).getStatus());
+			assertFalse("nothing is left behind", Context.hasPrivilege("Get Global Properties"));
+		}
+		finally {
+			Context.logout();
+			authenticate();
+		}
 	}
 
 	@Test

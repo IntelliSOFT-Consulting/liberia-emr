@@ -32,6 +32,18 @@ point of the two-artefact model.
    `docker compose --env-file ../../env/facility.env down`
 2. Restore the database volume from the encrypted backup.
 3. Restore `openmrs-data` and `sync-queue`.
+   **Turn appointment reminders off before the backend starts.** The restored database does not know the
+   messages sent since the backup, the clients who said No since then, or the appointments that were cancelled.
+   Start only the database, and run this also when you think that reminders are off:
+
+   ```bash
+   docker compose --env-file ../../env/facility.env up -d db
+   docker compose --env-file ../../env/facility.env exec db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" openmrs \
+     -e "UPDATE global_property SET property_value = '\''false'\'' WHERE property = '\''liberiaemr.reminders.enabled'\''; SELECT property, property_value FROM global_property WHERE property = '\''liberiaemr.reminders.enabled'\''"'
+   ```
+
+   The answer must be `false`, or empty on a release that has no reminders. On a **copy** that is restored for a
+   test or a rehearsal, also empty `LIBERIAEMR_SMS_ALLOWED_HOSTS` in its env file, and never turn reminders on.
 4. Start with `LIBERIAEMR_VERSION` set to **the release the backup was taken from** — not
    the latest. Restoring an old database under a newer release runs migrations against data
    that has not been through the upgrade test.
@@ -42,7 +54,11 @@ point of the two-artefact model.
    Then force one full run of the reporting ETL, whether or not the backup held
    `liberiaemr_etl`: an incremental run never removes rows that the restored database no
    longer holds ([reporting-etl.md](reporting-etl.md), "Forcing a full rebuild").
-7. Record the restore in the operations log.
+7. If the facility sends appointment reminders, turn them on again **the next day**, before 09:00
+   ([sms-gateway.md](sms-gateway.md), section 9). On the day of the restore, clients could get a message a second
+   time. First ask staff to enter again the answers about SMS, the cancelled appointments and the deaths that were
+   recorded after the backup.
+8. Record the restore in the operations log.
 
 ## To build
 

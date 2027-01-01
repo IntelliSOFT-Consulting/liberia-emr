@@ -54,8 +54,8 @@ in a results viewer group yet either.
 
 ### Next visit
 
-Saving CIEL 5096 on any form books an appointment with the Outpatient Department
-(`liberiaemr.nextContactDateConceptUuid`). There is no NCD appointment service, so this form saves a
+Saving CIEL 5096 on any form books an appointment, with the Outpatient Department unless the form has its
+own service ([appointments.md](appointments.md), section 4.1). There is no NCD appointment service, so this form saves a
 local date concept and **books nothing**. The form says so. If the MOH adds an NCD clinic service and
 bookings can go to it, use CIEL 5096 in a new form version. See also Q89.
 

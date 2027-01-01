@@ -121,11 +121,12 @@ The answer holds `available`, `totalCount`, `withoutDate` (open pregnancies with
 `403`, `503` and central: as for the open referrals. `403` means that the caller could not open the antenatal
 contacts or the follow-up attempts in the chart.
 
-### Appointment reminders: consent and text
+### Appointment reminders
 
 `ReminderDecisions` says whether one client may be reminded of one appointment, and why not. `ReminderText`
 writes the message. `ReminderAnswerHistory` keeps the earlier answer when the answer on the registration form
-is changed, and `ReminderAnswerMerge` keeps the cautious one when records are merged. Nothing here sends a message. Rules, settings and an example for the caller:
+is changed, and `ReminderAnswerMerge` keeps the cautious one when records are merged. `ReminderSender`, called by a scheduled
+task, sends the reminders of a facility server through the SMS gateway. It is off by default. Rules, settings and counts:
 [appointments.md](../../docs/metadata-specs/appointments.md), section 5.
 
 ### End of day takings
@@ -285,8 +286,8 @@ There is no global property for the credentials or the allowed hosts: global pro
 readable over REST.
 
 ### SMS gateway
-Sends one SMS through the provider that `liberiaemr.sms.provider` names. Off by default; nothing sends to a
-patient yet. The decision is [ADR 0017](../../docs/adr/0017-sms-gateway.md); settings, accounts and the REST
+Sends one SMS through the provider that `liberiaemr.sms.provider` names. Off by default; the
+appointment reminders use it. The decision is [ADR 0017](../../docs/adr/0017-sms-gateway.md); settings, accounts and the REST
 addresses are in the [runbook](../../docs/runbooks/sms-gateway.md).
 
 A job calls one method, outside a long transaction:

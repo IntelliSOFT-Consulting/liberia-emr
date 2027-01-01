@@ -308,6 +308,9 @@ and accepting the loss of anything recorded since. This is why step 2 is not opt
 docker compose --env-file ../../env/facility.env up -d
 ```
 
+If the database is restored, turn appointment reminders off before the backend starts
+([backup-restore.md](backup-restore.md), step 3).
+
 On a facility that syncs, stop the sender before restoring (`docker compose --env-file
 ../../env/facility.env --profile sync stop sync`). Its saved position points past the restored
 database, so after the restore set it aside as in section 11 of the [sync runbook](sync-operations.md)
