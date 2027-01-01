@@ -189,7 +189,8 @@ describe('Bills', () => {
 
           api(finance, 'GET', `${TAKINGS}/export`).then((file) => {
             expect(file.headers['content-type']).to.contain('text/csv');
-            expect(file.body.trim().split('\r\n')).to.have.length(1 + own.payments.length);
+            // A line for the columns, and one for each payment, cancelled or not. The test above cancels one.
+            expect(file.body.trim().split('\r\n')).to.have.length(1 + own.payments.length + own.voided.length + own.refunds.length);
           });
           // Another cashier: an empty day of their own, and nothing of this one's however they ask.
           api(other, 'GET', TAKINGS).then(({ body: empty }) => {
