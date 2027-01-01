@@ -475,7 +475,7 @@ jobs:
           [ -n "$NVD_API_KEY" ] || echo "::warning::NVD_API_KEY not set. NVD updates will be rate-limited and slow. See https://nvd.nist.gov/developers/request-an-api-key"
           for try in 1 2 3 4 5; do
             mvn -B -N org.owasp:dependency-check-maven:12.1.8:update-only -DnvdValidForHours=24 \
-              -DnvdApiKeyEnvironmentVariable=NVD_API_KEY && exit 0
+              -Dnvd.api.key="$NVD_API_KEY" && exit 0
             echo "::warning::Update $try of the vulnerability database failed"
             sleep 60
           done
