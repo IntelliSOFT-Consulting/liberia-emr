@@ -58,7 +58,8 @@ final class SensitiveJson {
 		List<Object[]> hiddenTimes(String patient, Collection<String> concepts);
 	}
 
-	private static final ObjectMapper MAPPER = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+	private static final ObjectMapper MAPPER = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
+	        DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
 	        .setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
 
 	private static final Set<String> OBS_FIELDS = set("obs", "groupMembers", "obsGroup", "visitNotes", "previousVersions",

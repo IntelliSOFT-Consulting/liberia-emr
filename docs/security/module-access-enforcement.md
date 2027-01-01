@@ -122,7 +122,8 @@ The emrapi module answers below any REST path, so an address is taken as one of 
 * Only JSON is decided, and an answer is one JSON document. When anything follows the document, the answer is emptied.
 * An XML or HTML answer that could hold such a record is emptied for a matrix role. The names are looked for anywhere in
   the text, so the word `border` in a style is enough (it holds `order`). An SVG drawing is sent as it is when its content
-  type is `image/svg+xml` and it is one complete XML document with the SVG root element. Serve an HTML page from an
+  type is `image/svg+xml` and it is one complete XML document with the SVG root element. What the drawing holds
+  is not looked at, so do not draw records as SVG under `/ws/rest`. Serve an HTML page from an
   address outside `/ws/rest`.
 
 ### Alerts
