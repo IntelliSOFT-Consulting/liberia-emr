@@ -81,8 +81,8 @@ now, at the end of the visit, or at the date of the summary being edited.
 
 | Role that writes this form | Results | Medicines |
 | --- | --- | --- |
-| Physician Assistant | Yes | Yes |
-| Facility in-charge, Systems Administrator | Not available to you (no access to orders) | Not available to you (no access to orders) |
+| Physician Assistant, Facility in-charge | Yes | Yes |
+| Systems Administrator | Not available to you (no access to orders) | Not available to you (no access to orders) |
 | Nurse | Not available to you (no Laboratory access) | Yes |
 
 Physician Assistants and Facility in-charges cannot read ward admissions, so for them the period starts at
@@ -195,7 +195,8 @@ About results and medicines on the Discharge Summary (LE-668):
     now.
 12. Should point-of-care tests recorded on forms be listed as well?
 13. When a medicine is stopped after the summary was saved, should anyone be told to correct the summary?
-14. Should the Facility in-charge see laboratory results and medicines here? The role writes this form.
+14. ~~Should the Facility in-charge see laboratory results and medicines here?~~ Yes, to read them (product owner,
+    1 January 2027, LE-694).
 
 About the printed summary (LE-673), with questions 13 to 16 of [referral.md](referral.md) §8:
 

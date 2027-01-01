@@ -172,7 +172,7 @@ describe('None, not available, and failed are different', () => {
       Nurse: [false, true, true],
       'Lab Technician': [true, false, false],
       Pharmacist: [false, true, true],
-      'Facility in-charge': [false, false, false],
+      'Facility in-charge': [true, true, true],
       'Systems Administrator': [false, false, false],
     });
   });

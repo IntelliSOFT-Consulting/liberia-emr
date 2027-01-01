@@ -6,7 +6,7 @@ import { api, asAdmin, type Auth, createUser, loginAs, REST, runPassword } from 
 /**
  * What the Physician Assistant and the Facility in-charge read when the chart opens a form, asked over HTTP
  * with the requests of the form engine and of the vitals widget (LE-662, LE-645). Both read the answers of the
- * encounters in their modules. The Physician Assistant also reads the vitals. Neither reads anything else.
+ * encounters in their modules, and the vitals (the Facility in-charge since LE-694). Neither reads anything else.
  */
 
 const FHIR = '/openmrs/ws/fhir2/R4';
@@ -25,8 +25,8 @@ const userFor = (role: string): Auth => ({ username: `e2e-reads-${role.replace(/
 
 // `outside` is a form of a module that the role does not hold; the Facility in-charge holds them all.
 const READERS = [
-  { role: 'Physician Assistant', vitals: true, outside: true },
-  { role: 'Facility in-charge', vitals: false, outside: false },
+  { role: 'Physician Assistant', outside: true },
+  { role: 'Facility in-charge', outside: false },
 ];
 
 type Row = { uuid: string };
@@ -63,7 +63,7 @@ describe('Reading what the forms saved, as the roles that open them', () => {
   });
   after(() => voidPatient(woman?.patient));
 
-  READERS.forEach(({ role, vitals, outside }) => {
+  READERS.forEach(({ role, outside }) => {
     describe(role, () => {
       const user = userFor(role);
 
@@ -100,12 +100,11 @@ describe('Reading what the forms saved, as the roles that open them', () => {
         });
       });
 
-      it(vitals ? 'reads the vitals' : 'does not read the vitals', () => {
+      it('reads the vitals', () => {
         cy.then(() => api(user, 'GET', `${REST}/obs?patient=${woman.patient}&v=custom:(uuid)&limit=100`)).then(({ body }) =>
-          expect(uuids(body.results).includes(answers.triage[0])).to.eq(vitals));
+          expect(uuids(body.results)).to.include(answers.triage[0]));
         cy.then(() => api(user, 'GET', `${FHIR}/Observation?subject:Patient=${woman.patient}&_summary=data&_sort=-date&_count=100`, undefined, false))
           .then(({ status, body }) => {
-            if (!vitals) { expect(status).to.be.at.least(400); return; }
             expect(status).to.eq(200);
             expect(ids(body)).to.include.members([...answers.triage, ...answers.consultation]);
           });
