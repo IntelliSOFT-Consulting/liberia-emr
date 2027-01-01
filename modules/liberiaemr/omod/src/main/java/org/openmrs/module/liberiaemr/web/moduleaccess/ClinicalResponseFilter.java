@@ -15,7 +15,9 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -39,6 +41,7 @@ import org.openmrs.Obs;
 import org.openmrs.Order;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
+import org.openmrs.module.liberiaemr.moduleaccess.ClientSearches;
 import org.openmrs.module.liberiaemr.moduleaccess.EncounterViewPrivilege;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessGuard;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
@@ -79,10 +82,17 @@ public class ClinicalResponseFilter implements Filter {
 	private static final Pattern CAPABILITIES = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:/R[34])?/metadata");
 	/** Not served, see {@link RestAddresses}. The records there would not be recognised here. */
 	private static final Pattern BELOW_A_VALUE = Pattern.compile("/rest/v1/form/[^/]+/resource/[^/]+/value/+[^/]");
+	private static final String CUSTOM = "custom:";
 	private static final String PATH_REFUSED = "{\"error\":{\"message\":\"[A custom representation names one property at a "
 	        + "time. a.b and a[0] are not supported]\",\"code\":\"\",\"detail\":\"\"}}";
+	/** The allergies of an encounter, and whether a patient has any. REST shows either only when it is asked by name. */
+	private static final Pattern ALLERGIES = Pattern.compile("\\b(allergies|allergyStatus)\\b", Pattern.CASE_INSENSITIVE);
+	private static final String ALLERGIES_REFUSED = "{\"error\":{\"message\":\"[Privileges required: "
+	        + PrivilegeConstants.GET_ALLERGIES + "]\",\"code\":\"\",\"detail\":\"\"}}";
 	private static final String TOO_MANY = "{\"error\":{\"message\":\"[The search finds too many encounters. Name a patient.]\","
 	        + "\"code\":\"\",\"detail\":\"\"}}";
+	private static final String NO_PATIENT = "{\"resourceType\":\"OperationOutcome\",\"issue\":[{\"severity\":\"error\",\"code\":\"forbidden\","
+	        + "\"diagnostics\":\"" + ClientSearches.MESSAGE + "\"}]}";
 	private final ModuleAccessGuard guard = new ModuleAccessGuard();
 
 	@Override
@@ -96,9 +106,13 @@ public class ClinicalResponseFilter implements Filter {
 		HttpServletRequest http = (HttpServletRequest) request;
 		FilterMarks.ran(request, ClinicalResponseFilter.class);
 		if (namesAPath(http)) {
-			((HttpServletResponse) response).setStatus(HttpServletResponse.SC_BAD_REQUEST);
-			response.setContentType("application/json;charset=UTF-8");
-			write((HttpServletResponse) response, PATH_REFUSED.getBytes(StandardCharsets.UTF_8));
+			refuse((HttpServletResponse) response, HttpServletResponse.SC_BAD_REQUEST, PATH_REFUSED);
+			return;
+		}
+		boolean allergies = namesAllergies(http);
+		boolean signedIn = allergies && Context.isAuthenticated();
+		if (signedIn && !readsAllergies()) {
+			refuse((HttpServletResponse) response, HttpServletResponse.SC_FORBIDDEN, ALLERGIES_REFUSED);
 			return;
 		}
 		if (BELOW_A_VALUE.matcher(String.valueOf(resolved(http))).find()) {
@@ -109,9 +123,34 @@ public class ClinicalResponseFilter implements Filter {
 			chain.doFilter(request, response);
 			return;
 		}
+		if (isFhir(http.getRequestURI()) || isFhir(resolved(http))) {
+			// FHIR reads the address as it was written.
+			String written = String.valueOf(http.getRequestURI()).substring(http.getContextPath() == null ? 0 : http.getContextPath().length());
+			if (closed(http, resolved(http)) || closed(http, written)) {
+				noPatient((HttpServletResponse) response, false);
+				return;
+			}
+		}
 		RequestUserContext own = RequestUserContext.begin(resolved(http));
-		try { filter(http, response, chain); }
+		try {
+			// REST signs a caller in further inside, from the header of the request, so that one is asked afterwards.
+			if (allergies && !signedIn) { filterAllergies(http, (HttpServletResponse) response, chain); }
+			else { filter(http, response, chain); }
+		}
 		finally { RequestUserContext.end(own); }
+	}
+
+	private void filterAllergies(HttpServletRequest http, HttpServletResponse response, FilterChain chain)
+	        throws IOException, ServletException {
+		Buffer buffer = new Buffer(response);
+		filter(http, buffer, chain);
+		byte[] rendered = buffer.bytes();
+		if (response.getStatus() < HttpServletResponse.SC_BAD_REQUEST && !readsAllergies()) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			byte[] message = ALLERGIES_REFUSED.getBytes(StandardCharsets.UTF_8);
+			write(response, isGzip(rendered) ? gzip(message) : message);
+		}
+		else { write(response, rendered); }
 	}
 
 	/**
@@ -119,15 +158,54 @@ public class ClinicalResponseFilter implements Filter {
 	 * accept {@code a.b} and {@code a[0]}. No app of the distribution asks for that, so it is refused for everyone.
 	 */
 	static boolean namesAPath(HttpServletRequest request) {
+		return customRepresentation(request, custom -> custom.indexOf('.') >= 0 || custom.indexOf('[') >= 0);
+	}
+
+	/** Allergies, or the allergy status, inside another record. They need Get Allergies as the allergies themselves do. */
+	static boolean namesAllergies(HttpServletRequest request) {
+		return customRepresentation(request, custom -> ALLERGIES.matcher(custom).find());
+	}
+
+	private static boolean customRepresentation(HttpServletRequest request, Predicate<String> asks) {
 		if (!isRest(request.getRequestURI()) && !isRest(resolved(request))) { return false; }
 		String[] representations = request.getParameterValues("v");
 		if (representations == null) { return false; }
 		for (String representation : representations) {
-			if (representation.startsWith("custom:") && (representation.indexOf('.') >= 0 || representation.indexOf('[') >= 0)) {
-				return true;
-			}
+			if (representation.startsWith(CUSTOM) && asks.test(asRestReads(representation))) { return true; }
 		}
 		return false;
+	}
+
+	/**
+	 * A representation, or a query that holds one, as REST reads it: {@code RestServiceImpl.getRepresentation} takes out
+	 * the prefix wherever it stands, once and in this case only. Search a representation only after this.
+	 */
+	static String asRestReads(String representation) { return representation.replace(CUSTOM, ""); }
+
+	private static boolean readsAllergies() {
+		boolean opened = false;
+		try {
+			if (!Context.isSessionOpen()) {
+				Context.openSession();
+				opened = true;
+			}
+			return Context.hasPrivilege(PrivilegeConstants.GET_ALLERGIES);
+		}
+		catch (RuntimeException e) {
+			return false;
+		}
+		finally {
+			if (opened) {
+				try { Context.closeSession(); }
+				catch (RuntimeException ignored) { }
+			}
+		}
+	}
+
+	private static void refuse(HttpServletResponse response, int status, String body) throws IOException {
+		response.setStatus(status);
+		response.setContentType("application/json;charset=UTF-8");
+		write(response, body.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private void filter(HttpServletRequest http, ServletResponse response, FilterChain chain) throws IOException, ServletException {
@@ -136,12 +214,14 @@ public class ClinicalResponseFilter implements Filter {
 		boolean hold = clinical || diagnosis;
 		// Any other REST resource can reach an encounter's diagnoses through its representation.
 		boolean diagnosesOnly = diagnosis || (!clinical && (namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http))))
-		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http.getQueryString()));
+		        || (!clinical && (isRest(http.getRequestURI()) || isRest(resolved(http))) && canNestDiagnoses(http));
 		boolean namesEncounter = namesEncounter(http.getRequestURI()) || namesEncounter(resolved(http));
 		if (hasAnswers(resolved(http))) { ModuleAccessGuard.holdReadsWithAnswers(); }
 		else if (hold) { ModuleAccessGuard.holdReads(); }
 		boolean orders = showsOrders(http);
 		if (orders) { ModuleAccessGuard.allowOrders(isOrder(resolved(http))); }
+		boolean fhir = isFhir(http.getRequestURI()) || isFhir(resolved(http));
+		if (fhir) { ClientSearches.begin(); }
 		try {
 		if (!clinical && !diagnosesOnly && !namesEncounter) {
 			chain.doFilter(http, response);
@@ -154,16 +234,31 @@ public class ClinicalResponseFilter implements Filter {
 		HttpServletResponse answer = (HttpServletResponse) response;
 		// Asked again, because every decision above was made for the user of the session at that moment.
 		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
-		else if (ModuleAccessGuard.foundTooMany()) {
-			answer.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-			byte[] message = TOO_MANY.getBytes(StandardCharsets.UTF_8);
-			write(answer, isGzip(rendered) ? gzip(message) : message);
-		}
+		else if (ModuleAccessGuard.foundTooMany()) { instead(answer, HttpServletResponse.SC_BAD_REQUEST, TOO_MANY, isGzip(rendered)); }
+		else if (ClientSearches.refused()) { noPatient(answer, isGzip(rendered)); }
 		else { write(answer, decided); }
 		}
 		finally {
+			if (fhir) { ClientSearches.end(); }
 			if (hold || orders) { ModuleAccessGuard.releaseHeld(); }
 		}
+	}
+
+	private static boolean closed(HttpServletRequest request, String path) {
+		// The parameters are not touched otherwise: that would read a form body before FHIR does.
+		return ClientSearches.closed(request.getMethod(), path, () -> request.getParameterMap().keySet());
+	}
+
+	private static void noPatient(HttpServletResponse answer, boolean compressed) throws IOException {
+		answer.setContentType("application/fhir+json;charset=UTF-8");
+		instead(answer, HttpServletResponse.SC_FORBIDDEN, NO_PATIENT, compressed);
+	}
+
+	/** A message in place of the answer that was rendered. */
+	private static void instead(HttpServletResponse answer, int status, String text, boolean compressed) throws IOException {
+		answer.setStatus(status);
+		byte[] message = text.getBytes(StandardCharsets.UTF_8);
+		write(answer, compressed ? gzip(message) : message);
 	}
 
 	private byte[] decide(HttpServletRequest http, byte[] rendered, boolean clinical, boolean diagnosis, boolean diagnosesOnly) {
@@ -191,10 +286,12 @@ public class ClinicalResponseFilter implements Filter {
 	 */
 	static boolean interesting(String uri) {
 		if (uri == null) { return false; }
-		return FHIR.matcher(uri).find() || uri.contains("/ws/rest/v1/visit")
+		return isFhir(uri) || uri.contains("/ws/rest/v1/visit")
 		        || ENCOUNTER.matcher(uri).find()
 		        || OBSERVATION.matcher(uri).find();
 	}
+
+	private static boolean isFhir(String uri) { return uri != null && FHIR.matcher(uri).find(); }
 
 	/** A FHIR search that could not be decided before it was counted gives a role without Get Encounters nothing. */
 	private static boolean undecided(HttpServletRequest request) {
@@ -230,13 +327,30 @@ public class ClinicalResponseFilter implements Filter {
 
 	private static boolean isRest(String uri) { return uri != null && uri.contains("/ws/rest/"); }
 
-	/** Full and default encounter representations include diagnoses, so naming an encounter is enough. */
+	/** The query as it was written, and the representation as the container reads it, which may come in a form body. */
+	static boolean canNestDiagnoses(HttpServletRequest request) {
+		if (canNestDiagnoses(request.getQueryString())) { return true; }
+		String[] representations = request.getParameterValues("v");
+		if (representations == null) { return false; }
+		for (String representation : representations) { if (namesDiagnoses(representation)) { return true; } }
+		return false;
+	}
+
 	static boolean canNestDiagnoses(String query) {
 		if (query == null) { return false; }
 		String decoded;
 		try { decoded = java.net.URLDecoder.decode(query, "UTF-8"); }
 		catch (IOException | IllegalArgumentException e) { return true; }
-		return decoded.contains("diagnoses") || decoded.contains("encounter") || decoded.contains("full");
+		return namesDiagnoses(decoded);
+	}
+
+	/**
+	 * Full and default encounter representations include diagnoses, so naming an encounter is enough. A visit also has
+	 * its encounters under longer names, such as {@code nonVoidedEncounters}.
+	 */
+	private static boolean namesDiagnoses(String representation) {
+		String read = asRestReads(representation).toLowerCase(Locale.ROOT);
+		return read.contains("diagnoses") || read.contains("encounter") || read.contains("full");
 	}
 
 	/** The path the container dispatches on, decoded and normalized. The raw URI may be written differently. */

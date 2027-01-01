@@ -70,12 +70,13 @@ public final class ModuleAccessInstaller {
 		adviseFhirWrites();
 		advisePharmacyReads();
 		adviseFhirSearches();
+		adviseClientSearches();
 		adviseVisitReads();
 		adviseRecurringAppointmentWrites();
 		advisePasswordChanges();
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
-		AllergyListWrites.install();
+		AllergyLists.install();
 		installed = true;
 	}
 
@@ -304,6 +305,28 @@ public final class ModuleAccessInstaller {
 		for (String resource : new String[] { "Encounter", "Visit", "Observation", "DiagnosticReport", "Diagnosis",
 		        "MedicationRequest", "ServiceRequest", "MedicationDispense" }) {
 			adviseFhirRecords(resource);
+		}
+	}
+
+	/** See {@link ClientSearches}. After the others, so that it comes before them. */
+	private static void adviseClientSearches() {
+		List<String> resources = new ArrayList<>(ClientSearches.RECORDS);
+		resources.add(ClientSearches.PATIENT);
+		for (String resource : resources) {
+			boolean advised = false;
+			try {
+				advised = ClientSearches.advise(Context.getRegisteredComponents(
+				    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), resource);
+				if (!advised) { log.error("FHIR " + resource + " searches are refused, because their DAO could not be advised"); }
+			}
+			catch (ClassNotFoundException e) {
+				log.info("FHIR " + resource + " searches are not advised; FHIR is not installed");
+				advised = true;
+			}
+			catch (RuntimeException | LinkageError e) {
+				log.error("FHIR " + resource + " searches are refused, because their DAO could not be advised", e);
+			}
+			ClientSearches.decided(resource, advised);
 		}
 	}
 

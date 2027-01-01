@@ -5,7 +5,7 @@ import { admin, api, asAdmin, type Auth, createUser, loginAs, makeProvider, REST
 /**
  * The work a facility does, as the role that does it and never as admin (LE-645): opening a chart,
  * enrolling in antenatal care, ordering a test and recording its result (LE-30), prescribing and
- * dispensing in parts (LE-31), recording allergies (LE-690). What each step stored is read back; the roles that must not are refused.
+ * dispensing in parts (LE-31), recording allergies (LE-690, LE-697). What each step stored is read back; the roles that must not are refused.
  */
 
 const run = `${Date.now()}`;
@@ -219,7 +219,9 @@ describe('Facility work as the real roles', () => {
             refused({ dosageInstruction: [{ ...dosage, doseAndRate: [{ doseQuantity: { ...dosage.doseAndRate[0].doseQuantity, value: 2 } }] }] },
               'Not the same as the prescription: dose');
             refused({}, 'More than is left on the prescription');
-            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?prescription=${order}`).then(({ body: bundle }) => {
+            // A search of clinical records names the patient (LE-699).
+            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?prescription=${order}`, undefined, false).its('status').should('eq', 403);
+            api(pharmacist, 'GET', `${FHIR}/MedicationDispense?patient=${woman.patient}&prescription=${order}`).then(({ body: bundle }) => {
               const given = (bundle.entry ?? []).map((row: { resource: { quantity: { value: number } } }) => row.resource.quantity.value);
               expect(given.sort(), 'both parts, and nothing that was refused').to.deep.eq([4, 6]);
             });
@@ -276,6 +278,9 @@ describe('Facility work as the real roles', () => {
           ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((viewer) =>
             api(userFor(viewer), 'GET', `${FHIR}/AllergyIntolerance?patient=${woman.patient}`).then(({ body: bundle }) =>
               expect((bundle.entry ?? []).map((row: { resource: { id: string } }) => row.resource.id), viewer).to.deep.eq([body.uuid])));
+          // The same over REST, which the chart does not use to read (LE-697).
+          ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((viewer) => statusOf(viewer, 'GET', url()).should('eq', 200));
+          ['Lab Technician', 'Registrar', 'Facility in-charge'].forEach((outside) => statusOf(outside, 'GET', url()).should('eq', 403));
           stored(body.uuid).should((kept) => expect([kept.comment, kept.voided]).to.deep.eq(['QA corrected', false]));
           statusOf(role, 'DELETE', `${entry}?purge=true`).should('be.at.least', 400);
           statusOf(role, 'DELETE', entry).should('eq', 204);
@@ -283,6 +288,13 @@ describe('Facility work as the real roles', () => {
         });
       });
     }));
+  });
+
+  it('has the lists of the allergy form (LE-697)', () => {
+    // Medicines, foods, other allergens, reactions.
+    [162552, 162553, 162554, 162555].forEach((set) =>
+      api(userFor('Nurse'), 'GET', `${REST}/concept/${set}${'A'.repeat(30)}?v=full`).then(({ body }) =>
+        expect(body.setMembers, body.display).to.have.length.greaterThan(1)));
   });
 
   // The orders that the tests above placed: haemoglobin with its result, and amoxicillin.
@@ -303,7 +315,7 @@ describe('Facility work as the real roles', () => {
       api(userFor('Registrar'), 'GET', list, undefined, false).its('status').should('be.at.least', 400);
     });
     api(reader, 'GET', `${REST}/order?excludeDiscontinueOrders=true&v=custom:(uuid)&limit=5`, undefined, false)
-      .then(({ body }) => expect(body.results ?? [], 'no work list over all patients').to.deep.eq([]));
+      .its('status').should('eq', 403);
     ciel(21).then((haemoglobin) =>
       api(reader, 'GET', `${REST}/obs?patient=${woman.patient}&concepts=${haemoglobin}&v=custom:(uuid,value,order:(uuid))`).then(({ body }) => {
         expect(body.results, 'results').to.have.length.greaterThan(0);

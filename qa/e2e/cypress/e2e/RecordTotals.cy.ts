@@ -100,6 +100,24 @@ describe('Totals and pages hold what the role reads', () => {
     });
   });
 
+  it('a search names one patient, and the pages keep their lists (LE-699)', () => {
+    const statusOf = (role: string, method: string, url: string) => api(userFor(role), method, url, undefined, false).its('status');
+    READERS.forEach(({ role }) => {
+      ['Observation', 'Encounter', 'Condition', 'ServiceRequest', 'DiagnosticReport', 'MedicationDispense', 'MedicationRequest?code=a',
+        'Observation?patient.name=a', 'Patient?_revinclude=Observation:patient'].forEach((search) =>
+        statusOf(role, 'GET', `${FHIR}/${search}`).should('eq', 403));
+      statusOf(role, 'POST', `${FHIR}/Observation/_search`).should('eq', 403);
+      ['obs', 'obs?q=E2E', 'encounter?q=E2E', 'order', 'visit?v=full'].forEach((search) => statusOf(role, 'GET', `${REST}/${search}`).should('eq', 403));
+      const visits = '&v=custom:(uuid,encounters:(encounterDatetime,obs:(uuid,concept:(uuid,display),value)))&limit=1';
+      statusOf(role, 'GET', `${REST}/visit?includeInactive=false${visits}`).should('eq', 200);
+      statusOf(role, 'GET', `${REST}/visit?includeInactive=true${visits}`).should('eq', 403);
+      statusOf(role, 'GET', `${REST}/queue-entry?isEnded=false&limit=1&v=custom:(uuid,visit:(uuid,encounters:(uuid,diagnoses,obs)))`).should('eq', 200);
+    });
+    statusOf('Lab Technician', 'GET', `${REST}/order?orderTypes=52a447d3-a64a-11e3-9aeb-50e549534c5e&v=custom:(uuid,encounter:(uuid,display))` +
+      '&activatedOnOrAfterDate=2026-01-01T00:00:00.000Z&limit=1').should('eq', 200);
+    statusOf('Nurse', 'GET', `${FHIR}/MedicationRequest?_revinclude=MedicationDispense:prescription&_getpagesoffset=0&_count=1`).should('eq', 200);
+  });
+
   it('gives an administrator every record, visits included', () => {
     cy.then(() => asAdmin('GET', `${FHIR}/Encounter?patient=${woman.patient}&_count=50`)).then(({ body }) => {
       const ids = (body as Bundle).entry!.map(({ resource }) => resource?.id);

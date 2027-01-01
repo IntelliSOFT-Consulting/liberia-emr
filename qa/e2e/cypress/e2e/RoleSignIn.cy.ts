@@ -214,7 +214,7 @@ const filteredObservationProbe = () => {
     })
     .then((forbidden) => {
       found.forbidden = forbidden;
-      return { marker: found.marker!, allowed: found.allowed!, forbidden: found.forbidden! };
+      return { patient: found.patient!, allowed: found.allowed!, forbidden: found.forbidden! };
     });
 };
 
@@ -382,22 +382,20 @@ describe('Sign-in for every login role', () => {
   });
 
   it('refuses each sampled role what it must not read', () => {
-    // A search by an unknown patient answers 200 with nothing before any privilege check, so
-    // this searches by text. Records Officer is outside the matrix and holds no Get Observations.
-    api(userFor('Records Officer'), 'GET', `${REST}/obs?q=E2E`, undefined, false).its('status').should('eq', 403);
-    // Pharmacist holds no Get Observations either. LE-39 still answers 200 and returns only the
-    // observation in a module that role may read. The same identifier search as admin must
-    // return both probe observations first, so a Pharmacist miss is the filter, not the search.
-    filteredObservationProbe().then(({ marker, allowed, forbidden }) => {
-      const search = `${REST}/obs?q=${encodeURIComponent(marker)}`;
+    // Pharmacist holds no Get Observations. LE-39 still answers 200 and returns only the observation in a
+    // module that role may read. The same search as admin must return both probe observations first, so a
+    // Pharmacist miss is the filter, not the search.
+    filteredObservationProbe().then(({ patient, allowed, forbidden }) => {
+      const search = `${REST}/obs?patient=${patient}`;
       return asAdmin('GET', search)
         .then(({ status, body }) => {
           expect(status, 'admin observation search').to.eq(200);
           const uuids = (body.results as Array<{ uuid: string }>).map((row) => row.uuid);
-          expect(
-            uuids,
-            'admin observation search by the same OpenMRS ID returns both the TB Screening and Lab Results observations',
-          ).to.include.members([allowed, forbidden]);
+          expect(uuids, 'the TB Screening and Lab Results observations').to.include.members([allowed, forbidden]);
+          // Records Officer is outside the matrix and holds no Get Observations.
+          api(userFor('Records Officer'), 'GET', search, undefined, false).its('status').should('eq', 403);
+          // The Nurse, who records vitals, can.
+          api(userFor('Nurse'), 'GET', search).its('status').should('eq', 200);
           return api(userFor('Pharmacist'), 'GET', search, undefined, false);
         })
         .then(({ status, body }) => {
@@ -408,8 +406,6 @@ describe('Sign-in for every login role', () => {
           expect(uuids, 'filtered to the TB Screening observation').to.have.length(1);
         });
     });
-    // The Nurse, who records vitals, can.
-    api(userFor('Nurse'), 'GET', `${REST}/obs?q=E2E`).its('status').should('eq', 200);
     // Aggregate reports and sync operations, not patients.
     ['National Reporting Officer', 'Sync Administrator', 'ICT Auditor'].forEach((role) => {
       api(userFor(role), 'GET', `${REST}/patient?q=E2E`, undefined, false).its('status').should('eq', 403);

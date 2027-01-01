@@ -62,6 +62,7 @@ import org.openmrs.module.webservices.rest.web.filter.AuthorizationFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.BeanFactoryUtils;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -100,9 +101,10 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 	private FormResource resource;
 	private ProviderAttributeType type;
 
-	@Before public void serverWithAForm() throws Exception {
+	/** Spring's own dispatcher, with the controllers and the checks of this application context. */
+	static DispatcherServlet dispatcher(ApplicationContext parent) throws ServletException {
 		GenericWebApplicationContext web = new GenericWebApplicationContext(new MockServletContext());
-		web.setParent(applicationContext);
+		web.setParent(parent);
 		// The same beans as in openmrs-servlet.xml. The controllers and the check are in the parent.
 		web.registerBean(RequestMappingHandlerMapping.class, () -> {
 			RequestMappingHandlerMapping mapping = new RequestMappingHandlerMapping();
@@ -124,9 +126,13 @@ public class RestAddressesTest extends BaseModuleContextSensitiveTest {
 		web.registerBean(DefaultHandlerExceptionResolver.class);
 		web.registerBean(SimpleControllerHandlerAdapter.class);
 		web.refresh();
-		dispatcher = new DispatcherServlet(web);
+		DispatcherServlet dispatcher = new DispatcherServlet(web);
 		dispatcher.init(new MockServletConfig(web.getServletContext(), "openmrs"));
+		return dispatcher;
+	}
 
+	@Before public void serverWithAForm() throws Exception {
+		dispatcher = dispatcher(applicationContext);
 		ClobDatatypeStorage stored = new ClobDatatypeStorage();
 		stored.setValue(SCHEMA);
 		clob = Context.getDatatypeService().saveClobDatatypeStorage(stored).getUuid();

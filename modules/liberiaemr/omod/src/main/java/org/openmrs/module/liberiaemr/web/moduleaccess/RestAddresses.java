@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.moduleaccess.ClientSearches;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.openmrs.util.PrivilegeConstants;
@@ -32,7 +33,7 @@ import org.springframework.web.servlet.handler.MappedInterceptor;
 
 /**
  * Checks who may use REST addresses. All of them need a signed-in user, except {@link #OPEN}, and those in
- * {@link #RULES} also a privilege. The service or resource behind an address still makes its own checks.
+ * {@link #RULES} also a privilege. A list of clinical records names one patient: see {@link ClientLists}. The service or resource behind an address still makes its own checks.
  *
  * <p>A resource is served at one address. Addresses below a form resource's value are not served.
  *
@@ -90,8 +91,11 @@ public final class RestAddresses implements HandlerInterceptor {
 		if ("DELETE".equals(request.getMethod()) && request.getParameter("purge") != null && COHORT.matcher(address).matches()) {
 			privilege = PrivilegeConstants.PURGE_COHORTS;
 		}
-		return privilege == null || Context.hasPrivilege(privilege)
-		        || refuse(response, HttpServletResponse.SC_FORBIDDEN, "Privilege required: " + privilege);
+		if (privilege != null && !Context.hasPrivilege(privilege)) {
+			return refuse(response, HttpServletResponse.SC_FORBIDDEN, "Privilege required: " + privilege);
+		}
+		return !ClientLists.refused(request, address, String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE)))
+		        || refuse(response, HttpServletResponse.SC_FORBIDDEN, ClientSearches.MESSAGE);
 	}
 
 	/**
