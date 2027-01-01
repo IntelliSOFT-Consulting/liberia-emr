@@ -144,7 +144,7 @@ describe('Appointments', () => {
         expect(second[0].value.uuid).to.eq(concepts['1066']);
         expect(second[0].uuid).not.to.eq(first[0].uuid);
       });
-      asAdmin('GET', `${REST}/person/${context.patient}/attribute/${first[0].uuid}?v=full`).then(({ body }) => {
+      asAdmin('GET', `${REST}/person/${context.patient}/attribute/${first[0].uuid}?v=custom:(uuid,voided,value,auditInfo)`).then(({ body }) => {
         expect(body.voided, 'the earlier answer is kept').to.eq(true);
         expect(body.value.uuid).to.eq(concepts['1065']);
         expect(body.auditInfo.voidedBy.display).to.eq(registrar.username);
