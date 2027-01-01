@@ -293,7 +293,7 @@ For the pre-deployment runtime inventory requirement, see [Legacy national PNC f
 
 ### Form Builder contract (Newborn PNC form)
 
-The source-controlled Newborn PNC form (`newborn-pnc.json`) lives in `content-packages/content-liberia-mch/` bound to `var.form.newborn-pnc.uuid` (`c76afffd-8d4b-37a3-bda0-07510ae3a766`, v1.1) and encounter `Postnatal Visit`.
+The source-controlled Newborn PNC form (`newborn-pnc.json`) lives in `content-packages/content-liberia-mch/` bound to `var.form.newborn-pnc.uuid` (`279a761a-2013-341e-8ad8-eb268a45cffb`, v1.2) and encounter `Postnatal Visit`.
 
 **Newborn PNC is recorded on the newborn's own chart**, male or female. Its current weight is CIEL
 5089, the weight every chart plots, its BCG and 6-week reminders send the user to the Immunizations
@@ -319,6 +319,7 @@ chart, so a report on v1.0 must not assume the patient is the baby.
 | `chlorhexidineAdministration` | Chlorhexidine administration | Coded (radio) | `var.concept.national.chlorhexidine-administration.uuid` | Answers: Before 24hrs / After 24hrs. |
 | `nevirapineStartDate` | Nevirapine start date | Date | `var.concept.national.nevirapine-start-date.uuid` | Date picker. |
 | `complicationsIdentifiedAndManaged` | Complications Identified and Managed | Textarea | `var.concept.national.complications-identified-and-managed.uuid` | Free text. |
+| `returnDate` | Return date | Date | `var.concept.ciel.return-visit-date.uuid` | Optional, from v1.2. See [Return date on the postnatal forms](#return-date-on-the-postnatal-forms). |
 
 ### Form Builder contract (ANC observation forms)
 
@@ -768,7 +769,7 @@ replace it (LE-346).
 The national `2. PNC` v1.0 schema
 (`content-liberia-national/.../ampathforms/pnc-national.json`) remains declared in
 metadata as `published=false` and `retired=false`: unpublished but not retired.
-It is superseded by the published MCH forms `Mother PNC` and `Newborn PNC`, both now v1.1.
+It is superseded by the published MCH forms `Mother PNC` and `Newborn PNC`, both now v1.2.
 
 - `published=false` withdraws the legacy form from new encounter entry while preserving
   its schema and historical encounter associations.
@@ -778,11 +779,11 @@ It is superseded by the published MCH forms `Mother PNC` and `Newborn PNC`, both
   same-name version replacement retirement behavior does not apply. Verify actual runtime
   state before deployment.
 - Mother PNC is released from `pnc-visit.json`, with canonical runtime Form UUID
-  `83b250d5-f347-3ac1-a004-517ea37426b9` (`var.form.pnc-visit.uuid`, v1.1). v1.0 is frozen as
-  `var.form.mother-pnc.v1-0.uuid`.
+  `ae68e0ac-b57c-38fe-bf6f-e64744f59a1a` (`var.form.pnc-visit.uuid`, v1.2). v1.0 and v1.1 are
+  frozen as `var.form.mother-pnc.v1-*.uuid`.
 - Newborn PNC is released from `newborn-pnc.json`, with canonical runtime Form UUID
-  `c76afffd-8d4b-37a3-bda0-07510ae3a766` (`var.form.newborn-pnc.uuid`, v1.1). v1.0 is frozen as
-  `var.form.newborn-pnc.v1-0.uuid`.
+  `279a761a-2013-341e-8ad8-eb268a45cffb` (`var.form.newborn-pnc.uuid`, v1.2). v1.0 and v1.1 are
+  frozen as `var.form.newborn-pnc.v1-*.uuid`.
 
 Before deployment, inventory the target OpenMRS runtime for forms named `Mother PNC` and `Newborn PNC`, including UUID, version, retired status, schemas, encounter counts, and how each form was originally loaded. This runtime inventory is a release prerequisite; the PNC restoration and UUID alignment do not include migration, retirement, or deployment.
 
@@ -813,6 +814,28 @@ The Mother PNC form (`content-packages/content-liberia-mch/configuration/backend
   current DE21 concept. The former DE31 duplicate is not part of the live workbook. It is
   conditionally shown when PPC 4 (42 days) is selected via form hide expression
   `postPartumCare !== '${var.concept.national.ppc-4-received-within-42-days.uuid}'`.
+
+#### Return date on the postnatal forms
+
+Mother PNC and Newborn PNC ask for a *Return date* since v1.2 (LE-700), as the last question. It is the
+antenatal question: CIEL 5096, the same label, and not before the visit date (the hidden `encounterDate`).
+The same day is allowed.
+
+- **Optional**, unlike the antenatal forms. The DAK document ends a postnatal contact with "Schedule
+  follow-up contact or close PNC", so the last contact has no date. Neither form records a death or a
+  transfer, so nothing can hide the question then. Its information text says to leave it blank.
+- **Saving it books an appointment**, as the antenatal date does, and editing it moves the appointment:
+  [appointments.md](appointments.md), section 4. The mother's date books on her record, the newborn's on
+  the newborn's own.
+- **No date is suggested and no schedule is shown.** The sources disagree: day 3, day 7 to 14 and 6 weeks
+  in the DAK document's list of tasks, day 10 in its scenario, and 24 hours, 7, 28 and 42 days in the
+  answers of both forms.
+
+Questions for the clinical lead:
+
+1. Which postnatal schedule applies to mother and baby? Once agreed, the form can show it.
+2. Should the date be required, except at the last contact?
+3. Mother and baby usually return together. Is one appointment for each wanted, or one for both?
 
 #### DE14 Complications
 

@@ -93,6 +93,9 @@ Screening and Nutrition Programme Admission. Any later form that records this co
 - ANC Follow-up Visit records it too since v1.3 (LE-346), and books the same way as ANC initial.
 - Antenatal Follow-up Attempt records it when a woman is re-booked (LE-671,
   [antenatal-followup.md](antenatal-followup.md)).
+- Mother PNC and Newborn PNC record it since v1.2 (LE-700). There it is optional, and a blank date books
+  nothing ([mch.md](mch.md), *Return date on the postnatal forms*). Their service should be Postnatal Care,
+  which exists (§2). They book it once forms have their own service; until then they book the default.
 
 Known limits:
 
