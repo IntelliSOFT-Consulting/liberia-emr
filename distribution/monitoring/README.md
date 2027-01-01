@@ -24,7 +24,7 @@ read-only; only the two exporters are built into images.
 
 | | Facility | Central |
 | --- | --- | --- |
-| `prometheus` (`prom/prometheus:v2.53.4`) | `sync` profile | always |
+| `prometheus` (`prom/prometheus:v2.53.5`) | `sync` profile | always |
 | `alertmanager` (`prom/alertmanager:v0.27.0`) | `sync` profile | always |
 | `cert-expiry` | — | always |
 | `sync-capture` | `sync` profile | — |
@@ -201,9 +201,9 @@ sync-eip.md 5.5), one series per facility that has sent a digest.
 
 ```bash
 docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
-  prom/prometheus:v2.53.4 test rules /m/tests/rules-central-test.yml
+  prom/prometheus:v2.53.5 test rules /m/tests/rules-central-test.yml
 docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
-  prom/prometheus:v2.53.4 test rules /m/tests/rules-facility-test.yml
+  prom/prometheus:v2.53.5 test rules /m/tests/rules-facility-test.yml
 distribution/monitoring/tests/sync-capture-test.sh
 distribution/monitoring/tests/module-check-test.sh
 ```

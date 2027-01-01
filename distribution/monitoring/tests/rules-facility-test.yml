@@ -1,6 +1,6 @@
 # promtool unit tests for the capture rules in rules-facility.yml. Run with:
 #   docker run --rm -v "$PWD/distribution/monitoring:/m:ro" --entrypoint promtool \
-#     prom/prometheus:v2.53.4 test rules /m/tests/rules-facility-test.yml
+#     prom/prometheus:v2.53.5 test rules /m/tests/rules-facility-test.yml
 # sync_capture_stalled_seconds is given as it grows, 60 s a minute.
 rule_files:
   - ../rules-facility.yml
