@@ -195,6 +195,12 @@ jobs:
           ./scripts/validate/pharmacy-dispensing.sh
           ./scripts/validate/tests/pharmacy-dispensing.test.sh
           node --test distribution/frontend/patch-dispensing-pharmacy.test.cjs
+      # LE-703: the server answers exactly the lists over all patients that the pinned apps ask for. Downloads the
+      # apps from npm. An update that asks for more fails here, and not as a 403 on the page.
+      - name: The server answers the lists that the pinned apps ask for
+        run: |
+          node --test scripts/validate/tests/page-lists.test.cjs
+          node scripts/validate/page-lists.cjs
       # LE-697: references only here, as above.
       - name: The allergy form has its lists
         run: |

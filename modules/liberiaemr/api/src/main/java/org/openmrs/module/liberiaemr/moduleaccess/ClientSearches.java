@@ -43,7 +43,7 @@ public final class ClientSearches implements MethodInterceptor {
 	public static final String MESSAGE = "This search has to name one patient";
 	/** The DAOs whose records belong to a client. */
 	static final List<String> RECORDS = Collections.unmodifiableList(Arrays.asList("Encounter", "Visit", "Observation",
-	    "DiagnosticReport", "Diagnosis", "Condition", "MedicationRequest", "ServiceRequest", "MedicationDispense"));
+	    "DiagnosticReport", "Diagnosis", "Condition", "MedicationRequest", "ServiceRequest", "MedicationDispense", "AllergyIntolerance"));
 	/** Not limited, but a search for patients can include their records. */
 	static final String PATIENT = "Patient";
 
@@ -52,7 +52,10 @@ public final class ClientSearches implements MethodInterceptor {
 	private static final String COMMON_KEY = "common.search.handler";
 	private static final String ID = "_id.property";
 	private static final String REVERSE_INCLUDE_KEY = "_revinclude.search.handler";
-	/** What the work list of the dispensing app sends, as patch-dispensing-pharmacy.cjs builds it. */
+	/**
+	 * What the work list of the dispensing app sends, as patch-dispensing-pharmacy.cjs builds it. {@link PageLists} names
+	 * the records that it includes and the properties of a patient that it searches by.
+	 */
 	private static final Set<String> PHARMACY_KEYS = new HashSet<>(Arrays.asList(PATIENT_KEY, COMMON_KEY, REVERSE_INCLUDE_KEY,
 	    "_include.search.handler", "_exactTotal"));
 	/** The kind of record, and then nothing, {@code _search}, or a uuid. */
@@ -201,7 +204,7 @@ public final class ClientSearches implements MethodInterceptor {
 				if (PATIENT_KEY.equals(key) && !byNameOrIdentifier(asked)) { return false; }
 				if (key.endsWith("include.search.handler")) {
 					for (Object include : (Collection<?>) asked) {
-						if (!key.equals(REVERSE_INCLUDE_KEY) || !"MedicationDispense:prescription".equals(read(include, "getValue"))) { return false; }
+						if (!key.equals(REVERSE_INCLUDE_KEY) || !PageLists.get("prescriptions.revinclude").equals(read(include, "getValue"))) { return false; }
 					}
 				}
 			}
@@ -210,10 +213,10 @@ public final class ClientSearches implements MethodInterceptor {
 	}
 
 	private static boolean byNameOrIdentifier(Object conditions) {
+		List<String> searched = Arrays.asList(PageLists.get("prescriptions.patient").split(","));
 		for (Object condition : tokens(conditions)) {
 			for (Object value : tokens(condition)) {
-				Object chain = read(value, "getChain");
-				if (!"name".equals(chain) && !"identifier".equals(chain)) { return false; }
+				if (!searched.contains(read(value, "getChain"))) { return false; }
 			}
 		}
 		return true;

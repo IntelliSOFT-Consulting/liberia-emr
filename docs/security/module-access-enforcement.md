@@ -156,6 +156,7 @@ Allergies are not a module. The privileges of OpenMRS decide them, for every use
 * For a role without Get Allergies the chart leaves out the Allergies page and the allergy line (`config-national.json`,
   *Display conditions* of the allergies app). These are Lab Technician, Registrar, Records Officer, Facility in-charge,
   Finance and Systems Administrator. Nothing else in their charts changes.
+* A search for allergies names one patient (LE-703). See "A search names one patient".
 * The buttons of the allergies app do not follow privileges. A Pharmacist who presses one is refused, and told so.
 
 ### Roles that open forms
@@ -211,9 +212,10 @@ as well as the privilege of the module.
 
 ### A search names one patient
 
-A list of observations, encounters, diagnoses, conditions, or orders over REST or FHIR names one patient (LE-699). This
-holds for every role. One that names none is answered with 403 and "This search has to name one patient". A change, one
-record by its uuid, and a list that holds no clinical record, such as patients or locations, are not affected.
+A list of observations, encounters, diagnoses, conditions, orders, or allergies over REST or FHIR names one patient
+(LE-699, LE-703). This holds for every role. One that names none is answered with 403 and "This search has to name one
+patient". A change, one record by its uuid, and a list that holds no clinical record, such as patients or locations, are
+not affected.
 
 A patient is named by one reference: `patient=<uuid>` over REST, and `patient=`, `subject=` or `subject:Patient=` over
 FHIR. One encounter names its patient as well, for REST `obs` and `medicationdispense` and for the FHIR resources that
@@ -229,6 +231,8 @@ can be searched by it, and so does one `_id` over FHIR. These do not name a pati
 them, so `Patient?_revinclude=Observation:patient` needs one `_id`. FHIR bundles of several requests are not served. The
 server's own reads, such as the sync, scheduled jobs, and reports with SQL, are not searches of this kind.
 
+REST reads allergies below their patient. A list of patients does not show their allergy status: no page asks for it.
+
 `List Records of All Patients` lifts this for a user, who still reads only what the other rules allow. No role of the
 distribution holds it, because no page needs it. Giving it to a role is a change to the access matrix. A super user is not
 limited.
@@ -243,14 +247,18 @@ These pages list records of all patients, and keep exactly that list:
 | Active visits | `visit` with `includeInactive=false`, with the encounters and observations that the page shows | Get Visits |
 | Wards | emrapi `inpatient/request` and `inpatient/admission`, without discharged patients | Get Admission Locations or Get Beds |
 
-`ClientLists` holds the representation that each page sends. A list over all patients may ask for a reference or for a
-part of that representation, and nothing else, at any level: not `v=default` or `v=full`, and no property that the page
-does not send. Ended visits and queue entries are listed without their encounters. Every `v` of a request counts, also in
+`page-lists.properties` holds the representation that each page sends, for the server and for the check below. A list
+over all patients may ask for a reference or for a part of that representation, and nothing else, at any level: not
+`v=default` or `v=full`, and no property that the page does not send. Ended visits and queue entries are listed without their encounters. Every `v` of a request counts, also in
 a form body. In another list, a custom representation that opens clinical records is refused. The open referrals, the
 overdue antenatal contacts, and the indicator reports have addresses and privileges of their own.
 
-After an upgrade of one of these apps, compare its request with `ClientLists`. A page that asks for more is answered with
-403. If a FHIR DAO cannot be advised when the module starts, that is logged as an error and the server starts. Until it is
+A page that asks for more is answered with 403. `scripts/validate/page-lists.cjs` runs in CI and compares the apps that
+`distro.properties` pins with that file, so an update that changes a request fails there. The message names the app, the
+property, and the list. It also fails when it no longer finds or understands a request. Adding a property shows it to
+every role that opens the page, and needs a second reviewer.
+
+If a FHIR DAO cannot be advised when the module starts, that is logged as an error and the server starts. Until it is
 advised, its searches are refused, and so is a search that includes other records or asks for a page. One record by its
 uuid and a change are answered.
 
@@ -279,7 +287,7 @@ has no size limit. Which searches have to name a patient is decided before: see 
 | DiagnosticReport | All the results and orders that it names. Its encounter decides the module of one that names neither, and of one with a conclusion, which is free text. The view privilege of the encounter type always applies. A matrix role without Get Encounters reads none, and a search that would include reports is answered without them. |
 | ServiceRequest, MedicationRequest | The module of the order type. The view privilege does not apply to orders. |
 | MedicationDispense | Pharmacy |
-| AllergyIntolerance, EpisodeOfCare, and the others | Not decided. They are not module records. |
+| AllergyIntolerance, EpisodeOfCare, and the others | Not decided. They are not module records. A search for allergies names one patient. |
 
 A group whose members were recorded in encounters of different modules, or one more than three groups deep, may be
 counted and then left out by the response filter. No form stores either.

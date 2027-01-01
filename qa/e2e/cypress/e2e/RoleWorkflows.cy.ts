@@ -243,6 +243,10 @@ describe('Facility work as the real roles', () => {
     cy.then(state).its('status').should('eq', 204);
     cy.then(() => statusOf('Clinician', 'PUT', url(), {})).should('be.within', 200, 204);
     cy.then(state).should(({ status, body }) => expect([status, body.results], 'no known allergies').to.deep.eq([200, []]));
+    // Allergies are searched for one client (LE-703).
+    ['Clinician', 'Physician Assistant', 'Nurse', 'Midwife', 'Pharmacist'].forEach((role) =>
+      [`${FHIR}/AllergyIntolerance`, `${REST}/patient?q=QA&v=custom:(uuid,allergyStatus)`].forEach((all) =>
+        cy.then(() => statusOf(role, 'GET', all)).should('eq', 403)));
 
     asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,concept:(uuid))&limit=1`).then(({ body: drugs }) => ciel(21).then((other) => {
       const allergy = (comment: string, ...more: Array<string>) => ({
