@@ -280,18 +280,20 @@ public final class ModuleAccessInstaller {
 		List<String> resources = new ArrayList<>(ClientSearches.RECORDS);
 		resources.add(ClientSearches.PATIENT);
 		for (String resource : resources) {
+			boolean advised = false;
 			try {
-				if (!ClientSearches.advise(Context.getRegisteredComponents(
-				    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), resource)) {
-					log.error("FHIR " + resource + " searches are not limited to one patient");
-				}
+				advised = ClientSearches.advise(Context.getRegisteredComponents(
+				    Class.forName("org.openmrs.module.fhir2.api.dao.Fhir" + resource + "Dao")), resource);
+				if (!advised) { log.error("FHIR " + resource + " searches are refused, because their DAO could not be advised"); }
 			}
 			catch (ClassNotFoundException e) {
 				log.info("FHIR " + resource + " searches are not advised; FHIR is not installed");
+				advised = true;
 			}
-			catch (RuntimeException e) {
-				log.error("FHIR " + resource + " searches are not limited to one patient", e);
+			catch (RuntimeException | LinkageError e) {
+				log.error("FHIR " + resource + " searches are refused, because their DAO could not be advised", e);
 			}
+			ClientSearches.decided(resource, advised);
 		}
 	}
 

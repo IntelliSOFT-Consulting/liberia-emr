@@ -231,18 +231,22 @@ These pages list records of all patients, and keep exactly that list:
 
 | Page | Request | Who |
 |---|---|---|
-| Laboratory work list | `order` with one `orderTypes` that is a type of test order, and `activatedOnOrAfterDate`. Otherwise only the fulfiller status, the end date, the two `exclude…` flags, and paging | Manage Laboratory. OpenMRS also asks for Get Orders |
+| Laboratory work list | `order` with one `orderTypes` that is a type of test order, and `activatedOnOrAfterDate`. Otherwise only the properties that the page shows, the fulfiller status, the end date, the two `exclude…` flags, and paging | Manage Laboratory. OpenMRS also asks for Get Orders |
 | Dispensing work list | FHIR `MedicationRequest` with `_revinclude=MedicationDispense:prescription`. Otherwise only `_lastUpdated`, `patient.name`, `patient.identifier`, and paging | Manage Pharmacy |
-| Service queues | `queue-entry` with `isEnded=false`, and the encounters of the visit with observations and diagnoses | Get Queue Entries, by the queue module |
-| Active visits | `visit` with `includeInactive=false`, and the encounters with observations | Get Visits |
+| Service queues | `queue-entry` with `isEnded=false`, `visit-queue-entry` without `isEnded=true`, and `queue/<uuid>/entry`, with the encounters, observations and diagnoses that the page shows | Get Queue Entries, by the queue module |
+| Active visits | `visit` with `includeInactive=false`, with the encounters and observations that the page shows | Get Visits |
 | Wards | emrapi `inpatient/request` and `inpatient/admission`, without discharged patients | Get Admission Locations or Get Beds |
 
-Any list of visits or queue entries without those records is as before, such as the count of today's visits. The open
-referrals, the overdue antenatal contacts, and the indicator reports have addresses and privileges of their own. In
-another list, a custom representation that opens encounters, observations, orders, or diagnoses is refused.
+`ClientLists` holds the representation that each page sends. A list over all patients may ask for a reference or for a
+part of that representation, and nothing else, at any level: not `v=default` or `v=full`, and no property that the page
+does not send. Ended visits and queue entries are listed without their encounters. Every `v` of a request counts, also in
+a form body. In another list, a custom representation that opens clinical records is refused. The open referrals, the
+overdue antenatal contacts, and the indicator reports have addresses and privileges of their own.
 
-After an upgrade of one of these apps, compare its request with this table. A page that asks for more is answered with 403.
-If a FHIR DAO cannot be advised when the module starts, that is logged as an error.
+After an upgrade of one of these apps, compare its request with `ClientLists`. A page that asks for more is answered with
+403. If a FHIR DAO cannot be advised when the module starts, that is logged as an error and the server starts. Until it is
+advised, its searches are refused, and so is a search that includes other records or asks for a page. One record by its
+uuid and a change are answered.
 
 ### FHIR searches
 

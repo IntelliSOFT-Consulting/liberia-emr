@@ -112,6 +112,14 @@ public class ClinicalResponseFilter implements Filter {
 			chain.doFilter(request, response);
 			return;
 		}
+		if (isFhir(http.getRequestURI()) || isFhir(resolved(http))) {
+			// FHIR reads the address as it was written.
+			String written = String.valueOf(http.getRequestURI()).substring(http.getContextPath() == null ? 0 : http.getContextPath().length());
+			if (closed(http, resolved(http)) || closed(http, written)) {
+				noPatient((HttpServletResponse) response, false);
+				return;
+			}
+		}
 		RequestUserContext own = RequestUserContext.begin(resolved(http));
 		try { filter(http, response, chain); }
 		finally { RequestUserContext.end(own); }
@@ -160,16 +168,23 @@ public class ClinicalResponseFilter implements Filter {
 		// Asked again, because every decision above was made for the user of the session at that moment.
 		if (decided == null || RequestUserContext.readerLeft()) { RequestUserContext.refuse(answer, isGzip(rendered)); }
 		else if (ModuleAccessGuard.foundTooMany()) { instead(answer, HttpServletResponse.SC_BAD_REQUEST, TOO_MANY, isGzip(rendered)); }
-		else if (ClientSearches.refused()) {
-			answer.setContentType("application/fhir+json;charset=UTF-8");
-			instead(answer, HttpServletResponse.SC_FORBIDDEN, NO_PATIENT, isGzip(rendered));
-		}
+		else if (ClientSearches.refused()) { noPatient(answer, isGzip(rendered)); }
 		else { write(answer, decided); }
 		}
 		finally {
 			if (fhir) { ClientSearches.end(); }
 			if (hold || orders) { ModuleAccessGuard.releaseHeld(); }
 		}
+	}
+
+	private static boolean closed(HttpServletRequest request, String path) {
+		// The parameters are not touched otherwise: that would read a form body before FHIR does.
+		return ClientSearches.closed(request.getMethod(), path, () -> request.getParameterMap().keySet());
+	}
+
+	private static void noPatient(HttpServletResponse answer, boolean compressed) throws IOException {
+		answer.setContentType("application/fhir+json;charset=UTF-8");
+		instead(answer, HttpServletResponse.SC_FORBIDDEN, NO_PATIENT, compressed);
 	}
 
 	/** A message in place of the answer that was rendered. */

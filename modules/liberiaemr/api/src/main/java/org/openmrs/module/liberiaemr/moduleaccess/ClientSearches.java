@@ -16,6 +16,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.lang3.StringUtils;
@@ -51,6 +55,10 @@ public final class ClientSearches implements MethodInterceptor {
 	/** What the work list of the dispensing app sends, as patch-dispensing-pharmacy.cjs builds it. */
 	private static final Set<String> PHARMACY_KEYS = new HashSet<>(Arrays.asList(PATIENT_KEY, COMMON_KEY, REVERSE_INCLUDE_KEY,
 	    "_include.search.handler", "_exactTotal"));
+	/** The kind of record, and then nothing, {@code _search}, or a uuid. */
+	private static final Pattern ADDRESS = Pattern.compile("/(?:ws/fhir2/R[34]|(?:ms|moduleServlet)/fhir2(?:R3)?Servlet)/([A-Za-z]+)(?:/(?:(_search)|([^/;$_][^/;]*)))?/?");
+	/** The DAOs that could not be advised. */
+	private static final Set<String> open = ConcurrentHashMap.newKeySet();
 	private static final ThreadLocal<Request> current = new ThreadLocal<>();
 	private final String resource;
 
@@ -70,6 +78,36 @@ public final class ClientSearches implements MethodInterceptor {
 
 	/** Whether a search of this request was refused. FHIR would answer that as a server error. */
 	public static boolean refused() { return current.get() != null && current.get().refused; }
+
+	/** Whether the searches of this DAO are decided here. */
+	static void decided(String resource, boolean advised) {
+		if (advised) { open.remove(resource); }
+		else { open.add(resource); }
+	}
+
+	/**
+	 * While a DAO could not be advised, its searches are refused, with every search that could reach them: one that
+	 * includes other records, and a page of an earlier search. One record by its uuid, a change, and a search for other
+	 * records are answered. Only an address that is understood is.
+	 */
+	public static boolean closed(String method, String path, Supplier<Set<String>> parameters) {
+		if (open.isEmpty() || ModulePrivileges.own(ALL_PATIENTS)) { return false; }
+		Matcher address = ADDRESS.matcher(String.valueOf(path));
+		if (!address.matches()) { return true; }
+		for (String parameter : parameters.get()) { if (parameter.matches("(_include|_revinclude|_getpages).*")) { return true; } }
+		boolean search = address.group(2) != null || (address.group(3) == null && !"POST".equals(method));
+		return search && reaches(address.group(1));
+	}
+
+	private static boolean reaches(String kind) {
+		switch (kind) {
+			case "Encounter": return open.contains(kind) || open.contains("Visit");
+			case "Condition": return open.contains(kind) || open.contains("Diagnosis");
+			case "Immunization": return open.contains("Observation");
+			case "ProcedureRequest": return open.contains("ServiceRequest");
+			default: return open.contains(kind) && !PATIENT.equals(kind);
+		}
+	}
 
 	/** False unless every bean is advised. */
 	static boolean advise(List<?> beans, String resource) {

@@ -146,6 +146,46 @@ public class ClientSearchesTest extends BaseModuleContextSensitiveTest {
 		assertFalse(ClientSearches.advise(null, "Observation"));
 	}
 
+	/** A DAO that could not be advised when the module started. */
+	@Test public void theSearchesOfADaoThatIsNotAdvisedAreRefused() throws Exception {
+		String[] open = { "GET Patient?name=a", "POST Patient/_search", "GET Patient/a", "GET Observation/a", "PUT Observation/a", "POST Observation", "GET Location",
+		        "GET Encounter?patient=a", "GET metadata" };
+		String[] closed = { "GET Observation?patient=a", "GET Observation/?code=a", "HEAD Observation", "GET Observation/_search", "POST Observation/_search",
+		        "GET Observation/$lastn?patient=a", "GET Immunization?patient=a", "GET %4fbservation", "GET Observation;a=b", "GET Patient/a/$everything",
+		        "GET Patient?_revinclude=Observation:patient", "GET Encounter?patient=a&_revinclude:iterate=Observation:encounter", "GET ?_getpages=a" };
+		ClientSearches.decided("Observation", ClientSearches.advise(Collections.singletonList(new Object()), "Observation"));
+		try {
+			for (String role : new String[] { "Physician Assistant", "Facility in-charge", "Nurse", "Clinician" }) {
+				ShippedRoles.signIn(role, ShippedRoles.all().get(role));
+				for (String address : open) { assertEquals(role + address, 200, at(address).getStatus()); }
+				for (String address : closed) { assertRefused(role + address, at(address)); }
+			}
+			ClientSearches.decided("Visit", false);
+			ClientSearches.decided("Diagnosis", false);
+			ClientSearches.decided("ServiceRequest", false);
+			for (String address : new String[] { "GET Encounter?patient=a", "GET Condition?patient=a", "GET ServiceRequest", "GET ProcedureRequest" }) {
+				assertRefused(address, at(address));
+			}
+			Context.authenticate("admin", "test");
+			assertEquals(200, at(closed[0]).getStatus());
+		}
+		finally { for (String resource : ClientSearches.RECORDS) { ClientSearches.decided(resource, true); } }
+		ShippedRoles.signIn("Nurse", ShippedRoles.all().get("Nurse"));
+		assertEquals("after a restart that advised it", 200, at(closed[0]).getStatus());
+	}
+
+	private static MockHttpServletResponse at(String written) throws Exception {
+		String[] address = written.split("[ ?]");
+		MockHttpServletRequest request = new MockHttpServletRequest(address[0], "/openmrs/ws/fhir2/R4/" + address[1]);
+		request.setContextPath("/openmrs");
+		request.setServletPath("/ws");
+		request.setPathInfo("/fhir2/R4/" + address[1].replace("%4f", "O").replaceAll(";.*", ""));
+		if (address.length > 2) { for (String parameter : address[2].split("&")) { request.addParameter(parameter.split("=")[0], parameter.split("=")[1]); } }
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		new ClinicalResponseFilter().doFilter(request, response, (req, res) -> res.getWriter().write("{}"));
+		return response;
+	}
+
 	// --- FHIR, as far as this needs it ------------------------------------------------------------
 
 	private static MockHttpServletResponse ask(String method, String resource, Search search) throws Exception {

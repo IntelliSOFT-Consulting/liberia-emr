@@ -48,7 +48,21 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 	private static final String ACTIVE_VISITS = "visit?v=custom:(uuid,patient:(uuid),startDatetime,encounters:(encounterDatetime,obs:(uuid,concept:(uuid,display),value)))"
 	        + "&includeParentLocations=true&includeInactive=false&totalCount=true&location=8d6c993e-c2cc-11de-8d13-0010c6dffd0f";
 	private static final String QUEUE = "v=custom:(uuid,patient:(uuid),visit:(uuid,encounters:(uuid,display,diagnoses,encounterType,obs,voided)),priority)";
-	private static final String WARD_REQUEST = "dispositionType=ADMIT&dispositionLocation=a&v=custom:(dispositionEncounter:full,patient:(uuid),dispositionObsGroup,visit)";
+	/** Word for word. */
+	private static final String ACTIVE_VISITS_WHOLE = "visit?v=custom:(uuid,patient:(uuid,identifiers:(identifier,uuid,identifierType:(name,uuid)),"
+	        + "person:(age,display,gender,uuid,attributes:(value,attributeType:(uuid,display)))),visitType:(uuid,name,display),location:(uuid,name,display),"
+	        + "startDatetime,stopDatetime,encounters:(encounterDatetime,obs:(uuid,concept:(uuid,display),value)))&includeParentLocations=true&includeInactive=false";
+	private static final String QUEUE_WHOLE = "queue-entry?v=custom:(uuid,display,queue,status,patient:(uuid,display,person,identifiers:(uuid,display,identifier,"
+	        + "identifierType)),visit:(uuid,display,startDatetime,encounters:(uuid,display,diagnoses,encounterDatetime,encounterType,obs,encounterProviders,voided),"
+	        + "attributes:(uuid,display,value,attributeType)),priority,priorityComment,sortWeight,startedAt,endedAt,locationWaitingFor,queueComingFrom,"
+	        + "providerWaitingFor,previousQueueEntry)&totalCount=true&isEnded=false";
+	private static final String ADMISSIONS_WHOLE = "currentInpatientLocation=a&v=custom:(visit,patient:(uuid,identifiers:(uuid,display,identifier,identifierType),"
+	        + "voided,person:(uuid,display,gender,age,birthdate,birthtime,preferredName,preferredAddress,dead,deathDate)),"
+	        + "encounterAssigningToCurrentInpatientLocation:(encounterDatetime),currentInpatientRequest:(dispositionLocation,dispositionType,disposition:(uuid,display),"
+	        + "dispositionEncounter:(uuid,display),dispositionObsGroup:(uuid,display),visit:(uuid),patient:(uuid)),"
+	        + "firstAdmissionOrTransferEncounter:(encounterDatetime),currentInpatientLocation,)";
+	private static final String WARD_REQUEST = "dispositionType=ADMIT&dispositionLocation=a&v=custom:(dispositionLocation,dispositionType,disposition,"
+	        + "dispositionEncounter:full,patient:(uuid,identifiers,voided,person:(uuid,display,gender,age)),dispositionObsGroup,visit)";
 	private static final String WARD = "currentInpatientLocation=a&v=custom:(visit,patient:(uuid),firstAdmissionOrTransferEncounter:(encounterDatetime))";
 	private static final List<String> HOLD_LABORATORY = Arrays.asList("Lab Technician", "Midwife", "Physician Assistant", "Facility in-charge",
 	    "Systems Administrator");
@@ -80,9 +94,25 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 		    "visit?includeInactive=false&v=custom:(encounters:(orders))", "visit?includeInactive=false&v=custom:(encounters)",
 		    "visit?includeInactive=&v=custom:(nonVoidedEncounters:(uuid))", ACTIVE_VISITS.replace("=false", "=true"), ACTIVE_VISITS + "&includeInactive=true",
 		    "queue-entry?" + QUEUE, "queue-entry?isEnded=true&" + QUEUE, "queue-entry?isEnded=&" + QUEUE, "queue-entry?isEnded=false&v=full",
-		    "queue-entry?isEnded=false&v=custom:(visit:full)", "queue/a/entry?" + QUEUE, "visit-queue-entry?isEnded=true&" + QUEUE,
+		    "queue-entry?isEnded=false&v=custom:(visit:full)", "queue/a/entry", "queue/a/entry?v=full", "queue/a/entry?v=default",
+		    "queue/a/entry?v=custom:(visit:full)", "queue-entry?isEnded=false&v=default", "visit?v=default", "visit?includeInactive=false&v=default",
+		    "visit?includeInactive=false&v=FULL", "visit?includeInactive=false&v=custom:(uuid)&v=full", "visit?includeInactive=false&v=custom:(uuid,indication)",
+		    active("uuid,encounterType:(uuid),ordersWithoutOrderGroups:(uuid,concept:(display))"), active("obs:(uuid,order:(uuid,concept:(display)))"),
+		    active("obs:(uuid,order)"), active("obs:(concept:(uuid,display,names))"), active("obs"), active("obs:full"), active("orderGroups:(orders)"),
+		    active("conditions:(uuid)"), active("ordersWithoutOrderGroups"), active("ordersWithoutOrdcustom:erGroups"), active("allergies"), active("diagnoses"),
+		    "visit?includeInactive=false&v=custom:(nonVoidedEncounters:(encounterDatetime))", "visit?includeInactive=false&v=custom:(patient:(person:full))",
+		    waiting("ordersWithoutOrderGroups:(uuid,concept:(display))"), waiting("obs:(uuid,order:(uuid))"), waiting("obs:full"), waiting("orderGroups"),
+		    waiting("conditions"), "queue/a/entry?v=custom:(visit:(encounters:(conditions)))", "visit-queue-entry?v=custom:(visit:(encounters:(orderGroups)))",
+		    "location?v=custom:(visit)", "location?v=custom:(a:(previousOrder))",
+		    "location?v=custom:(uuid)&v=custom:(conditions)", LABORATORY.replace("encounter:(uuid,display)", "orderGroup:(orders)"),
+		    LABORATORY.replace("encounter:(uuid,display)", "previousOrder:full"), "visit-queue-entry?isEnded=true&" + QUEUE,
 		    "location?v=custom:(uuid,encounters:(obs))", "patient?q=a&patient=" + patient + "&v=custom:(uuid,obs)");
 	}
+
+	/** The encounters of the active visits, with these properties. */
+	private static String active(String properties) { return "visit?includeInactive=false&v=custom:(uuid,encounters:(" + properties + "))"; }
+
+	private static String waiting(String properties) { return "queue-entry?isEnded=false&v=custom:(visit:(encounters:(" + properties + ")))"; }
 
 	private List<String> onePatient() {
 		return Arrays.asList("obs?patient=" + patient, "obs?patient=" + patient + "&concept=c607c80f-1ea9-4da3-bb88-6276ce8868dd&v=full", "obs?encounter=" + encounter,
@@ -94,7 +124,8 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 	private static List<String> ofPages() {
 		return Arrays.asList(ACTIVE_VISITS, "visit?includeInactive=true&v=custom:(uuid,startDatetime,stopDatetime)&fromStartDate=2020-01-01",
 		    "visit?includeInactive=false&v=custom:(uuid,patient:(uuid,person:(age)),visitType:(uuid),startDatetime)", "visit?includeInactive=false",
-		    "queue-entry?isEnded=false&queue=a&" + QUEUE, "queue-entry?queue=a", "visit-queue-entry?" + QUEUE, "patient?q=a&v=full", "location?v=full",
+		    "queue-entry?isEnded=false&queue=a&" + QUEUE, "queue-entry?queue=a", "queue/a/entry?" + QUEUE, "queue/a/entry?v=ref",
+		    ACTIVE_VISITS_WHOLE, QUEUE_WHOLE, "visit?v=ref", "visit", "queue-entry?isEnded=true&v=custom:(uuid,visit:(uuid,startDatetime))", "visit-queue-entry?" + QUEUE, "patient?q=a&v=full", "location?v=full",
 		    "encountertype?v=default", "order/a?v=custom:(uuid,encounter:full)");
 	}
 
@@ -148,10 +179,19 @@ public class ClientListsTest extends BaseModuleContextSensitiveTest {
 			String admissions = "/rest/**/emrapi/inpatient/admission";
 			assertEquals(name, !wards, lists(requests, WARD_REQUEST));
 			assertEquals(name, !wards, lists(admissions, WARD));
+			assertEquals(name, !wards, lists(admissions, ADMISSIONS_WHOLE));
+			for (String more : new String[] { "", "v=full", "v=default", "v=custom:(visit:full)", "v=custom:(visit:(encounters:(obs)))",
+			        "v=custom:(firstAdmissionOrTransferEncounter:(ordersWithoutOrderGroups))", "v=custom:(currentInpatientRequest:(dispositionEncounter:full))" }) {
+				assertTrue(name + more, lists(admissions, more));
+			}
+			for (String more : new String[] { "", "v=full", "v=custom:(visit:(encounters))", "v=custom:(dispositionEncounter:(obs:(order)))" }) {
+				assertTrue(name + more, lists(requests, more));
+			}
 			assertEquals(name, !wards, lists(admissions, WARD + "&patients=a&patients=b"));
 			assertFalse(name, lists(requests, "patients=a") || lists(admissions, "patients=a"));
 			assertTrue(name, lists(admissions, WARD + "&includeDischarged=true") && lists(admissions, "v=custom:(firstAdmissionOrTransferEncounter:full)"));
 			assertTrue(name, lists("/rest/v1/billing/bill", "v=custom:(visit:(encounters:(obs)))"));
+			assertTrue(name, lists("/rest/v1/billing/bill", "v=custom:(uuid,lineItems:(order:(uuid,concept:(display))))"));
 			assertFalse(name, lists("/rest/v1/billing/bill", "v=full") || lists("/rest/v1/bed", "v=full"));
 		}
 		for (String role : new String[] { "Nurse", "Midwife", "Clinician", "Registrar" }) {
