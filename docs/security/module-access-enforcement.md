@@ -537,6 +537,20 @@ prescription that it names. The page, its rules and who records are in
 
 Giving `Record Medication Doses` to another role is one word in that role's row, with the review that a change of roles needs.
 
+## Imaging requests and reports
+
+An imaging request with its result (LE-716) is one *Imaging Record (request and report)* encounter of the General Consultation module. The page, its rules and the
+open questions are in [radiology.md](../metadata-specs/radiology.md).
+
+| Action | Who |
+|---|---|
+| Read | A matrix role that reads General Consultation, and another user with Get Encounters and Get Observations |
+| Request, cancel | The same, with `Request Imaging` in the user's own roles. Clinician and Physician Assistant hold it |
+| Record done or not done, report, correct | The same, with `Report Imaging` in the user's own roles. Clinician and Physician Assistant hold it |
+| Write one in any other way | Nobody: `DoseWrites`, as for doses. Visits and merges behave as there too |
+
+At central the page is read only and there is no work list.
+
 ## Frontend
 
 Display conditions are presentation. Matrix roles hold Get People, so a module

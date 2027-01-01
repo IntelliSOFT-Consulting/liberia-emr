@@ -48,6 +48,15 @@ export const ANTENATAL_PRIVILEGE: string = overdueAntenatalLink.privileges[0];
 
 export const OVERDUE_ANTENATAL_DASHBOARD: string = overdueAntenatalLink.meta.name;
 
+/** Imaging requests (LE-716): for whoever does the examinations and reports them. */
+const openImagingLink = routes.extensions.find(
+  (extension) => extension.name === 'open-imaging-dashboard-link',
+) as { privileges: Array<string>; meta: { name: string } };
+
+export const IMAGING_PRIVILEGE: string = openImagingLink.privileges[0];
+
+export const IMAGING_DASHBOARD: string = openImagingLink.meta.name;
+
 /**
  * End of day takings (LE-34). A cashier reads their own takings and a holder of the second privilege those of
  * every cashier, so either one shows the link. routes.json asks for all of a list of privileges, so there it is an

@@ -163,6 +163,32 @@
       }
     },
     {
+      "name": "liberia-imaging-link",
+      "component": "imagingLink",
+      "slot": "patient-chart-dashboard-slot",
+      "order": 4.6,
+      "online": true,
+      "offline": false,
+      "meta": {
+        "slot": "patient-chart-imaging-dashboard-slot",
+        "path": "imaging",
+        "title": "Imaging",
+        "columns": 1,
+        "columnSpan": 1,
+        "hideDashboardTitle": true
+      }
+    },
+    {
+      "name": "liberia-imaging",
+      "component": "imaging",
+      "slot": "patient-chart-imaging-dashboard-slot",
+      "online": true,
+      "offline": false,
+      "meta": {
+        "fullWidth": true
+      }
+    },
+    {
       "name": "liberia-sensitive-control",
       "component": "sensitiveControl",
       "slot": "patient-banner-tags-slot",

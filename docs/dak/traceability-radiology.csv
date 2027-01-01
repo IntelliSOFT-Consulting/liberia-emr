@@ -1,0 +1,12 @@
+dak_tab,dak_section,dak_data_element_id,dak_data_element_name,dak_answer_of,dak_data_type,dak_ciel,dak_read_date,decision,layer,domain,liberiaemr_variable,concept_uuid_source,form_field,status,notes
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.NDE1,Imaging type and body part,,Coded,,2027-01-01,implement-local,opd-ipd,concepts,var.concept.imaging.examination.uuid,local,Examination,review,One coded list. Chest X-ray is CIEL 12. Side: var.concept.imaging.side.uuid.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.NDE2,Clinical question,,Text,,2027-01-01,implement-local,opd-ipd,concepts,var.concept.imaging.clinical-question.uuid,local,Clinical question,review,Required.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.NDE3,Pregnancy check,,Coded,,2027-01-01,implement-local,opd-ipd,concepts,var.concept.imaging.pregnancy.uuid,local,Could the client be pregnant?,review,"For an X-ray, unless the client is recorded as male. Unknown is added. radiology.md questions 3 and 4."
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.NDE4,"Findings, impression, advice",,Text,,2027-01-01,implement-local,opd-ipd,concepts,var.concept.imaging.findings.uuid,local,Findings; Conclusion; Limits,review,Conclusion: var.concept.imaging.conclusion.uuid. Advice is written in the conclusion.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.NDE5,Critical finding,,Yes/No with acknowledgement,,2027-01-01,deferred,,,,,,pending,radiology.md question 5.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.FXNREQ.N1,Order with a clinical question,,,,2027-01-01,derived,,,,,Request imaging,review,Order types: radiology.md section 6.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.FXNREQ.N2,Pregnancy prompt before X-ray,,,,2027-01-01,derived,,,,,Could the client be pregnant?,review,Asked with the request and shown to the one who does the examination.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.FXNREQ.N3,Structured report templates,,,,2027-01-01,derived,,,,,Report,review,One template for all examinations.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.FXNREQ.N4,Clinician confirms a critical finding,,,,2027-01-01,deferred,,,,,,pending,radiology.md question 5.
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.3,Place of the film,,Text,,2027-01-01,implement-local,opd-ipd,concepts,var.concept.imaging.film-place.uuid,local,Where the film is kept,review,
+EMR DAK draft 2.4,Radiology (EMR.RAD),EMR.RAD.3,Exposure; repeat images; quality,,,,2027-01-01,deferred,,,,,,pending,radiology.md question 6.
