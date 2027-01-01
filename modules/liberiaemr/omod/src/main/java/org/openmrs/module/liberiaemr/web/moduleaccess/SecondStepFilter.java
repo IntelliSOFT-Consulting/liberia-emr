@@ -10,6 +10,11 @@
 package org.openmrs.module.liberiaemr.web.moduleaccess;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import javax.servlet.FilterConfig;
@@ -18,15 +23,39 @@ import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.moduleaccess.PasswordAge;
 import org.openmrs.module.liberiaemr.moduleaccess.SecondStep;
 
 /**
  * Passes the code of a request on to the sign-in (LE-712). The user is signed in further inside, by the filters of REST and
  * FHIR or by the legacy login page. Whichever it is, the code comes in the header that the OpenMRS authentication module uses.
+ *
+ * <p>A user of a role in {@link SecondStep#GP_ROLES} is served after setting up a second step, in the way of
+ * {@link PasswordChangeFilter}: until then the web services answer 403 with a code that the login app knows. It counts from
+ * the next sign-in, so the session remembers a user who did not have to.
  */
 public class SecondStepFilter implements Filter {
 	static final String CODE_HEADER = "X-Totp-Code";
+	static final String REQUIRED = "liberiaemr.secondStepRequired";
+	static final String PAGE = "/spa/two-factor-auth";
+	private static final String MESSAGE = "You must set up an authenticator app before you can continue.";
+	/** The uuid of the user who did not have to set it up when the session began. */
+	static final String FREE = SecondStepFilter.class.getName() + ".free";
+	static final Set<String> SERVED;
+	static {
+		Set<String> served = new HashSet<>(PasswordChangeFilter.SERVED);
+		String own = " /ws/rest/v1/liberiaemr/secondstep";
+		served.addAll(Arrays.asList("GET" + own, "POST" + own + "/start", "POST" + own + "/confirm"));
+		SERVED = Collections.unmodifiableSet(served);
+	}
+	private static final Log log = LogFactory.getLog(SecondStepFilter.class);
+	/** Accounts already named in the log. */
+	private static final Set<Integer> LOGGED = ConcurrentHashMap.newKeySet();
 
 	@Override
 	public void init(FilterConfig filterConfig) { }
@@ -37,18 +66,55 @@ public class SecondStepFilter implements Filter {
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		HttpServletResponse answer = (HttpServletResponse) response;
 		FilterMarks.ran(request, SecondStepFilter.class);
+		String path = ClinicalResponseFilter.resolved(http);
+		boolean webService = PasswordChangeFilter.webService(path) || PasswordChangeFilter.webService(http.getRequestURI());
+		boolean served = ClinicalResponseFilter.describesTheServer(http)
+		        || (webService ? PasswordChangeFilter.served(http, path, SERVED) : !PasswordChangeFilter.page(path));
 		if (Context.isAuthenticated()) {
-			chain.doFilter(request, response);
+			// Also for what is served, so that the session remembers it once it is set up.
+			if (!waiting(http, Context.getAuthenticatedUser()) || served) { chain.doFilter(request, response); }
+			else if (webService) { PasswordChangeFilter.refuse(http, answer, REQUIRED, MESSAGE); }
+			else { answer.sendRedirect((http.getContextPath() == null ? "" : http.getContextPath()) + PAGE); }
 			return;
 		}
+		HttpSession session = http.getSession(false);
+		if (session != null) { session.removeAttribute(FREE); }
 		if (!PasswordChangeFilter.inSession(SecondStep::prepare) && (http.getHeader("Authorization") != null || http.getRequestURI().contains("loginServlet"))) {
-			RestAddresses.refuse((HttpServletResponse) response, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+			RestAddresses.refuse(answer, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
 			    "Signing in is not possible at the moment. An administrator has to look at the log of the server");
 			return;
 		}
+		if (webService && !served) { RequestUserContext.endWithoutSecondStep(); }
 		SecondStep.begin(http.getHeader(CODE_HEADER));
 		try { chain.doFilter(request, response); }
+		catch (RequestUserContext.Waiting signedIn) {
+			if (!signedIn.secondStep) { throw signedIn; }
+			if (LOGGED.add(signedIn.user)) {
+				log.warn("User " + signedIn.user + " must set up a second step of signing in. Until then its requests are refused."
+				        + " If a service signs in with this account, name it in " + PasswordAge.GP_SERVICES);
+			}
+			response.reset();
+			PasswordChangeFilter.refuse(http, answer, REQUIRED, MESSAGE);
+		}
 		finally { SecondStep.end(); }
+	}
+
+	/** Costs nothing in a session that began without it. */
+	private static boolean waiting(HttpServletRequest http, User user) {
+		if (notYet(http, user)) { return false; }
+		if (required(user)) { return true; }
+		HttpSession session = http.getSession(false);
+		if (session != null && user != null) { session.setAttribute(FREE, user.getUuid()); }
+		return false;
+	}
+
+	static boolean required(User user) { return PasswordChangeFilter.inSession(() -> SecondStep.required(user)); }
+
+	/** Whether this user did not have to set it up when the session began. */
+	public static boolean notYet(HttpServletRequest http, User user) {
+		HttpSession session = http.getSession(false);
+		return user != null && session != null && user.getUuid().equals(session.getAttribute(FREE));
 	}
 }

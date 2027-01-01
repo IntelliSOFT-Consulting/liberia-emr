@@ -45,6 +45,7 @@ final class RequestUserContext extends UserContext {
 	/** The user of this request, from the start or from the moment it signed in. Null for a visitor. */
 	private transient User reader;
 	private transient boolean endWhenWaiting;
+	private transient boolean endWithoutSecondStep;
 
 	RequestUserContext(UserContext session) {
 		super(null);
@@ -101,14 +102,25 @@ final class RequestUserContext extends UserContext {
 		if (current instanceof RequestUserContext) { ((RequestUserContext) current).endWhenWaiting = true; }
 	}
 
+	/** See {@link SecondStepFilter}. The same for a user who has to set up a second step of signing in. */
+	static void endWithoutSecondStep() {
+		UserContext current;
+		try { current = Context.getUserContext(); }
+		catch (APIException none) { return; }
+		if (current instanceof RequestUserContext) { ((RequestUserContext) current).endWithoutSecondStep = true; }
+	}
+
 	/** Not an exception, because the filter that signs a user in goes on after any exception. */
 	static final class Waiting extends Error {
 		private static final long serialVersionUID = 1L;
 		final Integer user;
+		/** For the second step, and not for a new password. */
+		final boolean secondStep;
 
-		Waiting(Integer user) {
-			super("The password has to be changed", null, false, false);
+		Waiting(Integer user, boolean secondStep) {
+			super("Something has to be done before this user is served", null, false, false);
 			this.user = user;
+			this.secondStep = secondStep;
 		}
 	}
 
@@ -140,10 +152,11 @@ final class RequestUserContext extends UserContext {
 	public Authenticated authenticate(Credentials credentials) throws ContextAuthenticationException {
 		Authenticated authenticated = session.authenticate(credentials);
 		reader = session.getAuthenticatedUser();
-		if (endWhenWaiting && PasswordChangeFilter.waiting(reader)) {
+		boolean mustChange = endWhenWaiting && PasswordChangeFilter.waiting(reader);
+		if (mustChange || endWithoutSecondStep && SecondStepFilter.required(reader)) {
 			Integer user = reader.getUserId();
 			logout();
-			throw new Waiting(user);
+			throw new Waiting(user, !mustChange);
 		}
 		return authenticated;
 	}

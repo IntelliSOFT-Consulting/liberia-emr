@@ -25,7 +25,7 @@ one is a contract breach. Never scaffold a looser default (IMPLEMENTATION.md §1
 | A5 | No reuse of last 3 passwords | history = 3 | `gp-security.xml` → `liberiaemr.password.history=3`; `PasswordAge` in `modules/liberiaemr` | **Partial** — built and tested (LE-711), to be checked on a running server |
 | A6 | Lockout after failed attempts | 5 attempts | `gp-security.xml` → `security.allowedFailedLoginsBeforeLockout=4` (locks on failure 5); `security.unlockAccountWaitingTime=5` minutes | **Partial** — existing-install configuration update verified; REST authentication checks pending ([evidence](account-lockout-verification.md)) |
 | A7 | Session timeout | 10 minutes of human inactivity | Login-app idle watcher and Tomcat `conf/web.xml` `session-timeout` — see below | **Partial** |
-| A8 | Second step of signing in | a code of an authenticator app after the password | `liberiaemr.secondStep.enabled`; `SecondStep` in `modules/liberiaemr` — see below | **Optional, off** — built and tested (LE-712), to be checked on a running server before it is turned on |
+| A8 | Second step of signing in | a code of an authenticator app after the password | `liberiaemr.secondStep.enabled`, `liberiaemr.secondStep.roles`; `SecondStep` in `modules/liberiaemr` — see below | **Optional, off** — built and tested (LE-712), to be checked on a running server before it is turned on |
 
 ### A4 / A5 — password expiry and history
 
@@ -135,7 +135,8 @@ use it. It is off as shipped, and turning it on is a decision of the MOH ICT Uni
 
 - The codes are those of the OpenMRS authentication module (2.6.0). The `liberiaemr` module adds what it does not have: each
   code works once, wrong codes are limited (five, then five minutes, then twice as long each time), and ten recovery codes.
-- It holds for the login page, REST and FHIR alike. Who has not set it up notices nothing.
+- It holds for the login page, REST and FHIR alike. Who has not set it up notices nothing, unless a role must have it:
+  the roles are named in `liberiaemr.secondStep.roles`, and none is named as shipped. Accounts of services are left out (A4).
 - The secrets are encrypted with a key that is only in the settings of the server. Recovery codes are kept as salted hashes.
   Nothing of it is in the log, the audit log, the sync or an export. `validate-content.sh` checks the sync.
 - An administrator who may edit the account can take it away, which the audit log records. The way back when nobody can, and

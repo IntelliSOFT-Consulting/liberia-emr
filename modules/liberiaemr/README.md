@@ -291,6 +291,12 @@ and password follow the same rule.
 | `POST /recoverycodes` `{code}` | ten new ones; the earlier ones end |
 | `DELETE /{user uuid}` | takes it away from somebody else. Needs Edit Users and every privilege of that account. Writes `SecondStepReset` to the audit log first |
 
+**Roles that must have it.** `liberiaemr.secondStep.roles` names them; empty as shipped. Such a user reads `required: true` in
+`secondStep` of the session. `SecondStepFilter` answers `403` with the code `liberiaemr.secondStepRequired` to everything but what
+[a password that must be changed](#a-password-that-must-be-changed) leaves open and the first three rows above, and leads the legacy
+pages to the page of the login app. It counts from the next sign-in. The accounts in `liberiaemr.password.serviceAccounts` are left out, and
+so is everybody while the second step cannot be set up on the server.
+
 **Key.** `LIBERIAEMR_SECOND_STEP_KEY`, or the path in `LIBERIAEMR_SECOND_STEP_KEY_FILE`: 16 or 32 bytes in Base64. The secret
 of each user is encrypted with it (AES-GCM) and bound to that user. `SecondStep` writes its two tables past Hibernate, so the audit log does
 not see them.

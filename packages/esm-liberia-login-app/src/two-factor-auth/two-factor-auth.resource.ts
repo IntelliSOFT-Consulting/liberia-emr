@@ -19,9 +19,13 @@ export interface Offer {
 }
 
 /** What the server tells about the second step: why it stopped a sign-in, or whether it is set up. */
-type SecondStepSession = Session & { secondStep?: Partial<Stopped> & { available?: boolean; enrolled?: boolean } };
+type SecondStepSession = Session & { secondStep?: Partial<Stopped> & { available?: boolean; enrolled?: boolean; required?: boolean } };
 
 export const secondStepOf = (session: Session | null | undefined) => (session as SecondStepSession | undefined)?.secondStep;
+
+/** A user of a role that must have it, and who has not set it up. The server serves nothing else until then. */
+export const mustSetUpSecondStep = (session: Session | null | undefined) =>
+  Boolean(session?.authenticated && secondStepOf(session)?.required);
 
 export function stoppedAtCode(session: Session | null | undefined): Stopped | undefined {
   const told = session?.authenticated ? undefined : secondStepOf(session);

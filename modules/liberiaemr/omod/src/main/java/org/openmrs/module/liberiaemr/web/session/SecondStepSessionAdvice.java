@@ -15,12 +15,14 @@ import java.util.Map;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.moduleaccess.SecondStep;
+import org.openmrs.module.liberiaemr.web.moduleaccess.SecondStepFilter;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.openmrs1_9.SessionController1_9;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
@@ -43,7 +45,7 @@ public class SecondStepSessionAdvice implements ResponseBodyAdvice<Object> {
 		User user = Context.isAuthenticated() ? Context.getAuthenticatedUser() : null;
 		Map<String, Object> told = user == null ? stopped(SecondStep.current())
 		        // Not for the short form that an open page asks for every minute.
-		        : ((Map<?, ?>) body).get("user") instanceof Map && SecondStep.enabled() ? settled(user) : null;
+		        : ((Map<?, ?>) body).get("user") instanceof Map && SecondStep.enabled() ? settled(user, request) : null;
 		if (told != null) { ((Map<String, Object>) body).put(SECOND_STEP, told); }
 		return body;
 	}
@@ -58,10 +60,13 @@ public class SecondStepSessionAdvice implements ResponseBodyAdvice<Object> {
 		return told;
 	}
 
-	private static Map<String, Object> settled(User user) {
+	private static Map<String, Object> settled(User user, ServerHttpRequest request) {
 		Map<String, Object> told = new LinkedHashMap<>();
 		told.put("available", SecondStep.available());
 		told.put("enrolled", SecondStep.enrolled(user));
+		boolean notYet = request instanceof ServletServerHttpRequest
+		        && SecondStepFilter.notYet(((ServletServerHttpRequest) request).getServletRequest(), user);
+		if (!notYet && SecondStep.required(user)) { told.put("required", true); }
 		return told;
 	}
 }

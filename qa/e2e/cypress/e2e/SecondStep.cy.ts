@@ -8,15 +8,21 @@ import { admin, api, asAdmin, type Auth, createUser, REST, runPassword } from '.
  */
 
 const SETTING = 'liberiaemr.secondStep.enabled';
+const ROLES = 'liberiaemr.secondStep.roles';
+const SERVICES = 'liberiaemr.password.serviceAccounts';
+const REQUIRED = 'liberiaemr.secondStepRequired';
 const STEP = `${REST}/liberiaemr/secondstep`;
 const PATIENTS = `${REST}/patient?q=e2e`;
 const FHIR = '/openmrs/ws/fhir2/R4/Location?_count=1';
 
 describe('A code after the password', () => {
   const made: Array<string> = [];
-  let shipped: string;
+  const shipped: Record<string, string> = {};
 
-  const turn = (value: string) => asAdmin('POST', `${REST}/systemsetting/${SETTING}`, { value });
+  const set = (setting: string, value: string) => asAdmin('POST', `${REST}/systemsetting/${setting}`, { value });
+  const turn = (value: string) => set(SETTING, value);
+  const loadPages = () =>
+    loadLocalEsms([{ module: '@liberiaemr/esm-liberia-login-app', dir: 'esm-liberia-login-app', needs: 'second-step-link' }]);
   const codeOf = (secret: string, away: number) => cy.task<string>('authenticatorCode', { secret, away }, { log: false });
 
   const account = (name: string, role = 'Nurse') => {
@@ -54,18 +60,21 @@ describe('A code after the password', () => {
   before(() => {
     // The database is that of the local stack, so the accounts must be made there too.
     expect(Cypress.config('baseUrl'), 'base URL').to.match(/^https:\/\/localhost(\/|$)/);
-    asAdmin('GET', `${REST}/systemsetting/${SETTING}?v=full`).then(({ body }) => {
-      shipped = body.value ?? 'false';
-    });
+    [SETTING, ROLES, SERVICES].forEach((setting) =>
+      asAdmin('GET', `${REST}/systemsetting/${setting}?v=full`).then(({ body }) => {
+        shipped[setting] = body.value ?? '';
+      }),
+    );
   });
 
   after(() => {
-    turn(shipped);
+    Object.entries(shipped).forEach(([setting, value]) => set(setting, value));
     made.forEach((uuid) => asAdmin('DELETE', `${REST}/user/${uuid}?reason=e2e`));
   });
 
   it('is off as the distribution ships it', () => {
-    expect(shipped).to.eq('false');
+    expect(shipped[SETTING]).to.eq('false');
+    expect(shipped[ROLES]).to.eq('');
     account('off').then(({ user }) => {
       api(user, 'POST', `${STEP}/start`, {}, false).its('status').should('eq', 503);
       api(user, 'GET', `${REST}/session`).its('body').should('not.have.property', 'secondStep');
@@ -150,11 +159,49 @@ describe('A code after the password', () => {
     });
   });
 
+  it('comes before anything else for a role that must have it, and not for a service', () => {
+    const page = new AuthenticationPage();
+    turn('true');
+    set(ROLES, 'Pharmacist');
+    account('role', 'Pharmacist').then(({ user }) => {
+      api(user, 'GET', `${REST}/session`).its('body.secondStep.required').should('eq', true);
+      api(user, 'GET', PATIENTS, undefined, false).then(({ status, body }) => {
+        expect(status).to.eq(403);
+        expect(body.error.code).to.eq(REQUIRED);
+      });
+      api(user, 'GET', FHIR, undefined, false).then(({ status, body }) => {
+        expect(status).to.eq(403);
+        expect(body.issue[0].details.coding[0].code).to.eq(REQUIRED);
+      });
+
+      loadPages();
+      cy.clearCookies();
+      page.visitPage();
+      page.verifyLoginPageLoaded();
+      cy.get('#username').type(user.username);
+      cy.get('#password').type(user.password, { log: false });
+      cy.contains('button', 'Log in').should('be.enabled').click();
+      cy.contains('You must set up an authenticator app', { timeout: 30000 }).should('be.visible');
+      cy.visit('/openmrs/spa/home');
+      cy.location('pathname', { timeout: 30000 }).should('match', /\/two-factor-auth$/);
+
+      enrol(user).then(({ secret }) =>
+        codeOf(secret, 1).then((code) => withCode(user, PATIENTS, code).its('status').should('eq', 200)),
+      );
+    });
+    account('service', 'Pharmacist').then(({ user }) => {
+      set(SERVICES, [shipped[SERVICES], user.username].filter(Boolean).join(', '));
+      worksWithPassword(user);
+    });
+    account('other').then(({ user }) => worksWithPassword(user));
+    cy.then(() => set(ROLES, shipped[ROLES]));
+  });
+
   it('is set up on its page, and asked for on the login page', () => {
     const page = new AuthenticationPage();
     turn('true');
     account('page').then(({ user }) => {
-      loadLocalEsms([{ module: '@liberiaemr/esm-liberia-login-app', dir: 'esm-liberia-login-app', needs: 'second-step-link' }]);
+      loadPages();
       cy.clearCookies();
       page.visitPage();
       page.verifyLoginPageLoaded();

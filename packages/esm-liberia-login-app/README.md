@@ -95,6 +95,8 @@ session tells in `secondStep` what to show.
 
 - **Setting it up**: user menu, Two-Factor Authentication. The page shows a QR code and the key to type, asks for one code,
   and then shows the recovery codes once. The same page is for another phone and for new recovery codes.
+- **A role that must have it**: after the password, and after a new password if one is asked for, every address leads to this
+  page until it is set up. Then the sign-in goes on with the location.
 - **Signing in**: when the server asks for the code, the login page shows a field for it, and keeps the password in memory until
   the code is right or the user goes back. Each refusal has its own text. The one for a code of another time shows the time of the server.
 

@@ -9,6 +9,7 @@ internet. Both need the right time.
 | Setting | As shipped | |
 | --- | --- | --- |
 | `liberiaemr.secondStep.enabled` | `false` | `true`: users can set it up, and who has done so is asked for the code |
+| `liberiaemr.secondStep.roles` | empty | names of roles, divided by commas, that must have it |
 
 ## 1. Turn it on
 
@@ -33,6 +34,19 @@ internet. Both need the right time.
 
 Nothing changes for a user who has not set it up. Do not set it up for an account that a
 [service signs in with](deploy.md#password-age): a service cannot enter a code.
+
+**Roles that must have it.** Turn it on first, and give these users a few days to set it up. Then name the roles with the same call
+on `liberiaemr.secondStep.roles`, for example `{"value": "Systems Administrator, Facility in-charge"}`:
+
+- Who has such a role, also through another one, is led to the page of section 2 at the next sign-in, and is served nothing
+  else until it is set up. Work that is under way goes on.
+- Each of these users needs a phone with the app at that sign-in. Check this before you name the role.
+- **Name the accounts of services first** in `liberiaemr.password.serviceAccounts` ([how to find them](deploy.md#password-age)).
+  They are left out. Any other program with such a role gets `403` with the code `liberiaemr.secondStepRequired`, and the
+  backend log names the user once.
+- Without the key of step 1 nobody has to set it up, and the backend log says that the key is missing.
+
+The content packages leave both settings alone, so an upgrade keeps them.
 
 ## 2. Set it up, as a user
 
@@ -117,6 +131,8 @@ it off in the database, and restart the backend:
 ```sql
 UPDATE global_property SET property_value = 'false' WHERE property = 'liberiaemr.secondStep.enabled';
 ```
+
+The same statement helps when a role must have it and nobody of that role has a phone at hand.
 
 ## What is kept where
 

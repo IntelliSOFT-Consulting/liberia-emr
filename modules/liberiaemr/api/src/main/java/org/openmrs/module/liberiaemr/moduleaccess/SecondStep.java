@@ -24,8 +24,10 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import javax.crypto.Cipher;
@@ -51,6 +53,8 @@ import org.openmrs.util.Security;
 public final class SecondStep {
 	/** Whether users can set up a second step, and are asked for it. */
 	public static final String GP_ENABLED = "liberiaemr.secondStep.enabled";
+	/** Names of roles, divided by commas. Who has one of them, also through another role, must set up a second step. */
+	public static final String GP_ROLES = "liberiaemr.secondStep.roles";
 	/** 16 or 32 bytes in Base64, or the file that holds them. */
 	static final String ENV_KEY = "LIBERIAEMR_SECOND_STEP_KEY";
 	static final String ENV_KEY_FILE = "LIBERIAEMR_SECOND_STEP_KEY_FILE";
@@ -235,6 +239,19 @@ public final class SecondStep {
 
 	public static boolean enrolled(User user) {
 		return PasswordAge.inTransaction(connection -> row(connection, user.getUserId(), false) != null);
+	}
+
+	/**
+	 * Whether this user has to set it up before anything else. Accounts of services are left out, and so is everybody while it
+	 * cannot be set up on this server: then the role would only keep people from their work.
+	 */
+	public static boolean required(User user) {
+		if (user == null || !enabled()) { return false; }
+		Set<String> roles = new HashSet<>();
+		for (String role : PasswordAge.setting(GP_ROLES).split(",")) { roles.add(role.trim().toLowerCase(Locale.ROOT)); }
+		roles.remove("");
+		return !roles.isEmpty() && user.getAllRoles().stream().anyMatch(role -> roles.contains(role.getRole().toLowerCase(Locale.ROOT)))
+		        && !PasswordAge.service(user) && !enrolled(user) && available();
 	}
 
 	/** A secret for a new phone. It is not stored before a code has confirmed it. */

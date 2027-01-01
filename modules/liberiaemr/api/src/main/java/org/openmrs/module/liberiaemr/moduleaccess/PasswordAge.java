@@ -200,6 +200,9 @@ public final class PasswordAge {
 		return names;
 	}
 
+	/** Whether a service signs in with this account, by {@link #GP_SERVICES}. */
+	static boolean service(User user) { return service(services(), user.getUsername(), user.getSystemId()); }
+
 	private static boolean service(Set<String> services, String username, String systemId) {
 		return username != null && services.contains(username.toLowerCase(Locale.ROOT))
 		        || systemId != null && services.contains(systemId.toLowerCase(Locale.ROOT));

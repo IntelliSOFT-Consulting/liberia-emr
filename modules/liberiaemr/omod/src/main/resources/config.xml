@@ -539,6 +539,15 @@
 		</description>
 	</globalProperty>
 
+	<globalProperty>
+		<property>liberiaemr.secondStep.roles</property>
+		<defaultValue></defaultValue>
+		<description>
+			Names of roles, divided by commas. Who has one of them sets up an authenticator app at the next sign-in, before
+			anything else. Accounts in liberiaemr.password.serviceAccounts are left out. Empty: nobody has to.
+		</description>
+	</globalProperty>
+
 	<!-- Internationalization -->
 	<!-- All message codes should start with @MODULE_ID@.* -->
 	<messages>

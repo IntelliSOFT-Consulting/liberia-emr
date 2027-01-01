@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
+import javax.servlet.http.HttpServletResponse;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -55,6 +56,7 @@ import org.openmrs.module.webservices.rest.web.filter.AuthorizationFilter;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.mock.web.MockFilterConfig;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -292,6 +294,81 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		assertEquals("off", 503, controller.start(sent(), session).getStatusCode().value());
 	}
 
+	// --- roles that must have it ------------------------------------------------------------------------------------
+
+	@Test public void aRoleThatMustHaveItIsServedAfterSettingItUp() throws Exception {
+		User user = user("Must have it");
+		String role = user.getRoles().iterator().next().getRole();
+		set(SecondStep.GP_ROLES, "Another role, " + role.toUpperCase());
+		MockHttpSession session = new MockHttpSession();
+		assertEquals(Boolean.TRUE, told(user, session).get("required"));
+		for (String refused : new String[] { "GET /ws/rest/v1/patient", "GET /ws/fhir2/R4/Patient", "POST /ws/rest/v1/session",
+		        "POST /ws/rest/v1/liberiaemr/secondstep/recoverycodes", "DELETE /ws/rest/v1/liberiaemr/secondstep/a", "GET /ws/rest/v1/session/../patient" }) {
+			MockHttpServletResponse answer = send(refused, session);
+			assertEquals(refused, 403, answer.getStatus());
+			assertTrue(refused, answer.getContentAsString().contains("\"liberiaemr.secondStepRequired\""));
+		}
+		for (String served : new String[] { "GET /ws/rest/v1/session", "DELETE /ws/rest/v1/session", "POST /ws/rest/v1/password", "GET /ws/liberiaemr/health",
+		        "GET /ws/rest/v1/liberiaemr/secondstep", "POST /ws/rest/v1/liberiaemr/secondstep/start", "POST /ws/rest/v1/liberiaemr/secondstep/confirm",
+		        "GET /ws/fhir2/R4/metadata", "GET /spa/two-factor-auth", "GET /health/started", "GET /logout" }) {
+			assertEquals(served, 299, send(served, session).getStatus());
+		}
+		assertEquals("/openmrs/spa/two-factor-auth", send("GET /index.htm", session).getRedirectedUrl());
+
+		assertEquals(200, controller.start(sent(), session).getStatusCode().value());
+		assertEquals(200, controller.confirm(sent("code", code(0)), session).getStatusCode().value());
+		assertEquals(299, send("GET /ws/rest/v1/patient", session).getStatus());
+		assertEquals(299, send("GET /index.htm", session).getStatus());
+	}
+
+	@Test public void aProgramWithSuchARoleIsRefusedAndAServiceIsNot() throws Exception {
+		User user = user("Must have it");
+		set(SecondStep.GP_ROLES, user.getRoles().iterator().next().getRole());
+		for (String path : new String[] { "/ws/rest/v1/patient", "/ws/fhir2/R4/Patient" }) {
+			MockHttpServletResponse answer = withPassword(user, path);
+			assertEquals(403, answer.getStatus());
+			assertTrue(answer.getContentAsString().contains("liberiaemr.secondStepRequired"));
+			assertFalse("signed out", Context.isAuthenticated());
+		}
+		assertEquals("can set it up", 299, withPassword(user, "/ws/rest/v1/liberiaemr/secondstep").getStatus());
+		set(PasswordAge.GP_SERVICES, "another, " + user.getUsername());
+		assertEquals(299, withPassword(user, "/ws/rest/v1/patient").getStatus());
+		assertNull(told(user, new MockHttpSession()).get("required"));
+	}
+
+	@Test public void whoHasToIsDecidedAtTheSignIn() throws Exception {
+		User user = user("Must have it later");
+		String role = user.getRoles().iterator().next().getRole();
+		MockHttpSession session = new MockHttpSession();
+		assertNull("nobody has to as shipped", told(user, session).get("required"));
+		assertEquals(299, send("GET /ws/rest/v1/patient", session).getStatus());
+		set(SecondStep.GP_ROLES, role);
+		assertEquals("work goes on", 299, send("GET /ws/rest/v1/patient", session).getStatus());
+		assertEquals(Boolean.TRUE, told(user, session).get("required"));
+		assertEquals(403, send("GET /ws/rest/v1/patient", session).getStatus());
+
+		// Nobody is kept from work by a role while it cannot be set up, or is off.
+		environment.put(SecondStep.ENV_KEY, null);
+		assertNull(told(user, session).get("required"));
+		assertEquals(299, send("GET /ws/rest/v1/patient", session).getStatus());
+		environment.put(SecondStep.ENV_KEY, KEY);
+		set(SecondStep.GP_ENABLED, "false");
+		signIn(user, PASSWORD, null);
+		assertEquals(299, send("GET /ws/rest/v1/patient", new MockHttpSession()).getStatus());
+	}
+
+	@Test public void aRoleCountsThroughAnotherOne() throws Exception {
+		User user = user("Holds the other one");
+		User other = user("Is held");
+		Role held = other.getRoles().iterator().next();
+		user.getRoles().iterator().next().setInheritedRoles(new HashSet<>(Collections.singleton(held)));
+		set(SecondStep.GP_ROLES, held.getRole());
+		assertTrue(SecondStep.required(user));
+		assertFalse(SecondStep.required(user("Is not in it")));
+		enrolled(user);
+		assertFalse(SecondStep.required(user));
+	}
+
 	// --- an administrator ---------------------------------------------------------------------------------------------
 
 	@Test public void whoMayEditTheAccountTakesItAway() throws Exception {
@@ -393,6 +470,34 @@ public class SecondStepTest extends BaseModuleContextSensitiveTest {
 		send(request, response, (req, res) -> new SecondStepSessionAdvice().beforeBodyWrite(body, null, null, null, null, null));
 		assertEquals(200, response.getStatus());
 		return body;
+	}
+
+	/** What the session tells a user who has just signed in to this browser session. */
+	private static Map<?, ?> told(User user, MockHttpSession session) throws Exception {
+		Context.logout();
+		MockHttpServletRequest request = basic(request("GET", "/ws/rest/v1/session"), user, PASSWORD);
+		request.setSession(session);
+		Map<String, Object> body = new LinkedHashMap<>(Collections.singletonMap("user", new HashMap<>()));
+		send(request, new MockHttpServletResponse(),
+		    (req, res) -> new SecondStepSessionAdvice().beforeBodyWrite(body, null, null, null, new ServletServerHttpRequest(request), null));
+		return body.containsKey("secondStep") ? (Map<?, ?>) body.get("secondStep") : Collections.emptyMap();
+	}
+
+	/** In this browser session, as the user who is signed in. 299 when the request was served. */
+	private static MockHttpServletResponse send(String what, MockHttpSession session) throws Exception {
+		MockHttpServletRequest request = request(what.split(" ")[0], what.split(" ")[1]);
+		request.setSession(session);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		send(request, response, (req, res) -> ((HttpServletResponse) res).setStatus(299));
+		return response;
+	}
+
+	/** Signs in with the request itself, as a program does. */
+	private static MockHttpServletResponse withPassword(User user, String path) throws Exception {
+		Context.logout();
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		send(basic(request("GET", path), user, PASSWORD), response, (req, res) -> ((HttpServletResponse) res).setStatus(299));
+		return response;
 	}
 
 	static MockHttpServletRequest basic(MockHttpServletRequest request, User user, String password) {

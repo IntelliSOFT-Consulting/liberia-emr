@@ -48,7 +48,7 @@ export function pageOfApp(address: string | null | undefined): string | undefine
   }
   const page = url.pathname.slice(spaBase().length);
   // Pages of signing in and out are no destination, and the root leads to the start page anyway.
-  return /^\/(?:$|(?:login|logout|change-password)(?:\/|$))/.test(page) ? undefined : page + url.search + url.hash;
+  return /^\/(?:$|(?:login|logout|change-password|two-factor-auth)(?:\/|$))/.test(page) ? undefined : page + url.search + url.hash;
 }
 
 /** Whether this document was opened at the page, by a link, a bookmark or typing, and not from inside the app. */
