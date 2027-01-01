@@ -425,7 +425,7 @@ public class MedicationChart {
 
 	/**
 	 * When the one dose of this once-only prescription was given. A revision is a new order that names the one before it, and
-	 * is still the same one dose. {@code doses} is oldest first and without corrected records.
+	 * is still the same one dose. Doses under a regular order of the chain do not count. {@code doses} is oldest first and without corrected records.
 	 */
 	private static Date lastGiven(DrugOrder order, List<Obs> doses, Map<Integer, DrugOrder> orders) {
 		Integer first = firstOf(order, orders);
@@ -437,12 +437,12 @@ public class MedicationChart {
 		return last;
 	}
 
-	/** The order that was revised into this one. It goes back over once-only orders alone: a regular one had doses of its own. */
+	/** The first order of the chain that was revised into this one, whatever the frequency was in between. */
 	private static Integer firstOf(DrugOrder order, Map<Integer, DrugOrder> orders) {
 		DrugOrder first = order;
 		for (int i = 0; i < orders.size() && first.getAction() == Order.Action.REVISE && first.getPreviousOrder() != null; i++) {
 			DrugOrder before = orders.get(first.getPreviousOrder().getOrderId());
-			if (before == null || !once(before)) { break; }
+			if (before == null) { break; }
 			first = before;
 		}
 		return first.getOrderId();

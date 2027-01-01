@@ -107,6 +107,15 @@ export function dosesOf(medicine: Medicine, doses: Dose[]): Dose[] {
   return doses.filter((dose) => !dose.corrected && dose.same !== undefined && dose.same === medicine.same).reverse();
 }
 
+/**
+ * The prescription of an open form, looked up again in the chart that was read last. `changed` when it has another state
+ * than when the form opened, is hidden now, or is no longer there.
+ */
+export function readAnew(opened: Medicine, chart: Chart): { medicine: Medicine; changed: boolean } {
+  const current = chart.medicines.find(({ uuid }) => uuid === opened.uuid);
+  return { medicine: current ?? opened, changed: !current || current.state !== opened.state || Boolean(current.hidden) };
+}
+
 const DAY = 86_400_000;
 
 /** Every dose of this stay from the last 24 hours that still counts, newest first, hidden ones too. */

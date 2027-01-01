@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, InlineNotification, Tag } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { dosesOf, otherZone, sections, wasRemoved, type Chart, type Dose, type Medicine, type Saved, type Section } from './medication-chart.ts';
@@ -8,20 +8,26 @@ import styles from './medication-chart.scss';
 
 const ROWS = 50;
 
+export type Trouble = 'failed' | 'refused' | null;
+
 interface MedicationChartProps {
   chart: Chart;
-  /** The last reading failed, so what is shown can be old. */
-  isOld?: boolean;
+  /** The last reading failed or was refused, so what is shown can be old. */
+  trouble?: Trouble;
   serverNow: () => Date;
   save: (body: object, old?: Dose) => Promise<Saved>;
-  readAgain: () => Promise<void>;
+  readAgain: () => Promise<boolean>;
   initialOpen?: { medicine: Medicine; old?: Dose } | null;
 }
 
-const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverNow, save, readAgain, initialOpen = null }) => {
+const MedicationChart: React.FC<MedicationChartProps> = ({ chart, trouble = null, serverNow, save, readAgain, initialOpen = null }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(initialOpen);
   const [showsAll, setShowsAll] = useState(false);
+  const [isSavedUnread, setIsSavedUnread] = useState(false);
+  useEffect(() => {
+    if (!trouble) setIsSavedUnread(false);
+  }, [trouble]);
   const titles: Record<Section, string> = {
     REGULAR: t('regularMedicines', 'Regular medicines'),
     AS_NEEDED: t('asNeededMedicines', 'As-needed medicines'),
@@ -40,17 +46,30 @@ const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverN
   const zone = otherZone(chart, serverNow());
   const history = [...chart.doses].reverse();
 
+  const saved = isSavedUnread ? `${t('recordWasSaved', 'Your record was saved.')} ` : '';
+  const refused = trouble === 'refused' && (
+    <InlineNotification
+      kind="error"
+      lowContrast
+      hideCloseButton
+      title={saved + t('chartNotAllowed', 'You do not have access to the medication chart.')}
+    />
+  );
+  // What is being entered is kept. Everything else goes.
+  if (refused && !open) return refused;
+
   return (
     <div className={styles.chart}>
       <h2 className={styles.title}>{t('medicationChart', 'Medication chart')}</h2>
       <Allergies allergies={chart.allergies} />
       <p className={styles.quiet}>{t('chartReadAt', 'Read from the server at {{date}}', { date: when(chart.now) })}</p>
-      {isOld && (
+      {refused}
+      {trouble === 'failed' && (
         <InlineNotification
           kind="warning"
           lowContrast
           hideCloseButton
-          title={t('chartIsOld', 'The chart could not be read again. What is shown is from {{date}}. Newer records, yours too, can be missing.', { date: when(chart.now) })}
+          title={saved + t('chartIsOld', 'The chart could not be read again. What is shown is from {{date}}. Newer records can be missing.', { date: when(chart.now) })}
         />
       )}
       {zone && (
@@ -82,7 +101,10 @@ const MedicationChart: React.FC<MedicationChartProps> = ({ chart, isOld, serverN
           serverNow={serverNow}
           save={save}
           readAgain={readAgain}
-          onClose={() => setOpen(null)}
+          onClose={(isUnread) => {
+            setIsSavedUnread(Boolean(isUnread));
+            setOpen(null);
+          }}
         />
       ) : (
         <>

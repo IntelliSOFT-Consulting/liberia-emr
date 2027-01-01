@@ -5,6 +5,7 @@ import {
   difference,
   dosesOf,
   lastDay,
+  readAnew,
   localMinute,
   problems,
   request,
@@ -21,20 +22,23 @@ import styles from './medication-chart.scss';
 
 interface DoseFormProps {
   chart: Chart;
+  /** As it was when the form opened. */
   medicine: Medicine;
   /** The record to correct. */
   old?: Dose;
   serverNow: () => Date;
   save: (body: object, old?: Dose) => Promise<Saved>;
-  /** Reads the chart again, and answers when that is done or has failed. The page then says which. */
-  readAgain: () => Promise<void>;
-  onClose: () => void;
+  /** Reads the chart again, for a limited time. False when it failed or took too long. */
+  readAgain: () => Promise<boolean>;
+  /** `isUnread` when a record was saved that the page could not read yet. */
+  onClose: (isUnread?: boolean) => void;
   initialEarlier?: Dose[];
 }
 
 /** Records one dose, or corrects one. The allergies stay above it on the page. */
-const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, save, readAgain, onClose, initialEarlier = [] }) => {
+const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine: opened, old, serverNow, save, readAgain, onClose, initialEarlier = [] }) => {
   const { t } = useTranslation();
+  const { medicine, changed } = readAnew(opened, chart);
   const [entry, setEntry] = useState<Entry>(() => startEntry(medicine, serverNow(), old));
   const [shownProblems, setShownProblems] = useState<Problem[]>([]);
   const [earlier, setEarlier] = useState<Dose[]>(initialEarlier);
@@ -67,8 +71,7 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
     const saved = await save(request(entry, medicine, seen.map(({ uuid }) => uuid), confirmed, chart, old), old);
     if (saved.result === 'saved') {
       // Closing now would show the list without this dose.
-      await readAgain();
-      onClose();
+      onClose(!(await readAgain()));
       return;
     }
     setIsSaving(false);
@@ -85,9 +88,34 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
     }
   };
 
+  const notice = changed && (
+    <InlineNotification
+      kind="warning"
+      lowContrast
+      hideCloseButton
+      title={t('prescriptionChanged', 'This prescription has changed')}
+      subtitle={t('prescriptionChangedHint', 'Close this form and look at the chart before you record a dose.')}
+    />
+  );
+  if (medicine.hidden) {
+    // Nothing that was entered is shown either: the amount and the route can tell which medicine it is.
+    return (
+      <section className={styles.form} aria-label={t('recordDose', 'Record dose')}>
+        {notice}
+        <AsOrdered medicine={medicine} />
+        <div className={styles.buttons}>
+          <Button kind="secondary" disabled={isSaving} onClick={() => onClose()}>
+            {t('cancel', 'Cancel')}
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className={styles.form} aria-label={t('recordDose', 'Record dose')}>
       <h3 className={styles.heading}>{old ? t('correctRecord', 'Correct a record') : t('recordDose', 'Record dose')}</h3>
+      {notice}
       <AsOrdered medicine={medicine} />
       {old ? (
         <DoseLine dose={old} prefix={t('recordedAs', 'Recorded as')} />
@@ -231,7 +259,7 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine, old, serverNow, sa
       )}
       {error && <InlineNotification kind="error" lowContrast hideCloseButton title={error} />}
       <div className={styles.buttons}>
-        <Button kind="secondary" disabled={isSaving} onClick={onClose}>
+        <Button kind="secondary" disabled={isSaving} onClick={() => onClose()}>
           {t('cancel', 'Cancel')}
         </Button>
         <Button disabled={isSaving || (earlier.length > 0 && !isConfirmed)} onClick={submit}>

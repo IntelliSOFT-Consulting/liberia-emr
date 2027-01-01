@@ -362,6 +362,12 @@ public class MedicationChartTest extends BaseModuleContextSensitiveTest {
 		signIn("Nurse");
 		assertEquals("FINISHED", medicine(again).get("state"));
 		refused(DoseRefused.Kind.CLOSED, confirmingAll(given(again, now)));
+		// Revised to a regular prescription and back: still the same one dose.
+		asAdmin();
+		String back = revise(revise(again, 2, ""), 2, "frequency = " + once());
+		signIn("Nurse");
+		assertEquals("FINISHED", medicine(back).get("state"));
+		refused(DoseRefused.Kind.CLOSED, confirmingAll(given(back, now)));
 		// Prescribed once for the first time, after a regular prescription: that one dose is still to be given.
 		asAdmin();
 		saved2(regular);

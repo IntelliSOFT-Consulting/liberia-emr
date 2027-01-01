@@ -15,8 +15,9 @@ records are in [ipd.md](ipd.md), dispensing is in [pharmacy.md](pharmacy.md).
 - A nurse records a dose as **given** (time, amount, route) or **not given** (time, reason). The nurse is the user who is
   signed in.
 - Each prescription shows its care setting, and a tag when it is from before the admission.
-- The page reads the chart again every minute and after each save, and shows when it was read. If that fails, it says that newer
-  records can be missing. A form that is open keeps what was entered.
+- The page reads the chart again every minute and after each save, and shows when it was read. If that fails, or takes
+  longer than 10 seconds after a save, it says that the record was saved and that newer records can be missing. A form that is
+  open keeps what was entered, and says when its prescription has changed.
 - Under the form are all doses of the stay from the last 24 hours.
 - It does not say that a dose is due, late or missed. No colour, count or alert does.
 - Recording changes no prescription, no dispense and no stock.
@@ -28,7 +29,7 @@ The server checks each rule (`MedicationChart` in the `liberiaemr` module). The 
 | Rule | Detail |
 | --- | --- |
 | The client is admitted | On the Wards page, in a visit that has not ended: the last of Admission, Transfer and Discharge is not Discharge. See [ipd.md](ipd.md) section 3 |
-| The prescription is active | Now, and at the time of the dose. One that is stopped, ended, or not started offers no dose. A once-only medicine (frequency *One time*, CIEL 162135) is finished when a dose is recorded as given, also when the prescription is revised later. A regular prescription that is revised to a once-only one still offers that dose |
+| The prescription is active | Now, and at the time of the dose. One that is stopped, ended, or not started offers no dose. A once-only medicine (frequency *One time*, CIEL 162135) is finished when a dose is recorded as given, also when the prescription is revised later, to a regular one and back too. A regular prescription that is revised to a once-only one still offers that dose |
 | The time | Can be earlier, never later than now on the server's clock. Not before the admission or the start of the prescription. The page warns when the computer is in another time zone than the server |
 | The amount | More than 0, in the unit of the prescription. In words when the prescription has no unit. The page starts with the prescribed amount |
 | The route | One that a prescription can have (CIEL 162394). The page starts with the prescribed one |

@@ -189,6 +189,18 @@ describe('medication chart page', () => {
     assert.ok(!page.list.includes('could not be read again'));
   });
 
+  it('keeps an open form when a reading is refused, and shows nothing else of the chart to who may not read it', () => {
+    assert.ok(page.refusedForm.includes('You do not have access') && page.refusedForm.includes('Was the dose given?'));
+    assert.ok(page.refusedList.includes('You do not have access') && !page.refusedList.includes('QA medicine'));
+  });
+
+  it('says that the prescription of an open form has changed, and hides its name when it is hidden now', () => {
+    assert.ok(page.stoppedForm.includes('This prescription has changed') && page.stoppedForm.includes('Was the dose given?'));
+    assert.ok(page.hiddenForm.includes('This prescription has changed') && page.hiddenForm.includes('Hidden: sensitive'));
+    for (const word of ['QA medicine', '250', 'Oral', 'Save record']) assert.ok(!page.hiddenForm.includes(word), word);
+    assert.ok(!page.form.includes('This prescription has changed'));
+  });
+
   it('shows the other doses of the day under the form, and says only that nothing is recorded under this name', () => {
     assert.ok(page.others.includes('All doses of this stay in the last 24 hours') && page.others.includes('QA other medicine'));
     assert.ok(page.others.includes('No dose is recorded under this name in this stay.'));
