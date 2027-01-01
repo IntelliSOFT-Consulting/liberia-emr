@@ -35,6 +35,8 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.module.liberiaemr.audit.AuditLogWriter;
 import org.openmrs.module.liberiaemr.identity.IdentityService;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier;
 import org.openmrs.util.PrivilegeConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -229,6 +231,8 @@ public class RemoteHistoryService {
 		scope.immunizationSequenceConceptUuid = ContentUuids.get("var.concept.ciel.immunization-sequence-number.uuid");
 		scope.excludedConceptUuids = excludedConcepts(
 		    Context.getAdministrationService().getGlobalProperty(GP_EXCLUDED_CONCEPTS, ""));
+		// Not a setting: a private consultation is read only where it took place (LE-351).
+		scope.excludedEncounterTypeUuids = new ModuleRecordClassifier().encounterTypes(ModuleAccess.PRIVATE_CONSULTATION);
 		return scope;
 	}
 

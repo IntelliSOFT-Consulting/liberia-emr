@@ -82,6 +82,11 @@ enumerated list, HIV status included. The boundary filter stays in place with an
 exclusion list, so naming a category later means adding a concept set and a filter entry, not
 rebuilding the read path.
 
+*Update (1 January 2027, LE-351):* **Private consultations stay at the facility.** Central leaves their
+encounters, and the conditions, allergies, medicines and immunisations recorded in them, out of every
+cross-facility response. This narrows the scope until the MOH decides
+([gbv.md](../metadata-specs/gbv.md), question 3). It is fixed in the module and is not a setting.
+
 *Update (3 October 2026):* **The lawful basis is the care relationship.** No separate
 patient consent is captured at query or import time. That basis holds only while the patient
 is in an active clinical interaction at the querying facility, which condition 2 already

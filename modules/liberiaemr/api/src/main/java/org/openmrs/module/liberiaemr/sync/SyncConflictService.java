@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -29,6 +30,10 @@ import org.hibernate.HibernateException;
 import org.hibernate.jdbc.ReturningWork;
 import org.openmrs.User;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccess.Access;
+import org.openmrs.module.liberiaemr.moduleaccess.ModulePrivileges;
+import org.openmrs.module.liberiaemr.moduleaccess.ModuleRecordClassifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +62,8 @@ public class SyncConflictService {
 
 	public static final List<String> DECISIONS = Collections
 	        .unmodifiableList(Arrays.asList(FACILITY_STANDS, CENTRAL_REDONE_AT_FACILITY));
+
+	static final String NOT_SHOWN = "Not shown";
 
 	public static final int REASON_MAX_LENGTH = 500;
 
@@ -164,9 +171,15 @@ public class SyncConflictService {
 		});
 	}
 
+	/**
+	 * One conflict with both versions of its record. The values of a private consultation are shown only to a
+	 * reviewer who may read one (LE-351). Which fields differ is always shown, so that the conflict can be decided.
+	 */
 	@Transactional(readOnly = true)
 	public Map<String, Object> get(final long id) {
 		final String schema = requireSchema();
+		final Set<String> restrictedTypes = new ModuleRecordClassifier().encounterTypes(ModuleAccess.PRIVATE_CONSULTATION);
+		final boolean mayRead = ModuleAccess.PRIVATE_CONSULTATION.allows(ModulePrivileges.current(), Access.READ);
 		return sessionFactory.getCurrentSession().doReturningWork(new ReturningWork<Map<String, Object>>() {
 
 			@Override
@@ -194,7 +207,10 @@ public class SyncConflictService {
 				// Claimed by the sender, not verified (sync-eip.md 7.2).
 				conflict.put("facility", meta.get("sourceIdentifier"));
 				conflict.put("centralMissing", central == null);
-				conflict.put("fields", RecordComparison.compare(facility, central, references(connection, table)));
+				List<Map<String, Object>> fields = RecordComparison.compare(facility, central, references(connection, table));
+				boolean hidden = !mayRead && ofType(connection, facility, central, restrictedTypes);
+				conflict.put("valuesHidden", hidden);
+				conflict.put("fields", hidden ? withoutValues(fields) : fields);
 
 				List<Map<String, Object>> decisions = new ArrayList<Map<String, Object>>();
 				for (Map<String, Object> decision : query(connection,
@@ -319,6 +335,44 @@ public class SyncConflictService {
 		return row;
 	}
 	
+	/**
+	 * Whether the record is an encounter of one of these types, or belongs to one, by either version. One that names
+	 * an encounter which is not here yet cannot be decided, and counts as one.
+	 */
+	static boolean ofType(Connection connection, Map<String, Object> facility, Map<String, Object> central,
+	        Set<String> types) throws SQLException {
+		String sent = RecordComparison.uuidIn(facility.get("encounterTypeUuid"));
+		if (types.contains(sent)) { return true; }
+		if (central != null && central.get("encounter_type") != null && named(types, query(connection,
+		    "SELECT uuid FROM encounter_type WHERE encounter_type_id = ?", central.get("encounter_type")))) {
+			return true;
+		}
+		String type = "SELECT t.uuid FROM encounter e JOIN encounter_type t ON t.encounter_type_id = e.encounter_type WHERE ";
+		if (central != null && central.get("encounter_id") != null
+		        && named(types, query(connection, type + "e.encounter_id = ?", central.get("encounter_id")))) {
+			return true;
+		}
+		String encounter = RecordComparison.uuidIn(facility.get("encounterUuid"));
+		if (encounter == null) { return false; }
+		List<Map<String, Object>> found = query(connection, type + "e.uuid = ?", encounter);
+		return found.isEmpty() || named(types, found);
+	}
+
+	private static boolean named(Set<String> types, List<Map<String, Object>> rows) {
+		return !rows.isEmpty() && types.contains(rows.get(0).get("uuid"));
+	}
+
+	static List<Map<String, Object>> withoutValues(List<Map<String, Object>> fields) {
+		List<Map<String, Object>> hidden = new ArrayList<Map<String, Object>>();
+		for (Map<String, Object> field : fields) {
+			Map<String, Object> line = new LinkedHashMap<String, Object>(field);
+			line.put("facility", NOT_SHOWN);
+			line.put("central", NOT_SHOWN);
+			hidden.add(line);
+		}
+		return hidden;
+	}
+
 	private Map<Long, Map<String, Object>> latestDecisions(Connection connection) throws SQLException {
 		Map<Long, Map<String, Object>> latest = new HashMap<Long, Map<String, Object>>();
 		for (Map<String, Object> row : query(connection, "SELECT d.*, u.username FROM liberiaemr_sync_conflict_decision d "

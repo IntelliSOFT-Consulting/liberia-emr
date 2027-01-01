@@ -61,7 +61,19 @@ async function dateAnswer(schema, id) {
   return null;
 }
 
-const out = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, visits: {}, answers: {}, exact: {} };
+/** The same for an answer with a time: sent to the minute, as the clock of the browser shows it. */
+async function timeAnswer(schema, id) {
+  const schemaOpened = { patient: adult, schema, opened: day(2026, 12, 10, 9) };
+  const form = await openForm(schemaOpened);
+  await form.enter(id, day(2026, 12, 9, 21, 30));
+  const field = form.field(id);
+  const obs = [{ uuid: 'saved-answer', concept: { uuid: field.questionOptions.concept }, formFieldPath: `rfe-forms-${id}`, value: '2026-12-09T21:30:00.000+0000' }];
+  const again = await openForm({ ...schemaOpened, editing: visitOn(schema, '2026-12-10T12:00:00.000+0000', obs) });
+  const shown = again.values[id];
+  return { sent: wire(field.meta.submission?.newValue).value, shown: [shown.getDate(), shown.getHours(), shown.getMinutes()] };
+}
+
+const out = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, visits: {}, answers: {}, exact: {}, times: {} };
 for (const pkg of readdirSync(packages).filter((name) => name.startsWith('content-liberia'))) {
   const folder = 'backend_configuration/ampathforms';
   let files = [];
@@ -78,6 +90,8 @@ for (const pkg of readdirSync(packages).filter((name) => name.startsWith('conten
       const key = `${file} ${id}`;
       if (type === 'encounterDatetime') {
         (questionOptions.rendering === 'date' ? out.visits : out.exact)[key] = await visitDate(schema, id);
+      } else if (questionOptions?.rendering === 'datetime') {
+        out.times[key] = await timeAnswer(schema, id);
       } else if (questionOptions?.rendering?.startsWith('date') && datePickerFormat !== 'timer') {
         out.answers[key] = await dateAnswer(schema, id);
       }

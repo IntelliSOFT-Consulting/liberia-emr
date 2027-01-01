@@ -62,13 +62,14 @@ import org.springframework.aop.framework.ProxyFactory;
 public class ReadableRecordsTest extends BaseModuleContextSensitiveTest {
 	private static final String PASSWORD = "Module-access-password1";
 	private static final String CONSULTATION = "Manage General Consultation";
+	private static final String PRIVATE = "Manage Private Consultation";
 	private static final String[] ROLES = { "Nurse", "Midwife", "Lab Technician", "Pharmacist", "Physician Assistant",
 	        "Facility in-charge", "Systems Administrator", "Registrar", "Clinician", "Records Officer" };
-	/** The last one belongs to no module. */
+	/** The one without a name belongs to no module. */
 	private static final String[] TYPES = { "encountertype.anc-initial", "encountertype.consultation", "encountertype.hiv-care-visit",
 	        "encountertype.srh-visit", "encountertype.mch-pnc", "encountertype.mch-family-planning", "encountertype.labor-delivery",
 	        "encountertype.tb-screening", "encountertypes.lab-results", "encountertypes.immunizations", "encountertype.vitals",
-	        "encountertype.triage", null };
+	        "encountertype.triage", null, "encountertype.private-consultation" };
 	/** None, one that belongs to no module, and forms of modules. Most of them do not go with most of the types. */
 	private static final String[] FORMS = { null, "", "form.opd-consultation", "form.anc-national", "form.immunization",
 	        "form.anc-initial", "form.triage" };
@@ -89,6 +90,7 @@ public class ReadableRecordsTest extends BaseModuleContextSensitiveTest {
 		authenticated.addPrivilege(privilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES));
 		Context.getUserService().saveRole(authenticated);
 		privilege(CONSULTATION);
+		privilege(PRIVATE);
 		Context.flushSession();
 		sql("update encounter_type set view_privilege = null");
 		for (int form = 2; form < FORMS.length; form++) {
@@ -97,9 +99,9 @@ public class ReadableRecordsTest extends BaseModuleContextSensitiveTest {
 		}
 		for (int type = 0; type < TYPES.length; type++) {
 			String uuid = TYPES[type] == null ? "an-encounter-type-without-a-module---" : ContentUuids.get("var." + TYPES[type] + ".uuid");
-			boolean limited = type == 2 || type == 3;
+			String view = type == 2 || type == 3 ? "'" + CONSULTATION + "'" : type == 13 ? "'" + PRIVATE + "'" : "null";
 			sql("insert into encounter_type (encounter_type_id, name, creator, date_created, retired, view_privilege, uuid) values ("
-			        + (700 + type) + ", 'type " + type + "', 1, now(), 0, " + (limited ? "'" + CONSULTATION + "'" : "null") + ", '" + uuid + "')");
+			        + (700 + type) + ", 'type " + type + "', 1, now(), 0, " + view + ", '" + uuid + "')");
 			for (int form = 0; form < FORMS.length; form++) {
 				int id = 700000 + type * 100 + form;
 				sql("insert into encounter (encounter_id, encounter_type, patient_id, form_id, encounter_datetime, creator, date_created, voided, uuid) "

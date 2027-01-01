@@ -64,7 +64,12 @@ public class ModuleEntitlementsTest {
 
 	@Test public void configuredEffectiveGrantsMatchAll99CellsIncludingReadAndWrite() throws Exception {
 		Map<String, String[]> rows = roles();
-		assertEquals(12, ModuleAccess.values().length);
+		// The twelve rows of the matrix, then private consultations, which no role of the matrix holds (LE-351).
+		assertEquals(13, ModuleAccess.values().length);
+		assertEquals(ModuleAccess.PRIVATE_CONSULTATION, ModuleAccess.values()[12]);
+		for (String role : ROLES) {
+			assertEquals(role, Access.NONE, ModuleAccess.PRIVATE_CONSULTATION.access(grants(role, rows, new HashSet<String>())));
+		}
 		assertEquals(ModuleAccess.APPOINTMENTS, ModuleAccess.values()[11]);
 		assertEquals("Labor & Delivery row", "NWRNNWNWW", MATRIX[8]);
 		assertEquals("Appointments row", "RWWRRRRWR", MATRIX[11]);
@@ -340,10 +345,11 @@ public class ModuleEntitlementsTest {
 		assertFalse(ModuleAccess.APPOINTMENTS.allows(ModuleAccess.APPOINTMENTS.readPrivileges(), Access.WRITE));
 	}
 
-	@Test public void onlyTheTwelveApprovedPrivilegesAreCreated() throws Exception {
+	@Test public void onlyTheTwelveApprovedPrivilegesAndTheAdditionalOneAreCreated() throws Exception {
 		Set<String> expected = new HashSet<>(Arrays.asList("Read TB Screening", "Write TB Screening", "Manage General Consultation",
 		        "Manage ANC", "Manage Laboratory", "Manage PNC", "Manage Pharmacy", "Read Labor and Delivery",
-		        "Write Labor and Delivery", "Read Immunization", "Write Immunization", "Manage Family Planning"));
+		        "Write Labor and Delivery", "Read Immunization", "Write Immunization", "Manage Family Planning",
+		        "Manage Private Consultation"));
 		Set<String> actual = new HashSet<>();
 		InputStream in = getClass().getResourceAsStream("/module-access-content/privileges/privileges-module-access-common.csv");
 		assertNotNull(in);

@@ -36,7 +36,9 @@ public enum ModuleAccess {
 	IMMUNIZATION("Read Immunization", "Write Immunization"),
 	FAMILY_PLANNING("Manage Family Planning"),
 	APPOINTMENTS(new String[] { "View Appointments", "View Appointment Services" },
-	        new String[] { "View Appointments", "View Appointment Services", "Manage Appointments" });
+	        new String[] { "View Appointments", "View Appointment Services", "Manage Appointments" }),
+	/** Not in the approved matrix, and held by no job role: an additional role gives it to a named provider (LE-351). */
+	PRIVATE_CONSULTATION("Manage Private Consultation");
 
 	public enum Access { NONE, READ, WRITE }
 

@@ -95,6 +95,9 @@ public final class ModuleRecordClassifier {
 		// The approved matrix has no sexual and reproductive health row (LE-666). Midwives stay out until the MOH decides.
 		type(ModuleAccess.GENERAL_CONSULTATION, "srh-visit");
 		form(ModuleAccess.GENERAL_CONSULTATION, "srh-visit", "srh-visit");
+		// A module of its own (LE-351): no job role holds it, only the additional role of a named provider.
+		type(ModuleAccess.PRIVATE_CONSULTATION, "private-consultation");
+		form(ModuleAccess.PRIVATE_CONSULTATION, "private-consultation", "private-consultation");
 		// The approved matrix has no emergency row (LE-647). Midwives cannot write General Consultation,
 		// although obstetric emergencies are theirs; a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "emergency-assessment");
@@ -178,6 +181,15 @@ public final class ModuleRecordClassifier {
 
 	private void form(ModuleAccess module, String name, String encounterType) {
 		forms.put(uuid("form." + name), new FormRule(module, uuid("encountertype." + encounterType)));
+	}
+
+	/** Uuids of the encounter types that belong to this module alone. */
+	public Set<String> encounterTypes(ModuleAccess module) {
+		Set<String> types = new HashSet<>();
+		for (Map.Entry<String, ModuleAccess> type : dedicatedTypes.entrySet()) {
+			if (type.getValue() == module) { types.add(type.getKey()); }
+		}
+		return types;
 	}
 
 	/** Appointments are outside this model. This is not a grant. */
