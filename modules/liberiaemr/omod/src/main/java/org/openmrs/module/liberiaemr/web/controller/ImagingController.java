@@ -83,7 +83,7 @@ public class ImagingController {
 	/** A number or a list where words belong. */
 	@ExceptionHandler(ClassCastException.class)
 	@ResponseBody
-	public ResponseEntity<Map<String, Object>> malformed(ClassCastException e) {
+	public ResponseEntity<Map<String, Object>> malformed() {
 		return answer(HttpStatus.BAD_REQUEST, "INVALID", "The request could not be read");
 	}
 

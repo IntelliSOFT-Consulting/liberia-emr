@@ -76,8 +76,10 @@ public class Imaging {
 		requireReader();
 		Patient patient = patient(patientUuid);
 		SensitiveRules hidden = hidden(shown);
+		Collection<Concept> xrays = members("x-ray-set");
+		Collection<Concept> sided = members("sided-set");
 		List<Map<String, Object>> requests = new ArrayList<>();
-		for (Encounter request : requests(patient)) { requests.add(request(request, hidden)); }
+		for (Encounter request : requests(patient)) { requests.add(request(request, hidden, xrays)); }
 		Map<String, Object> page = new LinkedHashMap<>();
 		page.put("now", iso(new Date()));
 		page.put("mayRequest", writes && EncounterListAccess.requestsImaging());
@@ -87,8 +89,8 @@ public class Imaging {
 		List<Map<String, Object>> examinations = new ArrayList<>();
 		for (Concept one : answers("imaging.examination")) {
 			Map<String, Object> examination = ref(one);
-			examination.put("xray", isIn("imaging.x-ray-set", one));
-			examination.put("sided", isIn("imaging.sided-set", one));
+			examination.put("xray", xrays.contains(one));
+			examination.put("sided", sided.contains(one));
 			examinations.add(examination);
 		}
 		page.put("examinations", examinations);
@@ -110,6 +112,8 @@ public class Imaging {
 	@Transactional(readOnly = true)
 	public List<Map<String, Object>> open(Predicate<String> shown) {
 		requireReader();
+		SensitiveRules hidden = hidden(false);
+		Collection<Concept> xrays = members("x-ray-set");
 		List<Map<String, Object>> rows = new ArrayList<>();
 		// Two questions: in one, the join to the coded answer would leave out the findings, which have none.
 		String none = " and not exists (select o.obsId from Obs o where o.encounter = e and o.voided = false and o.";
@@ -119,7 +123,7 @@ public class Imaging {
 		    Encounter.class).setParameter("type", type()).setParameter("findings", uuid("imaging.findings"))
 		        .setParameter("outcome", uuid("imaging.outcome")).setParameterList("over", Arrays.asList(uuid(NOT_DONE), uuid(CANCELLED))).list()) {
 			Patient patient = request.getPatient();
-			Map<String, Object> row = request(request, hidden(shown.test(patient.getUuid())));
+			Map<String, Object> row = request(request, hidden == null || shown.test(patient.getUuid()) ? null : hidden, xrays);
 			// The clinical question and the result are read in the chart.
 			row.keySet().removeAll(Arrays.asList("question", "result", "earlier"));
 			row.put("patientUuid", patient.getUuid());
@@ -132,7 +136,7 @@ public class Imaging {
 		return rows;
 	}
 
-	private Map<String, Object> request(Encounter request, SensitiveRules hidden) {
+	private static Map<String, Object> request(Encounter request, SensitiveRules hidden, Collection<Concept> xrays) {
 		Obs live = result(request);
 		String outcome = live == null ? null : code(live);
 		Map<String, Object> row = new LinkedHashMap<>();
@@ -149,7 +153,7 @@ public class Imaging {
 		}
 		Concept examination = coded(asked, "examination");
 		row.put("examination", ref(examination));
-		row.put("xray", isIn("imaging.x-ray-set", examination));
+		row.put("xray", xrays.contains(examination));
 		row.put("side", ref(coded(asked, "side")));
 		row.put("pregnancy", ref(coded(asked, "pregnancy")));
 		row.put("question", words(asked, "clinical-question"));
@@ -206,23 +210,23 @@ public class Imaging {
 		Patient patient = patient(patientUuid);
 		Visit visit = visit(patient);
 		require(visit != null, Kind.CLOSED, "Start a visit for this client first");
+		SensitiveRules hidden = hidden(shown);
 		Concept examination = chosen(body, "examination", "Choose the examination");
 		List<Obs> asked = new ArrayList<>(Arrays.asList(coded("examination", examination),
 		    worded("clinical-question", text(body, "question", "the clinical question", true)),
 		    coded("urgency", chosen(body, "urgency", "Choose how urgent it is"))));
-		Concept side = null;
-		if (isIn("imaging.sided-set", examination)) {
-			side = chosen(body, "side", "Choose the side");
-			asked.add(coded("side", side));
+		if (members("sided-set").contains(examination)) {
+			asked.add(coded("side", chosen(body, "side", "Choose the side")));
 		}
-		if (isIn("imaging.x-ray-set", examination) && asksPregnancy(patient)) {
+		Collection<Concept> xrays = members("x-ray-set");
+		if (xrays.contains(examination) && asksPregnancy(patient)) {
 			asked.add(coded("pregnancy", chosen(body, "pregnancy", "Answer the question about pregnancy")));
 		}
 		for (Encounter other : requests(patient)) {
-			Collection<Obs> there = other.getObsAtTopLevel(false);
-			require(result(other) != null || !examination.equals(coded(there, "examination"))
-			        || (side != null && !side.equals(coded(there, "side"))), Kind.CLOSED,
-			    "This examination is already requested. Look at the open request, or cancel it first");
+			if (result(other) != null || !isSame(asked, other.getObsAtTopLevel(false))) { continue; }
+			throw new ImagingRefused(Kind.CLOSED, hides(other, hidden)
+			        ? "An open request of this client is hidden and stands in the way. Show the hidden values first"
+			        : "This examination is already requested. Look at the open request, or cancel it first");
 		}
 		Encounter request = new Encounter();
 		request.setEncounterType(one(EncounterType.class, type()));
@@ -232,7 +236,22 @@ public class Imaging {
 		request.setEncounterDatetime(whole(new Date()));
 		for (Obs answer : asked) { request.addObs(answer); }
 		save(request, null, null);
-		return request(request, hidden(shown));
+		return request(request, hidden, xrays);
+	}
+
+	/**
+	 * Whether two requests are for the same examination. Both sides include each one. "Another part" is named in the clinical
+	 * question only, so there the words decide.
+	 */
+	private static boolean isSame(Collection<Obs> asked, Collection<Obs> other) {
+		Concept examination = coded(asked, "examination");
+		if (!examination.equals(coded(other, "examination"))) { return false; }
+		if (Arrays.asList(uuid("imaging.x-ray-other"), uuid("imaging.ultrasound-other")).contains(examination.getUuid())
+		        && !words(asked, "clinical-question").equals(StringUtils.trim(words(other, "clinical-question")))) { return false; }
+		Concept side = coded(asked, "side");
+		Concept there = coded(other, "side");
+		String both = uuid("imaging.both-sides");
+		return side == null || there == null || side.equals(there) || both.equals(side.getUuid()) || both.equals(there.getUuid());
 	}
 
 	/**
@@ -281,7 +300,9 @@ public class Imaging {
 		} else {
 			said.add(worded("reason", text(body, "reason", "the reason", true)));
 		}
-		boolean addsReport = old != null && "DONE".equals(code(old)) && words(old, "findings") == null && reportedAt != null;
+		// The page sends whole minutes. Another time of the examination is a change, also when it comes with the report.
+		boolean addsReport = old != null && "DONE".equals(code(old)) && words(old, "findings") == null && reportedAt != null
+		        && time.getTime() / 60000 == old.getObsDatetime().getTime() / 60000;
 		String why = text(body, "why", "why the record is changed", old != null && !addsReport);
 		require(why == null || why.length() <= 255, Kind.INVALID, "Use at most 255 characters for why the record is changed");
 		group.setObsDatetime(whole(time));
@@ -297,7 +318,7 @@ public class Imaging {
 		}
 		request.addObs(group);
 		save(request, old, group.getComment());
-		return request(request, hidden);
+		return request(request, hidden, members("x-ray-set"));
 	}
 
 	private static void save(Encounter request, Obs old, String why) {
@@ -430,7 +451,7 @@ public class Imaging {
 		return concept;
 	}
 
-	private boolean isIn(String set, Concept concept) { return known(set).getSetMembers().contains(concept); }
+	private Collection<Concept> members(String set) { return known("imaging." + set).getSetMembers(); }
 
 	/** In the order of the content package. */
 	private List<Concept> answers(String question) {

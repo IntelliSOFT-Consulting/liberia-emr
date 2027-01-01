@@ -36,6 +36,7 @@ describe('imaging', () => {
   it('asks why for a change, and not for the first report', () => {
     assert.equal(needsWhy(startResult(now)), false);
     assert.equal(needsWhy({ ...startResult(now, done), findings: 'x' }, done), false);
+    assert.equal(needsWhy({ ...startResult(now, done), findings: 'x', time: '2027-01-01T01:01' }, done), true);
     assert.equal(needsWhy(startResult(now, done), done), true);
     assert.equal(needsWhy(startResult(now, report), report), true);
   });

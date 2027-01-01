@@ -24,22 +24,24 @@ The server checks each rule (`Imaging` in the `liberiaemr` module), and the page
 | A visit is open | A request is part of it. The result can come after the visit has ended |
 | Side | Required for the examinations in the set `concept.imaging.sided-set` |
 | Possible pregnancy | Required for the examinations in `concept.imaging.x-ray-set`, unless the client is recorded as male. **No age is used** (question 3). The answer is shown in the chart, on the work list and above the form of the person who does the examination. It stops nothing |
-| The same examination again | Refused while the first request has no result, for the same side |
+| The same examination again | Refused while the first request has no result, for the same side. *Both sides* includes each side. For *another part* the clinical question is compared too. When the open request is hidden, the message says so and does not name it |
 | Cancelled | By whoever may request, with a reason, while no result is recorded |
 | Not done | With a reason |
 | Times | Not later than now. The examination not before the visit started, the report not before the examination |
 | A report | Findings, conclusion, name and time are required. Limits are optional, and the page says *None stated* without them |
-| A change | Needs a reason. The earlier version stays on the page with who, when and why. The first report of an examination recorded as done needs none. A report for the wrong client is changed to *Not done*, or to done without a report |
-| Two people at once | Requests for one client are saved one after the other. Whoever did not see the last result is refused and looks again |
+| A change | Needs a reason. The earlier version stays on the page with who, when and why. The first report of an examination recorded as done needs none, unless it changes the time of the examination. Another place of the film needs none then, and the first one stays in the earlier version. A report for the wrong client is changed to *Not done*, or to done without a report |
+| Two people at once | Requests for one client are saved one after the other, and a merge of two records waits its turn as well. Whoever did not see the last result is refused and looks again |
 
 Hidden sensitive values ([ADR 0016](../adr/0016-sensitive-values.md)): a request with a listed question or answer shows its urgency and state
 only, and takes no result until a permitted user shows the values. Text that somebody typed is not searched.
+Whoever requests the same examination again is told that a hidden request stands in the way, and can guess from that what it is for.
 
 ## 3. Work list
 
 It holds each request without a result, and each examination that is done without a report: emergencies first, then the oldest. An urgency that
 cannot be read counts as an emergency. **It has no pages and no limit**, so nothing is on a later page. It is read again every minute. When that
-fails, it says that requests can be missing. A client who has died stays on it, with a tag. It does not show the clinical question or a report.
+fails, it says that requests can be missing. An examination that is done without a
+report stays on it until somebody reports it. A client who has died stays on it, with a tag. It does not show the clinical question or a report.
 
 There is no list across facilities at central.
 
@@ -104,6 +106,7 @@ An order would fit later exchange with other systems better. The records here ha
 
 - The DAK document also asks for scheduling, exposure and repeats, image quality, and that the requester confirms seeing a critical finding. None is built: questions 4 to 7.
 - No printout, no attachment and no link to images. There is no message outside the chart when a report is ready.
+- An answer about a possible pregnancy that comes after the request has no place. The request is cancelled and made again while it has no result (question 4).
 - The times are shown in the time zone of the computer.
 - Checks: `ImagingTest` (module; one transaction on H2), `src/imaging/imaging.test.ts` (chart package), `src/open-imaging/open-imaging.test.tsx` (reports package), and `qa/e2e/cypress/e2e/Imaging.cy.ts`.
 
@@ -118,6 +121,7 @@ For the clinical lead:
 
 3. From which age to which age is the pregnancy question asked? Now it is asked for everyone not recorded as male, with *not applicable* as an answer.
 4. A possible pregnancy before an X-ray needs the clinician's decision in the DAK document. Who records it, and when? Now the answer informs only.
+   Where does an answer go that is learnt or changes after the request, such as when the person who does the X-ray asks again?
 5. What is a critical finding, who marks it, and how does the requester confirm having seen it? Until then the page marks nothing as critical and **does not replace the way the requester is told now**.
 6. Are exposure, repeated images and image quality recorded, and how?
 7. Is a report checked by a second person before it counts as ready?

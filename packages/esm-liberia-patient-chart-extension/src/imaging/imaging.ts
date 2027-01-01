@@ -104,9 +104,10 @@ const sent = (local: string) => (Number.isNaN(Date.parse(local)) ? '' : new Date
 const reports = ({ findings, conclusion, limits, reporter }: ResultEntry) =>
   [findings, conclusion, limits, reporter].some((text) => text.trim() !== '');
 
-/** A change needs a reason, but not the first report of an examination that was recorded as done. */
+/** A change needs a reason, but not the first report of an examination that was recorded as done, at the same time. */
 export const needsWhy = (entry: ResultEntry, old?: Result | null): boolean =>
-  Boolean(old) && !(old?.outcome === 'DONE' && !old.findings && entry.outcome === 'DONE' && reports(entry));
+  Boolean(old) &&
+  !(old?.outcome === 'DONE' && !old.findings && entry.outcome === 'DONE' && reports(entry) && entry.time === localMinute(new Date(old.time)));
 
 /** `old` is the result that the form opened with, so that the server can tell when somebody else changed it. */
 export function resultBody(entry: ResultEntry, old?: Result | null) {

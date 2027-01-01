@@ -17,15 +17,21 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.lang.reflect.Field;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.hibernate.SessionFactory;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -39,6 +45,7 @@ import org.openmrs.GlobalProperty;
 import org.openmrs.Obs;
 import org.openmrs.Patient;
 import org.openmrs.Visit;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.ContentUuids;
@@ -48,8 +55,10 @@ import org.openmrs.module.liberiaemr.imaging.ImagingRefused.Kind;
 import org.openmrs.module.liberiaemr.moduleaccess.ModuleAccessInstaller;
 import org.openmrs.module.liberiaemr.web.moduleaccess.ShippedRoles;
 import org.openmrs.module.liberiaemr.web.remotehistory.InstanceRole;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.MainResourceController;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ContextConfiguration;
 
 /** Imaging requests and reports (LE-716). Patient 7 is a woman with an open visit. */
@@ -86,11 +95,13 @@ public class ImagingTest extends BaseModuleContextSensitiveTest {
 		Concept wrist = concept("wrist", "N/A");
 		Concept chest = concept("chest", "N/A");
 		Concept scan = concept("scan", "N/A");
-		concept("imaging.examination", "Coded", chest, wrist, scan);
+		Concept other = concept("imaging.x-ray-other", "N/A");
+		concept("imaging.examination", "Coded", chest, wrist, scan, other, concept("imaging.ultrasound-other", "N/A"));
 		concept("imaging.x-ray-set", "N/A").addSetMember(chest);
 		Context.getConceptService().getConceptByUuid(made.get("imaging.x-ray-set")).addSetMember(wrist);
+		Context.getConceptService().getConceptByUuid(made.get("imaging.x-ray-set")).addSetMember(other);
 		concept("imaging.sided-set", "N/A").addSetMember(wrist);
-		concept("imaging.side", "Coded", concept("left", "N/A"), concept("right", "N/A"));
+		concept("imaging.side", "Coded", concept("left", "N/A"), concept("right", "N/A"), concept("imaging.both-sides", "N/A"));
 		concept("imaging.urgency", "Coded", concept("ciel.queue-emergency", "N/A"), concept("national.queue-routine", "N/A"));
 		concept("imaging.pregnancy", "Coded", concept("possible", "N/A"), concept("no", "N/A"));
 		concept("imaging.outcome", "Coded", concept("imaging.done", "N/A"), concept("imaging.not-done", "N/A"), concept("imaging.cancelled", "N/A"));
@@ -159,6 +170,52 @@ public class ImagingTest extends BaseModuleContextSensitiveTest {
 		requested(left);
 	}
 
+	@Test public void anotherPartIsTheSameOnlyWithTheSameQuestion() throws Exception {
+		signIn("Clinician");
+		for (String other : new String[] { "imaging.x-ray-other", "imaging.ultrasound-other" }) {
+			Map<String, Object> jaw = ask(other);
+			jaw.put("question", "Jaw: fracture?");
+			requested(jaw);
+			Map<String, Object> rib = ask(other);
+			rib.put("question", "Ribs: fracture?");
+			requested(rib);
+			jaw.put("question", "  Jaw: fracture? ");
+			refused(Kind.CLOSED, () -> requested(jaw));
+		}
+		// Elsewhere another question does not make it another examination.
+		requested(ask("chest"));
+		Map<String, Object> again = ask("chest");
+		again.put("question", "Other words");
+		refused(Kind.CLOSED, () -> requested(again));
+	}
+
+	@Test public void bothSidesIncludeEachSide() throws Exception {
+		signIn("Clinician");
+		for (String[] pair : new String[][] { { "left", "imaging.both-sides" }, { "imaging.both-sides", "right" } }) {
+			Map<String, Object> first = ask("wrist");
+			first.put("side", made.get(pair[0]));
+			Map<String, Object> second = ask("wrist");
+			second.put("side", made.get(pair[1]));
+			String uuid = (String) requested(first).get("uuid");
+			refused(Kind.CLOSED, () -> requested(second));
+			result(uuid, outcome("CANCELLED", null, "reason", "Other side"));
+		}
+	}
+
+	@Test public void aHiddenRequestInTheWayIsSaidAndNotNamed() throws Exception {
+		signIn("Clinician");
+		requested(ask("chest"));
+		asAdmin();
+		hide("{\"questions\":[],\"answers\":[\"" + made.get("chest") + "\"]}");
+		signIn("Clinician");
+		try { requested(ask("chest")); fail("twice"); }
+		catch (ImagingRefused e) {
+			assertEquals(Kind.CLOSED, e.getKind());
+			assertTrue(e.getMessage(), e.getMessage().contains("Show the hidden values first"));
+			assertFalse(e.getMessage().contains("chest"));
+		}
+	}
+
 	@Test public void aRequestNeedsAVisit() throws Exception {
 		for (Visit open : Context.getVisitService().getActiveVisitsByPatient(patient)) { Context.getVisitService().endVisit(open, new Date()); }
 		signIn("Clinician");
@@ -206,6 +263,18 @@ public class ImagingTest extends BaseModuleContextSensitiveTest {
 		assertEquals(3, ((List<?>) only().get("earlier")).size());
 	}
 
+	@Test public void theFirstReportNeedsAReasonOnlyWhenItChangesTheTimeOfTheExamination() throws Exception {
+		signIn("Clinician");
+		String uuid = (String) requested(ask("chest")).get("uuid");
+		Map<String, Object> done = result(uuid, outcome("DONE", null, "time", iso(ago(2 * HOUR))));
+		Map<String, Object> report = report(done);
+		refused(Kind.INVALID, () -> result(uuid, report));
+		report.put("why", "The clock was wrong");
+		Map<?, ?> earlier = (Map<?, ?>) ((List<?>) result(uuid, report).get("earlier")).get(0);
+		assertEquals("The clock was wrong", earlier.get("why"));
+		assertEquals(iso(ago(2 * HOUR)), earlier.get("time"));
+	}
+
 	@Test public void aReportIsWholeAndItsTimesAreInOrder() throws Exception {
 		signIn("Clinician");
 		String uuid = (String) requested(ask("chest")).get("uuid");
@@ -250,7 +319,7 @@ public class ImagingTest extends BaseModuleContextSensitiveTest {
 		urgent.put("side", made.get("left"));
 		urgent.put("urgency", made.get("ciel.queue-emergency"));
 		String emergency = (String) requested(urgent).get("uuid");
-		Map<String, Object> waits = result(done, outcome("DONE", null, "time", iso(now)));
+		Map<String, Object> waits = result(done, outcome("DONE", null, "time", iso(ago(HOUR))));
 		assertEquals(Arrays.asList(emergency, old, done), open());
 		Map<?, ?> row = (Map<?, ?>) ((List<?>) controller.open(http).get("results")).get(0);
 		assertEquals("EMERGENCY", row.get("urgency"));
@@ -344,6 +413,49 @@ public class ImagingTest extends BaseModuleContextSensitiveTest {
 		for (Object part : was.keySet()) { if (!"uuid".equals(part)) { assertEquals(part + "", was.get(part), is.get(part)); } }
 	}
 
+	/** The list of clients is read by whoever works in the merge. The clients are held before anyone but the lock reads it. */
+	@Test public void aMergeHoldsTheClientsBeforeItReadsAnything() throws Exception {
+		asAdmin();
+		List<Boolean> held = new ArrayList<>();
+		List<Patient> away = new ArrayList<Patient>(Collections.singletonList(patient)) {
+			@Override
+			public Iterator<Patient> iterator() {
+				held.add(isHeld(7) && isHeld(8));
+				return super.iterator();
+			}
+		};
+		Context.getPatientService().mergePatients(Context.getPatientService().getPatient(8), away);
+		assertTrue(held.size() > 2);
+		assertEquals(Collections.nCopies(held.size() - 1, true), held.subList(1, held.size()));
+	}
+
+	/** REST deletes the visits of the client first, and then the client. */
+	@Test public void onlyASuperUserDeletesAClientWithRequestsOverRestAndCanBringThemBack() throws Exception {
+		signIn("Clinician");
+		String uuid = (String) requested(ask("chest")).get("uuid");
+		result(uuid, report(null));
+		asAdmin();
+		Map<String, Object> before = only();
+		signIn("Privilege Level: Full");
+		assertEquals(400, delete());
+		Context.clearSession();
+		assertFalse(Context.getPatientService().getPatient(7).getVoided());
+		assertFalse(Context.getEncounterService().getEncounterByUuid(uuid).getVoided());
+		asAdmin();
+		assertEquals(before, only());
+		assertEquals(204, delete());
+		Context.clearSession();
+		assertTrue(Context.getPatientService().getPatient(7).getVoided());
+		assertTrue(Context.getEncounterService().getEncounterByUuid(uuid).getVoided());
+		assertEquals(Collections.emptyList(), open());
+		Context.getPatientService().unvoidPatient(Context.getPatientService().getPatient(7));
+		Visit deleted = Context.getVisitService().getVisitByUuid(visit.getUuid());
+		if (deleted.getVoided()) { Context.getVisitService().unvoidVisit(deleted); }
+		Context.flushSession();
+		Context.clearSession();
+		assertEquals(before, only());
+	}
+
 	@Test public void hiddenValuesShowNothingAndTakeNoResult() throws Exception {
 		signIn("Clinician");
 		String uuid = (String) requested(ask("chest")).get("uuid");
@@ -434,6 +546,34 @@ public class ImagingTest extends BaseModuleContextSensitiveTest {
 			return;
 		}
 		throw new AssertionError("Expected " + kind);
+	}
+
+	/** Through the resource of the REST module, and its answer to an error. */
+	private int delete() throws Exception {
+		MainResourceController rest = Context.getRegisteredComponents(MainResourceController.class).get(0);
+		MockHttpServletRequest asked = new MockHttpServletRequest("DELETE", "/openmrs/ws/rest/v1/patient/" + patient.getUuid());
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		try { rest.delete("patient", patient.getUuid(), "test", asked, response); }
+		// The pinned REST module answers this exception with 400. The older one that the tests can run with has no such rule.
+		catch (ValidationException e) { return 400; }
+		catch (Exception e) { rest.handleException(e, asked, response); }
+		Context.flushSession();
+		return response.getStatus();
+	}
+
+	/** Whether another connection would have to wait for this client. */
+	private static boolean isHeld(int person) {
+		return Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession().doReturningWork(mine -> {
+			try (Connection other = DriverManager.getConnection(mine.getMetaData().getURL(), "sa", "");
+			        Statement statement = other.createStatement()) {
+				other.setAutoCommit(false);
+				statement.execute("set lock_timeout 50");
+				try { statement.executeQuery("select person_id from person where person_id = " + person + " for update"); }
+				catch (SQLException e) { return true; }
+				finally { other.rollback(); }
+				return false;
+			}
+		});
 	}
 
 	private static Object display(Object ref) { return ((Map<?, ?>) ref).get("display"); }

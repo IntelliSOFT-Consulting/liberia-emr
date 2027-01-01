@@ -10,13 +10,18 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.openmrs.EncounterType;
+import org.openmrs.Patient;
 import org.openmrs.Privilege;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
@@ -61,6 +66,29 @@ final class PatientMergeEncounters implements MethodInterceptor {
 		finally {
 			if (before == null) { RUNNING.remove(); }
 			for (OpenType type : opened) { type.close(); }
+		}
+	}
+
+	/**
+	 * Holds the clients from the first moment of the merge, as {@code MedicationChart} and {@code Imaging} do for a save. Without it, a
+	 * dose or a result that is saved while the merge runs could stay on the record that is merged away. It runs inside the
+	 * transaction of the merge, before anything there is read. In the order of their numbers, so that two merges cannot wait for each other.
+	 */
+	static final class Lock implements MethodInterceptor {
+		@Override
+		public Object invoke(MethodInvocation invocation) throws Throwable {
+			Set<Integer> clients = new TreeSet<>();
+			for (Object argument : invocation.getArguments()) {
+				for (Object client : argument instanceof Collection ? (Collection<?>) argument : Collections.singletonList(argument)) {
+					if (client instanceof Patient && ((Patient) client).getPatientId() != null) { clients.add(((Patient) client).getPatientId()); }
+				}
+			}
+			Session session = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
+			for (Integer client : clients) {
+				session.createNativeQuery("select person_id from person where person_id = :id for update").setParameter("id", client)
+				        .setHibernateFlushMode(FlushMode.MANUAL).list();
+			}
+			return invocation.proceed();
 		}
 	}
 
