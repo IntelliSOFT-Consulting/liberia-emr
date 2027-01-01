@@ -165,4 +165,45 @@ describe('Repeating rows keep their own answers (LE-650)', () => {
       expect(oral.uuid, 'the second vaccine\'s record is the one first saved').to.eq(before['rfe-forms-route_1'].uuid);
     });
   });
+
+  // LE-663: later rows of a reopened form were often missing, on every form with repeating rows.
+  it('Inpatient Admission: every other diagnosis is there on reopening, and stays after another answer is corrected', () => {
+    let schema: FormSchema;
+    let encounter: string;
+    let picks: Array<{ uuid: string; display: string }>;
+    const FIELDS = ['admittingDiagnosis', 'otherAdmittingDiagnosis', 'otherAdmittingDiagnosis_1'];
+    const stored = () =>
+      asAdmin('GET', `${REST}/encounter/${encounter}?v=custom:(diagnoses:(uuid,rank,voided,diagnosis:(coded:(uuid))))`).then(({ body }) =>
+        (body.diagnoses as Array<{ uuid: string; rank: number; voided: boolean; diagnosis: { coded: { uuid: string } } }>)
+          .filter(({ voided }) => !voided).map(({ uuid, rank, diagnosis }) => [uuid, rank, diagnosis.coded.uuid]).sort());
+    patientWithVisit('F', '1985-05-05').then((created) => { context = created; });
+    formSchema('Inpatient Admission Form').then((loaded) => { schema = loaded; });
+    asAdmin('GET', `${REST}/concept?q=malaria&v=custom:(uuid,display,conceptClass:(display))&limit=50`).then(({ body }) => {
+      picks = body.results.filter((row: { conceptClass: { display: string } }) => row.conceptClass.display === 'Diagnosis').slice(0, 3);
+      expect(picks, 'three diagnoses in the dictionary').to.have.length(3);
+    });
+    cy.then(() =>
+      asAdmin('POST', `${REST}/encounter`, {
+        patient: context.patient, visit: context.visit, location: context.location, encounterType: schema.encounterType, form: schema.uuid,
+        encounterDatetime: now(-30), obs: [obs(schema, 'admissionReason', 'QA admission')],
+        diagnoses: picks.map(({ uuid }, index) => ({
+          patient: context.patient, diagnosis: { coded: uuid }, certainty: 'PROVISIONAL', rank: index ? 2 : 1,
+          formFieldNamespace: 'rfe-forms', formFieldPath: `rfe-forms-${FIELDS[index]}`,
+        })),
+      })).then(({ body }) => { encounter = body.uuid; });
+
+    cy.then(stored).then((before) => {
+      expect(before).to.have.length(3);
+      reopen(context.patient);
+      // The box is replaced while its name loads, so look for it afresh until it shows the diagnosis.
+      FIELDS.forEach((id, index) => {
+        field(id);
+        cy.get(`#${id}`, { timeout: 30000 }).should('have.value', picks[index].display);
+      });
+      cy.get('#admissionReason').scrollIntoView().type('{selectall}QA admission, corrected').blur();
+      cy.then(() => save(encounter));
+      cy.then(stored).then((after) => expect(after, 'the same three records').to.deep.eq(before));
+      cy.then(() => savedObs(encounter)).then((rows) => expect(rows.map(valueOf)).to.include('QA admission, corrected'));
+    });
+  });
 });
