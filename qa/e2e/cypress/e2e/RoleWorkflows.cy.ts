@@ -177,7 +177,7 @@ describe('Facility work as the real roles', () => {
     const pharmacist = userFor('Pharmacist');
     asAdmin('GET', `${REST}/orderentryconfig`).then(({ body: config }) => {
       asAdmin('GET', `${REST}/drug?q=amoxicillin&v=custom:(uuid,display,concept:(uuid))&limit=5`).then(({ body: drugs }) => {
-        expect(drugs.results, 'amoxicillin in the formulary').to.have.length.greaterThan(0);
+        expect(drugs.results, 'amoxicillin products in the formulary').to.have.length.greaterThan(1);
         const drug = drugs.results[0];
         orderEncounter('Physician Assistant', {
           type: 'drugorder', concept: drug.concept.uuid, drug: drug.uuid, dosingType: 'org.openmrs.SimpleDosingInstructions',
@@ -208,9 +208,20 @@ describe('Facility work as the real roles', () => {
                 expect(saved.body.quantity.value, 'quantity stored').to.eq(value);
               }));
             post('Lab Technician', part(1)).its('status').should('be.at.least', 400);
+            // What differs from the prescription, or is more than is left, is refused with the reason.
+            const refused = (extra: Record<string, unknown>, reason: string) =>
+              post('Pharmacist', { ...part(1), ...extra }).then(({ status, body }) => {
+                expect(status, reason).to.eq(422);
+                expect(JSON.stringify(body)).to.contain(reason);
+              });
+            const [dosage] = prescription.dosageInstruction;
+            refused({ medicationReference: { reference: `Medication/${drugs.results[1].uuid}` } }, 'Not the same as the prescription: medicine');
+            refused({ dosageInstruction: [{ ...dosage, doseAndRate: [{ doseQuantity: { ...dosage.doseAndRate[0].doseQuantity, value: 2 } }] }] },
+              'Not the same as the prescription: dose');
+            refused({}, 'More than is left on the prescription');
             api(pharmacist, 'GET', `${FHIR}/MedicationDispense?prescription=${order}`).then(({ body: bundle }) => {
               const given = (bundle.entry ?? []).map((row: { resource: { quantity: { value: number } } }) => row.resource.quantity.value);
-              expect(given.sort(), 'both parts, and nothing from the refused role').to.deep.eq([4, 6]);
+              expect(given.sort(), 'both parts, and nothing that was refused').to.deep.eq([4, 6]);
             });
           });
           });

@@ -88,6 +88,11 @@ for d in drugs:
             if uuid:
                 refs.append((d["Name"], column, uuid))
 bare = sum(1 for d in drugs if not d["Strength"] or not d["Concept Dosage Form"])
+# Products that the interim substitution rule could exchange. It is not built while there are none
+# (docs/metadata-specs/pharmacy.md).
+products = [(d["Concept Drug"], "".join(d["Strength"].lower().split()), d["Concept Dosage Form"])
+            for d in drugs if d["Strength"] and d["Concept Dosage Form"] and not d["Void/Retire"]]
+same = sum(1 for p in products if products.count(p) > 1)
 
 # --- the exports ---
 zips = sorted(glob.glob(os.path.join(ocl or os.path.join(common, "backend_configuration/ocl"), "*.zip")))
@@ -176,6 +181,7 @@ for p in problems:
     print(f"  {p}", file=sys.stderr)
 if problems:
     sys.exit("FAIL: pharmacy dispensing")
-print(f"OK: pharmacy dispensing, {len(drugs)} drugs ({bare} without a strength or dosage form), "
+print(f"OK: pharmacy dispensing, {len(drugs)} drugs ({bare} without a strength or dosage form,"
+      f" {same} with an equivalent product), "
       + (f"checked against {len(zips)} OCL exports" if zips else "references only"))
 PY
