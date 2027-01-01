@@ -194,6 +194,178 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 		return String.valueOf(answer.getBody());
 	}
 
+	/** A merge by a user who may not read the record takes it along. The user is told nothing and still sees nothing. */
+	@Test public void aMergeMovesItForAUserWhoMayNotReadIt() throws Exception {
+		Map<String, Set<String>> roles = ShippedRoles.all();
+		Set<String> full = new HashSet<>(roles.get("Privilege Level: Full"));
+		Set<String> withAJob = new HashSet<>(full);
+		withAJob.addAll(roles.get("Registrar"));
+		// The record of another type with a view privilege, as the HIV and SRH types have one.
+		Context.authenticate("admin", "test");
+		Map<String, EncounterType> types = new java.util.LinkedHashMap<>();
+		types.put("Manage Private Consultation", type);
+		Privilege view = Context.getUserService().savePrivilege(new Privilege("Manage General Consultation", "QA"));
+		for (String name : new String[] { "hiv-care-visit", "srh-visit" }) {
+			EncounterType other = new EncounterType(name, name);
+			other.setUuid(ContentUuids.get("var.encountertype." + name + ".uuid"));
+			other.setViewPrivilege(view);
+			other.setEditPrivilege(view);
+			types.put(name, Context.getEncounterService().saveEncounterType(other));
+		}
+		int[][] clients = { { 7, 8 }, { 6, 7 } };
+		int run = 0;
+		for (Map.Entry<String, Set<String>> role : new java.util.LinkedHashMap<String, Set<String>>() {{
+			put("Privilege Level: Full", full);
+			put("Registrar", withAJob);
+		}}.entrySet()) {
+			Context.authenticate("admin", "test");
+			Patient kept = Context.getPatientService().getPatient(clients[run][0]);
+			Patient away = Context.getPatientService().getPatient(clients[run++][1]);
+			java.util.List<String> moved = new java.util.ArrayList<>();
+			for (EncounterType each : types.values()) {
+				Encounter encounter = fresh();
+				encounter.setPatient(away);
+				encounter.setEncounterType(each);
+				encounter.setForm(null);
+				for (Obs answer : encounter.getAllObs()) { answer.setPerson(away); }
+				moved.add(Context.getEncounterService().saveEncounter(encounter).getUuid());
+			}
+			Context.flushSession();
+			String label = role.getKey();
+			ShippedRoles.signIn(label, role.getValue());
+			Context.flushSession();
+			// As in a new request.
+			Context.clearSession();
+			Context.getPatientService().mergePatients(Context.getPatientService().getPatient(kept.getPatientId()),
+			    Context.getPatientService().getPatient(away.getPatientId()));
+			Context.flushSession();
+			assertFalse(label, Context.hasPrivilege(PRIVILEGE));
+			for (String uuid : moved) { assertNull(label, read(() -> Context.getEncounterService().getEncounterByUuid(uuid))); }
+			Context.clearSession();
+			for (String uuid : moved) {
+				Object[] row = (Object[]) session().createNativeQuery("select e.patient_id, e.voided, (select count(*) from obs o where "
+				        + "o.encounter_id = e.encounter_id and o.voided = false and o.person_id = e.patient_id) from encounter e where e.uuid = :uuid")
+				        .setParameter("uuid", uuid).uniqueResult();
+				assertEquals(label, kept.getPatientId(), row[0]);
+				assertEquals(label + " stays", false, row[1]);
+				assertEquals(label + " with its answer", 1, ((Number) row[2]).intValue());
+			}
+			// The types keep their privileges.
+			assertEquals(3L, session().createQuery("select count(t) from EncounterType t where t.viewPrivilege is not null and t.editPrivilege is not null")
+			        .uniqueResult());
+		}
+	}
+
+	/** As the documentation says: who does not hold the privilege cannot give the role, nor save the account of somebody who has it. */
+	@Test public void onlySomebodyWhoHoldsThePrivilegeGivesTheRole() throws Exception {
+		Map<String, Set<String>> roles = ShippedRoles.all();
+		ShippedRoles.signIn(ROLE, roles.get(ROLE));
+		String nurse = ShippedRoles.signIn("Nurse", roles.get("Nurse"));
+		Set<String> administrator = new HashSet<>(roles.get("Privilege Level: Full"));
+		administrator.addAll(roles.get("Nurse"));
+		administrator.addAll(Arrays.asList(PrivilegeConstants.GET_USERS, PrivilegeConstants.EDIT_USERS, PrivilegeConstants.GET_ROLES));
+		ShippedRoles.signIn("QA administrator", administrator);
+		User user = Context.getUserService().getUserByUsername(nurse);
+		user.addRole(Context.getUserService().getRole(ROLE));
+		try {
+			Context.getUserService().saveUser(user);
+			org.junit.Assert.fail("should have been refused");
+		}
+		catch (APIException refused) {
+			assertTrue(refused.getMessage(), refused.getMessage().contains(PRIVILEGE) || refused.getMessage().contains("you.must.have.privilege"));
+		}
+	}
+
+	private static org.hibernate.Session session() {
+		return Context.getRegisteredComponents(org.hibernate.SessionFactory.class).get(0).getCurrentSession();
+	}
+
+	/** The same answer for a visit that holds a hidden encounter and for one that holds a visible one. */
+	@Test public void aVisitThatHoldsAnEncounterIsNotVoided() throws Exception {
+		Context.authenticate("admin", "test");
+		EncounterType ward = Context.getEncounterService().saveEncounterType(new EncounterType("QA ward", "QA ward"));
+		String visible = visitWith(ward).getUuid();
+		String empty = visitWith(null).getUuid();
+		Visit last = visitWith(ward);
+		Context.getEncounterService().voidEncounter(last.getEncounters().iterator().next(), "QA");
+		Context.flushSession();
+		Set<String> full = ShippedRoles.all().get("Privilege Level: Full");
+		ShippedRoles.signIn("Privilege Level: Full", full);
+		Context.clearSession();
+		MockHttpServletResponse hidden = delete(visit);
+		// REST 3.5.0 answers 400 to a refusal of this kind. Older versions have no handler for it.
+		assertTrue(hidden.getStatus() >= 400);
+		assertTrue(hidden.getContentAsString().contains("something was recorded in it"));
+		MockHttpServletResponse other = delete(visible);
+		assertEquals(hidden.getStatus(), other.getStatus());
+		assertEquals(message(hidden), message(other));
+		assertTrue(delete(empty).getStatus() < 300);
+		assertTrue(delete(last.getUuid()).getStatus() < 300);
+		Context.flushSession();
+		Context.clearSession();
+		assertEquals("nothing was voided", 2L, session().createQuery("select count(e) from Encounter e where e.voided = false and e.visit.voided = false "
+		        + "and e.visit.uuid in (:uuids)").setParameterList("uuids", Arrays.asList(visit, visible)).uniqueResult());
+		// A role without Delete Visits is told that, whatever the visit holds.
+		ShippedRoles.signIn("Nurse", ShippedRoles.all().get("Nurse"));
+		assertEquals(403, delete(visit).getStatus());
+		Context.authenticate("admin", "test");
+		assertTrue(delete(visible).getStatus() < 300);
+	}
+
+	/** As the merge of two visits does: the encounters are moved, and the visit that is left empty is voided. */
+	@Test public void aVisitWhoseEncountersWereMovedIsVoided() throws Exception {
+		Context.authenticate("admin", "test");
+		EncounterType ward = Context.getEncounterService().saveEncounterType(new EncounterType("QA ward", "QA ward"));
+		Visit from = visitWith(ward);
+		Visit to = visitWith(null);
+		Context.flushSession();
+		ShippedRoles.signIn("Privilege Level: Full", ShippedRoles.all().get("Privilege Level: Full"));
+		for (Encounter encounter : new java.util.ArrayList<>(from.getEncounters())) {
+			to.addEncounter(encounter);
+			Context.getEncounterService().saveEncounter(encounter);
+		}
+		from.setEncounters(null);
+		assertTrue(Context.getVisitService().voidVisit(from, "QA").getVoided());
+	}
+
+	/** Without the stack that an older REST adds. */
+	private static String message(MockHttpServletResponse response) throws Exception {
+		com.fasterxml.jackson.databind.JsonNode error = MAPPER.readTree(response.getContentAsString()).get("error");
+		return error.get("message") + " " + error.get("code") + " " + error.get("globalErrors");
+	}
+
+	private Visit visitWith(EncounterType holds) {
+		Visit made = new Visit(patient, Context.getVisitService().getVisitType(1), new Date(System.currentTimeMillis() - 60000));
+		made.setLocation(Context.getLocationService().getLocation(1));
+		made = Context.getVisitService().saveVisit(made);
+		if (holds != null) {
+			Encounter encounter = fresh();
+			encounter.setEncounterType(holds);
+			encounter.setForm(null);
+			encounter.setVisit(made);
+			made.addEncounter(Context.getEncounterService().saveEncounter(encounter));
+		}
+		return made;
+	}
+
+	private static MockHttpServletResponse delete(String uuid) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/openmrs/ws/rest/v1/visit/" + uuid);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MainResourceController rest = Context.getRegisteredComponents(MainResourceController.class).get(0);
+		Object rendered = null;
+		try { rest.delete("visit", uuid, "QA", request, response); }
+		catch (Exception e) {
+			// As Spring does: the handler of this exception where REST has one, which answers 400, or the general one.
+			java.lang.reflect.Method handler = null;
+			for (java.lang.reflect.Method method : rest.getClass().getMethods()) {
+				if ("validationExceptionHandler".equals(method.getName()) && method.getParameterTypes()[0].isInstance(e)) { handler = method; }
+			}
+			rendered = handler == null ? rest.handleException(e, request, response) : handler.invoke(rest, e, request, response);
+		}
+		if (rendered != null) { response.getWriter().write(MAPPER.writeValueAsString(rendered)); }
+		return response;
+	}
+
 	/** The form sends the time of the event to the minute. Reports work out the time since the event from it. */
 	@Test public void theTimeOfTheEventIsStoredToTheMinute() throws Exception {
 		Concept question = new Concept();

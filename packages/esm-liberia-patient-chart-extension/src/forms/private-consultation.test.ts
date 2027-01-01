@@ -78,8 +78,8 @@ describe('Private Consultation in the pinned form engine', () => {
     for (const visible of [probe.blank.visible, probe.sexual]) assert.ok(visible.includes('time_note'));
     assert.ok(!probe.notSexual.includes('time_note'));
     assert.deepEqual(shown(probe.notSexual, care), care, 'every kind of care can still be recorded');
-    assert.match(probe.notes.time_note, /no later than 72 hours.*WHO.*2020, page 25/);
-    assert.match(probe.notes.time_note, /within 5 days \(120 hours\).*pages 23 and 62/);
+    assert.match(probe.notes.time_note, /no later than 72 hours.*WHO.*2020, page 24/);
+    assert.match(probe.notes.time_note, /within 5 days \(120 hours\).*pages 22 and 61/);
     assert.match(probe.notes.time_note, /information only/);
     assert.deepEqual(probe.calculated, ['encounterDate']);
   });
@@ -87,6 +87,8 @@ describe('Private Consultation in the pinned form engine', () => {
   it('asks for an HIV result only after a test, and about pregnancy only where it can apply', () => {
     assert.ok(probe.tested.includes('hiv_test_result'));
     assert.ok(!probe.testDeclined.includes('hiv_test_result'));
+    assert.ok(probe.testCorrected.visible.includes('hiv_test_result'));
+    assert.ok(!voided(probe.testCorrected).includes('hiv_test_result'), 'a saved result stays until it is cleared');
     assert.deepEqual(shown(probe.male, ['care_ec', 'care_pregnancy_test']), []);
     assert.deepEqual(voided(probe.maleCorrected), [], 'a corrected sex removes nothing');
   });

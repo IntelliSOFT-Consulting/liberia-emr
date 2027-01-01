@@ -65,6 +65,14 @@ public class SyncConflictService {
 
 	static final String NOT_SHOWN = "Not shown";
 
+	/** The tables of attributes that belong to a record of an encounter: the table of that record, and its key. */
+	private static final Map<String, String[]> OWNER_BY_ATTRIBUTE = new HashMap<String, String[]>();
+	static {
+		OWNER_BY_ATTRIBUTE.put("diagnosis_attribute", new String[] { "encounter_diagnosis", "diagnosis_id" });
+		OWNER_BY_ATTRIBUTE.put("order_attribute", new String[] { "orders", "order_id" });
+		OWNER_BY_ATTRIBUTE.put("order_group_attribute", new String[] { "order_group", "order_group_id" });
+	}
+
 	public static final int REASON_MAX_LENGTH = 500;
 
 	private static final int RECENT_DAYS = 30;
@@ -208,7 +216,7 @@ public class SyncConflictService {
 				conflict.put("facility", meta.get("sourceIdentifier"));
 				conflict.put("centralMissing", central == null);
 				List<Map<String, Object>> fields = RecordComparison.compare(facility, central, references(connection, table));
-				boolean hidden = !mayRead && ofType(connection, facility, central, restrictedTypes);
+				boolean hidden = !mayRead && ofType(connection, table, facility, central, restrictedTypes);
 				conflict.put("valuesHidden", hidden);
 				conflict.put("fields", hidden ? withoutValues(fields) : fields);
 
@@ -339,7 +347,7 @@ public class SyncConflictService {
 	 * Whether the record is an encounter of one of these types, or belongs to one, by either version. One that names
 	 * an encounter which is not here yet cannot be decided, and counts as one.
 	 */
-	static boolean ofType(Connection connection, Map<String, Object> facility, Map<String, Object> central,
+	static boolean ofType(Connection connection, String table, Map<String, Object> facility, Map<String, Object> central,
 	        Set<String> types) throws SQLException {
 		String sent = RecordComparison.uuidIn(facility.get("encounterTypeUuid"));
 		if (types.contains(sent)) { return true; }
@@ -351,6 +359,18 @@ public class SyncConflictService {
 		if (central != null && central.get("encounter_id") != null
 		        && named(types, query(connection, type + "e.encounter_id = ?", central.get("encounter_id")))) {
 			return true;
+		}
+		String[] owner = OWNER_BY_ATTRIBUTE.get(table);
+		if (owner != null) {
+			// An attribute names its diagnosis, order, or order group, and that names the encounter.
+			String owned = "SELECT t.uuid FROM `" + owner[0] + "` r JOIN encounter e ON e.encounter_id = r.encounter_id "
+			        + "JOIN encounter_type t ON t.encounter_type_id = e.encounter_type WHERE ";
+			if (central != null && named(types, query(connection, owned + "r.`" + owner[1] + "` = ?", central.get(owner[1])))) {
+				return true;
+			}
+			List<Map<String, Object>> found = query(connection, owned + "r.uuid = ?",
+			    RecordComparison.uuidIn(facility.get("referencedEntityUuid")));
+			return found.isEmpty() || named(types, found);
 		}
 		String encounter = RecordComparison.uuidIn(facility.get("encounterUuid"));
 		if (encounter == null) { return false; }

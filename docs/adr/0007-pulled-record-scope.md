@@ -85,7 +85,7 @@ rebuilding the read path.
 *Update (1 January 2027, LE-351):* **Private consultations stay at the facility.** Central leaves their
 encounters, and the conditions, allergies, medicines and immunisations recorded in them, out of every
 cross-facility response. This narrows the scope until the MOH decides
-([gbv.md](../metadata-specs/gbv.md), question 3). It is fixed in the module and is not a setting.
+([gbv.md](../metadata-specs/gbv.md), question 4). It is fixed in the module and is not a setting.
 
 *Update (3 October 2026):* **The lawful basis is the care relationship.** No separate
 patient consent is captured at query or import time. That basis holds only while the patient

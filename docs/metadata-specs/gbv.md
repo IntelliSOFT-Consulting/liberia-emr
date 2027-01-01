@@ -27,12 +27,12 @@ What they say, and what the form does:
 
 | Topic | WHO | In the form |
 | --- | --- | --- |
-| HIV PEP | As soon as possible, no later than 72 hours after the event (WHO 2020, p. 25; WHO 2014, p. 56; WHO 2024 adds: ideally within 24 hours) | Shown as information |
-| Emergency contraception | As soon as possible, within 5 days or 120 hours (WHO 2020, pp. 23 and 62; WHO 2014, p. 51) | Shown as information |
-| Consent | For each part of the examination, for evidence and for sharing. Any part can be refused (WHO 2020, pp. 15 and 46; WHO 2014, p. 44) | One question for each step. No refusal stops the form |
-| Records | Kept confidential and locked, seen only by those who need to know, with coding where possible (WHO 2020, pp. 10, 13 and 33; WHO 2014, pp. 12 and 28). The place of care does not show others why the client came (WHO 2020, p. 11) | A neutral name and an additional role: section 5 |
+| HIV PEP | As soon as possible, no later than 72 hours after the event (WHO 2020, p. 24; WHO 2014, pp. 55 and 56; WHO 2024 adds: ideally within 24 hours) | Shown as information |
+| Emergency contraception | As soon as possible, within 5 days or 120 hours (WHO 2020, pp. 22 and 61; WHO 2014, p. 51) | Shown as information |
+| Consent | For each part of the examination, for evidence and for sharing. Any part can be refused (WHO 2020, pp. 15 and 45; WHO 2014, p. 44) | One question for each step. No refusal stops the form |
+| Records | Kept confidential and locked, seen only by those who need to know, with coding where possible (WHO 2020, pp. 9, 13 and 32; WHO 2014, pp. 12 and 28). The place of care does not show others why the client came (WHO 2020, p. 10) | A neutral name and an additional role: section 5 |
 | Findings | Described clearly, without a conclusion about rape (WHO 2020, p. 21) | Text for each body area |
-| Follow-up | 2 weeks, 1 month, 3 months and 6 months (WHO 2020, pp. 29 and 30; WHO 2014, p. 59) | Shown as information. The date is agreed with the client |
+| Follow-up | 2 weeks, 1 month, 3 months and 6 months (WHO 2020, pp. 28 and 29; WHO 2014, p. 59) | Shown as information. The date is agreed with the client |
 | Referral | Only what the client wishes (WHO 2020, p. 13) | Asked only after consent to referral |
 
 Where WHO and the DAK document differ, the form follows WHO:
@@ -42,10 +42,10 @@ Where WHO and the DAK document differ, the form follows WHO:
 | Follow-up (proposed there) | 2 weeks, 6 weeks, 3 months | 2 weeks, 1 month, 3 months, 6 months |
 | Consent | Five steps | Also asks separately about a genital examination |
 | Types of violence | Sexual, physical, emotional, economic | Also controlling behaviour. Economic stays, from the DAK document |
-| PEP (proposed there) | After testing where possible | Testing is offered, with consent, and a refusal does not rule out PEP (WHO 2020, p. 25; WHO 2014, p. 64) |
+| PEP (proposed there) | After testing where possible | Testing is offered, with consent, and a refusal does not rule out PEP (WHO 2020, p. 24; WHO 2014, p. 64) |
 | Injuries | Body map and text | WHO also has drawings. This version has text only |
 
-WHO 2020 says *no later than* 72 hours on page 25 and *preferably within* 72 hours in Annex 9 (p. 67). The form shows the first.
+WHO 2020 says *no later than* 72 hours on page 24 and *preferably within* 72 hours in Annex 9 (p. 66). The form shows the first.
 
 ## 2. Private Consultation
 
@@ -62,7 +62,7 @@ One form for one visit. Encounter type *Private Consultation*. Variables are und
 | Relationship, several | `relationship` | Always. **A name is never asked** |
 | Injuries in six body areas | `injuries-*`, text | After consent to an examination, and to a genital one for that area |
 | HIV test, PEP, pregnancy test, emergency contraception, STI treatment, tetanus and hepatitis B vaccine, counselling | `care-*`: not offered, offered and declined, accepted and not yet given, accepted and given, not needed | Always. Pregnancy test and emergency contraception not for a male client |
-| Final HIV test result | `hiv.test-result`, as on the HIV Testing form | HIV test done |
+| Final HIV test result | `hiv.test-result`, as on the HIV Testing form | HIV test done, or a result is saved |
 | Notes on care | `care-notes`, text | Always |
 | Safety plan: made, declined | `safety-plan` | Always |
 | Referral: other health care, psychosocial support, legal services, police, safe shelter | `referral-*`: agreed, declined, not offered | After consent to referral |
@@ -70,6 +70,7 @@ One form for one visit. Encounter type *Private Consultation*. Variables are und
 | Follow-up date | `follow-up-date` | Always |
 
 - **Every step can be declined and the form still saves.** A blank answer means that the question was not asked.
+- The HIV result stays until it is cleared, also when the answer about the test is corrected.
 - If consent is changed to *No* later, the answers under that step are voided.
 - **The time limits are information.** They are shown for sexual violence and while the type is blank. The form does not check
   the time, choose care or give a dose. All care can be recorded at any time after the event.
@@ -111,7 +112,11 @@ Closed by default. WHO asks that only those who need to know see these records.
   trained, and keeps the clinical role. Nurse, Midwife, Clinician and Physician Assistant were tested. Never use a shared account.
 - The role holds one privilege, *Manage Private Consultation*. No other role holds it. Details:
   [module-access-enforcement.md](../security/module-access-enforcement.md#private-consultations).
-- Merge two records of one client with an account that holds both roles. With another account these encounters are not moved.
+- **Only a super user can add the role today.** OpenMRS lets a user give a role only when they hold all its privileges. Another
+  administrator who tries sees *You must have privilege 'Manage Private Consultation' in order to assign it*, and nothing is saved.
+  They see the same when they save another change to the account of a provider who has the role, so a super user does that too.
+- Merging two records of one client moves these encounters as well, whoever merges. That user still does not see them.
+- A visit in which something was recorded cannot be deleted, whatever it is and whoever asks. Only a super user can.
 
 What other staff see:
 
@@ -148,14 +153,14 @@ For the Ministry:
 
 | | Question | Default, and its source |
 | --- | --- | --- |
-| 1 | Which providers may hold the additional role, who approves it, and who reviews the list? | Nobody until an administrator gives it. Need to know (WHO 2020, p. 33) |
-| 2 | May another clinician open a record in an emergency, with a reason and a notice to the facility lead, as the DAK document proposes? | No |
-| 3 | Should central hold these records, and may another facility see that there is one? | Central yes, other facilities no. Need to know (WHO 2020, p. 33) |
-| 4 | From what age may a client consent alone? Who consents for a child? | The form has no rule. WHO: a parent or guardian usually consents, and the child is asked too (WHO 2020, pp. 15 and 38) |
-| 5 | Does Liberian law require a report, for children or adults? To whom, and who sends it? | Nothing is sent. WHO: know the law, tell the client its limits first, and weigh each child's case (WHO 2020, pp. 16 and 37) |
-| 6 | What must a medical report for the police contain, who signs it, and who keeps a copy? | No report is printed. WHO: the client alone decides who gets it (WHO 2020, p. 21) |
-| 7 | Which services may a client be referred to, and how is the referral sent? | Five kinds, with consent, and nothing sent (WHO 2020, p. 13) |
-| 8 | Is *Private Consultation* the right neutral name? It stays neutral only if other services use it too | Used here only |
+| 1 | Is *Private Consultation* the right neutral name? It stays neutral only if other services use it too | Used here only |
+| 2 | Which providers may hold the additional role, who approves it, and who reviews the list? | Nobody until an administrator gives it. Need to know (WHO 2020, p. 32) |
+| 3 | May another clinician open a record in an emergency, with a reason and a notice to the facility lead, as the DAK document proposes? | No |
+| 4 | Should central hold these records, and may another facility see that there is one? | Central yes, other facilities no. Need to know (WHO 2020, p. 32) |
+| 5 | From what age may a client consent alone? Who consents for a child? | The form has no rule. WHO: a parent or guardian usually consents, and the child is asked too (WHO 2020, pp. 15 and 37) |
+| 6 | Does Liberian law require a report, for children or adults? To whom, and who sends it? | Nothing is sent. WHO: know the law, tell the client its limits first, and weigh each child's case (WHO 2020, pp. 16 and 36) |
+| 7 | What must a medical report for the police contain, who signs it, and who keeps a copy? | No report is printed. WHO: the client alone decides who gets it (WHO 2020, p. 21) |
+| 8 | Which services may a client be referred to, and how is the referral sent? | Five kinds, with consent, and nothing sent (WHO 2020, p. 13) |
 | 9 | How long is the record kept, and may a client ask to see or remove it? | As every record |
 | 10 | Must every view of a record be listed and reviewed, as the DAK document says? | Not built |
 | 11 | What exactly do RMNCAH-022 and RMNCAH-029 count, and how are small numbers shown? | Not built |

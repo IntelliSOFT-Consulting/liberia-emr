@@ -58,6 +58,9 @@ public enum ModuleAccess {
 		writePrivileges = Collections.unmodifiableList(Arrays.asList(write));
 	}
 
+	/** Whether its records are encounters, answers, or orders. */
+	boolean clinical() { return this != REGISTRATION && this != BILLING && this != APPOINTMENTS; }
+
 	public List<String> readPrivileges() { return readPrivileges; }
 
 	public List<String> writePrivileges() { return writePrivileges; }

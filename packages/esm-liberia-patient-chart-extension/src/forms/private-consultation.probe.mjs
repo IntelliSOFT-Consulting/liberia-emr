@@ -198,6 +198,7 @@ process.stdout.write(
     sexual: await visible({ violence_type: [g('type-sexual'), g('type-economic')] }),
     notSexual: await visible({ violence_type: [g('type-economic')] }),
     tested: await visible({ care_hiv_test: g('care-given') }),
+    testCorrected: await run({ care_hiv_test: g('care-accepted') }, { stored: store(full.encounter) }),
     testDeclined: await visible({ care_hiv_test: g('care-declined') }),
     errors: {
       typeAlone: await errorsOf({ violence_type: [g('not-disclosed'), OTHER] }),

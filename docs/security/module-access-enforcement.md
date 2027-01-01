@@ -411,7 +411,13 @@ holds for users outside the matrix as well.
 * **No job role holds the privilege.** The additional role *Private Consultation Provider* holds it and nothing else.
 * An administrator adds that role to the account of a named, trained provider, who keeps the clinical role. The role alone
   opens nothing, not even a patient. Take it away when the provider changes work. Review the list of holders regularly.
-* A super user passes every check of OpenMRS. Use such an account for technical work only.
+* Only a super user can add the role. OpenMRS lets a user give a role only when they hold all its privileges, and no
+  administrator role holds this one. Another administrator is answered *You must have privilege 'Manage Private Consultation' in
+  order to assign it*, also when they save another change to an account that has the role. Nothing is saved then.
+* `PatientMergeEncounters` lets a merge move the encounters that the user may not read, for every encounter type with a view
+  privilege (HIV and SRH as well). The user is shown none of them. Who may merge has not changed.
+* `VisitVoids` refuses to delete a visit that holds an encounter, over REST (400) and FHIR (422), with one answer for every such
+  visit. Remove or move its encounters first. A super user may delete it. An empty visit is deleted as before.
 * The forms menu leaves out a form whose encounter type names an edit privilege that the user does not hold.
 * Central does not return these encounters, or anything recorded in them, to another facility
   ([ADR 0007](../adr/0007-pulled-record-scope.md)).

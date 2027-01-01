@@ -14,6 +14,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.sql.Connection;
+import java.sql.Statement;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,19 +41,47 @@ public class SyncConflictPrivateRecordTest extends BaseModuleContextSensitiveTes
 		Map<String, Object> nothing = Collections.emptyMap();
 		for (boolean listed : new boolean[] { true, false }) {
 			Set<String> types = Collections.singleton(listed ? type : "another-type");
-			assertEquals(listed, SyncConflictService.ofType(connection, nothing, central, types));
-			assertEquals(listed, SyncConflictService.ofType(connection, nothing, centralObs, types));
-			assertEquals(listed, SyncConflictService.ofType(connection, model("encounterTypeUuid", "EncounterTypeLight(" + type + ")"), null, types));
-			assertEquals(listed, SyncConflictService.ofType(connection, model("encounterUuid", "EncounterLight(" + encounter.getUuid() + ")"), null, types));
+			assertEquals(listed, SyncConflictService.ofType(connection, "obs", nothing, central, types));
+			assertEquals(listed, SyncConflictService.ofType(connection, "obs", nothing, centralObs, types));
+			assertEquals(listed, SyncConflictService.ofType(connection, "obs", model("encounterTypeUuid", "EncounterTypeLight(" + type + ")"), null, types));
+			assertEquals(listed, SyncConflictService.ofType(connection, "obs", model("encounterUuid", "EncounterLight(" + encounter.getUuid() + ")"), null, types));
+		}
+	}
+
+	@Test
+	public void anAttributeBelongsToTheTypeOfItsDiagnosisOrderOrOrderGroup() throws Exception {
+		Encounter encounter = Context.getEncounterService().getEncounter(3);
+		Connection connection = getConnection();
+		String group = "11111111-2222-3333-4444-555555555555";
+		try (Statement insert = connection.createStatement()) {
+			insert.execute("insert into encounter_diagnosis (diagnosis_id, diagnosis_non_coded, encounter_id, patient_id, certainty, dx_rank, "
+			        + "creator, date_created, voided, uuid) values (9001, 'finding', 3, 7, 'CONFIRMED', 1, 1, now(), 0, 'a-diagnosis')");
+			insert.execute("insert into order_group (order_group_id, patient_id, encounter_id, creator, date_created, voided, uuid) "
+			        + "values (9001, 7, 3, 1, now(), 0, '" + group + "')");
+			insert.execute("update orders set encounter_id = 3 where order_id = 1");
+		}
+		Object order = SyncConflictService.query(connection, "select uuid from orders where order_id = ?", 1).get(0).get("uuid");
+		Object[][] attributes = { { "diagnosis_attribute", "a-diagnosis", "diagnosis_id", 9001 }, { "order_attribute", order, "order_id", 1 },
+		        { "order_group_attribute", group, "order_group_id", 9001 } };
+		for (Object[] attribute : attributes) {
+			String table = (String) attribute[0];
+			for (boolean listed : new boolean[] { true, false }) {
+				Set<String> types = Collections.singleton(listed ? encounter.getEncounterType().getUuid() : "another-type");
+				Map<String, Object> sent = model("referencedEntityUuid", "Light(" + attribute[1] + ")");
+				assertEquals(table, listed, SyncConflictService.ofType(connection, table, sent, null, types));
+				assertEquals(table, listed, SyncConflictService.ofType(connection, table, sent, model((String) attribute[2], attribute[3]), types));
+			}
+			assertTrue(table + " of a record that is not here yet", SyncConflictService.ofType(connection, table,
+			    model("referencedEntityUuid", "Light(not-here)"), null, Collections.singleton("a-type")));
 		}
 	}
 
 	@Test
 	public void anEncounterThatIsNotHereYetCountsAsPrivateAndARecordWithoutOneDoesNot() throws Exception {
 		Set<String> types = Collections.singleton("a-type");
-		assertTrue(SyncConflictService.ofType(getConnection(), model("encounterUuid", "EncounterLight(not-here)"), null, types));
-		assertFalse(SyncConflictService.ofType(getConnection(), model("familyName", "Doe"), null, types));
-		assertFalse(SyncConflictService.ofType(getConnection(), model("encounterUuid", null), null, types));
+		assertTrue(SyncConflictService.ofType(getConnection(), "obs", model("encounterUuid", "EncounterLight(not-here)"), null, types));
+		assertFalse(SyncConflictService.ofType(getConnection(), "obs", model("familyName", "Doe"), null, types));
+		assertFalse(SyncConflictService.ofType(getConnection(), "obs", model("encounterUuid", null), null, types));
 	}
 
 	@Test

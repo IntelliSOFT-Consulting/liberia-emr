@@ -38,7 +38,7 @@ EMR DAK draft 2.4,GBV (EMR.GBV),EMR.GBV,Follow-up,,"2 weeks, 6 weeks, 3 months",
 EMR DAK draft 2.4,GBV (EMR.GBV),EMR.GBV,First or follow-up visit,,,,2027-01-01,implement-local,national,concepts,var.concept.gbv.visit-kind.uuid,local,visit_kind,no-dak-source,Needed for RMNCAH-022 and RMNCAH-029.
 EMR DAK draft 2.4,GBV (EMR.GBV),DT.GBV,Sexual violence within 72 hours,,Offer HIV post-exposure prophylaxis,,2027-01-01,not-implemented,,,,,,pending,Shown as information with the WHO source (time_note). No rule.
 EMR DAK draft 2.4,GBV (EMR.GBV),DT.GBV,Sexual violence within 5 days,,Offer emergency contraception where relevant,,2027-01-01,not-implemented,,,,,,pending,Shown as information with the WHO source (time_note). No rule.
-EMR DAK draft 2.4,GBV (EMR.GBV),DT.ID,User opens a restricted note without the role,,Hide the note. Emergency access needs a reason,,2027-01-01,deferred,,,,,,pending,The note is hidden. Emergency access is question 2.
+EMR DAK draft 2.4,GBV (EMR.GBV),DT.ID,User opens a restricted note without the role,,Hide the note. Emergency access needs a reason,,2027-01-01,deferred,,,,,,pending,The note is hidden. Emergency access is question 3.
 EMR DAK draft 2.4,GBV (EMR.GBV),EMR.GBV,Survivor's own words,,,,2027-01-01,deferred,,,,,,pending,Question 14.
-EMR DAK draft 2.4,GBV (EMR.GBV),EMR.GBV,Medical report on request,,,,2027-01-01,deferred,,,,,,pending,Question 6.
+EMR DAK draft 2.4,GBV (EMR.GBV),EMR.GBV,Medical report on request,,,,2027-01-01,deferred,,,,,,pending,Question 7.
 EMR DAK draft 2.4,GBV (EMR.GBV),EMR.GBV,Every view is logged and reviewed,,,,2027-01-01,deferred,,,,,,pending,Question 10.
