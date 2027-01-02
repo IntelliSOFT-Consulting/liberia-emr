@@ -40,6 +40,7 @@ ${var.privilege.import-remote-patient.uuid},Import Remote Patient,Bring a patien
 ${var.privilege.resolve-sync-conflicts.uuid},Resolve Sync Conflicts,Review sync conflicts at central with the record they hold and record the decision the receiver applies,
 ${var.privilege.view-all-cashier-takings.uuid},View All Cashier Takings,See the takings of every cashier at the facility at the end of the day (a cashier sees their own),
 ${var.privilege.cancel-cashier-payments.uuid},Cancel Cashier Payments,Cancel (void) a saved payment with a reason,
+${var.privilege.view-critical-result-confirmations.uuid},View Critical Result Confirmations,"Open the record that a critical laboratory result was seen by itself, over REST or FHIR; held by no role, because the name and the time are shown with the result (LE-720)",
 ${var.privilege.record-medication-doses.uuid},Record Medication Doses,"Record, correct and remove doses on the medication chart of an admitted client",
 ${var.privilege.request-imaging.uuid},Request Imaging,"Ask for an X-ray or an ultrasound, and cancel a request that is open",
 ${var.privilege.report-imaging.uuid},Report Imaging,"Record that an imaging examination was done or not done, write its report and correct it",

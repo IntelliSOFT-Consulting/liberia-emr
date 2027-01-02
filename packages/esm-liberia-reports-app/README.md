@@ -12,8 +12,9 @@ The **indicator report runner** for the MOH reports built by `modules/liberiaemr
 
 The reports are aggregates only; nothing patient-level.
 
-The package also holds four pages that are not MOH reports: [open referrals](#open-referrals),
-[overdue antenatal contacts](#overdue-antenatal-contacts), [imaging requests](#imaging-requests) and [end of day takings](#end-of-day-takings).
+The package also holds five pages that are not MOH reports: [open referrals](#open-referrals),
+[overdue antenatal contacts](#overdue-antenatal-contacts), [imaging requests](#imaging-requests),
+[critical results](#critical-results) and [end of day takings](#end-of-day-takings).
 
 Why this is not `@openmrs/esm-reports-app` (which stays pinned for administrators):
 [ADR 0010](../../docs/adr/0010-indicator-reporting-mamba-etl.md) decision 8a.
@@ -46,6 +47,12 @@ The rules are in [antenatal-followup.md](../../docs/metadata-specs/antenatal-fol
 LE-716. A home dashboard at `/home/open-imaging`: requests that wait for an examination or a report. It reads
 `GET /ws/rest/v1/liberiaemr/imaging/open`, which sends all of them in one answer, and is shown to holders of `Report Imaging`. Rules:
 [radiology.md](../../docs/metadata-specs/radiology.md) section 3.
+
+## Critical results
+
+LE-720. A home dashboard at `/home/critical-results`: laboratory results outside their critical limits that wait for the user. It reads
+`GET /ws/rest/v1/liberiaemr/criticalresults/open`. The link shows their number, and is not there while the alerts are switched off. Rules:
+[critical-results.md](../../docs/metadata-specs/critical-results.md).
 
 ## End of day takings
 

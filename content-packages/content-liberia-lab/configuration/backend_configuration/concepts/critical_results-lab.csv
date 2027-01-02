@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Data class,Data type,Fully specified name:en,Description:en
+${var.concept.lab.critical-result-seen.uuid},,Misc,Text,Critical laboratory result seen,Identifier of the laboratory result that was confirmed as seen

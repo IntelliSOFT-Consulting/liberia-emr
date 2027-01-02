@@ -61,6 +61,12 @@ accepted. Rules and open questions: [`docs/metadata-specs/medication-chart.md`](
 became of each, and the reports. The server decides who writes and what is complete. Rules and open questions:
 [`docs/metadata-specs/radiology.md`](../../docs/metadata-specs/radiology.md).
 
+## Critical laboratory results (LE-720)
+
+`src/critical-results/`: results outside their critical limits that nobody has confirmed, above every page of the chart
+(`liberia-open-critical-results`), and who confirmed the others, on the results page (`liberia-confirmed-critical-results`). Both show nothing
+while the alerts are switched off. Rules, limits and open questions: [`docs/metadata-specs/critical-results.md`](../../docs/metadata-specs/critical-results.md).
+
 ## Licence
 
 The WHO growth standard tables in [`who-growth-standards/`](who-growth-standards/NOTICE.md) are GPL-3;

@@ -180,6 +180,17 @@ Requests for an X-ray or an ultrasound, and the reports ([radiology.md](../../do
 
 A refusal has `error` and `code`, as for the medication chart, without `EARLIER`.
 
+### Critical laboratory results
+Results outside their critical limits that wait for a confirmation ([critical-results.md](../../docs/metadata-specs/critical-results.md)).
+
+| Request to `/ws/rest/v1/liberiaemr/criticalresults` | Does |
+|---|---|
+| **GET** `/open` | `enabled`, and `results[]` that wait for this user, the longest open first. `problem` when the setting cannot be used |
+| **GET** `/patient/{patient}` | `enabled`, and every critical result of the client that the user may open, with `mayConfirm`, or `seenBy` and `seenAt` |
+| **POST** `/patient/{patient}/result/{result}/seen` | Confirms it. When somebody else did, their name and time come back |
+
+A refusal has `error`: `403` (another person's alert, a hidden result, or central), `404` and `409` (switched off, or the result was corrected or deleted).
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

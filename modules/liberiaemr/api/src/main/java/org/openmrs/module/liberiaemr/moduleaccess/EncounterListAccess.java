@@ -16,6 +16,8 @@ import java.util.Set;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterType;
 import org.openmrs.Form;
+import org.openmrs.Role;
+import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.liberiaemr.ContentUuids;
 import org.openmrs.util.PrivilegeConstants;
@@ -77,6 +79,21 @@ public final class EncounterListAccess {
 
 	/** Whether the caller records doses. The privilege must be in the caller's own roles. */
 	public static boolean recordsDoses() { return ModulePrivileges.own(RECORD_DOSES) && readsDoses(); }
+
+	/** Whether the caller may read any laboratory result (LE-720). Each result is still asked about by itself. */
+	public static boolean mayReadResults() {
+		return Context.isAuthenticated() && Context.hasPrivilege(PrivilegeConstants.GET_PATIENTS) && readsResults(Context.getAuthenticatedUser());
+	}
+
+	/** The same for another account, from its roles. */
+	public static boolean readsResults(User user) {
+		if (user == null || user.isSuperUser()) { return user != null; }
+		boolean matrix = false;
+		for (Role role : user.getAllRoles()) { matrix |= ModulePrivileges.MATRIX_ROLES.contains(role.getName()); }
+		if (!matrix) { return user.hasPrivilege(PrivilegeConstants.GET_OBS); }
+		for (String privilege : ModuleAccess.LABORATORY.readPrivileges()) { if (!user.hasPrivilege(privilege)) { return false; } }
+		return true;
+	}
 
 	/** Whether the caller reads imaging requests and reports (LE-716). */
 	public static boolean readsImaging() {

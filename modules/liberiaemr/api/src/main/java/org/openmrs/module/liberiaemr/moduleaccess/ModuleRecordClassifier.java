@@ -73,6 +73,8 @@ public final class ModuleRecordClassifier {
 		type(ModuleAccess.FAMILY_PLANNING, "family-planning", "mch-family-planning", "cancer-screening");
 		type(ModuleAccess.LABOR_AND_DELIVERY, "labor-delivery", "labour-admission", "delivery", "partograph");
 		dedicatedTypes.put(uuid("encountertypes.lab-results"), ModuleAccess.LABORATORY);
+		// Who has seen a critical result (LE-720). Its view privilege is held by no role: it is read with the result only.
+		type(ModuleAccess.LABORATORY, "critical-result-seen");
 		dedicatedTypes.put(uuid("encountertypes.immunizations"), ModuleAccess.IMMUNIZATION);
 		// A dose on the medication chart (LE-710) is read with the prescription it belongs to. See DoseWrites for who records one.
 		type(ModuleAccess.PHARMACY, "medication-dose");

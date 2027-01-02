@@ -189,6 +189,30 @@
       }
     },
     {
+      "name": "liberia-open-critical-results",
+      "component": "openCriticalResults",
+      "slot": "top-of-all-patient-dashboards-slot",
+      "order": 0,
+      "privileges": ["Get Observations"],
+      "online": true,
+      "offline": false,
+      "meta": {
+        "fullWidth": true
+      }
+    },
+    {
+      "name": "liberia-confirmed-critical-results",
+      "component": "confirmedCriticalResults",
+      "slot": "patient-chart-test-results-dashboard-slot",
+      "order": 99,
+      "privileges": ["Get Observations"],
+      "online": true,
+      "offline": false,
+      "meta": {
+        "fullWidth": true
+      }
+    },
+    {
       "name": "liberia-sensitive-control",
       "component": "sensitiveControl",
       "slot": "patient-banner-tags-slot",

@@ -191,6 +191,16 @@ export const medicationChart = getAsyncLifecycle(() => import('./medication-char
 export const imagingLink = getAsyncLifecycle(() => import('./imaging/imaging-link.extension'), options);
 export const imaging = getAsyncLifecycle(() => import('./imaging/imaging.extension'), options);
 
+/** Critical laboratory results (LE-720): what waits, above every page of the chart, and who confirmed, on the results page. */
+export const openCriticalResults = getAsyncLifecycle(
+  () => import('./critical-results/critical-results.extension').then((module) => ({ default: module.OpenCriticalResults })),
+  options,
+);
+export const confirmedCriticalResults = getAsyncLifecycle(
+  () => import('./critical-results/critical-results.extension').then((module) => ({ default: module.ConfirmedCriticalResults })),
+  options,
+);
+
 /** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
 export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
 
