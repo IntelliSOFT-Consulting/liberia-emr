@@ -205,6 +205,9 @@ Allergies are not a module. The privileges of OpenMRS decide them, for every use
 * For a role without Get Allergies the chart leaves out the Allergies page and the allergy line (`config-national.json`,
   *Display conditions* of the allergies app). These are Lab Technician, Registrar, Records Officer, Finance
   and Systems Administrator. Nothing else in their charts changes.
+* A prescription that matches a recorded allergy is saved only with a reason, for every user and on every way to save it (`AllergyCheckWrites`, LE-721). All
+  roles that prescribe hold Get Allergies. A user without it who saves one is told that it matches an allergy, not which one, and
+  leaves it to somebody who reads allergies.
 * A search for allergies names one patient (LE-703). See "A search names one patient".
 * The buttons of the allergies app do not follow privileges. A Pharmacist or a Facility in-charge who presses one is refused, and told so.
 

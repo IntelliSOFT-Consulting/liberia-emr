@@ -15,6 +15,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.BaseModuleActivator;
 import org.openmrs.module.DaemonToken;
 import org.openmrs.module.DaemonTokenAware;
+import org.openmrs.module.liberiaemr.allergycheck.AllergyCheck;
 import org.openmrs.module.liberiaemr.identity.IdentitySchedule;
 import org.openmrs.module.liberiaemr.programs.ProgramAutoCloseTask;
 import org.openmrs.module.liberiaemr.lab.LabOnFhirTasks;
@@ -100,6 +101,7 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 		scheduleIdentityTask();
 		scheduleMflTask();
 		closeInterruptedSms();
+		createAllergyReasonType();
 		AppointmentCleanupTask.schedule();
 		ReminderSenderTask.schedule();
 		LabOnFhirTasks.apply();
@@ -141,6 +143,16 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 		MflSchedule.apply(Context.getAdministrationService().getGlobalProperty(MflSettings.GP_SCHEDULE_TIME));
 		mflSchedule = new MflSchedule(daemonToken);
 		Context.getAdministrationService().addGlobalPropertyListener(mflSchedule);
+	}
+
+	/** Without it, a prescription that matches an allergy cannot be saved, also with a reason (LE-721). */
+	private void createAllergyReasonType() {
+		try {
+			Context.getRegisteredComponent("liberiaemr.AllergyCheck", AllergyCheck.class).createReasonType();
+		}
+		catch (Exception e) {
+			log.error("The order attribute type for the reason of an allergy warning could not be created", e);
+		}
 	}
 
 	/** A message that a stopped server was sending may have gone out: it is marked, never sent again. */

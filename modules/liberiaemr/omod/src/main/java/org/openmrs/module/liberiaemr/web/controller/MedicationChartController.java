@@ -21,12 +21,14 @@ import org.openmrs.Allergy;
 import org.openmrs.AllergyReaction;
 import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.liberiaemr.allergycheck.AllergyCheck;
 import org.openmrs.module.liberiaemr.medicationchart.DoseEntry;
 import org.openmrs.module.liberiaemr.medicationchart.DoseRefused;
 import org.openmrs.module.liberiaemr.medicationchart.MedicationChart;
 import org.openmrs.module.liberiaemr.web.moduleaccess.SensitiveReveals;
 import org.openmrs.module.liberiaemr.web.remotehistory.InstanceRole;
 import org.openmrs.module.webservices.rest.web.RestConstants;
+import org.openmrs.util.PrivilegeConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +55,9 @@ public class MedicationChartController {
 	@Autowired
 	private MedicationChart chart;
 
+	@Autowired
+	private AllergyCheck check;
+
 	void setChart(MedicationChart chart) {
 		this.chart = chart;
 	}
@@ -62,6 +67,7 @@ public class MedicationChartController {
 	public Map<String, Object> chart(@PathVariable("patient") String patient, HttpServletRequest request) {
 		Map<String, Object> body = chart.chart(patient, shown(request, patient), instanceRole() != InstanceRole.CENTRAL);
 		body.put("allergies", allergies(patient));
+		body.put("allergyCheck", allergyCheck(patient, body.get("medicines"), request));
 		return body;
 	}
 
@@ -134,6 +140,28 @@ public class MedicationChartController {
 			body.put("status", "NOT_READ");
 		}
 		return body;
+	}
+
+	/**
+	 * Which prescriptions match a recorded allergy now, and the reason that was given (LE-721). Null when that could not be read: the
+	 * page then says so.
+	 */
+	private Map<String, Object> allergyCheck(String patient, Object medicines, HttpServletRequest request) {
+		if (check == null) {
+			return null;
+		}
+		try {
+			Context.requirePrivilege(PrivilegeConstants.GET_ALLERGIES);
+			List<String> orders = new ArrayList<String>();
+			for (Object medicine : (List<?>) medicines) {
+				orders.add((String) ((Map<?, ?>) medicine).get("uuid"));
+			}
+			return check.ofPrescriptions(patient, orders, AllergyCheckController.hidden(request, patient));
+		}
+		catch (RuntimeException e) {
+			log.warn("The medicines could not be compared with the allergies for the medication chart", e);
+			return null;
+		}
 	}
 
 	private static String name(Allergy allergy) {
