@@ -85,6 +85,28 @@
       "offline": false
     },
     {
+      "name": "open-imaging-dashboard-link",
+      "component": "openImagingDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "privileges": ["Report Imaging"],
+      "order": 4.5,
+      "meta": {
+        "name": "open-imaging",
+        "slot": "open-imaging-dashboard-slot",
+        "title": "Imaging requests"
+      },
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "open-imaging-dashboard",
+      "component": "openImaging",
+      "slot": "open-imaging-dashboard-slot",
+      "privileges": ["Report Imaging"],
+      "online": true,
+      "offline": false
+    },
+    {
       "name": "takings-dashboard-link",
       "component": "takingsDashboardLink",
       "slot": "homepage-dashboard-slot",

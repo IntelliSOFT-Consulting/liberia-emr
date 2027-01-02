@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description,View privilege,Edit privilege
+${var.encountertype.imaging.uuid},,Imaging Record (request and report),"One imaging request, what became of it, and the report",,

@@ -29,6 +29,10 @@ public final class EncounterListAccess {
 	/** Held by Nurse and Midwife. */
 	public static final String RECORD_DOSES = "Record Medication Doses";
 
+	/** Both are held by Clinician and Physician Assistant (LE-716). */
+	public static final String REQUEST_IMAGING = "Request Imaging";
+	public static final String REPORT_IMAGING = "Report Imaging";
+
 	private EncounterListAccess() { }
 
 	/**
@@ -73,4 +77,14 @@ public final class EncounterListAccess {
 
 	/** Whether the caller records doses. The privilege must be in the caller's own roles. */
 	public static boolean recordsDoses() { return ModulePrivileges.own(RECORD_DOSES) && readsDoses(); }
+
+	/** Whether the caller reads imaging requests and reports (LE-716). */
+	public static boolean readsImaging() {
+		return !readableForms(ContentUuids.get("var.encountertype.imaging.uuid"), Collections.singleton(null)).isEmpty();
+	}
+
+	/** Each needs the privilege in the caller's own roles. */
+	public static boolean requestsImaging() { return ModulePrivileges.own(REQUEST_IMAGING) && readsImaging(); }
+
+	public static boolean reportsImaging() { return ModulePrivileges.own(REPORT_IMAGING) && readsImaging(); }
 }

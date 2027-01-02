@@ -187,6 +187,10 @@ export const externalRecordsDashboard = getAsyncLifecycle(
 export const medicationChartLink = getAsyncLifecycle(() => import('./medication-chart/medication-chart-link.extension'), options);
 export const medicationChart = getAsyncLifecycle(() => import('./medication-chart/medication-chart.extension'), options);
 
+/** Imaging requests and reports (LE-716): a page of the patient chart, and its link. */
+export const imagingLink = getAsyncLifecycle(() => import('./imaging/imaging-link.extension'), options);
+export const imaging = getAsyncLifecycle(() => import('./imaging/imaging.extension'), options);
+
 /** Growth of a child under 5 on the WHO standards (LE-665), on the Vitals & Biometrics page. */
 export const growthChart = getAsyncLifecycle(() => import('./growth-chart/growth-chart.extension'), options);
 

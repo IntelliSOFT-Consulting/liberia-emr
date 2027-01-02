@@ -10,17 +10,24 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.openmrs.EncounterType;
+import org.openmrs.Patient;
 import org.openmrs.Privilege;
 import org.openmrs.User;
 import org.openmrs.api.context.Context;
 import org.openmrs.util.PrivilegeConstants;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A merge moves every encounter of the client, also those that the user may not read (LE-351). Core lists and saves the
@@ -30,6 +37,9 @@ import org.openmrs.util.PrivilegeConstants;
  * read without them in this Hibernate session. They are marked read-only meanwhile and are never written. This module's own
  * checks ask {@link #running}. It belongs to this thread: a temporary privilege would belong to the user context, which other
  * requests of the same browser session can share. Nothing is returned to the user.
+ *
+ * <p>{@link Lock} then holds the clients. It comes too late when a merge is called inside a transaction that has read already, as by
+ * {@code AdtService.mergePatients} of emrapi; no page of this distribution calls that.
  */
 final class PatientMergeEncounters implements MethodInterceptor {
 	private static final ThreadLocal<Boolean> RUNNING = new ThreadLocal<>();
@@ -41,16 +51,15 @@ final class PatientMergeEncounters implements MethodInterceptor {
 	public Object invoke(MethodInvocation invocation) throws Throwable {
 		User user = Context.getAuthenticatedUser();
 		// Core refuses everybody else. A merge edits one client and voids the other.
-		if (user == null || user.isSuperUser() || !ModulePrivileges.own(PrivilegeConstants.EDIT_PATIENTS)
-		        || !ModulePrivileges.own(PrivilegeConstants.DELETE_PATIENTS)) {
-			return invocation.proceed();
-		}
+		boolean opens = user != null && !user.isSuperUser() && ModulePrivileges.own(PrivilegeConstants.EDIT_PATIENTS)
+		        && ModulePrivileges.own(PrivilegeConstants.DELETE_PATIENTS);
+		List<?> types = hidden(opens);
+		if (!opens) { return invocation.proceed(); }
 		Session session = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
 		List<OpenType> opened = new ArrayList<>();
 		Boolean before = RUNNING.get();
 		try {
-			for (Object type : session.createQuery("from EncounterType t where t.viewPrivilege is not null or t.editPrivilege is not null")
-			        .setHibernateFlushMode(FlushMode.MANUAL).list()) {
+			for (Object type : types) {
 				OpenType open = new OpenType(session, (EncounterType) type);
 				opened.add(open);
 				open.open();
@@ -61,6 +70,47 @@ final class PatientMergeEncounters implements MethodInterceptor {
 		finally {
 			if (before == null) { RUNNING.remove(); }
 			for (OpenType type : opened) { type.close(); }
+		}
+	}
+
+	/**
+	 * The encounter types with a privilege, or none when they are not asked for. In a transaction of its own, for everybody: what
+	 * was read on this connection outside a transaction keeps a view of the database in MariaDB, and the merge would go on
+	 * with it after it has waited for {@link Lock}. The commit ends that view. It does not write the caller's edits.
+	 */
+	private static List<?> hidden(boolean asked) {
+		Session session = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
+		FlushMode before = session.getHibernateFlushMode();
+		try {
+			return new TransactionTemplate(Context.getRegisteredComponent("transactionManager", PlatformTransactionManager.class)).execute(status -> {
+				session.setHibernateFlushMode(FlushMode.MANUAL);
+				return asked ? session.createQuery("from EncounterType t where t.viewPrivilege is not null or t.editPrivilege is not null").list()
+				        : Collections.emptyList();
+			});
+		}
+		finally { session.setHibernateFlushMode(before); }
+	}
+
+	/**
+	 * Holds the clients from the first moment of the merge, as {@code MedicationChart} and {@code Imaging} do for a save. Without it, a
+	 * dose or a result that is saved while the merge runs could stay on the record that is merged away. It runs inside the
+	 * transaction of the merge, before anything there is read. In the order of their numbers, so that two merges cannot wait for each other.
+	 */
+	static final class Lock implements MethodInterceptor {
+		@Override
+		public Object invoke(MethodInvocation invocation) throws Throwable {
+			Set<Integer> clients = new TreeSet<>();
+			for (Object argument : invocation.getArguments()) {
+				for (Object client : argument instanceof Collection ? (Collection<?>) argument : Collections.singletonList(argument)) {
+					if (client instanceof Patient && ((Patient) client).getPatientId() != null) { clients.add(((Patient) client).getPatientId()); }
+				}
+			}
+			Session session = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
+			for (Integer client : clients) {
+				session.createNativeQuery("select person_id from person where person_id = :id for update").setParameter("id", client)
+				        .setHibernateFlushMode(FlushMode.MANUAL).list();
+			}
+			return invocation.proceed();
 		}
 	}
 

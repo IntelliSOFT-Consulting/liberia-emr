@@ -41,7 +41,9 @@ import org.openmrs.module.liberiaemr.sensitive.SensitiveRecords.Entry;
 import org.openmrs.module.liberiaemr.sensitive.SensitiveSettings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The births and deaths of a patient that can be notified on paper, their numbers, and who printed them, when and why
@@ -134,10 +136,22 @@ public class VitalNotifications {
 	 * @param recordUuid the uuid that {@link #list} gave, or that of an earlier version of it
 	 * @param reason needed from the second print on
 	 */
-	@Transactional
 	public Map<String, Object> print(String encounterUuid, String recordUuid, String reason) {
+		TransactionTemplate transaction = new TransactionTemplate(
+		        Context.getRegisteredComponent("transactionManager", PlatformTransactionManager.class));
+		// In a transaction of its own: one that has read already would not see what it waited for.
+		List<?> client = transaction.execute(status -> session()
+		        .createNativeQuery("select patient_id from encounter where uuid = :uuid").setParameter("uuid", encounterUuid).getResultList());
+		return transaction.execute(status -> print(client, encounterUuid, recordUuid, reason));
+	}
+
+	private Map<String, Object> print(List<?> client, String encounterUuid, String recordUuid, String reason) {
 		Session session = session();
-		// First of all: a second user who prints the same record waits here, and then sees the first print.
+		// The client first, as a merge, a dose and an imaging result do. In another order two of them could wait for each other.
+		for (Object id : client) {
+			session.createNativeQuery("select person_id from person where person_id = :id for update").setParameter("id", id).getResultList();
+		}
+		// A second user who prints the same record waits here, and then sees the first print.
 		session.createNativeQuery("select encounter_id from encounter where uuid = :uuid for update")
 		        .setParameter("uuid", encounterUuid).getResultList();
 		Encounter encounter = (Encounter) session.createQuery("from Encounter where uuid = :uuid")
