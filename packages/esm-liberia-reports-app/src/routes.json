@@ -107,6 +107,28 @@
       "offline": false
     },
     {
+      "name": "critical-results-dashboard-link",
+      "component": "criticalResultsDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "privileges": ["Get Observations"],
+      "order": 2.5,
+      "meta": {
+        "name": "critical-results",
+        "slot": "critical-results-dashboard-slot",
+        "title": "Critical results"
+      },
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "critical-results-dashboard",
+      "component": "criticalResults",
+      "slot": "critical-results-dashboard-slot",
+      "privileges": ["Get Observations"],
+      "online": true,
+      "offline": false
+    },
+    {
       "name": "takings-dashboard-link",
       "component": "takingsDashboardLink",
       "slot": "homepage-dashboard-slot",

@@ -587,6 +587,19 @@ open questions are in [radiology.md](../metadata-specs/radiology.md).
 
 At central the page is read only and there is no work list.
 
+## Critical laboratory results
+
+A result outside its critical limits raises an alert (LE-720), when it is switched on. The rules are in [critical-results.md](../metadata-specs/critical-results.md).
+
+| Action | Who |
+|---|---|
+| See the alert in the chart | Whoever may open that result: each one is asked for through the services, with every rule in this document |
+| Confirm it | The person who ordered the test, with the same right. A role in `liberiaemr.criticalResults.secondGroup` after the time in `liberiaemr.criticalResults.minutes`, or at once when that person has no account that reads results |
+| Read a confirmation by itself | Nobody but a super user: its encounter type names a view privilege that no role holds |
+| Write one in any other way | Nobody: `DoseWrites`, as for doses |
+
+No role has a new right. At central nothing is confirmed.
+
 ## Frontend
 
 Display conditions are presentation. Matrix roles hold Get People, so a module

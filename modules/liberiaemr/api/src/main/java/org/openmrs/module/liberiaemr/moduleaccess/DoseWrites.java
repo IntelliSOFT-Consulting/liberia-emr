@@ -54,21 +54,22 @@ import org.springframework.validation.Errors;
  */
 public final class DoseWrites implements MethodInterceptor {
 	private static final Log log = LogFactory.getLog(DoseWrites.class);
-	static final String REFUSED = "A dose is recorded and corrected on the Medication chart page only, and imaging on the Imaging page only";
+	static final String REFUSED = "A dose is recorded and corrected on the Medication chart page only, and imaging on the Imaging page only. A critical result is confirmed where it is shown";
 	private static final Set<String> WRITES = new HashSet<>(Arrays.asList("saveEncounter", "voidEncounter", "unvoidEncounter",
 	    "purgeEncounter", "transferEncounter", "saveObs", "voidObs", "unvoidObs", "purgeObs"));
 	private static final Set<String> WHOLE_PATIENT = new HashSet<>(Arrays.asList("mergePatients", "voidPatient", "unvoidPatient"));
 	/** Core purges no visit that has an encounter, voided or not. */
 	private static final Set<String> WHOLE_VISIT = new HashSet<>(Arrays.asList("voidVisit", "unvoidVisit"));
 	static final String VISIT_REFUSED = "This visit cannot be deleted. Ask a system administrator.";
-	/** A dose (LE-710), and an imaging request with its result (LE-716). */
+	/** A dose (LE-710), an imaging request with its result (LE-716), and the confirmation of a critical result (LE-720). */
 	private static final Set<String> TYPES = new HashSet<>(Arrays.asList(
-	    ContentUuids.get("var.encountertype.medication-dose.uuid"), ContentUuids.get("var.encountertype.imaging.uuid")));
+	    ContentUuids.get("var.encountertype.medication-dose.uuid"), ContentUuids.get("var.encountertype.imaging.uuid"),
+	    ContentUuids.get("var.encountertype.critical-result-seen.uuid")));
 	private static final ThreadLocal<Boolean> open = new ThreadLocal<>();
 
 	private DoseWrites() { }
 
-	/** Only for {@code MedicationChart} and {@code Imaging}, after their checks. */
+	/** Only for {@code MedicationChart}, {@code Imaging} and {@code CriticalResults}, after their checks. */
 	public static <T> T allow(Supplier<T> write) {
 		Boolean before = open.get();
 		open.set(Boolean.TRUE);

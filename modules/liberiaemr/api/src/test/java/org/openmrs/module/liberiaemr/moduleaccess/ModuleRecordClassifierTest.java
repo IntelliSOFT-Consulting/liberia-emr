@@ -85,6 +85,11 @@ public class ModuleRecordClassifierTest {
 		assertTrue(classifier.assessStoredEncounter(encounter("referral", "encountertype.medication-dose")).ambiguous);
 	}
 
+	@Test public void theConfirmationOfACriticalResultIsLaboratory() {
+		assertEquals(ModuleAccess.LABORATORY,
+		    classifier.assessStoredEncounter(encounter(null, "encountertype.critical-result-seen")).module);
+	}
+
 	@Test public void imagingIsGeneralConsultationAndHasNoForm() {
 		assertEquals(ModuleAccess.GENERAL_CONSULTATION, classifier.assessStoredEncounter(encounter(null, "encountertype.imaging")).module);
 		assertTrue(classifier.assessStoredEncounter(encounter("referral", "encountertype.imaging")).ambiguous);

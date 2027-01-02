@@ -48,6 +48,11 @@ export const ANTENATAL_PRIVILEGE: string = overdueAntenatalLink.privileges[0];
 
 export const OVERDUE_ANTENATAL_DASHBOARD: string = overdueAntenatalLink.meta.name;
 
+/** Critical laboratory results (LE-720). The link is there only while the server says that the alerts are on. */
+export const CRITICAL_RESULTS_DASHBOARD: string = (
+  routes.extensions.find((extension) => extension.name === 'critical-results-dashboard-link') as { meta: { name: string } }
+).meta.name;
+
 /** Imaging requests (LE-716): for whoever does the examinations and reports them. */
 const openImagingLink = routes.extensions.find(
   (extension) => extension.name === 'open-imaging-dashboard-link',

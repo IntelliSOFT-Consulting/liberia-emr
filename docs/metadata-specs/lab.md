@@ -90,6 +90,11 @@ occult blood, stool fat, reducing substance, stool concentration and Kinyoun's s
 and microscopy* (free text); serum urobilinogen. None is on the request form or read by an
 indicator. Blood count indices and urine sediment findings are now ordered through their panel.
 
+## Critical results
+
+A number outside its critical limits can raise an alert for the person who ordered the test. It is switched off as shipped. The limits for approval, test by test with their sources:
+[critical-results.md](critical-results.md).
+
 ## Load order
 
 Initializer 2.12.0 loads by domain, over all packages together: `ocl`, then `concepts`, then

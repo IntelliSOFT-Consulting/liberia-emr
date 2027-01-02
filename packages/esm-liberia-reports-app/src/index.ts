@@ -8,7 +8,7 @@
  *
  * It also holds the open referrals list (LE-667), a home dashboard for the clinical roles that read
  * referrals, the overdue antenatal contacts list (LE-671) for those who read antenatal records, the open imaging
- * requests (LE-716) for those who do the examinations, and the end of day takings (LE-34) for those who take payments.
+ * requests (LE-716) for those who do the examinations, the critical laboratory results (LE-720) that wait for a user, and the end of day takings (LE-34) for those who take payments.
  * These are not MOH reports: they read the live records through modules/liberiaemr.
  *
  * Why not @openmrs/esm-reports-app: docs/adr/0010-indicator-reporting-mamba-etl.md, decision 8.
@@ -98,6 +98,13 @@ export const openImagingDashboardLink = getSyncLifecycle(
     title: 'Imaging requests',
     privilege: IMAGING_PRIVILEGE,
   }),
+  options,
+);
+
+export const criticalResults = getAsyncLifecycle(() => import('./critical-results/critical-results.component'), options);
+
+export const criticalResultsDashboardLink = getAsyncLifecycle(
+  () => import('./critical-results/critical-results-link.component'),
   options,
 );
 

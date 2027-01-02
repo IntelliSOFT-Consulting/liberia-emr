@@ -146,6 +146,29 @@
 		</description>
 	</globalProperty>
 	<globalProperty>
+		<property>liberiaemr.criticalResults.from</property>
+		<defaultValue></defaultValue>
+		<description>
+			Alerts for critical laboratory results. Empty: off. A date such as 2027-02-01: on, for results saved from that day.
+			Only after the clinical lead has approved the limits (docs/metadata-specs/critical-results.md).
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.criticalResults.minutes</property>
+		<defaultValue>120</defaultValue>
+		<description>
+			Critical laboratory results: after this many minutes without a confirmation the second group sees the alert as well.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.criticalResults.secondGroup</property>
+		<defaultValue>Facility in-charge</defaultValue>
+		<description>
+			Critical laboratory results: the roles of the second group, with a semicolon between them. Without a role that an
+			account holds, everybody who may read the result sees the alert.
+		</description>
+	</globalProperty>
+	<globalProperty>
 		<property>liberiaemr.viewLog.sittingMinutes</property>
 		<defaultValue>15</defaultValue>
 		<description>

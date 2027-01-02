@@ -1,0 +1,2 @@
+Uuid,Void/Retire,Name,Description,View privilege,Edit privilege
+${var.encountertype.critical-result-seen.uuid},,Critical Result Seen,Who confirmed having seen a critical laboratory result and when,${var.privilege.view-critical-result-confirmations.uuid},
