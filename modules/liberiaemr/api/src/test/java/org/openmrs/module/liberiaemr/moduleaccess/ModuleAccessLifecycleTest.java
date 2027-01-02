@@ -46,8 +46,9 @@ public class ModuleAccessLifecycleTest {
 				List<Advised> written = new ArrayList<>();
 				written.add(service(EncounterService.class));
 				written.add(service(ObsService.class));
-				proxies.add(service(OrderService.class));
 				proxies.add(service(DiagnosisService.class));
+				// And this one that of AllergyCheckWrites.
+				Advised orders = service(OrderService.class);
 				Advised visits = service(VisitService.class);
 				Advised provider = service(ProviderService.class);
 				activator.contextRefreshed();
@@ -55,6 +56,7 @@ public class ModuleAccessLifecycleTest {
 				ModuleAccessInstaller.install();
 				for (Advised proxy : proxies) { assertEquals(1, proxy.getAdvisors().length); }
 				for (Advised proxy : written) { assertEquals(3, proxy.getAdvisors().length); }
+				assertEquals(2, orders.getAdvisors().length);
 				assertEquals(5, visits.getAdvisors().length);
 				assertEquals(2, provider.getAdvisors().length);
 			}
