@@ -349,7 +349,7 @@ How to check a new role: [local-development.md §2.1](../runbooks/local-developm
 | # | Control | Baseline | Where | Status |
 | --- | --- | --- | --- | --- |
 | C1 | Audit logging enabled | all clinical + admin actions | `gp-audit.xml` configures the auditlog module, which `distribution/backend/Dockerfile` builds from the commit pinned in `distro.properties` (`source.auditlog.*`) | Enforced — see the note below |
-| C2 | Retention | ≥ 3 months | `auditlog_audit_log` is never purged by the module + backup policy | **Partial** — retention depends on the backup schedule in `docs/runbooks/backup-restore.md` |
+| C2 | Retention | ≥ 3 months | `auditlog_audit_log` is never purged by the module, `liberiaemr_view_log` only when `liberiaemr.viewLog.retentionDays` is set + backup policy | **Partial** — retention depends on the backup schedule in `docs/runbooks/backup-restore.md` |
 | C3 | No PHI in application logs | — | `integration/` ground rules; the sync receiver's retry route and complex obs processor, which log payloads at INFO, run at WARN (`distribution/sync/receiver-application.properties.template`). Known residue: dbsync's JSON mapping errors quote part of the payload, and `SYNC_LOG_LEVEL=DEBUG` logs whole payloads | **Open** — needs a log review before go-live |
 
 ### C1 — what the audit log does and does not cover
@@ -362,10 +362,13 @@ bookkeeping and `LoginCredential`, whose rows would otherwise carry every passwo
 salt; so a password change is not audited.
 
 - **Not covered:** writes that bypass Hibernate (direct SQL, Liquibase, the reporting ETL,
-  and at central the sync receiver, which writes through its own JPA layer), and reads —
-  who viewed a chart is not recorded. Logins appear only indirectly, as an update to the
+  and at central the sync receiver, which writes through its own JPA layer). Logins appear only indirectly, as an update to the
   user's `lastLoginTimestamp` property; a failed login to an existing account, as its
   `loginAttempts` going up. A failed login with an unknown username leaves nothing.
+- **Opened records.** Who opened a client's record is in a log of its own, `liberiaemr_view_log` (LE-717): one line for
+  each user, client and sitting, with the roles and the location at that time, and one for each HIV, SRH and Private
+  Consultation record. It is read by the same role, and each look at it is in the audit log
+  ([ADR 0018](../adr/0018-opened-records.md)). Built and tested, to be checked on a running server.
 - **Stays local.** `auditlog_audit_log` is not in `eip.watchedTables`, which CI pins to an
   exact list, so a facility's audit log is not synced; central's log covers central users
   only. It is in the facility binlog like any `openmrs` table, which the binlog disk sizing

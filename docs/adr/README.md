@@ -80,6 +80,9 @@ does not replace it. The list, and the roles that may show the values, are for t
 and so is the job that sends appointment reminders through it, from facility servers only. The product owner accepted
 it on 1 January 2027. The consent rules are interim until the Ministry of Health confirms them.
 
+0018 logs who opened a client's record, on the server where it was opened (LE-717). Proposed on 1 January 2027: how long
+the lines are kept, who reads them and whether central gets them are for the MOH.
+
 Background for 0005, 0007, 0008, 0013 and 0014: [Sync & EIP architecture](../architecture/sync-eip.md), the
 [module evaluation](../architecture/sync-module-evaluation.md) and
 [entity coverage](../architecture/sync-entity-coverage.md).
