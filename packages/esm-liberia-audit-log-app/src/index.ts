@@ -6,6 +6,8 @@
  * current values, and a CSV download. It reads GET /ws/rest/v1/liberiaemr/auditlog, served by
  * modules/liberiaemr from the auditlog module's table.
  *
+ * A second view shows who opened a client's record, from POST /ws/rest/v1/liberiaemr/viewlog/search (LE-717).
+ *
  * The auditlog module's own page does not load on core 2.8.8 and it has no REST resource, hence
  * this app (docs/security/moh-ict-sop-mapping.md, B3).
  */
@@ -24,7 +26,10 @@ export function startupApp() {
   defineConfigSchema(moduleName, configSchema);
 }
 
-export const root = getAsyncLifecycle(() => import('./audit-log/audit-log.component'), options);
+export const root = getAsyncLifecycle(() => import('./audit-log/audit-log-views.component'), options);
+
+// The second view on its own, in no slot by default. Its name also tells a spec that a served build has the view.
+export const openedRecords = getAsyncLifecycle(() => import('./audit-log/opened-records.component'), options);
 
 export const auditLogAppMenuItem = getAsyncLifecycle(
   () => import('./audit-log/audit-log-app-menu-item.component'),

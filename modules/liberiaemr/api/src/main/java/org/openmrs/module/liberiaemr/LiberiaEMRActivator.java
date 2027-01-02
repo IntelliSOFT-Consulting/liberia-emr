@@ -24,6 +24,8 @@ import org.openmrs.module.liberiaemr.mfl.MflSyncService;
 import org.openmrs.module.liberiaemr.reminders.AppointmentCleanupTask;
 import org.openmrs.module.liberiaemr.reminders.ReminderSenderTask;
 import org.openmrs.module.liberiaemr.sms.SmsGatewayService;
+import org.openmrs.module.liberiaemr.viewlog.ViewLogCleanupTask;
+import org.openmrs.module.liberiaemr.viewlog.ViewLogWriter;
 
 /**
  * This class contains the logic that is run every time this module is either started or shutdown
@@ -102,6 +104,14 @@ public class LiberiaEMRActivator extends BaseModuleActivator implements DaemonTo
 		ReminderSenderTask.schedule();
 		LabOnFhirTasks.apply();
 		ProgramAutoCloseTask.schedule();
+		ViewLogCleanupTask.schedule();
+		ViewLogWriter.get().start();
+	}
+
+	/** While the database can still be used: the last opened records are written. */
+	@Override
+	public void willStop() {
+		ViewLogWriter.get().stop();
 	}
 
 	/**

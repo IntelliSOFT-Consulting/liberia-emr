@@ -5,6 +5,11 @@
   margin: spacing.$spacing-05;
 }
 
+.views {
+  margin: spacing.$spacing-05;
+  max-width: 24rem;
+}
+
 .heading {
   @include type.type-style('heading-04');
   margin-bottom: spacing.$spacing-03;

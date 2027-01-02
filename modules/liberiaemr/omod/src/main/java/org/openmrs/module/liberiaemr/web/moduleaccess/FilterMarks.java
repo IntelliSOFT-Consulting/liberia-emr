@@ -26,8 +26,8 @@ import javax.servlet.ServletRequest;
 public final class FilterMarks {
 	private static final String MARK = FilterMarks.class.getName() + ".";
 	static final List<Class<? extends Filter>> FILTERS = Collections.unmodifiableList(Arrays.<Class<? extends Filter>> asList(
-	    NoStoreFilter.class, PasswordChangeFilter.class, SecondStepFilter.class, SensitiveValueFilter.class, ClinicalResponseFilter.class,
-	    OrderCareSettingFilter.class, BillingVisitFilter.class));
+	    NoStoreFilter.class, PasswordChangeFilter.class, SecondStepFilter.class, ViewLogFilter.class, SensitiveValueFilter.class,
+	    ClinicalResponseFilter.class, OrderCareSettingFilter.class, BillingVisitFilter.class));
 
 	private FilterMarks() { }
 

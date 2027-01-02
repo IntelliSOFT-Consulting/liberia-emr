@@ -38,6 +38,13 @@
       "privileges": ["View Audit Log"],
       "online": true,
       "offline": false
+    },
+    {
+      "name": "opened-records",
+      "component": "openedRecords",
+      "privileges": ["View Audit Log"],
+      "online": true,
+      "offline": false
     }
   ]
 }

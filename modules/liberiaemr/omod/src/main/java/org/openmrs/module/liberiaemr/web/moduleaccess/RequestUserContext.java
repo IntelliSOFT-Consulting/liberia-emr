@@ -44,6 +44,8 @@ final class RequestUserContext extends UserContext {
 	private final transient List<String> temporary = new CopyOnWriteArrayList<>();
 	/** The user of this request, from the start or from the moment it signed in. Null for a visitor. */
 	private transient User reader;
+	/** The last reader, also after the request signed out. */
+	private transient User lastReader;
 	private transient boolean endWhenWaiting;
 	private transient boolean endWithoutSecondStep;
 
@@ -66,6 +68,17 @@ final class RequestUserContext extends UserContext {
 		User now = ((RequestUserContext) current).session.getAuthenticatedUser();
 		return reader != null && (now == null || !reader.getUuid().equals(now.getUuid()));
 	}
+
+	/** The context of this request, or null without one. Ask for it at the start: signing out replaces it. */
+	static RequestUserContext current() {
+		UserContext current;
+		try { current = Context.getUserContext(); }
+		catch (APIException none) { return null; }
+		return current instanceof RequestUserContext ? (RequestUserContext) current : null;
+	}
+
+	/** Whom the answer was rendered for, also after the request signed out, or null for a visitor. */
+	User answeredUser() { return reader != null ? reader : lastReader; }
 
 	/** 401 without a body. A response that already says it is compressed stays readable. */
 	static void refuse(HttpServletResponse response, boolean compressed) throws IOException {
@@ -204,6 +217,7 @@ final class RequestUserContext extends UserContext {
 	@Override
 	public void logout() {
 		temporary.clear();
+		if (reader != null) { lastReader = reader; }
 		reader = null;
 		session.logout();
 	}

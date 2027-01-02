@@ -622,6 +622,88 @@
 	</changeSet>
 
 	<!--
+		Who opened a client's record (LE-717). One line for each user, client and sitting, and one for each record of a
+		module with its own view privilege. The lines stay on this server: not in eip.watchedTables, and
+		validate-content.sh fails if the table is added. No foreign keys, so that nothing else removes a line.
+		ways: 1 page, 2 REST, 4 FHIR, 8 export, 16 older page, added up.
+	-->
+	<changeSet id="liberiaemr-2027-01-01-view-log" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="liberiaemr_view_log"/></not>
+		</preConditions>
+		<comment>Who opened a client's record, and when (LE-717)</comment>
+		<createTable tableName="liberiaemr_view_log">
+			<column name="view_log_id" type="bigint" autoIncrement="true">
+				<constraints primaryKey="true" nullable="false"/>
+			</column>
+			<column name="uuid" type="char(36)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="user_id" type="int">
+				<constraints nullable="false"/>
+			</column>
+			<column name="patient_id" type="int">
+				<constraints nullable="false"/>
+			</column>
+			<column name="encounter_id" type="int"/>
+			<column name="encounter_type_id" type="int"/>
+			<column name="roles" type="varchar(500)"/>
+			<column name="location_id" type="int"/>
+			<column name="facility_id" type="int"/>
+			<column name="ways" type="int">
+				<constraints nullable="false"/>
+			</column>
+			<column name="answers" type="int">
+				<constraints nullable="false"/>
+			</column>
+			<column name="first_seen" type="datetime">
+				<constraints nullable="false"/>
+			</column>
+			<column name="last_seen" type="datetime">
+				<constraints nullable="false"/>
+			</column>
+		</createTable>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-01-view-log-uuid" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><indexExists indexName="liberiaemr_view_log_uuid"/></not>
+		</preConditions>
+		<createIndex indexName="liberiaemr_view_log_uuid" tableName="liberiaemr_view_log" unique="true">
+			<column name="uuid"/>
+		</createIndex>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-01-view-log-patient" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><indexExists indexName="liberiaemr_view_log_patient"/></not>
+		</preConditions>
+		<createIndex indexName="liberiaemr_view_log_patient" tableName="liberiaemr_view_log">
+			<column name="patient_id"/>
+			<column name="first_seen"/>
+		</createIndex>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-01-view-log-user" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><indexExists indexName="liberiaemr_view_log_user"/></not>
+		</preConditions>
+		<createIndex indexName="liberiaemr_view_log_user" tableName="liberiaemr_view_log">
+			<column name="user_id"/>
+			<column name="first_seen"/>
+		</createIndex>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-01-view-log-first" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><indexExists indexName="liberiaemr_view_log_first"/></not>
+		</preConditions>
+		<createIndex indexName="liberiaemr_view_log_first" tableName="liberiaemr_view_log">
+			<column name="first_seen"/>
+		</createIndex>
+	</changeSet>
+
+	<!--
 		The second step of signing in (LE-712). These stay on this server: not in eip.watchedTables, and
 		validate-content.sh fails if they are added. No Hibernate mapping, so the audit log does not see them.
 		secret is encrypted, and the recovery codes are salted hashes. Times are in milliseconds, as the code
