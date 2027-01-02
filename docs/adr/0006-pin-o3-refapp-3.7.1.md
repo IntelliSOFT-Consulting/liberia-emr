@@ -30,7 +30,7 @@ lines. The principle from 0002 is unchanged: pin exactly, no `latest`, no dynami
 no `-SNAPSHOT` outside development; the RefApp content package is a metadata baseline and
 not a production configuration.
 
-Headline pins: platform `2.8.8`, `spa.core` `10.0.0`, patient-chart ESMs `12.3.4`,
+Headline pins: platform `2.8.8` *(amended: now `2.8.10`, see the end)*, `spa.core` `10.0.0`, patient-chart ESMs `12.3.4`,
 `content.referenceapplication` `1.4.0`.
 
 Anything in `distro.properties` that is *not* in the RefApp set is labelled in-file as a
@@ -64,3 +64,24 @@ this ADR exists to prevent.
     the content package.
 - `omod.eip` was removed. `openmrs-eip` is a standalone Camel application run as its own
   container, not an OMOD; the entry was an artefact of the hand-written manifest.
+
+## Amendment (2027-01-02): platform 2.8.10
+
+The platform moves from `2.8.8` to `2.8.10`, the newest release of the 2.8 line, by itself (LE-695). The other pins stay as
+the RefApp manifest has them. The Decision says that single pins are not moved. This is an exception for patch releases of the
+platform, on these conditions:
+
+- the release belongs to the same minor line, and its tag was compared with the old one for everything our modules, patches
+  and images use;
+- it changes no database table, or the runbook says how long the change takes;
+- the tests of our modules run on it, and the change is merged by itself, so that it can be taken out by itself.
+
+Between `2.8.8` and `2.8.10` there is no change to the database, and Spring (5.3) and Hibernate (5.6) stay as they are. Two
+changes concerned us:
+
+- A merge of two clients also moves conditions, allergies and dispenses, and core asks for the privileges of each.
+  `PatientMergeEncounters` gives them for the length of the merge.
+- The published image has no database client any more, and its start script no longer uses one. Our stand-in for the
+  `mariadb` command is removed from the backend Dockerfile.
+
+`fhir2` 4.2.0, `webservices.rest` 3.5.0, `reporting` 2.1.0 and `attachments` 4.0.0 were looked at and stay.

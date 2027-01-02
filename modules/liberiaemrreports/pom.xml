@@ -52,7 +52,7 @@
 	<properties>
 		<!--
 			The platform floor is reporting 2.1.0's own require_version (2.7.0): this module cannot
-			start anywhere reporting cannot. The distribution runs 2.8.8, which clears it.
+			start anywhere reporting cannot. The distribution runs 2.8.10, which clears it.
 		-->
 		<openmrsPlatformVersion>2.7.0</openmrsPlatformVersion>
 		<!--

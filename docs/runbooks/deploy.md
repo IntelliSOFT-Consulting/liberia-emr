@@ -133,7 +133,7 @@ An account locks on the fifth consecutive wrong password. It opens only after mo
 five minutes with no further sign-in attempt. Trying again while it is locked, even with
 the correct password, and even at the five-minute mark, rejects the sign-in and starts
 the five minutes over. A user who keeps retrying can stay locked for much longer than
-five minutes. This is how OpenMRS 2.8.8 behaves; it is not a bug in the facility.
+five minutes. This is how OpenMRS 2.8 behaves; it is not a bug in the facility.
 Evidence and the checks still to run:
 [account-lockout-verification.md](../security/account-lockout-verification.md).
 
@@ -352,6 +352,18 @@ so nothing is backfilled. Send them with section 11 of the sync runbook.
 central runs the new version. Central knows only after its upgrade that these records stay out of an import at another
 facility. Give nobody the role *Private Consultation Provider* until then ([gbv.md](../metadata-specs/gbv.md), section 5).
 
+**OpenMRS 2.8.10 (LE-695).** This release moves the platform from 2.8.8 to 2.8.10. It changes no database table, so the size of
+the database does not add to the start time. Central goes first, as always. Central and the facilities may run different versions
+of the two for some weeks: the tables that sync reads are the same. After the upgrade, check also that:
+
+- the backend runs the new version:
+  `docker compose --env-file ../../env/facility.env exec backend sh -c 'ls /usr/local/tomcat/webapps/openmrs/WEB-INF/lib | grep openmrs-api'`
+  names `openmrs-api-2.8.10.jar`;
+- a merge of two test clients keeps the conditions, allergies and dispenses of both.
+
+The platform now keeps settings and the privileges of roles in memory. A change made in the pages or over REST works at once. A
+change made with SQL can take up to an hour; restart the backend after it.
+
 1. Announce the window; stop clinical use.
 2. **Back up the database and verify the backup restores** — not just that the file exists.
 3. `docker compose --env-file ../../env/facility.env pull`
@@ -388,6 +400,10 @@ and accepting the loss of anything recorded since. This is why step 2 is not opt
 # set LIBERIAEMR_VERSION to the previous release in facility.env, then:
 docker compose --env-file ../../env/facility.env up -d
 ```
+
+From OpenMRS 2.8.10 back to 2.8.8 the database does not have to be restored: the platform changed no table, and passwords are
+stored in the same form. Check first that no other part of the release changed the database (`liquibasechangelog`, rows since the
+upgrade). What was moved by a merge on 2.8.10 stays moved.
 
 If the database is restored, turn appointment reminders off before the backend starts
 ([backup-restore.md](backup-restore.md), step 3).

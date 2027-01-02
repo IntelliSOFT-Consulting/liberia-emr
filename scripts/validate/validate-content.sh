@@ -1113,7 +1113,7 @@ ok "every obsGroup in a form has its own group concept"
 
 
 section "account lockout configuration (not runtime authentication)"
-# MOH ICT SOP A6: lock on the fifth consecutive failure. OpenMRS 2.8.8 locks when failures
+# MOH ICT SOP A6: lock on the fifth consecutive failure. OpenMRS 2.8.10 locks when failures
 # EXCEED security.allowedFailedLoginsBeforeLockout, so the value is 4; 5 would lock on the
 # sixth. security.unlockAccountWaitingTime is the recovery interval in minutes. A retry while
 # locked resets lockoutTimestamp; this check cannot see that runtime behavior.
@@ -1121,7 +1121,7 @@ section "account lockout configuration (not runtime authentication)"
 # security.validTime is read by core. It is password-reset activation-key validity in
 # milliseconds, not lockout duration. 300000 (5 minutes) is shipped explicitly so a clean
 # install does not fall back to core's 600000 ms default while an upgraded database keeps
-# another value. security.loginAttemptsBeforeLockout is not read by the 2.8.8 lockout
+# another value. security.loginAttemptsBeforeLockout is not read by the 2.8.10 lockout
 # mechanism; shipping it looks compliant and enforces nothing.
 #
 # Each of the three properties is defined once, in national gp-security.xml. A second
@@ -1325,7 +1325,7 @@ done
 ok "no liberiaemr_remote_history, liberiaemr_sms, liberiaemr_password or liberiaemr_view_log table in eip.watchedTables"
 
 section "pulse absolute ceiling (LE-615)"
-# Fourth Stage accepts pulse 250. OpenMRS 2.8.8 ObsValidator.validateAbsoluteRanges rejects a
+# Fourth Stage accepts pulse 250. OpenMRS 2.8.10 ObsValidator.validateAbsoluteRanges rejects a
 # numeric obs against the matching ConceptReferenceRange absolute high (error.value.outOfRange.high)
 # and does not consult ConceptNumeric.hiAbsolute once any range matches. Initializer 2.12.0 loads
 # conceptreferencerange CSVs with OrderedCsvFile: a missing _order is Integer.MAX_VALUE, and equal

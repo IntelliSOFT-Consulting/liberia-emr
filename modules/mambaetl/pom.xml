@@ -40,7 +40,7 @@
 	<properties>
 		<!--
 			The platform mamba-core-api 3.0.0 is built against, and the floor config.xml
-			declares. The distribution runs 2.8.8.
+			declares. The distribution runs 2.8.10.
 		-->
 		<openmrsPlatformVersion>2.8.0</openmrsPlatformVersion>
 		<!--

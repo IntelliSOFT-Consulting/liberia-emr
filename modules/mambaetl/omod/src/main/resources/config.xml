@@ -17,7 +17,7 @@
 
 	<activator>org.openmrs.module.mambaetlliberiaemr.MambaEtlLiberiaEmrActivator</activator>
 
-	<!-- mamba-core-api 3.0.0 is built against 2.8.0; the distribution runs 2.8.8. -->
+	<!-- mamba-core-api 3.0.0 is built against 2.8.0; the distribution runs 2.8.10. -->
 	<require_version>${openmrsPlatformVersion}</require_version>
 
 	<!--

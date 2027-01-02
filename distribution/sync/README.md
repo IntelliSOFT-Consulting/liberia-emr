@@ -12,7 +12,7 @@ contract is [integration/eip/routes/README.md](../../integration/eip/routes/READ
 ## Why they build from source
 
 Stock dbsync 4.0.0 refuses to start against OpenMRS 2.8.x, and both ends of this
-deployment run platform 2.8.8. `patches/0001-allow-openmrs-2.8.patch` widens the version
+deployment run platform 2.8.10. `patches/0001-allow-openmrs-2.8.patch` widens the version
 whitelist by one line; the patch header carries the justification and test evidence, and
 `packages/modify-pr/.patches/` tracks the upstream PR
 ([mekomsolutions/openmrs-dbsync#12](https://github.com/mekomsolutions/openmrs-dbsync/pull/12))
