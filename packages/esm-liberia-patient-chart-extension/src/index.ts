@@ -187,6 +187,12 @@ export const externalRecordsDashboard = getAsyncLifecycle(
 export const medicationChartLink = getAsyncLifecycle(() => import('./medication-chart/medication-chart-link.extension'), options);
 export const medicationChart = getAsyncLifecycle(() => import('./medication-chart/medication-chart.extension'), options);
 
+/** A medicine and the recorded allergies (LE-721): in the prescription form, the order basket and Dispensing. */
+export const allergyNotePatient = getAsyncLifecycle(() => import('./allergy-check/note-patient.extension'), options);
+export const allergyOrderForm = getAsyncLifecycle(() => import('./allergy-check/order-form-check.extension'), options);
+export const allergyBasket = getAsyncLifecycle(() => import('./allergy-check/basket-check.extension'), options);
+export const allergyDispense = getAsyncLifecycle(() => import('./allergy-check/dispense-check.extension'), options);
+
 /** Imaging requests and reports (LE-716): a page of the patient chart, and its link. */
 export const imagingLink = getAsyncLifecycle(() => import('./imaging/imaging-link.extension'), options);
 export const imaging = getAsyncLifecycle(() => import('./imaging/imaging.extension'), options);

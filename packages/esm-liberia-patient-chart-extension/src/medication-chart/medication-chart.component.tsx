@@ -3,6 +3,7 @@ import { Button, InlineNotification, Tag } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { dosesOf, otherZone, sections, wasRemoved, type Chart, type Dose, type Medicine, type Saved, type Section } from './medication-chart.ts';
 import DoseForm from './dose-form.component.tsx';
+import { NotRead, OnPrescription } from '../allergy-check/allergy-check.component.tsx';
 import { Allergies, AsOrdered, DoseLine, when } from './medication-lines.component.tsx';
 import styles from './medication-chart.scss';
 
@@ -62,6 +63,7 @@ const MedicationChart: React.FC<MedicationChartProps> = ({ chart, trouble = null
     <div className={styles.chart}>
       <h2 className={styles.title}>{t('medicationChart', 'Medication chart')}</h2>
       <Allergies allergies={chart.allergies} />
+      {chart.allergyCheck === null && <NotRead />}
       <p className={styles.quiet}>{t('chartReadAt', 'Read from the server at {{date}}', { date: when(chart.now) })}</p>
       {refused}
       {trouble === 'failed' && (
@@ -119,6 +121,7 @@ const MedicationChart: React.FC<MedicationChartProps> = ({ chart, trouble = null
                     <li key={medicine.uuid} className={styles.medicine}>
                       <div>
                         <AsOrdered medicine={medicine} />
+                        {medicine.canRecord && <OnPrescription check={chart.allergyCheck?.prescriptions[medicine.uuid]} when={when} />}
                         {states[medicine.state] && <Tag size="sm">{states[medicine.state]}</Tag>}
                         {last && <DoseLine dose={last} prefix={t('lastRecord', 'Last record of this medicine')} />}
                       </div>
