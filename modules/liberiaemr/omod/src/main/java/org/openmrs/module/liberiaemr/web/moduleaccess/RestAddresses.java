@@ -94,6 +94,9 @@ public final class RestAddresses implements HandlerInterceptor {
 		if (privilege != null && !Context.hasPrivilege(privilege)) {
 			return refuse(response, HttpServletResponse.SC_FORBIDDEN, "Privilege required: " + privilege);
 		}
+		if ("POST".equals(request.getMethod()) && !RestReferences.plainParameter(request, resource(request))) {
+			return refuse(response, HttpServletResponse.SC_BAD_REQUEST, "Send other records as their uuid");
+		}
 		return !ClientLists.refused(request, address, String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE)))
 		        || refuse(response, HttpServletResponse.SC_FORBIDDEN, ClientSearches.MESSAGE);
 	}
@@ -134,6 +137,11 @@ public final class RestAddresses implements HandlerInterceptor {
 			}
 		}
 		return address.replaceAll("(\\.\\*)?/?$", "");
+	}
+
+	private static String resource(HttpServletRequest request) {
+		Object values = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+		return values instanceof Map ? String.valueOf(((Map<?, ?>) values).get("resource")) : "";
 	}
 
 	static boolean refuse(HttpServletResponse response, int status, String message) throws IOException {

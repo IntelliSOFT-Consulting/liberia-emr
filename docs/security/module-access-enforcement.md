@@ -162,6 +162,26 @@ own code reads settings as before.
 A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an
 address to visitors, add it to `OPEN` with the reason. That needs a second reviewer.
 
+### References in a request body
+
+`RestReferences` reads each REST body after the REST module has parsed it and before the resource gets it. An object
+inside the body that has a `uuid` is read as that uuid. So a page can send back a location, a form or a person as it read
+it. A location is changed at the address of locations, a person at the address of persons. The rule is the same for every user.
+
+- **Parts** are saved with their record: the observations, groups, orders, providers and diagnoses of an encounter, the
+  names, addresses, attributes and identifiers of a person or patient, the lines and payments of a bill, and a few more. The list is
+  `PARTS`. References inside a part are read in the same way. A part with a uuid belongs to the record that is saved; otherwise
+  the answer is 400. An order is named by its uuid, and not by its number.
+- **Anything that is not on the list** is a reference. A new module or page that saves something with its parent needs a line in
+  `PARTS`, with the condition that says to whom a stored one belongs, and a case in `RestReferencesTest`.
+- **A new client whose uuid is stored already** is answered with 400, "This client is stored already". A page sends it again when
+  the first answer was lost. Somebody who is stored as a person only becomes a client when the person is sent by uuid.
+- **Details of a person** that come with a user or a provider are answered with 400. Save them at the address of the person. In other
+  references, values that were sent along are not compared with the stored ones: pages send back whole objects, with
+  names in the language of the user and dates in several forms.
+- Names with a path in them (`visit.location`) and numbers of the database are left out of nested objects.
+- The `json` parameter that goes with the file of an observation holds other records as their uuid.
+
 ### Allergies
 
 Allergies are not a module. The privileges of OpenMRS decide them, for every user (LE-690):
