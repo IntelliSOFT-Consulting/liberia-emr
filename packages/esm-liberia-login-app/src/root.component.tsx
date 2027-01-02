@@ -8,7 +8,6 @@ import TwoFactorAuth from './two-factor-auth/two-factor-auth.component';
 import ForgotPassword from './forgot-password/forgot-password.component';
 import ResetPassword from './reset-password/reset-password.component';
 import ResetSuccess from './reset-password/reset-success.component';
-import MFAVerify from './mfa/mfa-verify.component';
 
 const Root: React.FC = () => {
   return (
@@ -23,7 +22,6 @@ const Root: React.FC = () => {
         <Route path="login/forgot-password" element={<ForgotPassword />} />
         <Route path="login/reset-password" element={<ResetPassword />} />
         <Route path="login/reset-success" element={<ResetSuccess />} />
-        <Route path="login/mfa" element={<MFAVerify />} />
       </Routes>
     </BrowserRouter>
   );

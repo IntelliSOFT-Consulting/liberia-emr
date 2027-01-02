@@ -72,7 +72,7 @@ public class FilterOrderTest {
 	private static final String US = "org.openmrs.module.liberiaemr";
 	private static final String REST = "org.openmrs.module.webservices.rest";
 	private static final String FHIR2 = "org.openmrs.module.fhir2";
-	private static final List<String> OURS = Arrays.asList("noStoreFilter", "passwordChangeFilter", "viewLogFilter",
+	private static final List<String> OURS = Arrays.asList("noStoreFilter", "passwordChangeFilter", "secondStepFilter", "viewLogFilter",
 	    "sensitiveValueFilter", "clinicalResponseFilter", "orderCareSettingFilter", "billingVisitFilter");
 	private static final List<String> THEIRS = Arrays.asList("shallowEtagHeaderFilter", "REST Web Service Content-Type",
 	    "REST Web Service Authorization", "compressionFilter", "fhir2AuthenticationFilter", "fhir2ForwardingFilter");

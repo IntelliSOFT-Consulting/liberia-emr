@@ -703,4 +703,81 @@
 		</createIndex>
 	</changeSet>
 
+	<!--
+		The second step of signing in (LE-712). These stay on this server: not in eip.watchedTables, and
+		validate-content.sh fails if they are added. No Hibernate mapping, so the audit log does not see them.
+		secret is encrypted, and the recovery codes are salted hashes. Times are in milliseconds, as the code
+		compares them.
+	-->
+	<changeSet id="liberiaemr-2027-01-02-second-step" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="liberiaemr_second_step"/></not>
+		</preConditions>
+		<comment>One row for each account that has set up an authenticator app</comment>
+		<createTable tableName="liberiaemr_second_step">
+			<column name="user_id" type="int">
+				<constraints primaryKey="true" nullable="false"/>
+			</column>
+			<column name="secret" type="varchar(255)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="salt" type="varchar(128)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="date_enrolled" type="datetime">
+				<constraints nullable="false"/>
+			</column>
+			<column name="used_codes" type="varchar(2000)"/>
+			<column name="wrong_codes" type="int" defaultValueNumeric="0">
+				<constraints nullable="false"/>
+			</column>
+			<column name="locks" type="int" defaultValueNumeric="0">
+				<constraints nullable="false"/>
+			</column>
+			<column name="locked_until" type="bigint" defaultValueNumeric="0">
+				<constraints nullable="false"/>
+			</column>
+		</createTable>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-02-second-step-user" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><foreignKeyConstraintExists foreignKeyName="liberiaemr_second_step_user_fk"/></not>
+		</preConditions>
+		<comment>It goes with its account</comment>
+		<addForeignKeyConstraint constraintName="liberiaemr_second_step_user_fk" baseTableName="liberiaemr_second_step"
+			baseColumnNames="user_id" referencedTableName="users" referencedColumnNames="user_id" onDelete="CASCADE"/>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-02-recovery-code" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="liberiaemr_recovery_code"/></not>
+		</preConditions>
+		<comment>Codes that work once, for a user without the phone</comment>
+		<createTable tableName="liberiaemr_recovery_code">
+			<column name="code_id" type="int" autoIncrement="true">
+				<constraints primaryKey="true" nullable="false"/>
+			</column>
+			<column name="user_id" type="int">
+				<constraints nullable="false"/>
+			</column>
+			<column name="code_hash" type="varchar(128)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="salt" type="varchar(128)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="date_used" type="datetime"/>
+		</createTable>
+	</changeSet>
+
+	<changeSet id="liberiaemr-2027-01-02-recovery-code-user" author="liberiaemr">
+		<preConditions onFail="MARK_RAN">
+			<not><foreignKeyConstraintExists foreignKeyName="liberiaemr_recovery_code_step_fk"/></not>
+		</preConditions>
+		<comment>They go with the second step that they stand in for</comment>
+		<addForeignKeyConstraint constraintName="liberiaemr_recovery_code_step_fk" baseTableName="liberiaemr_recovery_code"
+			baseColumnNames="user_id" referencedTableName="liberiaemr_second_step" referencedColumnNames="user_id" onDelete="CASCADE"/>
+	</changeSet>
+
 </databaseChangeLog>

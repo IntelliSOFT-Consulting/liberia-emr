@@ -84,6 +84,24 @@ describe('startPasswordChangeGuard', () => {
     },
   );
 
+  it('leads to the authenticator app after the password, when the server asks for it', () => {
+    const asked = (mark?: string) => ({ ...session(mark), secondStep: { available: true, required: true } }) as Session;
+    open('/home');
+    current = asked('true');
+    startPasswordChangeGuard();
+    expect(mockNavigate).toHaveBeenLastCalledWith({ to: '${openmrsSpaBase}/change-password' });
+    mockNavigate.mockClear();
+    current = asked();
+    changed();
+    expect(mockNavigate).toHaveBeenLastCalledWith({ to: '${openmrsSpaBase}/two-factor-auth' });
+    mockNavigate.mockClear();
+    ['/two-factor-auth', '/logout', '/login'].forEach((page) => {
+      open(page);
+      changed();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('follows the session and the address', () => {
     open('/home');
     current = session();

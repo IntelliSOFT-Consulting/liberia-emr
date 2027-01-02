@@ -1,4 +1,5 @@
 import { getSessionStore, navigate, type Session } from '@openmrs/esm-framework';
+import { mustSetUpSecondStep } from '../two-factor-auth/two-factor-auth.resource';
 
 /**
  * A user who must change the password goes to the change password page after signing in, and to every other
@@ -14,6 +15,9 @@ const TOLD_KEY = 'liberiaemr.passwordNoticeFor';
 
 /** Pages that a user who still has to change the password may open. The location page is not one of them. */
 const OPEN_PAGES = /^\/(logout|change-password|login(\/(confirm|forgot-password|reset-password|reset-success))?)\/?$/;
+
+/** The same for a user who still has to set up an authenticator app, once the password is changed. */
+const OPEN_PAGES_SECOND_STEP = /^\/(logout|change-password|two-factor-auth|login(\/(confirm|forgot-password|reset-password|reset-success))?)\/?$/;
 
 export function mustChangePassword(session: Session | null | undefined): boolean {
   const user = session?.authenticated ? session.user : undefined;
@@ -55,7 +59,7 @@ export function forgetPasswordChange() {
 }
 
 /**
- * Leads any address of the app to the change password page. Offline the password cannot be changed, so a page
+ * Leads any address of the app to the change password page, and to the one for an authenticator app. Offline neither can be done, so a page
  * that is open stays, and the check runs again with the connection.
  */
 export function startPasswordChangeGuard() {
@@ -63,8 +67,15 @@ export function startPasswordChangeGuard() {
   const check = () => {
     const { session } = store.getState();
     const page = window.location.pathname.slice(window.getOpenmrsSpaBase().length - 1);
-    if (navigator.onLine && mustChangePassword(session) && !OPEN_PAGES.test(page)) {
-      navigate({ to: '${openmrsSpaBase}/change-password' });
+    if (!navigator.onLine) {
+      return;
+    }
+    if (mustChangePassword(session)) {
+      if (!OPEN_PAGES.test(page)) {
+        navigate({ to: '${openmrsSpaBase}/change-password' });
+      }
+    } else if (mustSetUpSecondStep(session) && !OPEN_PAGES_SECOND_STEP.test(page)) {
+      navigate({ to: '${openmrsSpaBase}/two-factor-auth' });
     }
   };
   store.subscribe(check);

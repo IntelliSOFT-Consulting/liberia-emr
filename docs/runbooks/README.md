@@ -9,6 +9,7 @@ fails it.
 | [local-development.md](local-development.md) | Run and iterate on the stack on your own machine |
 | [deploy.md](deploy.md) | Deploy or upgrade a facility or central instance |
 | [demo-stack.md](demo-stack.md) | Deploy a training instance with demo data — never on production |
+| [second-step.md](second-step.md) | Turn on a code after the password, help a user who lost the phone, and the way back for the only administrator — ⚠ not yet rehearsed |
 | [backup-restore.md](backup-restore.md) | Backup schedule, encryption, restore procedure |
 | [disaster-recovery.md](disaster-recovery.md) | Rebuild a facility after total loss |
 | [go-live.md](go-live.md) | Go-live checklist and cutover |
@@ -26,13 +27,14 @@ fails it.
 | [reporting-etl-existing-database.md](reporting-etl-existing-database.md) | Turn on the reporting ETL on a database created before it — ⚠ not yet rehearsed |
 
 Every runbook must have been **rehearsed** before go-live. An untested restore procedure is
-a document, not a capability. Ten procedures here have not been executed end to end, and each
+a document, not a capability. Eleven procedures here have not been executed end to end, and each
 says so at the top: `dak-to-iniz.md`, because the DAK itself is not in this repository;
 `audit-log.md`, run on a local throwaway demo stack and by CI's E2E suite but not on a live
 facility, at central, or against a production-sized log;
 the enrolment, rotation, upgrade and account sections of `sync-operations.md`, which wait for
 MOH-issued material; `mfl-sync.md`, which CI exercises only against a stub MFL;
 `sms-gateway.md`, tested only against stand-ins of the providers;
+`second-step.md`, whose steps run in CI but have not been tried on a server;
 `module-check.md`, whose check runs in CI but whose steps have not been tried on a server;
 `gateway-addresses.md`, whose list is tested in CI but whose steps have not been tried on a server;
 `binlog-credentials.md`, whose SQL was rehearsed on a throwaway database but not with a live

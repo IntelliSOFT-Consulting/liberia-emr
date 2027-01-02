@@ -1,5 +1,6 @@
 import { defineConfig } from 'cypress'
 import { execFileSync } from 'child_process'
+import { createHmac } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -133,6 +134,27 @@ export default defineConfig({
           return Number(inLocalDatabase(`UPDATE liberiaemr_password p JOIN users u ON u.user_id = p.user_id
             SET p.counted_from = NOW() - INTERVAL ${days} DAY WHERE u.username = '${username}';
             SELECT ROW_COUNT();`).trim())
+        },
+        // SecondStep.cy.ts: what an authenticator app shows (RFC 6238), this many half minutes from now.
+        authenticatorCode({ secret, away }: { secret: string; away: number }) {
+          const bits = [...secret].map((letter) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0')).join('')
+          const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)))
+          const moment = Buffer.alloc(8)
+          moment.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + away))
+          const hash = createHmac('sha1', key).update(moment).digest()
+          const number = hash.readUInt32BE(hash[hash.length - 1] & 15) & 0x7fffffff
+          return String(number % 1_000_000).padStart(6, '0')
+        },
+        // SecondStep.cy.ts: runs the statements of docs/runbooks/second-step.md for a lost phone, as they are written there.
+        runbookSecondStep(systemId: string) {
+          const runbook = fs.readFileSync(path.resolve('../../docs/runbooks/second-step.md'), 'utf8')
+          const sql = [...runbook.matchAll(/```sql\n([\s\S]*?)```/g)]
+            .map(([, block]) => block)
+            .find((block) => block.includes('DELETE s FROM liberiaemr_second_step'))
+          if (!sql?.includes('<system id>') || !/^[\w-]+$/.test(systemId)) {
+            throw new Error('docs/runbooks/second-step.md has no statements for a lost phone, or the system id is not plain')
+          }
+          return Number(inLocalDatabase(sql.replace('<system id>', systemId)).trim())
         },
         readDownload(prefix: string) {
           const dir = downloads()

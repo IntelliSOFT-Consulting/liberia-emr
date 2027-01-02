@@ -262,6 +262,10 @@ had ended before stays ended.
 **The clock.** When it goes back, for example after an empty battery, the server goes on with the last day it has seen,
 and believes the new one after a week. Set the clock right all the same: links and lockouts use it too.
 
+### A code after the password
+
+Off as shipped. To turn it on, and when somebody has lost the phone: [second-step.md](second-step.md).
+
 ### A new password that does not sign in
 
 A colon in a new password is refused since LE-688. Before that it was saved, but it could

@@ -204,6 +204,7 @@ describe('After signing in', () => {
   it.each([
     ['the location page', { sessionLocation: undefined }, '/login/location'],
     ['the change of password', { user: { uuid: 'user-a', userProperties: { forcePassword: 'true' } } }, '/change-password'],
+    ['the authenticator app', { user: { uuid: 'user-a' }, secondStep: { required: true } }, '/two-factor-auth'],
   ])('%s passes the page on with its user', async (_, more, pathname) => {
     useAppAs('user-a');
     loadAgain(showLogin());

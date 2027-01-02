@@ -39,6 +39,15 @@
 		<filter-name>passwordChangeFilter</filter-name>
 		<url-pattern>/*</url-pattern>
 	</filter-mapping>
+	<!-- Around every way of signing in, which are all further inside. -->
+	<filter>
+		<filter-name>secondStepFilter</filter-name>
+		<filter-class>org.openmrs.module.liberiaemr.web.moduleaccess.SecondStepFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>secondStepFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
 	<!-- Notes who opened which record (LE-717). Outside the ones below, so that it sees the answer as it is sent. -->
 	<filter>
 		<filter-name>viewLogFilter</filter-name>
@@ -543,6 +552,24 @@
 		<description>
 			User names or system ids of the accounts that services sign in with, divided by commas. Their passwords
 			have no age limit. Set it on each server: the content packages leave it alone.
+		</description>
+	</globalProperty>
+
+	<globalProperty>
+		<property>liberiaemr.secondStep.enabled</property>
+		<defaultValue>false</defaultValue>
+		<description>
+			Whether users can set up an authenticator app, and are asked for its code after the password. Values: true or false.
+			It needs LIBERIAEMR_SECOND_STEP_KEY on the server. See docs/runbooks/second-step.md before turning it on.
+		</description>
+	</globalProperty>
+
+	<globalProperty>
+		<property>liberiaemr.secondStep.roles</property>
+		<defaultValue></defaultValue>
+		<description>
+			Names of roles, divided by commas. Who has one of them sets up an authenticator app at the next sign-in, before
+			anything else. Accounts in liberiaemr.password.serviceAccounts are left out. Empty: nobody has to.
 		</description>
 	</globalProperty>
 

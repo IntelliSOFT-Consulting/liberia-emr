@@ -60,9 +60,10 @@ public class PasswordChangeFilter implements Filter {
 	        + "|/spa(/.*)?|/health(/.*)?|.*\\.(js|withjstl|css|gif|jpe?g|png|ico|svg|woff2?|ttf|map)");
 	private static final Pattern WEB_SERVICES = Pattern.compile("/ws(?:[/;]|$)|/(?:" + NoStoreFilter.FHIR_PATH + ")(?:[/;]|$)");
 	private static final String MESSAGE = "You must change your password before you can continue.";
-	private static final String REST_BODY = "{\"error\":{\"message\":\"" + MESSAGE + "\",\"code\":\"" + CODE + "\",\"detail\":\"\"}}";
+	/** With the code and the message. */
+	private static final String REST_BODY = "{\"error\":{\"message\":\"%2$s\",\"code\":\"%1$s\",\"detail\":\"\"}}";
 	private static final String FHIR_BODY = "{\"resourceType\":\"OperationOutcome\",\"issue\":[{\"severity\":\"error\",\"code\":\"forbidden\","
-	        + "\"details\":{\"coding\":[{\"code\":\"" + CODE + "\"}]},\"diagnostics\":\"" + MESSAGE + "\"}]}";
+	        + "\"details\":{\"coding\":[{\"code\":\"%1$s\"}]},\"diagnostics\":\"%2$s\"}]}";
 	private static final Pattern FHIR = Pattern.compile("/(?:" + NoStoreFilter.FHIR_PATH + ")(?:[/;]|$)");
 	private static final Log log = LogFactory.getLog(PasswordChangeFilter.class);
 	/** Accounts already named in the log, because a service that signs in with each request would fill it. */
@@ -90,35 +91,36 @@ public class PasswordChangeFilter implements Filter {
 			chain.doFilter(request, response);
 			return;
 		}
-		boolean served = served(http, path);
+		boolean served = served(http, path, SERVED);
 		// Also for what is served, so that the session no longer says it once the password is changed.
 		if (waiting(http, user) && !served) {
-			refuse(http, (HttpServletResponse) response);
+			refuse(http, (HttpServletResponse) response, CODE, MESSAGE);
 			return;
 		}
 		RequestUserContext own = RequestUserContext.begin();
 		if (!served) { RequestUserContext.endWhenWaiting(path); }
 		try { chain.doFilter(request, response); }
 		catch (RequestUserContext.Waiting signedIn) {
+			if (signedIn.secondStep) { throw signedIn; }
 			if (LOGGED.add(signedIn.user)) {
 				log.warn("User " + signedIn.user + " must change the password. Until then its requests are refused."
 				        + " If a service signs in with this account, name it in " + PasswordAge.GP_SERVICES);
 			}
 			response.reset();
-			refuse(http, (HttpServletResponse) response);
+			refuse(http, (HttpServletResponse) response, CODE, MESSAGE);
 		}
 		finally { RequestUserContext.end(own); }
 	}
 
 	/** Whether this is a page that waits for the new password, and not what the page for it needs. */
-	private static boolean page(String path) { return path != null && !LEGACY_SERVED.matcher(path).matches(); }
+	static boolean page(String path) { return path != null && !LEGACY_SERVED.matcher(path).matches(); }
 
-	private static boolean webService(String path) { return path != null && WEB_SERVICES.matcher(path).find(); }
+	static boolean webService(String path) { return path != null && WEB_SERVICES.matcher(path).find(); }
 
 	/** The path as the container resolved it and as it was written must both be exactly the one that is served. */
-	private static boolean served(HttpServletRequest http, String path) {
+	static boolean served(HttpServletRequest http, String path, Set<String> which) {
 		String context = http.getContextPath() == null ? "" : http.getContextPath();
-		return SERVED.contains(http.getMethod() + " " + path) && (context + path).equals(http.getRequestURI());
+		return which.contains(http.getMethod() + " " + path) && (context + path).equals(http.getRequestURI());
 	}
 
 	/** For each request, because any of them can read the user again. Without a user, the next one signs in. */
@@ -160,7 +162,7 @@ public class PasswordChangeFilter implements Filter {
 		return due != null && due.passed;
 	}
 
-	private static <T> T inSession(Supplier<T> ask) {
+	static <T> T inSession(Supplier<T> ask) {
 		boolean opened = !Context.isSessionOpen();
 		if (opened) { Context.openSession(); }
 		try { return ask.get(); }
@@ -169,11 +171,11 @@ public class PasswordChangeFilter implements Filter {
 		}
 	}
 
-	private static void refuse(HttpServletRequest http, HttpServletResponse response) throws IOException {
+	static void refuse(HttpServletRequest http, HttpServletResponse response, String code, String message) throws IOException {
 		String path = ClinicalResponseFilter.resolved(http);
 		boolean fhir = FHIR.matcher(path == null ? "" : path).find() || FHIR.matcher(http.getRequestURI()).find();
 		response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 		response.setContentType("application/json;charset=UTF-8");
-		ClinicalResponseFilter.write(response, (fhir ? FHIR_BODY : REST_BODY).getBytes(StandardCharsets.UTF_8));
+		ClinicalResponseFilter.write(response, String.format(fhir ? FHIR_BODY : REST_BODY, code, message).getBytes(StandardCharsets.UTF_8));
 	}
 }

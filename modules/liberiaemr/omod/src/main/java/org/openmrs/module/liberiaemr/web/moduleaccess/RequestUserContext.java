@@ -47,6 +47,7 @@ final class RequestUserContext extends UserContext {
 	/** The last reader, also after the request signed out. */
 	private transient User lastReader;
 	private transient boolean endWhenWaiting;
+	private transient boolean endWithoutSecondStep;
 
 	RequestUserContext(UserContext session) {
 		super(null);
@@ -114,15 +115,33 @@ final class RequestUserContext extends UserContext {
 		if (current instanceof RequestUserContext) { ((RequestUserContext) current).endWhenWaiting = true; }
 	}
 
+	/** See {@link SecondStepFilter}. The same for a user who has to set up a second step of signing in. */
+	static void endWithoutSecondStep() {
+		UserContext current;
+		try { current = Context.getUserContext(); }
+		catch (APIException none) { return; }
+		if (current instanceof RequestUserContext) { ((RequestUserContext) current).endWithoutSecondStep = true; }
+	}
+
 	/** Not an exception, because the filter that signs a user in goes on after any exception. */
 	static final class Waiting extends Error {
 		private static final long serialVersionUID = 1L;
 		final Integer user;
+		/** For the second step, and not for a new password. */
+		final boolean secondStep;
 
-		Waiting(Integer user) {
-			super("The password has to be changed", null, false, false);
+		Waiting(Integer user, boolean secondStep) {
+			super("Something has to be done before this user is served", null, false, false);
 			this.user = user;
+			this.secondStep = secondStep;
 		}
+	}
+
+	/** Nobody can sign in at the moment: see {@link SecondStepFilter#ready}. Not an exception, for the same reason. */
+	static final class NotPossible extends Error {
+		private static final long serialVersionUID = 1L;
+
+		NotPossible() { super("Signing in is not possible at the moment", null, false, false); }
 	}
 
 	/** OpenMRS tells its privilege listeners of each check. They are not told of one that a temporary privilege answers. */
@@ -151,12 +170,25 @@ final class RequestUserContext extends UserContext {
 
 	@Override
 	public Authenticated authenticate(Credentials credentials) throws ContextAuthenticationException {
+		// Here, so that it holds for every way of signing in, and costs nothing at an address where nobody does.
+		if (!SecondStepFilter.ready()) { throw new NotPossible(); }
 		Authenticated authenticated = session.authenticate(credentials);
 		reader = session.getAuthenticatedUser();
-		if (endWhenWaiting && PasswordChangeFilter.waiting(reader)) {
+		boolean mustChange;
+		boolean mustSetUp;
+		try {
+			mustChange = endWhenWaiting && PasswordChangeFilter.waiting(reader);
+			mustSetUp = !mustChange && endWithoutSecondStep && SecondStepFilter.required(reader);
+		}
+		catch (RuntimeException e) {
+			// The filter that signs a user in would go on after it.
+			logout();
+			throw new NotPossible();
+		}
+		if (mustChange || mustSetUp) {
 			Integer user = reader.getUserId();
 			logout();
-			throw new Waiting(user);
+			throw new Waiting(user, !mustChange);
 		}
 		return authenticated;
 	}

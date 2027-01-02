@@ -6,7 +6,7 @@ addresshierarchy,org.openmrs.module.addresshierarchy,,org.openmrs.module.legacyu
 appointments,org.bahmni.module.appointments,org.openmrs.module.webservices.rest org.bahmni.module.teleconsultation,,
 attachments,org.openmrs.module.attachments,org.openmrs.module.webservices.rest,,
 auditlog,org.openmrs.module.auditlog,,org.openmrs.module.legacyui,
-authentication,org.openmrs.module.authentication,,org.openmrs.module.fhir2 org.openmrs.module.webservices.rest,authenticationFilter@/*;forcePasswordChangeFilter@/*
+authentication,org.openmrs.module.authentication,org.openmrs.module.webservices.rest,org.openmrs.module.fhir2,authenticationFilter@/*;forcePasswordChangeFilter@/*
 bedmanagement,org.openmrs.module.bedmanagement,org.openmrs.module.webservices.rest,,
 billing,org.openmrs.module.billing,org.openmrs.module.webservices.rest org.openmrs.module.stockmanagement org.openmrs.module.fhir2 org.openmrs.event,org.openmrs.module.idgen,cashierLogoutFilter@/logout;cashierLogoutFilter@/appui/header/logout.action
 calculation,org.openmrs.calculation,,org.openmrs.module.legacyui,

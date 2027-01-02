@@ -28,7 +28,7 @@
 # have their own proxy on 127.0.0.2:443, and with it 0.0.0.0:443 cannot be opened.
 #
 # It also adds mail-stub (qa/api/mail-stub), the relay that PasswordReset.cy.ts reads the reset mail
-# from. It sends nothing on.
+# from. It sends nothing on. And the backend gets a throwaway key for SecondStep.cy.ts.
 services:
   gateway:
     ports: !override
@@ -49,6 +49,7 @@ services:
       LIBERIAEMR_SMTP_PORT: "1025"
       LIBERIAEMR_SMTP_USER: ""
       LIBERIAEMR_FRONTEND_URL: https://localhost/openmrs/spa
+      LIBERIAEMR_SECOND_STEP_KEY_FILE: /run/qa-mfl/second-step-key
     depends_on:
       mail-stub:
         condition: service_healthy
