@@ -198,7 +198,18 @@ describe('A code after the password', () => {
         expect(status).to.eq(403);
         expect(body.issue[0].details.coding[0].code).to.eq(REQUIRED);
       });
+      enrol(user).then(({ secret }) =>
+        codeOf(secret, 1).then((code) => withCode(user, PATIENTS, code).its('status').should('eq', 200)),
+      );
+    });
+    account('service', 'Pharmacist').then(({ user }) => {
+      set(SERVICES, [shipped[SERVICES], user.username].filter(Boolean).join(', '));
+      worksWithPassword(user);
+    });
+    account('other').then(({ user }) => worksWithPassword(user));
 
+    // The page comes last, with its own account: an open page shares its session cookie with the requests of the test.
+    account('role-page', 'Pharmacist').then(({ user }) => {
       loadPages();
       cy.clearCookies();
       page.visitPage();
@@ -209,16 +220,8 @@ describe('A code after the password', () => {
       cy.contains('You must set up an authenticator app', { timeout: 30000 }).should('be.visible');
       cy.visit('/openmrs/spa/home');
       cy.location('pathname', { timeout: 30000 }).should('match', /\/two-factor-auth$/);
-
-      enrol(user).then(({ secret }) =>
-        codeOf(secret, 1).then((code) => withCode(user, PATIENTS, code).its('status').should('eq', 200)),
-      );
+      cy.contains('You must set up an authenticator app', { timeout: 30000 }).should('be.visible');
     });
-    account('service', 'Pharmacist').then(({ user }) => {
-      set(SERVICES, [shipped[SERVICES], user.username].filter(Boolean).join(', '));
-      worksWithPassword(user);
-    });
-    account('other').then(({ user }) => worksWithPassword(user));
     cy.then(() => set(ROLES, shipped[ROLES]));
   });
 
@@ -231,6 +234,7 @@ describe('A code after the password', () => {
       page.visitPage();
       page.verifyLoginPageLoaded();
       page.login(user.username, user.password);
+      cy.location('pathname', { timeout: 30000 }).should('match', /\/home/);
 
       cy.visit('/openmrs/spa/two-factor-auth');
       cy.contains('button', 'Set up', { timeout: 30000 }).click();

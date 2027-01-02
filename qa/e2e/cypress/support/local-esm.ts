@@ -27,12 +27,6 @@ type Routes = { extensions?: Array<{ name: string }> };
 
 const json = (body: unknown) => (typeof body === 'string' ? JSON.parse(body) : body);
 
-// No cached copy: a 304 would carry no body to add the module to.
-const fresh = (req: { headers: Record<string, unknown> }) => {
-  delete req.headers['if-none-match'];
-  delete req.headers['if-modified-since'];
-};
-
 /** Overlays each stale module; yields the names it overlaid (empty once all are pinned). */
 export const loadLocalEsms = (esms: Array<LocalEsm>): Cypress.Chainable<Array<string>> =>
   cy.request('/openmrs/spa/importmap.json').then(({ body: mapBody }) =>
@@ -59,23 +53,16 @@ export const loadLocalEsms = (esms: Array<LocalEsm>): Cypress.Chainable<Array<st
       });
 
       return cy.then(() => {
+        // Answered from the copies read above: a page that is left while it loads cannot cut a request to the server then.
+        const map = { ...served, imports: { ...served.imports } };
+        stale.forEach(({ module, dir }) => {
+          map.imports[module] = `./__e2e__/${dir}/${module.replace('@', '').replace('/', '-')}.js`;
+        });
         cy.intercept('GET', '**/openmrs/spa/importmap.json*', (req) => {
-          fresh(req);
-          req.continue((res) => {
-            const map = json(res.body);
-            stale.forEach(({ module, dir }) => {
-              map.imports[module] = `./__e2e__/${dir}/${module.replace('@', '').replace('/', '-')}.js`;
-            });
-            res.body = map;
-          });
+          req.reply({ body: map, headers: { 'content-type': 'application/json' } });
         });
         cy.intercept('GET', '**/openmrs/spa/routes.registry.json*', (req) => {
-          fresh(req);
-          req.continue((res) => {
-            const map = json(res.body);
-            stale.forEach(({ module }) => (map[module] = routes[module]));
-            res.body = map;
-          });
+          req.reply({ body: { ...registry, ...routes }, headers: { 'content-type': 'application/json' } });
         });
         stale.forEach(({ dir }) => {
           cy.intercept('GET', `**/openmrs/spa/__e2e__/${dir}/*`, (req) => {
