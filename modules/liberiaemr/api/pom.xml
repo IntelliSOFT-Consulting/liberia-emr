@@ -69,6 +69,7 @@
 			<filter>${liberiaemr.content.dir}/content-common/configuration/variables.properties</filter>
 			<filter>${liberiaemr.content.dir}/content-liberia-national/configuration/variables.properties</filter>
 			<filter>${liberiaemr.content.dir}/content-liberia-mch/configuration/variables.properties</filter>
+			<filter>${liberiaemr.content.dir}/content-liberia-lab/configuration/variables.properties</filter>
 			<filter>${liberiaemr.content.dir}/content-liberia-opd-ipd/configuration/variables.properties</filter>
 		</filters>
 		<!--

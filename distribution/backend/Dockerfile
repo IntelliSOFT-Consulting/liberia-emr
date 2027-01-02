@@ -176,6 +176,7 @@ WORKDIR /build
 COPY content-packages/content-common/configuration/variables.properties /build/content-packages/content-common/configuration/variables.properties
 COPY content-packages/content-liberia-national/configuration/variables.properties /build/content-packages/content-liberia-national/configuration/variables.properties
 COPY content-packages/content-liberia-mch/configuration/variables.properties /build/content-packages/content-liberia-mch/configuration/variables.properties
+COPY content-packages/content-liberia-lab/configuration/variables.properties /build/content-packages/content-liberia-lab/configuration/variables.properties
 COPY content-packages/content-liberia-opd-ipd/configuration/variables.properties /build/content-packages/content-liberia-opd-ipd/configuration/variables.properties
 COPY modules/liberiaemr /build/liberiaemr
 # Tests run in CI's own backend-module job; repeating them here would add minutes to every
