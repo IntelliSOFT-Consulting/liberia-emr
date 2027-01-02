@@ -282,6 +282,13 @@ public class ClinicalResponseFilter implements Filter {
 		byte[] body = applyViewPrivilege(http, rendered);
 		if (!matrix()) { return body; }
 		byte[] plain = compressed ? gunzip(body) : body;
+		if ((hasAnswers(resolved(http)) || showsOrders(http)) && !ModulePrivileges.own(PrivilegeConstants.GET_PROVIDERS)) {
+			byte[] named = ClinicalJson.nameProviders(plain);
+			if (named != plain) {
+				plain = named;
+				body = compressed ? gzip(named) : named;
+			}
+		}
 		if (!clinical && !ModuleAccessGuard.showsOrders()) {
 			byte[] filtered = authorizeNested(plain);
 			return filtered == plain ? body : compressed ? gzip(filtered) : filtered;

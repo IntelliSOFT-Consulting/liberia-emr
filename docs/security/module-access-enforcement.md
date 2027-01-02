@@ -219,6 +219,10 @@ encounter roles before it shows a form. For such a role:
   renders, only when the server dispatches to one of these two resources, and only until the response is
   written. The filter then decides each nested record, also when a custom representation leaves out the form
   or uses another name for the same records.
+* The same response names the providers of each encounter, because the form engine needs them to open a saved form
+  again (LE-708). A response for one order, or for the orders of one patient, names who ordered. Get Providers is
+  added for that response alone. The list of providers, and a search in it, stay with the roles that hold it.
+  Of a provider the response holds the uuid, the name, the display, and the name of the person.
 * `FhirReadableRecords` serves the FHIR Encounter search that the engine makes each time it opens a form,
   to find the previous encounter. See "FHIR searches" below.
 
@@ -374,6 +378,13 @@ or `a[0]` in `v=custom:` is answered with 400 for every user. No app of the dist
 view some encounter type. One that finds more than 10,000 encounters is answered with 400. It names no patient, so it is
 for a user with List Records of All Patients only.
 
+A save keeps every record with the encounter for which it was stored: the answers with their groups and earlier
+versions, and the diagnoses, conditions, allergies, orders, and providers. A new encounter takes new records only, and a
+stored encounter keeps its client and its recorders; whoever corrects a form gets a row of their own.
+`EncounterContents` checks the stored rows, for every user except a super user (LE-708). FHIR writes are checked in the
+same way: an Encounter (a visit too), Observation, Condition, and AllergyIntolerance keep their client. Merging two
+clients still moves their records.
+
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
 
@@ -382,6 +393,9 @@ and removed before it returns:
   nests new orders in an encounter of the unprotected Order type. Each order is
   decided on its own module, and that decision carries the save. Such an encounter
   without orders, or with observations, still needs Add Encounters.
+* Edit Observations while a user who opens forms, and holds Edit Encounters and Add Observations, saves a correction to
+  a stored encounter, also outside the matrix and for Triage (LE-708). It is not added for a result, which is an
+  answer to an order or in a laboratory encounter. An answer that is changed on its own still needs the privilege.
 * Get Diagnoses for a permitted diagnosis read, and Edit Diagnoses while a permitted
   encounter save stores its diagnoses. A direct diagnosis write is not given it.
 * Get Order Types, because `OrderService.saveOrder` calls `getOrderTypeByUuid`.
