@@ -146,6 +146,20 @@
 		</description>
 	</globalProperty>
 	<globalProperty>
+		<property>liberiaemr.allergyCheck.enabled</property>
+		<defaultValue>true</defaultValue>
+		<description>
+			Whether a prescription is compared with the recorded medicine allergies, and needs a reason when one matches.
+		</description>
+	</globalProperty>
+	<globalProperty>
+		<property>liberiaemr.allergyCheck.groups</property>
+		<defaultValue></defaultValue>
+		<description>
+			JSON: each group of the allergy list with the ingredients in it. The pharmacy content sets it.
+		</description>
+	</globalProperty>
+	<globalProperty>
 		<property>liberiaemr.viewLog.sittingMinutes</property>
 		<defaultValue>15</defaultValue>
 		<description>

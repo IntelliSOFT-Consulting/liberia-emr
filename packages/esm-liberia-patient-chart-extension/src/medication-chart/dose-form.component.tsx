@@ -17,7 +17,8 @@ import {
   type Problem,
   type Saved,
 } from './medication-chart.ts';
-import { AsOrdered, DoseLine } from './medication-lines.component.tsx';
+import { Notes, OnPrescription } from '../allergy-check/allergy-check.component.tsx';
+import { AsOrdered, DoseLine, when } from './medication-lines.component.tsx';
 import styles from './medication-chart.scss';
 
 interface DoseFormProps {
@@ -112,11 +113,16 @@ const DoseForm: React.FC<DoseFormProps> = ({ chart, medicine: opened, old, serve
     );
   }
 
+  const allergies = chart.allergyCheck?.prescriptions[medicine.uuid];
   return (
     <section className={styles.form} aria-label={t('recordDose', 'Record dose')}>
       <h3 className={styles.heading}>{old ? t('correctRecord', 'Correct a record') : t('recordDose', 'Record dose')}</h3>
       {notice}
       <AsOrdered medicine={medicine} />
+      <OnPrescription check={allergies} when={when} />
+      {chart.allergyCheck && allergies && (
+        <Notes state={chart.allergyCheck} known={Boolean(allergies.known)} warnings={allergies.warnings ?? []} />
+      )}
       {old ? (
         <DoseLine dose={old} prefix={t('recordedAs', 'Recorded as')} />
       ) : last ? (

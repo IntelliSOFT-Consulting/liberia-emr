@@ -180,6 +180,25 @@ Requests for an X-ray or an ultrasound, and the reports ([radiology.md](../../do
 
 A refusal has `error` and `code`, as for the medication chart, without `EARLIER`.
 
+### Allergy check
+Compares a prescription with the recorded medicine allergies (LE-721,
+[allergies.md](../../docs/metadata-specs/allergies.md#4-comparing-a-medicine-with-the-allergies-le-721)). `AllergyCheckWrites` asks
+`AllergyCheck` before `OrderService.saveOrder` and `saveRetrospectiveOrder`, which every way to save a prescription passes. A match without
+a reason is answered with `400` and the words for the order basket.
+
+| Call | |
+|---|---|
+| `GET /ws/rest/v1/liberiaemr/allergycheck/{patient}?drug={uuid}` | `{enabled, status, notCompared[], medicines: {uuid: {known, warnings[], reason}}}` |
+| `GET /ws/rest/v1/liberiaemr/allergycheck/{patient}?order={uuid}` | `{…, prescriptions: {uuid: {known, warnings[], isNew, reason: {text, allergies[], by, when}}}}` |
+| `POST /ws/rest/v1/liberiaemr/allergycheck/{patient}/reason` | `{drug, reason}`. Kept for an hour, for the next prescription of this medicine by the same user |
+
+All need **Get Allergies**. `drug` and `order` can be repeated, up to 200. A warning is `{allergy, by: INGREDIENT or GROUP, ingredient}`.
+
+| Setting | Default | |
+|---|---|---|
+| `liberiaemr.allergyCheck.enabled` | on | `false` compares nothing |
+| `liberiaemr.allergyCheck.groups` | empty; the pharmacy content sets it | JSON: a group concept to the ingredients in it |
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

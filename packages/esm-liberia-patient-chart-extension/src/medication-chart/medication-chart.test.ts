@@ -162,6 +162,12 @@ describe('medication chart page', () => {
     for (const html of Object.values(page)) assert.ok(!/\b(late|overdue|due|missed)\b/i.test(html.replace(/<[^>]*>/g, ' ')));
   });
 
+  it('warns of a matching allergy in the list and before a dose, and says when nothing was compared', () => {
+    for (const html of [page.matches, page.matchesForm]) assert.ok(html.includes('Recorded allergy: QA group') && html.includes('has not given a reason'));
+    assert.ok(page.matchesForm.indexOf('QA group') < page.matchesForm.indexOf('Was the dose given?') && page.matchesForm.includes('QA typed'));
+    assert.ok(page.notCompared.includes('This does not mean that none matches') && !page.list.includes('Allergy warning'));
+  });
+
   it('keeps the allergies in view while recording, and never calls an unread list "none"', () => {
     assert.ok(page.form.indexOf('Penicillin (rash)') > 0 && page.form.indexOf('Penicillin (rash)') < page.form.indexOf('Was the dose given?'));
     for (const html of [page.unread, page.unknown]) {

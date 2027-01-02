@@ -1,0 +1,49 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.warning {
+  @include type.type-style('body-compact-01');
+  background-color: #fff1f1; // Carbon red 10
+  border-left: 3px solid #da1e28; // Carbon red 60
+  padding: layout.$spacing-04;
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+
+  ul {
+    list-style: disc;
+    padding-left: layout.$spacing-05;
+  }
+}
+
+.state {
+  min-height: 2.5rem;
+}
+
+.notes,
+.tile {
+  @include type.type-style('body-compact-01');
+}
+
+.notes {
+  color: $text-02;
+}
+
+.tile {
+  color: #a2191f; // Carbon red 70
+}
+
+.inForm,
+.dispensing {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-03 layout.$spacing-05;
+}
+
+// The buttons stand in a row: this takes the line above them.
+.dispensing {
+  flex: 1 0 100%;
+  padding: 0;
+}

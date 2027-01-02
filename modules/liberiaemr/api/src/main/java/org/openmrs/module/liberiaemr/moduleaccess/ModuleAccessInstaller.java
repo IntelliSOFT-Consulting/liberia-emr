@@ -85,6 +85,7 @@ public final class ModuleAccessInstaller {
 		OwnAlerts.install();
 		ReminderAnswerMerge.install();
 		AllergyLists.install();
+		AllergyCheckWrites.install();
 		DoseWrites.install();
 		installed = true;
 	}

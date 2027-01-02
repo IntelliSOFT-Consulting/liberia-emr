@@ -144,7 +144,7 @@ in-charge and Systems Administrator.
 
 | DAK or national requirement | What there is | Gap |
 | --- | --- | --- |
-| Allergy check | The patient's allergies are listed when prescribing and on the prescription in Dispensing. Clinician, Physician Assistant, Nurse and Midwife record them; the Pharmacist and the Facility in-charge read them (LE-690, LE-705) | Nothing compares them with the medicine, warns or stops (DT.LAB.4) |
+| Allergy check | The patient's allergies are listed when prescribing and on the prescription in Dispensing. Clinician, Physician Assistant, Nurse and Midwife record them; the Pharmacist and the Facility in-charge read them (LE-690, LE-705) | A medicine with the same ingredient or of the same listed group needs a reason, which shows when dispensing (LE-721, DT.LAB.4). Typed allergies and some items cannot be compared: [allergies.md](allergies.md#4-comparing-a-medicine-with-the-allergies-le-721) |
 | Interaction, pregnancy, kidney and liver checks | Nothing in either app or in core | Whole requirement (DT.LAB.5). Needs a rule source; see Q6 |
 | Duplicate medicine | Core refuses a second active order for the same product (another strength is accepted); Dispensing warns when the same medicine, dose and quantity is dispensed again within 7 days | Same-class duplicates |
 | Medicine label | *Print prescriptions* prints an instruction sheet: medicine, dose, route, frequency, quantity, prescriber, facility | No label per dispensed item, no batch or expiry, and it prints what was **ordered**, not what was dispensed. `esm-patient-label-printing-app` prints patient identifier stickers only |
@@ -190,6 +190,8 @@ strength was added or renamed.
 - Some medicines appear under two concepts (co-amoxiclav has three). Substitution does not see across
   them.
 - "Eye glasses" is listed as a medicine.
+- **Ingredients** (LE-721): 346 rows name one to four, so that a combination is found by its parts. Initializer also rejects a drug
+  with a missing ingredient concept. 31 rows more than the 90 above therefore depend on the MOH collection.
 
 ## Checks
 
@@ -203,7 +205,7 @@ strength was added or renamed.
 As a Physician Assistant, prescribe two medicines. As a Pharmacist at the Pharmacy location:
 
 1. Dispensing lists the prescription first. Search finds it by name and by identifier.
-2. Allergies are shown on it.
+2. Allergies are shown on it. If a medicine matches one, so are the warning and the reason of the prescriber.
 3. Dispense part of the first medicine: it stays *Active* and shows what is left. Enter more than is
    left: it cannot be saved. Dispense the rest: it is *Completed*. If both parts are equal, the
    duplicate warning appears first.

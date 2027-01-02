@@ -3,6 +3,8 @@
  * (MedicationChart.java). Nothing here works out a dose, or says that one is due or late.
  */
 
+import type { PrescriptionsChecked } from '../allergy-check/allergy-check.ts';
+
 export interface Named {
   uuid: string;
   display: string;
@@ -66,6 +68,9 @@ export interface Dose {
   why?: string | null;
 }
 
+/** See ../allergy-check/allergy-check.ts. Null when the comparison could not be made. */
+export type ChartAllergyCheck = PrescriptionsChecked | null;
+
 export interface AllergyList {
   status: 'LISTED' | 'NONE' | 'NOT_RECORDED' | 'NOT_READ';
   names?: string[];
@@ -85,6 +90,7 @@ export interface Chart {
   otherReason: string;
   routes: Named[];
   allergies?: AllergyList;
+  allergyCheck?: ChartAllergyCheck;
 }
 
 export type Section = MedicineKind | 'HIDDEN' | 'OVER';

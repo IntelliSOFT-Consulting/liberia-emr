@@ -50,7 +50,8 @@ one after the other: the second waits for the first and then sees its dose.
 **No answer from the server** is not "not saved". The page says so, and asks the nurse to look before recording again.
 
 **Allergies** stay above the form. *No known allergies* appears only when that was recorded. *Nothing is recorded* and
-*could not be read* have their own words.
+*could not be read* have their own words. A prescription that matches a recorded allergy shows the warning and the reason of the
+prescriber, in the list and in the form for a dose ([allergies.md](allergies.md#4-comparing-a-medicine-with-the-allergies-le-721)).
 
 **Hidden sensitive values** ([ADR 0016](../adr/0016-sensitive-values.md)): a medicine whose concept is a listed answer is
 shown without its name, dose or kind, and takes no dose until a permitted user shows the values.

@@ -163,6 +163,44 @@
       }
     },
     {
+      "name": "liberia-allergy-patient-basket",
+      "component": "allergyNotePatient",
+      "slot": "visit-context-header-slot",
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "liberia-allergy-patient-form",
+      "component": "allergyNotePatient",
+      "slot": "allergy-list-pills-slot",
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "liberia-allergy-order-form",
+      "component": "allergyOrderForm",
+      "slot": "drug-order-form-actions-slot",
+      "order": 0,
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "liberia-allergy-basket",
+      "component": "allergyBasket",
+      "slot": "order-item-additional-info-slot",
+      "order": 0,
+      "online": true,
+      "offline": false
+    },
+    {
+      "name": "liberia-allergy-dispense",
+      "component": "allergyDispense",
+      "slot": "prescription-action-button-slot",
+      "order": -1,
+      "online": true,
+      "offline": false
+    },
+    {
       "name": "liberia-imaging-link",
       "component": "imagingLink",
       "slot": "patient-chart-dashboard-slot",

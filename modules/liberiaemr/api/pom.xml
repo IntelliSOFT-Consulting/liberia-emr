@@ -25,6 +25,12 @@
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-web</artifactId>
+			<version>5.3.31</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
 			<groupId>org.openmrs</groupId>
 			<artifactId>event-api</artifactId>
 			<version>4.0.0</version>
