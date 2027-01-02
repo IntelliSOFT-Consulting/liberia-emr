@@ -18,7 +18,7 @@ type Row = { uuid: string; patientUuid: string; test: string; value: number; lev
 describe('Critical laboratory results', () => {
   const meta: Record<string, string> = {};
   let client: Context;
-  let before = '';
+  let previousSetting = '';
   const base = `${REST}/liberiaemr/criticalresults`;
   const setting = (value: string) => asAdmin('POST', `${REST}/systemsetting/${SETTING}`, { value });
   const chart = (role: string): Cypress.Chainable<Row[]> =>
@@ -37,7 +37,7 @@ describe('Critical laboratory results', () => {
     ROLES.forEach((role) => createUser(userFor(role), [role]));
     makeProvider(userFor('Physician Assistant')).then((uuid) => { meta.provider = uuid; });
     patientWithVisit('F', '1990-03-14').then((context) => { client = context; });
-    asAdmin('GET', `${REST}/systemsetting/${SETTING}?v=full`).then(({ body }) => { before = body.value ?? ''; });
+    asAdmin('GET', `${REST}/systemsetting/${SETTING}?v=full`).then(({ body }) => { previousSetting = body.value ?? ''; });
     asAdmin('GET', `${REST}/encountertype?v=custom:(uuid,name)&limit=100`).then(({ body }) => { meta.type = byName(body.results, 'Order'); });
     asAdmin('GET', `${REST}/caresetting?v=custom:(uuid,name)`).then(({ body }) => { meta.outpatient = byName(body.results, 'Outpatient'); });
     asAdmin('GET', `${REST}/concept?references=CIEL:21&v=custom:(uuid)`).then(({ body }) => {
@@ -59,7 +59,7 @@ describe('Critical laboratory results', () => {
   });
 
   after(() => {
-    setting(before);
+    setting(previousSetting);
     voidPatient(client?.patient);
   });
 
