@@ -21,7 +21,9 @@ setting.
 
 ## Configuration and exact-version evidence
 
-The distribution pins OpenMRS core **2.8.8** and Initializer **2.12.0**.
+The distribution pins OpenMRS core **2.8.10** (2.8.8 until LE-695) and Initializer **2.12.0**.
+On 2027-01-02 the sources of the two tags were compared: the lockout code and `getValidTime()` are the same, so what
+follows holds for 2.8.10 too. It was not run again.
 
 On 2026-10-01, `openmrs-api-2.8.8.jar` from `mavenrepo.openmrs.org` was inspected with
 `javap -c -p` and `javap -v`. The same behavior is in the `2.8.8` tag of

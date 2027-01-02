@@ -211,7 +211,7 @@ the dependency tree.
 
 | | Documented / shipped | LiberiaEMR | Status |
 | --- | --- | --- | --- |
-| OpenMRS platform | README says **2.5 or 2.6** | **2.8.8** | ⚠ Outside; runs with a one-line patch (§5.2) |
+| OpenMRS platform | README says **2.5 or 2.6** | **2.8.10** | ⚠ Outside; runs with a one-line patch (§5.2) |
 | Database | **MySQL 5.7.x / 8.0.x** | **MariaDB 10.11** | ⚠ Outside; tested and works (§5.1) |
 | Java | 17 | 17 | ✅ |
 | Directionality | one-way | one-way | ✅ |

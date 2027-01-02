@@ -368,31 +368,16 @@ RUN set -eu; \
 # Must match war.openmrs in distribution/distro.properties — this image IS the platform, so
 # a drift here silently ships a different OpenMRS than the one the pins were tested against.
 # TODO: pin to this tag's digest as well, so the tag cannot be moved under us.
-FROM openmrs/openmrs-core:2.8.8
+FROM openmrs/openmrs-core:2.8.10
 
 ARG LIBERIAEMR_VERSION=1.0.0-SNAPSHOT
 LABEL org.opencontainers.image.title="LiberiaEMR Backend" \
       org.opencontainers.image.version="${LIBERIAEMR_VERSION}" \
       org.opencontainers.image.vendor="Ministry of Health, Republic of Liberia"
 
-# UPSTREAM WORKAROUND — openmrs/openmrs-core:2.8.8.
-#
-# Its /openmrs/startup.sh verifies the database credentials by invoking `mariadb`, but the
-# image only ships `mysql`. OMRS_DB defaults to 'mysql', so that check always runs, the
-# command is never found, all 30 attempts fail and the container exits 1 — on a perfectly
-# healthy database. With `restart: unless-stopped` that is an unbreakable crash loop, and the
-# log blames the database.
-#
-# /usr/bin/mysql in this image IS the MariaDB client (Ver 15.1 Distrib 5.5.68-MariaDB) and
-# accepts the `--ssl=0` that startup.sh passes, so the name is the entire problem. Root is
-# needed only to write the shim; the base image's own user is restored immediately.
-#
-# Delete this the moment a released openmrs-core ships a startup.sh that calls what it has.
+# Root is needed for the changes to the base image below.
 USER root
-RUN printf '#!/bin/sh\nexec /usr/bin/mysql "$@"\n' > /usr/local/bin/mariadb \
-    && chmod 0755 /usr/local/bin/mariadb \
-    && /usr/local/bin/mariadb --version
-# MOH ICT SOP A7. OpenMRS 2.8.8 omits session-timeout, so Tomcat's conf/web.xml
+# MOH ICT SOP A7. OpenMRS 2.8.10 omits session-timeout, so Tomcat's conf/web.xml
 # default of 30 minutes applies. startup.sh recopies the WAR and does not replace
 # conf/. An application-level session-timeout would override this default.
 RUN set -eu; \
@@ -407,7 +392,7 @@ RUN set -eu; \
       exit 1; \
     fi; \
     rm -rf "$tmp"
-# UPSTREAM WORKAROUND — openmrs/openmrs-core:2.8.8.
+# UPSTREAM WORKAROUND — openmrs/openmrs-core:2.8.10.
 #
 # /openmrs/startup-init.sh means to empty the modules, OWA, configuration and frontend
 # directories on the openmrs-data volume before copying this image's distribution into them,

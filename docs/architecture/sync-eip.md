@@ -84,7 +84,7 @@ for the options considered and why this one was chosen.
 
 | | DB-sync supports | LiberiaEMR pins | |
 | --- | --- | --- | --- |
-| OpenMRS platform | 2.5 or 2.6 | **2.8.8** (ADR 0006) | ⚠ outside |
+| OpenMRS platform | 2.5 or 2.6 | **2.8.10** (ADR 0006) | ⚠ outside |
 | Database | MySQL 5.7.x, 8.0.x | **MariaDB 10.11** (both compose files) | ⚠ outside |
 | Java | JDK 17 | 17 | ✅ |
 | Directionality | One-way | One-way | ✅ |
@@ -381,7 +381,7 @@ and its reasoning about staying on the mainline. Budget for the first.
 > table: `provider` gains a nullable `provider_role_id` column, invisible to an unmapped
 > JPA entity. The sender image therefore builds from source with a one-line whitelist
 > patch ([`distribution/sync/patches/`](../../distribution/sync/patches/)), verified end
-> to end on 2.8.8. Known fidelity gap: provider role assignments are not carried until
+> to end on 2.8.8 (2.8.10 has the same tables, LE-695). Known fidelity gap: provider role assignments are not carried until
 > upstream maps them. The patch is a recorded deviation on LE-22, and the compatibility
 > work is to be offered upstream so the patch can retire.
 

@@ -49,7 +49,7 @@ remains possible later.
 
 ### A6 — lockout after failed attempts
 
-OpenMRS 2.8.8 locks when the failure count exceeds
+OpenMRS 2.8.10 locks when the failure count exceeds
 `security.allowedFailedLoginsBeforeLockout`. The shipped value **4** locks on the fifth
 consecutive failure; **5** would lock on the sixth. `security.unlockAccountWaitingTime`
 is **5 minutes** after the latest authentication attempt while the account is still
@@ -107,7 +107,7 @@ does not contain the watcher. `packages.yml` publishes `10.0.0-pre.<run>` only a
 this change is on `main`. The pin has to move to that exact version in a follow-up.
 Until then a frontend image built from `distro.properties` does not run the watcher.
 
-**Server.** OpenMRS 2.8.8 does not set `session-timeout`, so Tomcat uses the default in
+**Server.** OpenMRS 2.8.10 does not set `session-timeout`, so Tomcat uses the default in
 `/usr/local/tomcat/conf/web.xml`. The backend image changes that value from 30 minutes to
 10. `startup.sh` recopies the WAR and does not replace `conf/`. An application-level
 `<session-timeout>` in the OpenMRS `WEB-INF/web.xml` would override this default, so the

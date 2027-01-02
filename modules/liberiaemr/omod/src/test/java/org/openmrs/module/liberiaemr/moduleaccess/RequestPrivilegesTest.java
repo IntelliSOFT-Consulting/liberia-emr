@@ -45,11 +45,14 @@ import javax.servlet.FilterChain;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.GlobalProperty;
 import org.openmrs.Patient;
+import org.openmrs.Privilege;
 import org.openmrs.User;
+import org.openmrs.api.APIException;
 import org.openmrs.api.AdministrationService;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.EncounterService;
@@ -271,6 +274,54 @@ public class RequestPrivilegesTest extends BaseModuleContextSensitiveTest {
 		assertNull(session.getLocationId());
 		assertTrue(browser.isInvalid());
 		assertSame(session, Context.getUserContext());
+	}
+
+	/** OpenMRS 2.8.9 and later ask for the privilege of a setting without the temporary ones. */
+	@Test public void aSettingWithItsOwnPrivilege() throws Exception {
+		Method protect = method(GlobalProperty.class, "setViewPrivilege", Privilege.class);
+		Assume.assumeTrue("this OpenMRS has no privilege for one setting", protect != null);
+		GlobalProperty setting = new GlobalProperty("made.up", "yes");
+		protect.invoke(setting, Context.getUserService().savePrivilege(new Privilege("See made up", "QA")));
+		Context.getAdministrationService().saveGlobalProperty(setting);
+		Context.flushSession();
+		Set<String> nurse = new TreeSet<>(ShippedRoles.all().get("Nurse"));
+		nurse.add(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+		session(nurse);
+		send("GET", LEGACY, (req, res) -> {
+			assertFalse("without the privilege", readsTheSetting());
+			Method own = method(UserContext.class, "hasPrivilege", String.class, boolean.class);
+			Method any = method(UserContext.class, "hasProxyPrivileges");
+			if (any != null) { assertEquals(false, call(any)); }
+			Context.addProxyPrivilege("See made up");
+			try {
+				assertTrue(Context.hasPrivilege("See made up"));
+				if (own != null) {
+					assertEquals(true, call(own, "See made up", true));
+					assertEquals(false, call(own, "See made up", false));
+					assertEquals(true, call(own, PrivilegeConstants.GET_GLOBAL_PROPERTIES, false));
+				}
+				if (any != null) { assertEquals(true, call(any)); }
+			}
+			finally { Context.removeProxyPrivilege("See made up"); }
+		});
+		nurse.add("See made up");
+		session(nurse);
+		send("GET", LEGACY, (req, res) -> assertTrue("with the privilege", readsTheSetting()));
+	}
+
+	private static boolean readsTheSetting() {
+		try { return "yes".equals(Context.getAdministrationService().getGlobalProperty("made.up")); }
+		catch (APIException refused) { return false; }
+	}
+
+	private static Method method(Class<?> type, String name, Class<?>... arguments) {
+		try { return type.getMethod(name, arguments); }
+		catch (NoSuchMethodException older) { return null; }
+	}
+
+	private static Object call(Method method, Object... arguments) {
+		try { return method.invoke(Context.getUserContext(), arguments); }
+		catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
 	}
 
 	/** A failure takes nothing with it into the next request of the thread. */

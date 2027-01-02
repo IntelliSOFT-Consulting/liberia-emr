@@ -193,7 +193,7 @@ content after both dev databases had loaded the old ones (LE-373).
 
 ### 4.1 `medication_dispense` (LE-358)
 
-Reviewed against core 2.8.8 (`liquibase-schema-only-2.7.x.xml` in `openmrs-api-2.8.8.jar`; the
+Reviewed against core 2.8.8, whose tables 2.8.10 keeps (`liquibase-schema-only-2.7.x.xml` in `openmrs-api-2.8.8.jar`; the
 table dates from 2.6, TRUNK-6071), dbsync 4.0.0 and openmrs-eip 4.2.0 sources, and Debezium
 2.4.0.Final (the `debezium-version` of Camel 4.1.0, which eip 4.2.0 pins).
 

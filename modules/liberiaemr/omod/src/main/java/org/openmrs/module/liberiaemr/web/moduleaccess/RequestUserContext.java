@@ -129,6 +129,14 @@ final class RequestUserContext extends UserContext {
 	@Override
 	public boolean hasPrivilege(String privilege) { return temporary.contains(privilege) || session.hasPrivilege(privilege); }
 
+	/** Overrides a method that OpenMRS has since 2.8.9. Without the temporary privileges, the roles of the user decide. */
+	public boolean hasPrivilege(String privilege, boolean includeProxyPrivileges) {
+		return includeProxyPrivileges ? hasPrivilege(privilege) : session.hasPrivilege(privilege);
+	}
+
+	/** Overrides a method that OpenMRS has since 2.8.10. */
+	public boolean hasProxyPrivileges() { return !temporary.isEmpty(); }
+
 	@Override
 	public void addProxyPrivilege(String privilege) {
 		if (privilege == null) { throw new IllegalArgumentException("A temporary privilege has a name"); }

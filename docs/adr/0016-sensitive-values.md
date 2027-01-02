@@ -140,7 +140,7 @@ that cannot be checked is refused with a message, not emptied: an empty list loo
 ### 8. The order of the response filters is fixed
 
 Our response filters are outside the filters of the REST and FHIR modules, so that they work on the finished
-response. OpenMRS 2.8.8 puts the filters of the module that starts last on the outside
+response. OpenMRS 2.8.10 puts the filters of the module that starts last on the outside
 (`Listener.performWebStartOfModules`, `WebModuleUtil.loadFilters`), and sorts modules by what they require or are
 aware of (`ModuleFactory.getModulesInStartupOrder`). Since LE-670 our module names both,
 so the order no longer follows from what other modules declare.

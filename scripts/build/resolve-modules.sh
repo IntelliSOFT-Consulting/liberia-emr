@@ -39,7 +39,7 @@ trap 'rm -rf "$work"' EXIT
 # mavenrepo.openmrs.org. Without them the goal fails on the WAR before it reaches a single
 # module:
 #
-#   Could not find artifact org.openmrs.web:openmrs-webapp:war:2.8.8 in central
+#   Could not find artifact org.openmrs.web:openmrs-webapp:war:2.8.10 in central
 #
 # and a developer whose ~/.m2 already holds those artifacts, or whose settings.xml declares
 # the repository, will not reproduce it — it only shows up on a clean machine such as a CI
