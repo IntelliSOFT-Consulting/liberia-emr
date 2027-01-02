@@ -27,6 +27,9 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.Allergen;
+import org.openmrs.AllergenType;
+import org.openmrs.Allergy;
 import org.openmrs.CodedOrFreeText;
 import org.openmrs.Concept;
 import org.openmrs.ConceptDescription;
@@ -38,6 +41,7 @@ import org.openmrs.Diagnosis;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterType;
 import org.openmrs.Form;
+import org.openmrs.MedicationDispense;
 import org.openmrs.Obs;
 import org.openmrs.Patient;
 import org.openmrs.Privilege;
@@ -121,7 +125,8 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 		encounter.setEncounterDatetime(new Date());
 		encounter.setLocation(Context.getLocationService().getLocation(1));
 		Obs answer = new Obs(patient, Context.getConceptService().getConcept(5089), new Date(), encounter.getLocation());
-		answer.setValueNumeric(50.0);
+		// Inside the range that the test data of core gives a man in some cases.
+		answer.setValueNumeric(70.0);
 		encounter.addObs(answer);
 		return encounter;
 	}
@@ -230,6 +235,7 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 				for (Obs answer : encounter.getAllObs()) { answer.setPerson(away); }
 				moved.add(Context.getEncounterService().saveEncounter(encounter).getUuid());
 			}
+			Map<String, String> others = others(away, moved.get(0), 3 + run);
 			Context.flushSession();
 			String label = role.getKey();
 			ShippedRoles.signIn(label, role.getValue());
@@ -240,6 +246,10 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 			    Context.getPatientService().getPatient(away.getPatientId()));
 			Context.flushSession();
 			assertFalse(label, Context.hasPrivilege(PRIVILEGE));
+			for (String privilege : Arrays.asList(PrivilegeConstants.GET_MEDICATION_DISPENSE, PrivilegeConstants.EDIT_MEDICATION_DISPENSE,
+			    PrivilegeConstants.EDIT_CONDITIONS, PrivilegeConstants.EDIT_ALLERGIES)) {
+				assertEquals(label + ", after the merge: " + privilege, role.getValue().contains(privilege), Context.hasPrivilege(privilege));
+			}
 			for (String uuid : moved) { assertNull(label, read(() -> Context.getEncounterService().getEncounterByUuid(uuid))); }
 			Context.clearSession();
 			for (String uuid : moved) {
@@ -250,10 +260,46 @@ public class PrivateConsultationRolesTest extends BaseModuleContextSensitiveTest
 				assertEquals(label + " stays", false, row[1]);
 				assertEquals(label + " with its answer", 1, ((Number) row[2]).intValue());
 			}
+			for (Map.Entry<String, String> other : others.entrySet()) {
+				// Core replaces a condition that changes with a new version.
+				String version = "conditions".equals(other.getValue())
+				        ? " or previous_version = (select condition_id from conditions where uuid = :uuid)" : "";
+				assertEquals(label + ": " + other.getValue(), coreMovesThese() ? kept.getPatientId() : away.getPatientId(),
+				    session().createNativeQuery("select patient_id from " + other.getValue() + " where voided = false and (uuid = :uuid" + version + ")")
+				            .setParameter("uuid", other.getKey()).uniqueResult());
+			}
 			// The types keep their privileges.
 			assertEquals(3L, session().createQuery("select count(t) from EncounterType t where t.viewPrivilege is not null and t.editPrivilege is not null")
 			        .uniqueResult());
 		}
+	}
+
+	/** What a merge also moves since OpenMRS 2.8.9: two conditions, one of them of the encounter, an allergy and a dispense. */
+	private static Map<String, String> others(Patient client, String encounter, int allergen) {
+		Map<String, String> others = new java.util.LinkedHashMap<>();
+		for (Encounter of : new Encounter[] { null, Context.getEncounterService().getEncounterByUuid(encounter) }) {
+			Condition problem = new Condition();
+			problem.setPatient(client);
+			problem.setCondition(new CodedOrFreeText(null, null, "a problem " + others.size()));
+			problem.setClinicalStatus(ConditionClinicalStatus.ACTIVE);
+			problem.setEncounter(of);
+			others.put(Context.getConditionService().saveCondition(problem).getUuid(), "conditions");
+		}
+		Allergy allergy = new Allergy();
+		allergy.setPatient(client);
+		allergy.setAllergen(new Allergen(AllergenType.DRUG, Context.getConceptService().getConcept(allergen), null));
+		Context.getPatientService().saveAllergy(allergy);
+		others.put(allergy.getUuid(), "allergy");
+		MedicationDispense dispense = new MedicationDispense();
+		dispense.setPatient(client);
+		dispense.setConcept(Context.getConceptService().getConcept(3));
+		dispense.setStatus(Context.getConceptService().getConcept(4));
+		others.put(Context.getMedicationDispenseService().saveMedicationDispense(dispense).getUuid(), "medication_dispense");
+		return others;
+	}
+
+	private static boolean coreMovesThese() {
+		return Arrays.stream(org.openmrs.person.PersonMergeLogData.class.getMethods()).anyMatch(method -> "addMovedCondition".equals(method.getName()));
 	}
 
 	/** As the documentation says: who does not hold the privilege cannot give the role, nor save the account of somebody who has it. */

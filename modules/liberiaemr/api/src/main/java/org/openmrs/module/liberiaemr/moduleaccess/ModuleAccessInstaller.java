@@ -524,7 +524,8 @@ public final class ModuleAccessInstaller {
 	static final class DispenseSave implements MethodInterceptor {
 		@Override
 		public Object invoke(MethodInvocation invocation) throws Throwable {
-			if (ModulePrivileges.matrixRole()) { DispenseRule.require((MedicationDispense) invocation.getArguments()[0]); }
+			// A merge moves a dispense as it is.
+			if (ModulePrivileges.matrixRole() && !PatientMergeEncounters.running()) { DispenseRule.require((MedicationDispense) invocation.getArguments()[0]); }
 			return invocation.proceed();
 		}
 	}

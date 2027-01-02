@@ -10,6 +10,7 @@
 package org.openmrs.module.liberiaemr.moduleaccess;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -38,11 +39,17 @@ import org.springframework.transaction.support.TransactionTemplate;
  * checks ask {@link #running}. It belongs to this thread: a temporary privilege would belong to the user context, which other
  * requests of the same browser session can share. Nothing is returned to the user.
  *
+ * <p>Since 2.8.9 core also moves the conditions, allergies and dispenses of the client, and asks for the privilege of each. Whoever may
+ * merge has them for the length of the merge.
+ *
  * <p>{@link Lock} then holds the clients. It comes too late when a merge is called inside a transaction that has read already, as by
  * {@code AdtService.mergePatients} of emrapi; no page of this distribution calls that.
  */
 final class PatientMergeEncounters implements MethodInterceptor {
 	private static final ThreadLocal<Boolean> RUNNING = new ThreadLocal<>();
+	private static final List<String> MOVES = Arrays.asList(PrivilegeConstants.GET_CONDITIONS, PrivilegeConstants.EDIT_CONDITIONS,
+	    PrivilegeConstants.GET_ALLERGIES, PrivilegeConstants.EDIT_ALLERGIES, PrivilegeConstants.GET_MEDICATION_DISPENSE,
+	    PrivilegeConstants.EDIT_MEDICATION_DISPENSE);
 
 	/** True on the thread that is merging, until the merge returns. */
 	static boolean running() { return RUNNING.get() != null; }
@@ -57,8 +64,14 @@ final class PatientMergeEncounters implements MethodInterceptor {
 		if (!opens) { return invocation.proceed(); }
 		Session session = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession();
 		List<OpenType> opened = new ArrayList<>();
+		List<String> added = new ArrayList<>();
 		Boolean before = RUNNING.get();
 		try {
+			for (String privilege : MOVES) {
+				if (ModulePrivileges.own(privilege)) { continue; }
+				Context.addProxyPrivilege(privilege);
+				added.add(privilege);
+			}
 			for (Object type : types) {
 				OpenType open = new OpenType(session, (EncounterType) type);
 				opened.add(open);
@@ -69,6 +82,7 @@ final class PatientMergeEncounters implements MethodInterceptor {
 		}
 		finally {
 			if (before == null) { RUNNING.remove(); }
+			for (String privilege : added) { Context.removeProxyPrivilege(privilege); }
 			for (OpenType type : opened) { type.close(); }
 		}
 	}
