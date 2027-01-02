@@ -7,9 +7,9 @@
  * itself, and central, which reports on any county, district or facility, or the nation.
  *
  * It also holds the open referrals list (LE-667), a home dashboard for the clinical roles that read
- * referrals, the overdue antenatal contacts list (LE-671) for those who read antenatal records, and the end of
- * day takings (LE-34) for those who take payments. These are not MOH reports: they read the live records through
- * modules/liberiaemr.
+ * referrals, the overdue antenatal contacts list (LE-671) for those who read antenatal records, the open imaging
+ * requests (LE-716) for those who do the examinations, and the end of day takings (LE-34) for those who take payments.
+ * These are not MOH reports: they read the live records through modules/liberiaemr.
  *
  * Why not @openmrs/esm-reports-app: docs/adr/0010-indicator-reporting-mamba-etl.md, decision 8.
  */
@@ -19,6 +19,8 @@ import { createHomeDashboardLink } from './home-dashboard/home-dashboard-link.co
 import {
   ANTENATAL_PRIVILEGE,
   EXPORT_PRIVILEGE,
+  IMAGING_DASHBOARD,
+  IMAGING_PRIVILEGE,
   OPEN_REFERRALS_DASHBOARD,
   OVERDUE_ANTENATAL_DASHBOARD,
   REFERRAL_PRIVILEGE,
@@ -82,6 +84,19 @@ export const overdueAntenatalDashboardLink = getSyncLifecycle(
     titleKey: 'overdueAntenatal',
     title: 'Overdue antenatal contacts',
     privilege: ANTENATAL_PRIVILEGE,
+  }),
+  options,
+);
+
+export const openImaging = getAsyncLifecycle(() => import('./open-imaging/open-imaging.component'), options);
+
+export const openImagingDashboardLink = getSyncLifecycle(
+  // t('openImaging', 'Imaging requests')
+  createHomeDashboardLink({
+    name: IMAGING_DASHBOARD,
+    titleKey: 'openImaging',
+    title: 'Imaging requests',
+    privilege: IMAGING_PRIVILEGE,
   }),
   options,
 );

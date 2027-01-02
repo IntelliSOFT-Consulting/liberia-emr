@@ -18,12 +18,16 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.hibernate.FlushMode;
 import org.hibernate.SessionFactory;
+import org.openmrs.Allergy;
+import org.openmrs.Condition;
+import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
 import org.openmrs.MedicationDispense;
 import org.openmrs.Obs;
 import org.openmrs.Order;
 import org.openmrs.TestOrder;
+import org.openmrs.Visit;
 import org.openmrs.api.DiagnosisService;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.MedicationDispenseService;
@@ -208,6 +212,11 @@ public final class ModuleAccessInstaller {
 			return;
 		}
 		((Advised) proxy).addAdvisor(0, new StaticMethodMatcherPointcutAdvisor(new PatientMergeEncounters()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return "mergePatients".equals(method.getName()); }
+		});
+		// Inside the transaction, and before ReminderAnswerMerge, which reads.
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PatientMergeEncounters.Lock()) {
 			@Override
 			public boolean matches(Method method, Class<?> targetClass) { return "mergePatients".equals(method.getName()); }
 		});
@@ -531,6 +540,11 @@ public final class ModuleAccessInstaller {
 			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirObservationDao", Obs.class);
 			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirMedicationRequestDao", DrugOrder.class);
 			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirServiceRequestDao", TestOrder.class);
+			// These keep their client. OpenMRS checks the privileges.
+			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirConditionDao", Condition.class);
+			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirAllergyIntoleranceDao", Allergy.class);
+			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirDiagnosisDao", Diagnosis.class);
+			adviseFhir("org.openmrs.module.fhir2.api.dao.FhirVisitDao", Visit.class);
 		}
 		catch (ClassNotFoundException e) {
 			log.info("FHIR clinical writes stay on their service checks; FHIR is not installed");
@@ -573,9 +587,10 @@ public final class ModuleAccessInstaller {
 				else {
 					PrintHistoryWrites.require(argument);
 					DoseWrites.require(argument);
+					EncounterContents.require(argument);
 				}
 			}
-			if (!ModulePrivileges.matrixRole()) { return invocation.proceed(); }
+			if (!ofAModule() || !ModulePrivileges.matrixRole()) { return invocation.proceed(); }
 			boolean delete = "delete".equals(invocation.getMethod().getName());
 			List<String> proxied = new ArrayList<>();
 			try {
@@ -595,6 +610,10 @@ public final class ModuleAccessInstaller {
 			finally {
 				for (int i = proxied.size() - 1; i >= 0; i--) { Context.removeProxyPrivilege(proxied.get(i)); }
 			}
+		}
+
+		private boolean ofAModule() {
+			return Encounter.class.equals(recordType) || Obs.class.equals(recordType) || Order.class.isAssignableFrom(recordType);
 		}
 
 		private static Object argument(Object[] args) {

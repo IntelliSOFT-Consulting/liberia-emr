@@ -84,6 +84,9 @@ public final class ModuleRecordClassifier {
 		// Consultation, so the cause is open to the same roles. Midwives cannot; MOH to decide.
 		type(ModuleAccess.GENERAL_CONSULTATION, "death-notification");
 		form(ModuleAccess.GENERAL_CONSULTATION, "death-notification", "death-notification");
+		// The approved matrix has no imaging row (LE-716). The request and its result are in one encounter, without a form.
+		// See EncounterListAccess for who writes it. Midwives stay out until the MOH decides.
+		type(ModuleAccess.GENERAL_CONSULTATION, "imaging");
 		// The approved matrix has no nutrition row. General Consultation is the closest (LE-350);
 		// a row of its own needs MOH approval.
 		type(ModuleAccess.GENERAL_CONSULTATION, "nutrition-admission", "nutrition-followup");

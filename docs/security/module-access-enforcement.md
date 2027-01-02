@@ -162,6 +162,26 @@ own code reads settings as before.
 A call without a user is answered with 401, and one without the privilege with 403, both as a REST error. To open an
 address to visitors, add it to `OPEN` with the reason. That needs a second reviewer.
 
+### References in a request body
+
+`RestReferences` reads each REST body after the REST module has parsed it and before the resource gets it. An object
+inside the body that has a `uuid` is read as that uuid. So a page can send back a location, a form or a person as it read
+it. A location is changed at the address of locations, a person at the address of persons. The rule is the same for every user.
+
+- **Parts** are saved with their record: the observations, groups, orders, providers and diagnoses of an encounter, the
+  names, addresses, attributes and identifiers of a person or patient, the lines and payments of a bill, and a few more. The list is
+  `PARTS`. References inside a part are read in the same way. A part with a uuid belongs to the record that is saved; otherwise
+  the answer is 400. An order is named by its uuid, and not by its number.
+- **Anything that is not on the list** is a reference. A new module or page that saves something with its parent needs a line in
+  `PARTS`, with the condition that says to whom a stored one belongs, and a case in `RestReferencesTest`.
+- **A new client whose uuid is stored already** is answered with 400, "This client is stored already". A page sends it again when
+  the first answer was lost. Somebody who is stored as a person only becomes a client when the person is sent by uuid.
+- **Details of a person** that come with a user or a provider are answered with 400. Save them at the address of the person. In other
+  references, values that were sent along are not compared with the stored ones: pages send back whole objects, with
+  names in the language of the user and dates in several forms.
+- Names with a path in them (`visit.location`) and numbers of the database are left out of nested objects.
+- The `json` parameter that goes with the file of an observation holds other records as their uuid.
+
 ### Allergies
 
 Allergies are not a module. The privileges of OpenMRS decide them, for every user (LE-690):
@@ -199,6 +219,10 @@ encounter roles before it shows a form. For such a role:
   renders, only when the server dispatches to one of these two resources, and only until the response is
   written. The filter then decides each nested record, also when a custom representation leaves out the form
   or uses another name for the same records.
+* The same response names the providers of each encounter, because the form engine needs them to open a saved form
+  again (LE-708). A response for one order, or for the orders of one patient, names who ordered. Get Providers is
+  added for that response alone. The list of providers, and a search in it, stay with the roles that hold it.
+  Of a provider the response holds the uuid, the name, the display, and the name of the person.
 * `FhirReadableRecords` serves the FHIR Encounter search that the engine makes each time it opens a form,
   to find the previous encounter. See "FHIR searches" below.
 
@@ -354,6 +378,13 @@ or `a[0]` in `v=custom:` is answered with 400 for every user. No app of the dist
 view some encounter type. One that finds more than 10,000 encounters is answered with 400. It names no patient, so it is
 for a user with List Records of All Patients only.
 
+A save keeps every record with the encounter for which it was stored: the answers with their groups and earlier
+versions, and the diagnoses, conditions, allergies, orders, and providers. A new encounter takes new records only, and a
+stored encounter keeps its client and its recorders; whoever corrects a form gets a row of their own.
+`EncounterContents` checks the stored rows, for every user except a super user (LE-708). FHIR writes are checked in the
+same way: an Encounter (a visit too), Observation, Condition, and AllergyIntolerance keep their client. Merging two
+clients still moves their records.
+
 Call-scoped privileges, added only after the module decision allows the call
 and removed before it returns:
 
@@ -362,6 +393,9 @@ and removed before it returns:
   nests new orders in an encounter of the unprotected Order type. Each order is
   decided on its own module, and that decision carries the save. Such an encounter
   without orders, or with observations, still needs Add Encounters.
+* Edit Observations while a user who opens forms, and holds Edit Encounters and Add Observations, saves a correction to
+  a stored encounter, also outside the matrix and for Triage (LE-708). It is not added for a result, which is an
+  answer to an order or in a laboratory encounter. An answer that is changed on its own still needs the privilege.
 * Get Diagnoses for a permitted diagnosis read, and Edit Diagnoses while a permitted
   encounter save stores its diagnoses. A direct diagnosis write is not given it.
 * Get Order Types, because `OrderService.saveOrder` calls `getOrderTypeByUuid`.
@@ -424,6 +458,8 @@ holds for users outside the matrix as well.
   order to assign it*, also when they save another change to an account that has the role. Nothing is saved then.
 * `PatientMergeEncounters` lets a merge move the encounters that the user may not read, for every encounter type with a view
   privilege (HIV and SRH as well). The user is shown none of them. Who may merge has not changed.
+* A merge holds both clients from its start, so a dose, an imaging result or a print of a notification that is being saved is moved too. When a
+  merge fails because of another save at the same moment, nothing is merged: repeat it.
 * `VisitVoids` refuses to delete a visit that holds an encounter, over REST (400) and FHIR (422), with one answer for every such
   visit. Remove or move its encounters first. A super user may delete it. An empty visit is deleted as before.
 * A client in whose record something was recorded can be deleted only by a super user. Anyone else gets the same answer for
@@ -536,6 +572,20 @@ prescription that it names. The page, its rules and who records are in
 - The names of hidden sensitive medicines are left out, and they take no dose (ADR 0016).
 
 Giving `Record Medication Doses` to another role is one word in that role's row, with the review that a change of roles needs.
+
+## Imaging requests and reports
+
+An imaging request with its result (LE-716) is one *Imaging Record (request and report)* encounter of the General Consultation module. The page, its rules and the
+open questions are in [radiology.md](../metadata-specs/radiology.md).
+
+| Action | Who |
+|---|---|
+| Read | A matrix role that reads General Consultation, and another user with Get Encounters and Get Observations |
+| Request, cancel | The same, with `Request Imaging` in the user's own roles. Clinician and Physician Assistant hold it |
+| Record done or not done, report, correct | The same, with `Report Imaging` in the user's own roles. Clinician and Physician Assistant hold it |
+| Write one in any other way | Nobody: `DoseWrites`, as for doses. Visits and merges behave as there too |
+
+At central the page is read only and there is no work list.
 
 ## Frontend
 

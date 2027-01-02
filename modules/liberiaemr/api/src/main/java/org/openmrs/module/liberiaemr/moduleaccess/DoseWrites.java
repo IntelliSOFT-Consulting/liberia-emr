@@ -49,27 +49,35 @@ import org.springframework.validation.Errors;
  * of that by. Merging, voiding and restoring a patient still move their doses along. A super user may void and restore a
  * whole visit with its doses, which is also how REST starts to delete a patient. For anyone else such a visit is refused
  * before core voids its first encounter.
+ *
+ * <p>The same holds for an imaging request and its result, which {@code Imaging} writes (LE-716).
  */
 public final class DoseWrites implements MethodInterceptor {
 	private static final Log log = LogFactory.getLog(DoseWrites.class);
-	static final String REFUSED = "A dose is recorded and corrected on the Medication chart page only";
+	static final String REFUSED = "A dose is recorded and corrected on the Medication chart page only, and imaging on the Imaging page only";
 	private static final Set<String> WRITES = new HashSet<>(Arrays.asList("saveEncounter", "voidEncounter", "unvoidEncounter",
 	    "purgeEncounter", "transferEncounter", "saveObs", "voidObs", "unvoidObs", "purgeObs"));
 	private static final Set<String> WHOLE_PATIENT = new HashSet<>(Arrays.asList("mergePatients", "voidPatient", "unvoidPatient"));
 	/** Core purges no visit that has an encounter, voided or not. */
 	private static final Set<String> WHOLE_VISIT = new HashSet<>(Arrays.asList("voidVisit", "unvoidVisit"));
 	static final String VISIT_REFUSED = "This visit cannot be deleted. Ask a system administrator.";
+	/** A dose (LE-710), and an imaging request with its result (LE-716). */
+	private static final Set<String> TYPES = new HashSet<>(Arrays.asList(
+	    ContentUuids.get("var.encountertype.medication-dose.uuid"), ContentUuids.get("var.encountertype.imaging.uuid")));
 	private static final ThreadLocal<Boolean> open = new ThreadLocal<>();
 
 	private DoseWrites() { }
 
-	/** Only for {@code MedicationChart}, after its checks. */
+	/** Only for {@code MedicationChart} and {@code Imaging}, after their checks. */
 	public static <T> T allow(Supplier<T> write) {
 		Boolean before = open.get();
 		open.set(Boolean.TRUE);
 		try { return write.get(); }
 		finally { restore(before); }
 	}
+
+	/** Whether the medication chart, or a call on a whole client, writes on this thread. */
+	static boolean allowed() { return open.get() != null; }
 
 	static void install() {
 		advise(EncounterService.class, WRITES);
@@ -122,9 +130,9 @@ public final class DoseWrites implements MethodInterceptor {
 		// Without Delete Visits core refuses the call, and says so.
 		if (visit == null || !Context.hasPrivilege(PrivilegeConstants.DELETE_VISITS)) { return; }
 		Query<?> doses = Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession().createQuery(
-		    "select count(e) from Encounter e where e.visit.uuid = :visit and e.encounterType.uuid = :type and e.voided = :voided"
+		    "select count(e) from Encounter e where e.visit.uuid = :visit and e.encounterType.uuid in (:types) and e.voided = :voided"
 		            + (restored ? " and e.dateVoided = :date and e.voidReason = :reason" : ""));
-		doses.setParameter("visit", visit.getUuid()).setParameter("type", type()).setParameter("voided", restored);
+		doses.setParameter("visit", visit.getUuid()).setParameterList("types", TYPES).setParameter("voided", restored);
 		if (restored) { doses.setParameter("date", visit.getDateVoided()).setParameter("reason", visit.getVoidReason()); }
 		if (((Number) doses.uniqueResult()).longValue() == 0) { return; }
 		Errors errors = new BindException(visit, "visit");
@@ -162,7 +170,7 @@ public final class DoseWrites implements MethodInterceptor {
 	}
 
 	private static boolean isDose(Encounter encounter) {
-		return encounter != null && encounter.getEncounterType() != null && type().equals(encounter.getEncounterType().getUuid());
+		return encounter != null && encounter.getEncounterType() != null && TYPES.contains(encounter.getEncounterType().getUuid());
 	}
 
 	/** What the database holds, because the record in memory already has the caller's edit. */
@@ -173,12 +181,10 @@ public final class DoseWrites implements MethodInterceptor {
 		String from = column.startsWith("o.") ? "obs o join encounter e on e.encounter_id = o.encounter_id" : "encounter e";
 		return !Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession()
 		        .createNativeQuery("select e.encounter_id from " + from
-		                + " join encounter_type t on t.encounter_type_id = e.encounter_type where t.uuid = :type and " + column + " in (:keys)")
-		        .setParameter("type", type()).setParameterList("keys", known).setMaxResults(1)
+		                + " join encounter_type t on t.encounter_type_id = e.encounter_type where t.uuid in (:types) and " + column + " in (:keys)")
+		        .setParameterList("types", TYPES).setParameterList("keys", known).setMaxResults(1)
 		        .setHibernateFlushMode(FlushMode.MANUAL).list().isEmpty();
 	}
-
-	private static String type() { return ContentUuids.get("var.encountertype.medication-dose.uuid"); }
 
 	private static void refuse() { throw new ContextAuthenticationException(REFUSED); }
 }

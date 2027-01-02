@@ -28,4 +28,6 @@
 	<context:component-scan base-package="org.openmrs.module.liberiaemr.web.session" />
 	<!-- Checks who may use REST addresses, whichever module serves them. -->
 	<bean class="org.openmrs.module.liberiaemr.web.moduleaccess.RestAddresses" factory-method="interceptor" />
+	<!-- Reads references in a request body as uuids. -->
+	<bean class="org.openmrs.module.liberiaemr.web.moduleaccess.RestReferences" />
 </beans>

@@ -55,6 +55,12 @@ access condition. The rules, their sources and the open questions are in
 prescriptions of an admitted client as ordered, and the doses given or not given. The server decides who records and what is
 accepted. Rules and open questions: [`docs/metadata-specs/medication-chart.md`](../../docs/metadata-specs/medication-chart.md).
 
+## Imaging (LE-716)
+
+`src/imaging/` is the *Imaging* page of the patient chart (`liberia-imaging` and its link): requests for an X-ray or an ultrasound, what
+became of each, and the reports. The server decides who writes and what is complete. Rules and open questions:
+[`docs/metadata-specs/radiology.md`](../../docs/metadata-specs/radiology.md).
+
 ## Licence
 
 The WHO growth standard tables in [`who-growth-standards/`](who-growth-standards/NOTICE.md) are GPL-3;

@@ -26,6 +26,14 @@ import java.util.concurrent.Callable;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.Allergen;
+import org.openmrs.AllergenType;
+import org.openmrs.Allergy;
+import org.openmrs.CodedOrFreeText;
+import org.openmrs.Condition;
+import org.openmrs.ConditionClinicalStatus;
+import org.openmrs.ConditionVerificationStatus;
+import org.openmrs.Diagnosis;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterType;
@@ -42,6 +50,7 @@ import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.TestOrder;
 import org.openmrs.User;
+import org.openmrs.Visit;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.liberiaemr.ContentUuids;
@@ -489,6 +498,69 @@ public class FhirWriteGuardTest extends BaseModuleContextSensitiveTest {
 
 	private static void release(List<String> proxied) {
 		for (int i = proxied.size() - 1; i >= 0; i--) { Context.removeProxyPrivilege(proxied.get(i)); }
+	}
+
+	/** FHIR takes the client from the request. A stored record keeps the one it has, and everything else is updated. */
+	@Test public void anUpdateKeepsTheClientOfARecord() throws Exception {
+		Patient client = Context.getPatientService().getPatient(2);
+		Patient other = Context.getPatientService().getPatient(7);
+		Visit visit = new Visit(client, Context.getVisitService().getVisitType(1), new Date());
+		visit = Context.getVisitService().saveVisit(visit);
+		Encounter encounter = Context.getEncounterService().saveEncounter(labor());
+		Obs answer = Context.getObsService().saveObs(observation(encounter), "created");
+		Diagnosis diagnosis = new Diagnosis(encounter, new CodedOrFreeText(null, null, "QA"), ConditionVerificationStatus.CONFIRMED, 1, client);
+		diagnosis = Context.getDiagnosisService().save(diagnosis);
+		Condition problem = new Condition();
+		problem.setPatient(client);
+		problem.setCondition(new CodedOrFreeText(null, null, "QA"));
+		problem.setClinicalStatus(ConditionClinicalStatus.ACTIVE);
+		problem = Context.getConditionService().saveCondition(problem);
+		Allergy allergy = new Allergy();
+		allergy.setPatient(client);
+		allergy.setAllergen(new Allergen(AllergenType.DRUG, Context.getConceptService().getConcept(3), null));
+		Context.getPatientService().saveAllergy(allergy);
+		Context.flushSession();
+		for (String role : new String[] { "Nurse", "Clinician" }) {
+			admin();
+			as(role, "Write Labor and Delivery", PrivilegeConstants.EDIT_ENCOUNTERS, PrivilegeConstants.EDIT_OBS);
+			encounter.setEncounterDatetime(new Date());
+			updated(Encounter.class, encounter, true);
+			encounter.setPatient(other);
+			updated(Encounter.class, encounter, false);
+			encounter.setPatient(client);
+			updated(Obs.class, answer, true);
+			answer.setPerson(other);
+			updated(Obs.class, answer, false);
+			answer.setPerson(client);
+			updated(Visit.class, visit, true);
+			visit.setPatient(other);
+			updated(Visit.class, visit, false);
+			visit.setPatient(client);
+			updated(Diagnosis.class, diagnosis, true);
+			diagnosis.setPatient(other);
+			updated(Diagnosis.class, diagnosis, false);
+			diagnosis.setPatient(client);
+			updated(Condition.class, problem, true);
+			problem.setPatient(other);
+			updated(Condition.class, problem, false);
+			problem.setPatient(client);
+			updated(Allergy.class, allergy, true);
+			allergy.setPatient(other);
+			updated(Allergy.class, allergy, false);
+			allergy.setPatient(client);
+		}
+		admin();
+		encounter.setPatient(other);
+		updated(Encounter.class, encounter, true);
+		encounter.setPatient(client);
+	}
+
+	private static void updated(Class<?> type, Object record, boolean expected) throws Exception {
+		boolean[] written = new boolean[1];
+		try { new FhirWriteAdvice(type).invoke(invocation(createMethod(), new Object[] { record }, () -> written[0] = true)); }
+		catch (RuntimeException e) { assertTrue(e.toString(), denied(e)); }
+		catch (Throwable e) { throw new IllegalStateException(e); }
+		assertTrue(type.getSimpleName() + (expected ? " is updated" : " keeps its client"), written[0] == expected);
 	}
 
 	private static MethodInvocation invocation(final Method method, final Object[] arguments, final Callable<Object> body) {

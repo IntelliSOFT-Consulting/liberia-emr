@@ -78,7 +78,7 @@ A corrected record is a voided encounter with its reason. The new *Given* observ
 version. The Visits page leaves voided encounters out, so a removed dose is not shown there. Encounters, observations and orders are what sync already sends, and what the audit log already records.
 
 **Nothing else writes a dose.** The encounter type is refused on every other way to save, change or delete an encounter or an
-observation, for every user (`DoseWrites`). Deleting a whole visit is the one exception, for a super user. Merging two records of a client moves the doses along.
+observation, for every user (`DoseWrites`). Deleting a whole visit is the one exception, for a super user. Merging two records of a client moves the doses along, and waits for a dose that is being saved.
 
 ## 4. Who
 

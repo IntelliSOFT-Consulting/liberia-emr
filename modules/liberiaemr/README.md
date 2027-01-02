@@ -168,6 +168,18 @@ The prescriptions of an admitted client and the doses recorded on the ward
 A refusal has `error` and `code`: `400 INVALID`, `403 FORBIDDEN`, `404 UNKNOWN`, `409 CLOSED` (the prescription, the stay or the
 record does not allow it) and `409 EARLIER`, with the records to confirm in `earlier[]`.
 
+### Imaging
+Requests for an X-ray or an ultrasound, and the reports ([radiology.md](../../docs/metadata-specs/radiology.md)).
+
+| Request to `/ws/rest/v1/liberiaemr/imaging` | Does |
+|---|---|
+| **GET** `/open` | The work list: `available`, `results[]`, all of them, emergencies first and then the oldest |
+| **GET** `/patient/{patient}` | `now`, `mayRequest`, `mayReport`, `hasVisit`, `asksPregnancy`, the answers to choose from, and `requests[]` with `result` and `earlier[]` |
+| **POST** `/patient/{patient}/request` | `examination`, `question`, `urgency`, and `side` and `pregnancy` where they belong |
+| **POST** `/patient/{patient}/request/{uuid}/result` | `outcome` (`DONE`, `NOT_DONE`, `CANCELLED`), `seen` (the uuid of the result on the page, or null), `why` for a change. `DONE`: `time`, `filmPlace`, and the report as `findings`, `conclusion`, `limits`, `reporter`, `reportedAt`. Otherwise `reason` |
+
+A refusal has `error` and `code`, as for the medication chart, without `EARLIER`.
+
 ### National Sync Status
 Backs the national sync status page (`packages/esm-liberia-sync-status-app`): which
 facilities are sending, and what is waiting at central.

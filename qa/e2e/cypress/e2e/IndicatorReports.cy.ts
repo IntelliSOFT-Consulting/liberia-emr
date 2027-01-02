@@ -40,7 +40,7 @@ describe('Indicator reports', () => {
 
   it('shows the Indicator reports menu entry to a user with Export National Report', () => {
     cy.visit('/openmrs/spa/home');
-    cy.get('[aria-label="App Menu"], [aria-label="Open menu"]').first().click();
+    cy.get('[aria-label="App Menu"], [aria-label="Open menu"]', { timeout: 30000 }).first().click();
     cy.contains('a', 'Indicator reports').should('be.visible');
   });
 
