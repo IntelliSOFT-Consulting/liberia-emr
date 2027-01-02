@@ -215,6 +215,11 @@ public final class ModuleAccessInstaller {
 			@Override
 			public boolean matches(Method method, Class<?> targetClass) { return "mergePatients".equals(method.getName()); }
 		});
+		// Inside the transaction, and before ReminderAnswerMerge, which reads.
+		((Advised) proxy).addAdvisor(new StaticMethodMatcherPointcutAdvisor(new PatientMergeEncounters.Lock()) {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) { return "mergePatients".equals(method.getName()); }
+		});
 	}
 
 	/** See {@link VisitVoids}. Before core's own handler, which voids the encounters first. FHIR voids a visit in its DAO. */

@@ -12,8 +12,8 @@ The **indicator report runner** for the MOH reports built by `modules/liberiaemr
 
 The reports are aggregates only; nothing patient-level.
 
-The package also holds three pages that are not MOH reports: [open referrals](#open-referrals),
-[overdue antenatal contacts](#overdue-antenatal-contacts) and [end of day takings](#end-of-day-takings).
+The package also holds four pages that are not MOH reports: [open referrals](#open-referrals),
+[overdue antenatal contacts](#overdue-antenatal-contacts), [imaging requests](#imaging-requests) and [end of day takings](#end-of-day-takings).
 
 Why this is not `@openmrs/esm-reports-app` (which stays pinned for administrators):
 [ADR 0010](../../docs/adr/0010-indicator-reporting-mamba-etl.md) decision 8a.
@@ -40,6 +40,12 @@ The rules are in [antenatal-followup.md](../../docs/metadata-specs/antenatal-fol
 - **Record attempt** opens the *Antenatal Follow-up Attempt* form in the patient forms app's
   `exportedPatientFormEntryWorkspace`, registered in `routes.json` as the Wards app does. It is given no visit, so
   none is started. The server names the form, so no UUID is written here.
+
+## Imaging requests
+
+LE-716. A home dashboard at `/home/open-imaging`: requests that wait for an examination or a report. It reads
+`GET /ws/rest/v1/liberiaemr/imaging/open`, which sends all of them in one answer, and is shown to holders of `Report Imaging`. Rules:
+[radiology.md](../../docs/metadata-specs/radiology.md) section 3.
 
 ## End of day takings
 

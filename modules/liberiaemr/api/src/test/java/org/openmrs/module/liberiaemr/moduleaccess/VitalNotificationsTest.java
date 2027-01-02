@@ -16,6 +16,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
@@ -24,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.hibernate.SessionFactory;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.Concept;
@@ -107,6 +112,30 @@ public class VitalNotificationsTest extends BaseModuleContextSensitiveTest {
 				catch (VitalNotifications.UnknownRecordException expected) { /* refused by the server too */ }
 			}
 		}
+	}
+
+	/** As a merge, a dose and an imaging result do. */
+	@Test public void aPrintHoldsTheClient() {
+		birth(THIRD_STAGE, "liveborn");
+		Map<String, Object> record = listed().get(0);
+		assertFalse(isHeld(PATIENT));
+		print(record, null);
+		assertTrue(isHeld(PATIENT));
+	}
+
+	/** Whether another connection would have to wait for this client. */
+	private static boolean isHeld(int person) {
+		return Context.getRegisteredComponents(SessionFactory.class).get(0).getCurrentSession().doReturningWork(mine -> {
+			try (Connection other = DriverManager.getConnection(mine.getMetaData().getURL(), "sa", "");
+			        Statement statement = other.createStatement()) {
+				other.setAutoCommit(false);
+				statement.execute("set lock_timeout 50");
+				try { statement.executeQuery("select person_id from person where person_id = " + person + " for update"); }
+				catch (SQLException e) { return true; }
+				finally { other.rollback(); }
+				return false;
+			}
+		});
 	}
 
 	@Test public void earlierVersionsAreListedOnlyWhenTheyHoldAnOutcome() {
