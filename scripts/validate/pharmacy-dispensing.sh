@@ -80,13 +80,36 @@ value_sets = {name: resolve(f"config: {name}", app["valueSets"][name]["uuid"])
 
 # --- drugs ---
 drugs = rows(os.path.join(pharmacy, "backend_configuration/drugs/drugs-pharmacy.csv"))
+INGREDIENTS = [c for c in drugs[0] if c.startswith("Ingredient ")]
 refs = []       # (drug name, column, concept uuid)
 for d in drugs:
-    for column in ("Concept Drug", "Concept Dosage Form"):
+    for column in ("Concept Drug", "Concept Dosage Form", *INGREDIENTS):
         if column == "Concept Drug" or d[column]:
             uuid = resolve(f"drug {d['Name']!r}, {column}", d[column])
             if uuid:
                 refs.append((d["Name"], column, uuid))
+# The allergy check compares by ingredient, and by the groups of this setting (LE-721, docs/metadata-specs/allergies.md).
+known = {uuid for _, column, uuid in refs if column in INGREDIENTS}
+if not known:
+    problems.append("drugs: no ingredients, so no medicine can be compared with an allergy")
+with open(os.path.join(pharmacy, "backend_configuration/globalproperties/gp-allergy-check.xml"), encoding="utf-8") as f:
+    setting = re.search(r"<property>liberiaemr.allergyCheck.groups</property>\s*<value>(.*?)</value>", f.read(), re.S)
+try:
+    groups = json.loads(setting.group(1)) if setting else {}
+except ValueError as e:
+    groups = {}
+    problems.append(f"allergy groups: not JSON ({e})")
+if not groups:
+    problems.append("allergy groups: none, so no medicine is compared by group")
+for group, listed in groups.items():
+    uuid = resolve("allergy groups", group)
+    if uuid:
+        refs.append((f"allergy group {group}", "group", uuid))
+    for one in listed:
+        uuid = resolve(f"allergy group {group}", one)
+        if uuid and uuid not in known:
+            problems.append(f"allergy group {group}: {one} is an ingredient of no drug")
+without = sum(1 for d in drugs if not any(d[c] for c in INGREDIENTS))
 bare = sum(1 for d in drugs if not d["Strength"] or not d["Concept Dosage Form"])
 # Products that the interim substitution rule could exchange. It is not built while there are none
 # (docs/metadata-specs/pharmacy.md).
@@ -182,6 +205,6 @@ for p in problems:
 if problems:
     sys.exit("FAIL: pharmacy dispensing")
 print(f"OK: pharmacy dispensing, {len(drugs)} drugs ({bare} without a strength or dosage form,"
-      f" {same} with an equivalent product), "
+      f" {same} with an equivalent product, {without} without an ingredient), "
       + (f"checked against {len(zips)} OCL exports" if zips else "references only"))
 PY

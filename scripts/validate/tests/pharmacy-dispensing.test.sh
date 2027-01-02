@@ -42,7 +42,7 @@ check() {  # check <pass|fail> <name> <edit> <expected message>
   fi
 }
 
-check pass unchanged ':' ' 0 with an equivalent product'
+check pass unchanged ':' ' 0 with an equivalent product, 47 without an ingredient'
 check pass equivalent-product "sed -n '/Acetaminophen 500mg tablet/s/500mg/500 mg/gp' $DRUGS >> $DRUGS" ' 2 with an equivalent product'
 # A demo build has only the MOH export in content-common.
 [[ -n "$OCL" ]] || check pass demo-build "mkdir -p $COMMON/backend_configuration/ocl && python3 -c \"import zipfile; zipfile.ZipFile('$COMMON/backend_configuration/ocl/lib-mch-ciel-1.0.13.zip', 'w').writestr('export.json', '{}')\"" 'were NOT checked'
@@ -51,6 +51,10 @@ check fail no-quantity-limit    "sedi 's/\"restrictTotalQuantityDispensed\": tru
 check fail part-dispense-ends   "sedi 's/\"completeOrderWithThisDispense\": false/\"completeOrderWithThisDispense\": true/' $CONF" 'ends the prescription by default'
 check fail undeclared-list      "sedi '/^var.concept.ciel.167862.uuid=/d' $VARS" 'not declared'
 check fail drug-without-concept "sedi 's/\${var.concept.ciel.70116.uuid}//' $DRUGS" 'is not a ${var.*} reference'
+GROUPS_XML=$PHARMACY/backend_configuration/globalproperties/gp-allergy-check.xml
+check fail undeclared-ingredient "sedi 's/,\${var.concept.ciel.73667.uuid}/,\${var.concept.ciel.nobody.uuid}/' $DRUGS" 'Ingredient 2'
+check fail group-not-json        "sedi 's/\]$/],,/' $GROUPS_XML" 'not JSON'
+check fail group-of-no-drug      "sedi 's/var.concept.ciel.77413.uuid/var.concept.ciel.71617.uuid/' $GROUPS_XML" 'is an ingredient of no drug'
 if [[ -n "$OCL" ]]; then
   check fail padded-uuid        "sedi 's/^var.concept.ciel.167859.uuid=.*/var.concept.ciel.167859.uuid=167859AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/' $VARS" 'not an active concept'
   check fail no-out-of-stock    "sedi 's/^var.concept.ciel.168099.uuid=.*/var.concept.ciel.168099.uuid=2de6e1be-f2dd-4ba0-9516-8a611aa2af9b/' $VARS" 'no answer for out of stock'

@@ -1,0 +1,24 @@
+<config>
+  <globalProperties>
+    <globalProperty>
+      <property>liberiaemr.allergyCheck.enabled</property>
+      <value>true</value>
+      <description>Whether a prescription is compared with the recorded allergies of the client (LE-721). When they match, the server asks for a reason before it saves. With false nothing is compared, and the pages say so.</description>
+    </globalProperty>
+    <globalProperty>
+      <property>liberiaemr.allergyCheck.groups</property>
+      <value>{
+        "${var.concept.ciel.162297.uuid}": ["${var.concept.ciel.71160.uuid}", "${var.concept.ciel.71188.uuid}", "${var.concept.ciel.drug.cloxacillin.uuid}", "${var.concept.national.item-407ff256.uuid}", "${var.concept.national.item-2bcf9bff.uuid}", "${var.concept.national.item-aee293c2.uuid}"],
+        "${var.concept.ciel.162301.uuid}": ["${var.concept.ciel.drug.cefixime.uuid}"],
+        "${var.concept.ciel.162306.uuid}": ["${var.concept.ciel.77897.uuid}", "${var.concept.ciel.drug.diclofenac.uuid}"],
+        "${var.concept.ciel.162298.uuid}": ["${var.concept.ciel.drug.enalapril.uuid}", "${var.concept.ciel.78945.uuid}"],
+        "${var.concept.ciel.162299.uuid}": ["${var.concept.ciel.drug.losartan.uuid}"],
+        "${var.concept.ciel.162307.uuid}": ["${var.concept.ciel.drug.atorvastatin.uuid}", "${var.concept.ciel.drug.simvastatin.uuid}"],
+        "${var.concept.ciel.162305.uuid}": ["${var.concept.ciel.77413.uuid}"],
+        "${var.concept.ciel.162302.uuid}": ["${var.concept.ciel.75842.uuid}"],
+        "${var.concept.ciel.162170.uuid}": ["${var.concept.ciel.84459.uuid}", "${var.concept.ciel.drug.co-trimoxazole.uuid}", "${var.concept.national.item-26eafc63.uuid}"]
+      }</value>
+      <description>The medicine groups of the allergy list, each with the ingredients that belong to it (LE-721). The source of each line is in docs/metadata-specs/allergies.md, section 4. Add a line only with a source.</description>
+    </globalProperty>
+  </globalProperties>
+</config>
